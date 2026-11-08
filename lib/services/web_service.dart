@@ -30,6 +30,7 @@ import '../data/entities/replace_rule.dart';
 import '../helpers/cache_manager.dart';
 import '../helpers/config/app_config.dart'; // AppConfig
 import 'mcp_policy.dart';
+import 'wake_lock_policy.dart';
 import '../helpers/book/book_help.dart'; // BookHelp
 import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
@@ -251,6 +252,17 @@ class WebService {
         await _startMcpServer();
       }
 
+      if (shouldEnableWakeLock(
+        configUseWakeLock: _config.useWakeLock,
+        appConfigEnabled: AppConfig.instance.webServiceWakeLock,
+      )) {
+        try {
+          await WakelockPlus.enable();
+        } catch (e) {
+          AppLog().put('获取唤醒锁失败', error: e);
+        }
+      }
+
       _status = WebServiceStatus.running;
       _statusController.add(_status);
 
@@ -273,6 +285,21 @@ class WebService {
     }
   }
 
+  /// 「其它设置 - Web服务唤醒锁」开关变更：运行中立即生效，
+  /// 关闭时释放锁；不重启 Web 服务。
+  Future<void> applyWakeLockSetting(bool enabled) async {
+    if (_status != WebServiceStatus.running) return;
+    try {
+      if (enabled) {
+        await WakelockPlus.enable();
+      } else {
+        await WakelockPlus.disable();
+      }
+    } catch (e) {
+      AppLog().put('切换唤醒锁失败', error: e);
+    }
+  }
+
   /// 停止服务（对应原项目 onDestroy Line 129-145）
   Future<void> stop() async {
     if (_status != WebServiceStatus.running) return;
@@ -282,7 +309,10 @@ class WebService {
 
     try {
       // 释放唤醒锁（对应原项目 Line 131-134: wakeLock.release() + wifiLock?.release()）
-      if (config.useWakeLock && Platform.isAndroid) {
+      if (shouldEnableWakeLock(
+        configUseWakeLock: config.useWakeLock,
+        appConfigEnabled: AppConfig.instance.webServiceWakeLock,
+      )) {
         try {
           await WakelockPlus.disable();
         } catch (e) {
@@ -2112,14 +2142,14 @@ Future<void> serveWebService() async {
   if (!webService.isRunning) {
     // 启动 Web 服务（对应原项目的 else -> upWebServer()）
     await webService.start();
-  } else if (webService.config.useWakeLock) {
-    // 在 Android 平台上获取唤醒锁（对应原项目 wakeLock.acquire() + wifiLock?.acquire()）
-    if (Platform.isAndroid) {
-      try {
-        await WakelockPlus.enable();
-      } catch (e) {
-        AppLog().put('获取唤醒锁失败', error: e);
-      }
+  } else if (shouldEnableWakeLock(
+    configUseWakeLock: webService.config.useWakeLock,
+    appConfigEnabled: AppConfig.instance.webServiceWakeLock,
+  )) {
+    try {
+      await WakelockPlus.enable();
+    } catch (e) {
+      AppLog().put('获取唤醒锁失败', error: e);
     }
   }
 }

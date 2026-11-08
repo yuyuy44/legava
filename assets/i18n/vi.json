@@ -3215,7 +3215,6 @@
   "auto_task_service_desc": "Turn off to stop scheduling tasks",
   "mcp_service": "MCP service",
   "mcp_service_desc": "Source development tool; turn off to stop the MCP port",
-  "platform_not_supported": "Not supported on this platform",
   "backup_content": "Backup content",
   "backup_content_summary": "Choose what to include in backups",
   "backup_content_bookshelf": "Bookshelf and groups",

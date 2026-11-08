@@ -73,12 +73,15 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
         // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
         // 使用 dynamic_app_icon_flutter_plus 实现，对应原项目 LauncherIconHelp.changeIcon()
-        ListTile(
-          title: Text('change_app_icon'.getString(context)),
-          subtitle: Text(_getLauncherIconSummary()),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showLauncherIconDialog(),
-        ),
+        // 更换图标已支持 Android + iOS（alternate icon）；桌面端无等价能力，
+        // 按规则直接隐藏入口，不再显示「不支持」提示。
+        if (Platform.isAndroid || Platform.isIOS)
+          ListTile(
+            title: Text('change_app_icon'.getString(context)),
+            subtitle: Text(_getLauncherIconSummary()),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showLauncherIconDialog(),
+          ),
 
         // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
         ListTile(
@@ -94,42 +97,6 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               ),
             );
           },
-        ),
-
-        // 沉浸式状态栏（对应原项目 XML Line 20-25）
-        SwitchListTile(
-          title: Text('immersive_status_bar'.getString(context)),
-          subtitle: Text('status_bar_transparent_summary'.getString(context)),
-          value: AppConfig.instance.transparentStatusBar,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.transparentStatusBar = value;
-            });
-            // 重建 Activity（对应原项目 Line 54）
-            postEvent('RECREATE', '');
-          },
-        ),
-
-        // 沉浸式导航栏（对应原项目 XML Line 27-32）
-        SwitchListTile(
-          title: Text('immersive_navigation_bar'.getString(context)),
-          // 上游 transparentNavBar/transparentNavBarNight 是 Android 系统
-          // 导航栏沉浸（本端合并为单开关）；其它平台没有系统导航栏可沉浸。
-          subtitle: Text(
-            Platform.isAndroid
-                ? 'navigation_bar_transparent_summary'.getString(context)
-                : AppI18n.t('platform_not_supported'),
-          ),
-          value: Platform.isAndroid && AppConfig.instance.immNavigationBar,
-          onChanged: Platform.isAndroid
-              ? (value) {
-                  setState(() {
-                    AppConfig.instance.immNavigationBar = value;
-                  });
-                  // 重建 Activity（对应原项目 Line 67）
-                  postEvent('RECREATE', '');
-                }
-              : null,
         ),
 
         // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）

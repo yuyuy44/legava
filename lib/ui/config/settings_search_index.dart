@@ -183,11 +183,6 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(
-    titleKey: 'add_to_text_context_menu_t',
-    subtitleKey: 'add_to_text_context_menu_s',
-    configTag: ConfigTag.otherConfig,
-  ),
-  SettingsSearchEntry(
     titleKey: 'record_log',
     subtitleKey: 'record_debug_log',
     configTag: ConfigTag.otherConfig,
@@ -206,15 +201,6 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(
     titleKey: 'welcome_style',
     subtitleKey: 'welcome_style_summary',
-    configTag: ConfigTag.themeConfig,
-  ),
-  SettingsSearchEntry(
-    titleKey: 'immersive_status_bar',
-    subtitleKey: 'status_bar_transparent_summary',
-    configTag: ConfigTag.themeConfig,
-  ),
-  SettingsSearchEntry(
-    titleKey: 'immersive_navigation_bar',
     configTag: ConfigTag.themeConfig,
   ),
   SettingsSearchEntry(

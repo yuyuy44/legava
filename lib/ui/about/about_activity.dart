@@ -170,19 +170,6 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
             _buildListAdapter(
               context,
-              title: 'create_heap_dump'.getString(context),
-              subtitle: Platform.isAndroid
-                  ? null
-                  : 'only_support_android'.getString(context),
-              enabled: Platform.isAndroid,
-              onTap: () {
-                if (Platform.isAndroid) {
-                  unawaited(_createHeapDump(context));
-                }
-              },
-            ),
-            _buildListAdapter(
-              context,
               title: 'privacy_policy'.getString(context),
               onTap: () => _showMarkdownFile(
                 context,
@@ -611,7 +598,8 @@ class _AboutActivityState extends State<AboutActivity> {
     }
   }
 
-  /// 创建堆转储（Android 特定）
+  /// 创建堆转储（Android 特定）；入口已按规则移除，保留实现供 Android 内部使用
+  // ignore: unused_element
   Future<void> _createHeapDump(BuildContext context) async {
     if (!Platform.isAndroid) {
       _showToast(context, 'heap_dump_only_android'.getString(context));

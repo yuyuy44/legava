@@ -1,8 +1,6 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/helpers/intent_help.dart';
 import 'dart:async';
 import 'package:legava/utils/app_i18n.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
@@ -103,24 +101,6 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
       // 返回后刷新摘要
       if (mounted) setState(() {});
     }));
-  }
-
-  /// 打开系统 TTS 设置（对应原项目 sysTtsConfig -> IntentHelp.openTTSSetting）
-  Future<void> _openSystemTtsSettings() async {
-    if (Platform.isAndroid) {
-      final success = await IntentHelp.openTtsSetting();
-      if (!success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('cannot_open_sys_tts_settings')), duration: const Duration(seconds: 2)),
-        );
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('platform_no_sys_tts_settings')), duration: const Duration(seconds: 2)),
-        );
-      }
-    }
   }
 
   @override
@@ -280,12 +260,6 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 title: Text('speak_engine'.getString(context)),
                 subtitle: Text(_speakEngineSummary),
                 onTap: _openSpeakEngineDialog,
-              ),
-              // 系统 TTS 设置（对应原项目 pref_config_aloud.xml 中 sysTtsConfig Preference）
-              ListTile(
-                title: Text('sys_tts_settings'.getString(context)),
-                subtitle: Text('open_sys_tts_settings_summary'.getString(context)),
-                onTap: _openSystemTtsSettings,
               ),
               // 段落间隔静音（A#33）
               ListTile(

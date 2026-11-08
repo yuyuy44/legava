@@ -383,23 +383,17 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
-        // Web服务唤醒锁（对应原项目 XML Line 71-75）
+        // Web服务唤醒锁：wakelock_plus 支持全平台，不再限定 Android
         SwitchListTile(
           title: Text('web_service_wake_lock'.getString(context)),
-          // WakeLock / PROCESS_TEXT 是 Android 平台能力，其它平台置灰说明。
-          subtitle: Text(
-            Platform.isAndroid
-                ? 'web_service_wake_lock_summary'.getString(context)
-                : AppI18n.t('platform_not_supported'),
-          ),
-          value: Platform.isAndroid && AppConfig.instance.webServiceWakeLock,
-          onChanged: Platform.isAndroid
-              ? (value) {
-                  setState(() {
-                    AppConfig.instance.webServiceWakeLock = value;
-                  });
-                }
-              : null,
+          subtitle: Text('web_service_wake_lock_summary'.getString(context)),
+          value: AppConfig.instance.webServiceWakeLock,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.webServiceWakeLock = value;
+            });
+            unawaited(webService.applyWakeLockSetting(value));
+          },
         ),
 
         // 书籍存储目录（对应原项目 XML Line 77-80）
@@ -747,25 +741,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               postEvent(PreferKey.threadCount, '');
             },
           ),
-        ),
-
-        // 添加到文本上下文菜单（对应原项目 XML Line 205-210）
-        SwitchListTile(
-          title: Text('add_to_text_context_menu_t'.getString(context)),
-          // WakeLock / PROCESS_TEXT 是 Android 平台能力，其它平台置灰说明。
-          subtitle: Text(
-            Platform.isAndroid
-                ? 'add_to_text_context_menu_s'.getString(context)
-                : AppI18n.t('platform_not_supported'),
-          ),
-          value: Platform.isAndroid && AppConfig.instance.processText,
-          onChanged: Platform.isAndroid
-              ? (value) {
-                  setState(() {
-                    AppConfig.instance.processText = value;
-                  });
-                }
-              : null,
         ),
 
         // 记录日志（对应原项目 XML Line 212-217）

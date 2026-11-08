@@ -140,8 +140,6 @@ class PreferKey {
   // ==================== 阅读器显示 ====================
   static const String hideStatusBar = 'hideStatusBar';
   static const String hideNavigationBar = 'hideNavigationBar';
-  static const String transparentStatusBar = 'transparentStatusBar';
-  static const String immNavigationBar = 'immNavigationBar';
   static const String barElevation = 'barElevation';
   static const String paddingDisplayCutouts = 'paddingDisplayCutouts';
 
@@ -357,7 +355,6 @@ class PreferKey {
 
   // ==================== 日志和调试 ====================
   static const String recordLog = 'recordLog';
-  static const String processText = 'process_text';
   static const String cleanCache = 'cleanCache';
   static const String clearWebViewData = 'clearWebViewData';
   static const String recordHeapDump = 'recordHeapDump';

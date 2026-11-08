@@ -3221,7 +3221,6 @@
   "auto_task_service_desc": "关闭后不再调度定时任务，重启后也不会自动执行",
   "mcp_service": "MCP 服务",
   "mcp_service_desc": "书源开发工具；关闭后不监听 MCP 端口",
-  "platform_not_supported": "当前平台不支持此功能",
   "backup_content": "备份内容",
   "backup_content_summary": "选择备份中包含的数据",
   "backup_content_bookshelf": "书架与分组",

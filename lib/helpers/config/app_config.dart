@@ -103,18 +103,6 @@ class AppConfig {
 
   // ==================== 界面显示设置 ====================
 
-  /// 透明状态栏（对应原项目 AppConfig.transparentStatusBar）
-  bool get transparentStatusBar =>
-      prefs.getBool(PreferKey.transparentStatusBar) ?? true;
-  set transparentStatusBar(bool value) =>
-      prefs.setBool(PreferKey.transparentStatusBar, value);
-
-  /// 沉浸导航栏（对应原项目 AppConfig.immNavigationBar）
-  bool get immNavigationBar =>
-      prefs.getBool(PreferKey.immNavigationBar) ?? true;
-  set immNavigationBar(bool value) =>
-      prefs.setBool(PreferKey.immNavigationBar, value);
-
   // ==================== 日间模式颜色 ====================
 
   /// 日间主色调（对应原项目 AppConfig.colorPrimary）
@@ -2279,10 +2267,6 @@ class AppConfig {
     }
     return const Locale('en');
   }
-
-  /// 添加到文本上下文菜单（对应原项目 AppConfig.processText）
-  bool get processText => prefs.getBool(PreferKey.processText) ?? true;
-  set processText(bool value) => prefs.setBool(PreferKey.processText, value);
 
   // ==================== 主题背景图片 ====================
 
