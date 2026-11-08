@@ -555,74 +555,48 @@ const String kJavaObjectScript = '''
 
   // ===== 并发工具（对应上游 JsExtensions.singleFlight / lock / tick + SourceLock）=====
   //
-  // 上游用 ReentrantLock + ConcurrentHashMap 做**跨线程**互斥；本端 JS 在主
-  // isolate 同步执行，不存在真正的并行，所以这里落在「作用域内」实现：
-  // - singleFlight：同名调用正在执行时，后来的直接返回（合并重复请求）——
-  //   这是它最常用的语义（同源限速、防重复抓取），同步模型下完全一致；
-  // - lock：总是执行，只是串行化；单线程下等价于直接调用；
-  // - tick：自增计数器，上限 4096 个 key（对应上游 MAX_COUNTERS），
-  //   取值返回旧值、写回 value+1，到 Int.MAX_VALUE 归零。
-  var _legadoFlights = Object.create(null);
-  var _legadoCounters = Object.create(null);
-  var _legadoCounterKeys = [];
-  var _LEGADO_MAX_WAIT_MS = 300000; // 上游 SourceLock.MAX_WAIT_MS
-  var _LEGADO_MAX_COUNTERS = 4096; // 上游 SourceLock.MAX_COUNTERS
-
-  function _legadoConcurrencyName(name) {
-    var n = (name === undefined || name === null) ? '' : String(name);
-    if (n.length === 0 || n.length > 256) {
-      throw new Error('name 不能为空且长度不能超过 256');
+  // 状态在**宿主进程全局**（source_lock.dart），key 是 sourceKey@name。
+  // 之前落在 JS 局部变量里，而 kJavaObjectScript 每次 eval 前都重新求值：
+  // tick 每次都从 0 开始、singleFlight 的 epoch 无法跨调用保持。
+  // 上游这两个方法返回 Unit，这里也统一返回 undefined，不再把 action 的
+  // 返回值透出去。
+  function _legadoConcurrencyKey(name, timeoutMs) {
+    var key = javaConcurrencyKey(name, timeoutMs);
+    if (typeof key === 'string' && key.indexOf('ERROR:') === 0) {
+      throw new Error(key.substring(6));
     }
-    return n;
+    return key;
   }
-
-  function _legadoValidateWait(timeoutMs) {
-    var t = Number(timeoutMs);
-    if (isNaN(t) || t < 0 || t > _LEGADO_MAX_WAIT_MS) {
-      throw new Error('timeoutMs 必须在 0..' + _LEGADO_MAX_WAIT_MS + ' 之间');
-    }
-    return t;
+  function _legadoBridgeBool(v) {
+    return v === true || String(v) === 'true';
   }
 
   java.singleFlight = function (name, action, timeoutMs) {
-    var key = _legadoConcurrencyName(name);
-    if (timeoutMs !== undefined && timeoutMs !== null) {
-      _legadoValidateWait(timeoutMs);
-    }
-    // 同名已在进行中 → 合并（对应上游「epoch 未变则直接 return」）
-    if (_legadoFlights[key]) return undefined;
-    _legadoFlights[key] = true;
+    var key = _legadoConcurrencyKey(name, timeoutMs);
+    // 重入 / 等待期间已有一次成功执行 → 合并丢弃
+    if (!_legadoBridgeBool(javaSingleFlightBegin(key))) return undefined;
+    var ok = false;
     try {
-      return action();
+      action();
+      ok = true;
     } finally {
-      delete _legadoFlights[key];
+      javaSingleFlightEnd(key, ok);
     }
+    return undefined;
   };
 
   java.lock = function (name, action, timeoutMs) {
-    _legadoConcurrencyName(name);
-    if (timeoutMs !== undefined && timeoutMs !== null) {
-      _legadoValidateWait(timeoutMs);
-    }
-    // 单线程没有真并行，串行化的结果就是直接执行
-    return action();
+    _legadoConcurrencyKey(name, timeoutMs);
+    // 单 isolate 同步串行下，串行化的结果就是依次执行；每个调用者都执行，
+    // 与上游 SourceLock.lock 的「非合并」语义一致。
+    action();
+    return undefined;
   };
 
   java.tick = function (name) {
-    var key = _legadoConcurrencyName(name);
-    var value = _legadoCounters[key];
-    if (value === undefined) value = 0;
-    // accessOrder 语义（上游是 LinkedHashMap(accessOrder=true)）：
-    // 命中也移到末尾，超出上限时淘汰最久未使用的
-    var idx = _legadoCounterKeys.indexOf(key);
-    if (idx >= 0) _legadoCounterKeys.splice(idx, 1);
-    _legadoCounterKeys.push(key);
-    while (_legadoCounterKeys.length > _LEGADO_MAX_COUNTERS) {
-      var oldest = _legadoCounterKeys.shift();
-      if (oldest !== undefined) delete _legadoCounters[oldest];
-    }
-    _legadoCounters[key] = value >= 2147483647 ? 0 : value + 1;
-    return value;
+    var key = _legadoConcurrencyKey(name);
+    var v = Number(javaTick(key));
+    return isNaN(v) ? 0 : v;
   };
 
   // ===== 配置的 Map 版本（对应上游 getReadBookConfigMap / getThemeConfigMap）=====

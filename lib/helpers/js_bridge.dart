@@ -25,6 +25,7 @@ import '../models/batch_content_context.dart';
 import '../utils/url_encoder.dart';
 import './js_extensions.dart';
 import 'config/js_config_bridge.dart'; // 阅读配置 / 主题配置读取
+import 'source_lock.dart'; // 进程级 singleFlight / lock / tick 状态
 
 /// JsExtensions 的包装类，用于实例化
 ///
@@ -913,6 +914,45 @@ class JsBridge {
         list.length > 1 ? list[1] : null,
         list.length > 2 ? list[2] : false,
       );
+    });
+
+    // 并发工具：状态放在宿主进程全局（source_lock.dart），不会随每次
+    // kJavaObjectScript 重新求值而丢失（此前 tick 每次都从 0 开始）。
+    _register('javaConcurrencyKey', (args) {
+      try {
+        final list = args is List ? args : <dynamic>[args];
+        final name = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+        final wait = list.length > 1 && list[1] != null
+            ? int.tryParse(list[1].toString())
+            : null;
+        return sourceConcurrencyKey(
+          name,
+          jsExt.source?.getKey?.call()?.toString() ?? '',
+          timeoutMs: wait,
+        );
+      } catch (e) {
+        return 'ERROR: $e';
+      }
+    });
+    _register('javaSingleFlightBegin', (args) {
+      final key = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
+      return sourceSingleFlightBegin(key);
+    });
+    _register('javaSingleFlightEnd', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      final key = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+      final ok = list.length > 1 &&
+          (list[1] == true || list[1]?.toString() == 'true');
+      sourceSingleFlightEnd(key, success: ok);
+      return null;
+    });
+    _register('javaTick', (args) {
+      final key = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : '';
+      return sourceTick(key);
     });
 
     // 登录 UI v2 相关方法（上游 BaseSource.kt:112-200）。
