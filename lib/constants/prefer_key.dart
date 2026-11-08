@@ -70,6 +70,9 @@ class PreferKey {
   static const String coverAuthorLargeSize = 'coverAuthorLargeSize';
   static const String coverAuthorSmallSize = 'coverAuthorSmallSize';
   static const String welcomeShowTime = 'welcomeShowTime';
+  /// 我的页两个服务开关（对应上游 pref_main.xml）
+  static const String autoTaskService = 'autoTaskService';
+  static const String mcpService = 'mcpService';
   static const String bookshelfLayout = 'bookshelfLayout';
   static const String bookshelfSort = 'bookshelfSort';
 

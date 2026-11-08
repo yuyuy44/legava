@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/auto_task_rule.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 
 /// 定时任务调度器（单例）
@@ -40,6 +41,12 @@ class AutoTaskScheduler {
 
   /// 重新计算下次触发并排程（对应上游 AutoTaskScheduler.refresh）
   void refresh() {
+    // 对应上游 AutoTaskScheduler.refresh 只在 AutoTaskService 运行时执行：
+    // 全局开关关闭时取消定时器，且执行回调里的 refresh 也不会把任务排回来。
+    if (!AppConfig.instance.autoTaskServiceEnable) {
+      stop();
+      return;
+    }
     _timer?.cancel();
     _timer = null;
     unawaited(_scheduleNext());

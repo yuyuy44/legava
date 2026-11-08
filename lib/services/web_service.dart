@@ -29,6 +29,7 @@ import '../data/entities/rss_source.dart';
 import '../data/entities/replace_rule.dart';
 import '../helpers/cache_manager.dart';
 import '../helpers/config/app_config.dart'; // AppConfig
+import 'mcp_policy.dart';
 import '../helpers/book/book_help.dart'; // BookHelp
 import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
@@ -242,8 +243,13 @@ class WebService {
       // 启动 WebSocket 服务器（对应原项目 Line 158）
       await _startWebSocketServer();
 
-      // 启动 MCP 服务器（对应上游 McpService：独立 Service、独立端口）
-      await _startMcpServer();
+      // MCP 是独立端口，由「我的 - MCP 服务」开关单独控制
+      if (shouldStartMcpServer(
+        mcpEnabled: AppConfig.instance.mcpServiceEnable,
+        webServiceRunning: true,
+      )) {
+        await _startMcpServer();
+      }
 
       _status = WebServiceStatus.running;
       _statusController.add(_status);
@@ -404,10 +410,27 @@ class WebService {
     }
   }
 
+  /// 「我的 - MCP 服务」开关：不停止 Web 服务，只启停 MCP 独立端口
+  Future<void> setMcpEnabled(bool enabled) async {
+    if (!enabled) {
+      await _mcpServer?.close();
+      _mcpServer = null;
+      return;
+    }
+    if (shouldStartMcpServer(
+          mcpEnabled: true,
+          webServiceRunning: _status == WebServiceStatus.running,
+        ) &&
+        _mcpServer == null) {
+      await _startMcpServer();
+    }
+  }
+
   /// 重启 MCP 服务器（端口或令牌变更后，对应上游 McpService.restart）
   Future<void> restartMcpServer() async {
     await _mcpServer?.close();
     _mcpServer = null;
+    if (!AppConfig.instance.mcpServiceEnable) return;
     if (_status == WebServiceStatus.running) {
       await _startMcpServer();
     }

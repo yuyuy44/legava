@@ -3216,5 +3216,10 @@
   "auto_update_variant": "自动检查更新",
   "auto_update_variant_summary": "每天自动检查软件是否有新版本",
   "only_update_read": "只更新在读的书",
-  "only_update_read_summary": "自动更新时只处理打开过的书籍"
+  "only_update_read_summary": "自动更新时只处理打开过的书籍",
+  "auto_task_service": "运行定时任务",
+  "auto_task_service_desc": "关闭后不再调度定时任务，重启后也不会自动执行",
+  "mcp_service": "MCP 服务",
+  "mcp_service_desc": "书源开发工具；关闭后不监听 MCP 端口",
+  "platform_not_supported": "当前平台不支持此功能"
 }

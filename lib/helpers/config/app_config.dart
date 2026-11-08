@@ -762,6 +762,18 @@ class AppConfig {
   set coverAuthorSmallSize(int value) =>
       prefs.setInt(PreferKey.coverAuthorSmallSize, value);
 
+  // 上游两个开关默认 false；本端此前定时任务与 MCP 都随应用常驻，
+  // 为保持升级后行为不变，这里默认 true，用户可单独关闭。
+  bool get autoTaskServiceEnable =>
+      prefs.getBool(PreferKey.autoTaskService) ?? true;
+  set autoTaskServiceEnable(bool value) =>
+      prefs.setBool(PreferKey.autoTaskService, value);
+
+  bool get mcpServiceEnable =>
+      prefs.getBool(PreferKey.mcpService) ?? true;
+  set mcpServiceEnable(bool value) =>
+      prefs.setBool(PreferKey.mcpService, value);
+
   /// 欢迎页显示时长（ms，上游默认 500，0 = 跳过欢迎页）
   int get welcomeShowTime =>
       prefs.getInt(PreferKey.welcomeShowTime) ?? 500;
@@ -2018,8 +2030,11 @@ class AppConfig {
       prefs.setBool(PreferKey.showAddToShelfAlert, value);
 
   /// 默认首页（对应原项目 AppConfig.defaultHomePage）
-  String get defaultHomePage =>
-      prefs.getString(PreferKey.defaultHomePage) ?? 'bookshelf';
+  String get defaultHomePage {
+    final value = prefs.getString(PreferKey.defaultHomePage) ?? 'bookshelf';
+    // 旧版「发现」存的是 discovery，主页面消费的是 explore（AppArrays 同）。
+    return value == 'discovery' ? 'explore' : value;
+  }
   set defaultHomePage(String value) =>
       prefs.setString(PreferKey.defaultHomePage, value);
 

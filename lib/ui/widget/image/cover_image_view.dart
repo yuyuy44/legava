@@ -21,6 +21,7 @@ import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/utils/font_loader_service.dart';
 import 'cover_text_style.dart';
+import 'cover_load_policy.dart';
 
 /// 封面图片视图组件
 ///
@@ -204,7 +205,13 @@ class CoverImageViewState extends State<CoverImageView> {
     if (AppConfig.instance.useDefaultCover) return;
     final path = widget.imageUrl;
     if (path == null || path.isEmpty) return;
-    if (widget.loadOnlyWifi && !NetworkUtils.isWifiConnectSync) return;
+    if (!shouldLoadCoverImage(
+      widgetOnlyWifi: widget.loadOnlyWifi,
+      configOnlyWifi: AppConfig.instance.loadCoverOnlyWifi,
+      isWifi: NetworkUtils.isWifiConnectSync,
+    )) {
+      return;
+    }
 
     final provider = _getImageProvider(path, widget.sourceOrigin);
     final stream = provider.resolve(createLocalImageConfiguration(context));

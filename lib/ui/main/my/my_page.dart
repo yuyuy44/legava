@@ -27,6 +27,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart'
     as theme_config_helper; // ThemeConfig
 import 'package:legava/services/web_service.dart'; // WebService, webService
+import 'package:legava/services/auto_task_scheduler.dart'; // AutoTaskScheduler
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // postEvent, EventBus
 
@@ -267,6 +268,29 @@ class _MyPageState extends ConsumerState<MyPage> {
           ).push(MaterialPageRoute(builder: (_) => const AutoTaskManagePage()));
         },
       ),
+      // 运行定时任务（对应上游 pref_main.xml autoTaskService）
+      _MyPageItem(
+        key: 'autoTaskService',
+        icon: Icons.play_circle_outline,
+        titleKey: 'auto_task_service',
+        subtitleKey: 'auto_task_service_desc',
+        customBuilder: (state) => SwitchListTile(
+          secondary: const Icon(Icons.play_circle_outline),
+          title: Text('auto_task_service'.getString(state.context)),
+          subtitle: Text('auto_task_service_desc'.getString(state.context)),
+          value: AppConfig.instance.autoTaskServiceEnable,
+          onChanged: (value) {
+            state.setState(() {
+              AppConfig.instance.autoTaskServiceEnable = value;
+            });
+            if (value) {
+              AutoTaskScheduler.instance.start();
+            } else {
+              AutoTaskScheduler.instance.stop();
+            }
+          },
+        ),
+      ),
       _MyPageItem(
         key: 'downloadManage',
         icon: Icons.download_outlined,
@@ -297,6 +321,25 @@ class _MyPageState extends ConsumerState<MyPage> {
             value: AppConfig.instance.webServiceEnable,
             onChanged: (value) => state._toggleWebService(value),
           ),
+        ),
+      ),
+      // MCP 服务（对应上游 pref_main.xml mcpService，独立端口）
+      _MyPageItem(
+        key: 'mcpService',
+        icon: Icons.smart_toy_outlined,
+        titleKey: 'mcp_service',
+        subtitleKey: 'mcp_service_desc',
+        customBuilder: (state) => SwitchListTile(
+          secondary: const Icon(Icons.smart_toy_outlined),
+          title: Text('mcp_service'.getString(state.context)),
+          subtitle: Text('mcp_service_desc'.getString(state.context)),
+          value: AppConfig.instance.mcpServiceEnable,
+          onChanged: (value) {
+            state.setState(() {
+              AppConfig.instance.mcpServiceEnable = value;
+            });
+            unawaited(webService.setMcpEnabled(value));
+          },
         ),
       ),
       // 剪贴板监听导入（Flutter 增强项，保留原位置）

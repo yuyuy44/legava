@@ -386,13 +386,20 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // Web服务唤醒锁（对应原项目 XML Line 71-75）
         SwitchListTile(
           title: Text('web_service_wake_lock'.getString(context)),
-          subtitle: Text('web_service_wake_lock_summary'.getString(context)),
-          value: AppConfig.instance.webServiceWakeLock,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.webServiceWakeLock = value;
-            });
-          },
+          // WakeLock / PROCESS_TEXT 是 Android 平台能力，其它平台置灰说明。
+          subtitle: Text(
+            Platform.isAndroid
+                ? 'web_service_wake_lock_summary'.getString(context)
+                : AppI18n.t('platform_not_supported'),
+          ),
+          value: Platform.isAndroid && AppConfig.instance.webServiceWakeLock,
+          onChanged: Platform.isAndroid
+              ? (value) {
+                  setState(() {
+                    AppConfig.instance.webServiceWakeLock = value;
+                  });
+                }
+              : null,
         ),
 
         // 书籍存储目录（对应原项目 XML Line 77-80）
@@ -745,13 +752,20 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 添加到文本上下文菜单（对应原项目 XML Line 205-210）
         SwitchListTile(
           title: Text('add_to_text_context_menu_t'.getString(context)),
-          subtitle: Text('add_to_text_context_menu_s'.getString(context)),
-          value: AppConfig.instance.processText,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.processText = value;
-            });
-          },
+          // WakeLock / PROCESS_TEXT 是 Android 平台能力，其它平台置灰说明。
+          subtitle: Text(
+            Platform.isAndroid
+                ? 'add_to_text_context_menu_s'.getString(context)
+                : AppI18n.t('platform_not_supported'),
+          ),
+          value: Platform.isAndroid && AppConfig.instance.processText,
+          onChanged: Platform.isAndroid
+              ? (value) {
+                  setState(() {
+                    AppConfig.instance.processText = value;
+                  });
+                }
+              : null,
         ),
 
         // 记录日志（对应原项目 XML Line 212-217）
@@ -849,10 +863,13 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     switch (code) {
       case 'bookshelf':
         return AppI18n.t('bookshelf');
+      case 'explore':
       case 'discovery':
         return AppI18n.t('discovery');
       case 'rss':
         return AppI18n.t('rss');
+      case 'my':
+        return AppI18n.t('my');
       default:
         return code;
     }
@@ -994,10 +1011,12 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
   /// 显示默认首页选择对话框（对应原项目 XML Line 45-52）
   void _showDefaultHomePageDialog() {
+    // 值与 AppArrays.defaultHomePageValue / MainActivity._upHomePage 一致。
     final pages = [
       (AppI18n.t('bookshelf'), 'bookshelf'),
-      (AppI18n.t('discovery'), 'discovery'),
+      (AppI18n.t('discovery'), 'explore'),
       (AppI18n.t('rss'), 'rss'),
+      (AppI18n.t('my'), 'my'),
     ];
 
     unawaited(

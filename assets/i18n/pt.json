@@ -3210,5 +3210,10 @@
   "auto_update_variant": "Check for updates automatically",
   "auto_update_variant_summary": "Check for new versions once a day",
   "only_update_read": "Only update books in reading",
-  "only_update_read_summary": "Only process books that have been opened"
+  "only_update_read_summary": "Only process books that have been opened",
+  "auto_task_service": "Run scheduled tasks",
+  "auto_task_service_desc": "Turn off to stop scheduling tasks",
+  "mcp_service": "MCP service",
+  "mcp_service_desc": "Source development tool; turn off to stop the MCP port",
+  "platform_not_supported": "Not supported on this platform"
 }

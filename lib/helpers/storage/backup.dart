@@ -6,6 +6,7 @@
 library;
 
 import 'dart:convert';
+import 'backup_policy.dart';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:legava/data/app_database.dart';
@@ -437,7 +438,11 @@ class Backup {
     //
     // 备份范围（对应上游 AppConfig.backupScope）：'local' 仅本地，跳过上传；
     // 局域网传输同样不上传（对应原项目 lanTransfer 分支）。
-    if (AppConfig.instance.backupScope != 'local' && !lanTransfer) {
+    if (shouldUploadBackupToWebDav(
+      backupScope: AppConfig.instance.backupScope,
+      autoBackupWebDav: AppConfig.instance.autoBackupWebDav,
+      lanTransfer: lanTransfer,
+    )) {
       try {
         await AppWebDav().backUpWebDav(zipFileName);
       } catch (e) {
