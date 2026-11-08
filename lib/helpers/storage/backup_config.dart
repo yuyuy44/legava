@@ -45,6 +45,72 @@ class BackupConfig {
     localBookKey,
   ];
 
+  // ==================== 备份内容（对应上游 BackupConfig.contentKeys）====================
+  // 上游有 12 项，其中封面/背景图片文件本端并不打包（跨平台路径不同），
+  // 故只保留能真实控制导出文件的 8 项，避免做出勾了也没反应的空开关。
+  // 与 ignoreKeys 共用同一份 ignoreConfig / restoreIgnore.json（上游同）。
+  static const String contentBookshelf = 'backupBookshelf';
+  static const String contentAnnotations = 'backupAnnotations';
+  static const String contentSources = 'backupSources';
+  static const String contentRules = 'backupRules';
+  static const String contentHistory = 'backupHistory';
+  static const String contentSettings = 'backupSettings';
+  static const String contentCookies = 'backupCookies';
+  static const String contentSourceVariables = 'backupSourceVariables';
+
+  static const List<String> contentKeys = [
+    contentBookshelf, contentAnnotations, contentSources, contentRules,
+    contentHistory, contentSettings, contentCookies, contentSourceVariables,
+  ];
+
+  static List<String> get contentTitle => [
+        AppI18n.t('backup_content_bookshelf'),
+        AppI18n.t('backup_content_annotations'),
+        AppI18n.t('backup_content_sources'),
+        AppI18n.t('backup_content_rules'),
+        AppI18n.t('backup_content_history'),
+        AppI18n.t('backup_content_settings'),
+        AppI18n.t('backup_content_cookies'),
+        AppI18n.t('backup_content_source_variables'),
+      ];
+
+  /// 默认全部备份（保持升级前行为）；只有显式置 false 才排除。
+  static bool contentIsEnabled(String key) => ignoreConfig[key] != false;
+
+  /// 导出文件所属的内容分组；未列出的配置文件统一归入「设置」。
+  static String? contentKeyOfFile(String fileName) {
+    switch (fileName) {
+      case 'bookshelf.json':
+      case 'bookGroup.json':
+        return contentBookshelf;
+      case 'bookmark.json':
+      case 'highlight.json':
+      case 'highlightRule.json':
+        return contentAnnotations;
+      case 'bookSource.json':
+      case 'rssSources.json':
+      case 'sourceSub.json':
+        return contentSources;
+      case 'replaceRule.json':
+      case 'txtTocRule.json':
+      case 'httpTTS.json':
+      case 'keyboardAssists.json':
+      case 'dictRule.json':
+      case 'autoTask.json':
+        return contentRules;
+      case 'readRecord.json':
+      case 'searchHistory.json':
+      case 'rssStar.json':
+        return contentHistory;
+      case 'cookies.json':
+        return contentCookies;
+      case 'runtimeSourceCache.json':
+        return contentSourceVariables;
+      default:
+        return contentSettings;
+    }
+  }
+
   /// 配置忽略标题列表
   ///
   /// 对应原项目 BackupConfig.kt Line 41-50: appCtx.getString(R.string.xxx)

@@ -3215,5 +3215,15 @@
   "auto_task_service_desc": "關閉後不再排程定時任務，重啟後也不會自動執行",
   "mcp_service": "MCP 服務",
   "mcp_service_desc": "書源開發工具；關閉後不監聽 MCP 連接埠",
-  "platform_not_supported": "目前平台不支援此功能"
+  "platform_not_supported": "目前平台不支援此功能",
+  "backup_content": "備份內容",
+  "backup_content_summary": "選擇備份中包含的資料",
+  "backup_content_bookshelf": "書架與分組",
+  "backup_content_annotations": "書籤與標註",
+  "backup_content_sources": "書源與訂閱源",
+  "backup_content_rules": "替換、目錄、字典等規則",
+  "backup_content_history": "閱讀記錄與搜尋歷史",
+  "backup_content_settings": "設定與伺服器",
+  "backup_content_cookies": "Cookie（登入狀態）",
+  "backup_content_source_variables": "書源執行時期變數"
 }

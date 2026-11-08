@@ -113,17 +113,23 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         // 沉浸式导航栏（对应原项目 XML Line 27-32）
         SwitchListTile(
           title: Text('immersive_navigation_bar'.getString(context)),
+          // 上游 transparentNavBar/transparentNavBarNight 是 Android 系统
+          // 导航栏沉浸（本端合并为单开关）；其它平台没有系统导航栏可沉浸。
           subtitle: Text(
-            'navigation_bar_transparent_summary'.getString(context),
+            Platform.isAndroid
+                ? 'navigation_bar_transparent_summary'.getString(context)
+                : AppI18n.t('platform_not_supported'),
           ),
-          value: AppConfig.instance.immNavigationBar,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.immNavigationBar = value;
-            });
-            // 重建 Activity（对应原项目 Line 67）
-            postEvent('RECREATE', '');
-          },
+          value: Platform.isAndroid && AppConfig.instance.immNavigationBar,
+          onChanged: Platform.isAndroid
+              ? (value) {
+                  setState(() {
+                    AppConfig.instance.immNavigationBar = value;
+                  });
+                  // 重建 Activity（对应原项目 Line 67）
+                  postEvent('RECREATE', '');
+                }
+              : null,
         ),
 
         // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）

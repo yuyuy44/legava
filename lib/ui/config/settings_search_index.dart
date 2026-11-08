@@ -401,4 +401,5 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'welcome_show_time', subtitleKey: 'welcome_show_time_summary', configTag: ConfigTag.welcomeConfig),
   SettingsSearchEntry(titleKey: 'auto_update_variant', subtitleKey: 'auto_update_variant_summary', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'only_update_read', subtitleKey: 'only_update_read_summary', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'backup_content', subtitleKey: 'backup_content_summary', configTag: ConfigTag.backupConfig),
 ];

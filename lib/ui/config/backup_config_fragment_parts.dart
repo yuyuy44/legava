@@ -214,3 +214,59 @@ Future<void> _showLocalPasswordDialogImpl({
     controller.dispose();
   }
 }
+
+/// 备份内容多选（对应上游 BackupConfigFragment.backupContent）
+///
+/// 与「恢复忽略」共用 BackupConfig.ignoreConfig，但只操作 contentKeys，
+/// 两组键互不重叠。用本地副本保存勾选状态：点取消不写配置，
+/// 只有确认才落盘（恢复忽略对话框没有这个保护）。
+Future<void> _showBackupContentDialogImpl({
+  required BuildContext context,
+}) async {
+  const keys = BackupConfig.contentKeys;
+  final titles = BackupConfig.contentTitle;
+  final checked = List<bool>.generate(
+    keys.length,
+    (index) => BackupConfig.contentIsEnabled(keys[index]),
+  );
+
+  await showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('backup_content'.getString(context)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(
+              keys.length,
+              (index) => CheckboxListTile(
+                title: Text(titles[index]),
+                value: checked[index],
+                onChanged: (value) => setState(() {
+                  checked[index] = value ?? true;
+                }),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              for (var i = 0; i < keys.length; i++) {
+                BackupConfig.ignoreConfig[keys[i]] = checked[i];
+              }
+              unawaited(BackupConfig.saveIgnoreConfig());
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    ),
+  );
+}

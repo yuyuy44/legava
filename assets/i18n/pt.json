@@ -3215,5 +3215,15 @@
   "auto_task_service_desc": "Turn off to stop scheduling tasks",
   "mcp_service": "MCP service",
   "mcp_service_desc": "Source development tool; turn off to stop the MCP port",
-  "platform_not_supported": "Not supported on this platform"
+  "platform_not_supported": "Not supported on this platform",
+  "backup_content": "Backup content",
+  "backup_content_summary": "Choose what to include in backups",
+  "backup_content_bookshelf": "Bookshelf and groups",
+  "backup_content_annotations": "Bookmarks and highlights",
+  "backup_content_sources": "Book and RSS sources",
+  "backup_content_rules": "Replace, TOC and dict rules",
+  "backup_content_history": "Read records and search history",
+  "backup_content_settings": "Settings and servers",
+  "backup_content_cookies": "Cookies (login state)",
+  "backup_content_source_variables": "Source runtime variables"
 }

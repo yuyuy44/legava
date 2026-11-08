@@ -493,6 +493,11 @@ class Backup {
     String fileName,
     String path,
   ) async {
+    final contentKey = BackupConfig.contentKeyOfFile(fileName);
+    if (contentKey != null && !BackupConfig.contentIsEnabled(contentKey)) {
+      return;
+    }
+
     if (list.isEmpty) {
       return;
     }
@@ -512,6 +517,11 @@ class Backup {
     String fileName,
     String path,
   ) async {
+    final contentKey = BackupConfig.contentKeyOfFile(fileName);
+    if (contentKey != null && !BackupConfig.contentIsEnabled(contentKey)) {
+      return;
+    }
+
     final file = File('$path/$fileName');
     if (!await file.parent.exists()) {
       await file.parent.create(recursive: true);
@@ -528,6 +538,11 @@ class Backup {
     String path,
     BackupAES aes,
   ) async {
+    final contentKey = BackupConfig.contentKeyOfFile(fileName);
+    if (contentKey != null && !BackupConfig.contentIsEnabled(contentKey)) {
+      return;
+    }
+
     final json = jsonEncode(list.map((item) => item.toJson()).toList());
 
     // 尝试加密

@@ -374,6 +374,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   Future<void> _showBackupIgnoreDialog() =>
       _showBackupIgnoreDialogImpl(context: context);
 
+  /// 备份内容（对应上游 backupContent 多选）
+  Future<void> _showBackupContentDialog() =>
+      _showBackupContentDialogImpl(context: context);
+
   /// 供分片文件在回调中触发重建（避免在 part 中直接调用受保护的 setState）
   void _requestRebuild() {
     if (mounted) setState(() {});
@@ -585,6 +589,15 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 trailing: const Icon(Icons.restore),
                 onTap: _webDavRestore,
                 onLongPress: _restoreFromLocal,
+              ),
+
+              // 备份内容（对应上游 pref_config_backup.xml backupContent）
+              ListTile(
+                key: const ValueKey('backup_content'),
+                title: Text('backup_content'.getString(context)),
+                subtitle: Text('backup_content_summary'.getString(context)),
+                trailing: const Icon(Icons.checklist),
+                onTap: _showBackupContentDialog,
               ),
 
               // 恢复忽略设置
