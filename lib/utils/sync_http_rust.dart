@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 
 import 'app_charset.dart'; // AppCharset（GBK/Big5/EUC-KR 等）
 import 'rust_lib.dart'; // RustLib（原生库统一入口）
+import '../helpers/http/cookie_store.dart'; // cookieStore（进程级持久 Cookie）
 
 // FFI 的 typedef 必须定义在顶层：放在类内时 lookupFunction 无法识别
 // （报 “isn't a type”）。
@@ -188,9 +189,19 @@ class RustSyncHttp {
 
     final urlPtr = url.toNativeUtf8();
     final methodPtr = method.toNativeUtf8();
-    final headerText = (headers == null || headers.isEmpty)
-        ? ''
-        : headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+
+    // Cookie 持久化：Rust 侧的 jar 是进程内 OnceLock（重启即丢），上游
+    // CookieStore 落 Room。让 Dart 的 cookieStore（已持久化到数据库）成为
+    // 持久层——请求前注入，响应后回写。
+    //
+    // 只在调用方没自己给 Cookie 头时注入：显式指定的登录态优先级更高，
+    // 且注入后 Rust 的 `!has_cookie` 分支不会再重复塞一份。
+    // cookies: false 是「完全禁用 Cookie」的开关，持久层也要跟着关
+    final headerText = withPersistedCookie(
+      url,
+      headers,
+      enabled: cookies != false,
+    );
     final headersPtr = headerText.toNativeUtf8();
 
     // 选项只传显式指定的项，其余交给原生侧默认值（便于以后统一调默认值）
@@ -294,12 +305,14 @@ class RustSyncHttp {
 
       // 响应头（`Key: Value\n`，同名多值会重复出现）
       var respHeaders = const <String, String>{};
+      var rawHeadersText = '';
       final hLen = headersLenPtr.value;
       if (hLen > 0 && headersOutPtr.value != nullptr) {
         final text = utf8.decode(
           headersOutPtr.value.asTypedList(hLen),
           allowMalformed: true,
         );
+        rawHeadersText = text;
         respHeaders = parseHeaders(text);
         free(headersOutPtr.value, hLen);
       }
@@ -321,6 +334,7 @@ class RustSyncHttp {
         respHeaders,
         finalUrl: finalUrl.isEmpty ? url : finalUrl,
         redirected: redirectedPtr.value != 0,
+        rawHeaders: rawHeadersText,
       );
     } catch (e) {
       _lastError = '$e';
@@ -340,7 +354,65 @@ class RustSyncHttp {
       calloc.free(finalUrlLenPtr);
       calloc.free(redirectedPtr);
     }
+    if (result != null && cookies != false) {
+      final target = result.finalUrl.isNotEmpty ? result.finalUrl : url;
+      persistResponseCookies(target, result.rawHeaders);
+    }
     return result;
+  }
+
+  /// 请求头文本：在没有显式 Cookie 头时补上持久化的登录态
+  ///
+  /// 上游 `CookieStore` 把 Cookie 按二级域名落库，本端 Rust 的 jar 只是
+  /// 进程内 OnceLock。重启后 Rust jar 为空，若不注入这里，所有走同步栈的
+  /// 请求（java.ajax / pkgSyncHttp / 下载）都会丢登录态。
+  static String withPersistedCookie(
+    String url,
+    Map<String, String>? headers, {
+    bool enabled = true,
+  }) {
+    final effective = <String, String>{...?headers};
+    final hasCookie = effective.keys.any((k) => k.toLowerCase() == 'cookie');
+    if (enabled && !hasCookie) {
+      try {
+        final persisted = cookieStore.getCookie(url);
+        if (persisted != null && persisted.isNotEmpty) {
+          effective['Cookie'] = persisted;
+        }
+      } catch (_) {
+        // 存储未初始化时不阻断请求
+      }
+    }
+    if (effective.isEmpty) return '';
+    return effective.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+  }
+
+  /// 把响应里的 Set-Cookie 回写持久化 CookieStore
+  ///
+  /// `respHeaders` 是合并后的 Map，多值 Set-Cookie 会被拼坏；必须用原始
+  /// 头文本逐条取。只取 `name=value`，属性（Path/Expires/Secure）由
+  /// CookieStore 按上游的二级域名语义处理。
+  static void persistResponseCookies(String url, String rawHeaders) {
+    if (rawHeaders.isEmpty ||
+        !rawHeaders.toLowerCase().contains('set-cookie')) {
+      return;
+    }
+    final pairs = <String>[];
+    for (final line in rawHeaders.split('\n')) {
+      final idx = line.indexOf(':');
+      if (idx <= 0) continue;
+      if (line.substring(0, idx).trim().toLowerCase() != 'set-cookie') {
+        continue;
+      }
+      final nameValue = line.substring(idx + 1).trim().split(';').first.trim();
+      if (nameValue.contains('=')) pairs.add(nameValue);
+    }
+    if (pairs.isEmpty) return;
+    try {
+      cookieStore.replaceCookie(url, pairs.join('; '));
+    } catch (_) {
+      // Cookie 落库失败不应影响请求结果
+    }
   }
 
   /// 读取原生侧的错误详情（指针归库所有，必须立刻复制）
@@ -381,9 +453,8 @@ class RustSyncHttp {
 
     final urlPtr = url.toNativeUtf8();
     final methodPtr = method.toNativeUtf8();
-    final headerText = (headers == null || headers.isEmpty)
-        ? ''
-        : headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+    // 下载路径同样要带持久化登录态
+    final headerText = withPersistedCookie(url, headers);
     final headersPtr = headerText.toNativeUtf8();
 
     final optionMap = <String, dynamic>{};
