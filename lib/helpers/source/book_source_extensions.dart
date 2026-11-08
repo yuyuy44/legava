@@ -280,34 +280,9 @@ extension BookSourceExtensions on BookSource {
     // 此前这里只有 refreshExplore/put/get，脚本用到其余方法会静默失败。
     engine.evaluate(kJavaObjectScript);
 
-    // 覆盖 java.webView / java.webViewAsync。
-    //
-    // 全局 JsBridge 注册的 WebView 桥是**异步**的（返回 Promise），而发现页
-    // 脚本是同步求值、await 不到；之前这里又注册了恒返回 '' 的兜底，把真实
-    // 桥覆盖掉，结果脚本只拿到空串且没有任何提示。
-    //
-    // 改为用同步 HTTP 取页面源码：书源最常见的 `java.webView(null, url, null)`
-    // 目的就是拿 HTML，这样至少能拿到内容。没有 JS 渲染能力，脚本显式传了
-    // js 参数时写一条调试日志说明降级。
-    engine.evaluate(r'''
-      java.webView = function (html, url, js) {
-        if (html !== undefined && html !== null && String(html).length > 0) {
-          if (js) java.log('webView: 本端发现页不执行 JS 渲染，已返回传入的 HTML');
-          return String(html);
-        }
-        var u = url || (typeof baseUrl !== 'undefined' ? baseUrl : '');
-        if (!u) return '';
-        if (js) java.log('webView: 本端发现页不执行 JS 渲染，已返回 HTTP 源码');
-        try {
-          var raw = pkgSyncHttp(String(u), 'GET', '{}', '');
-          var r = typeof raw === 'string' ? JSON.parse(raw) : raw;
-          return r && r.body ? String(r.body) : '';
-        } catch (e) {
-          return '';
-        }
-      };
-      java.webViewAsync = java.webView;
-    ''');
+    // java.webView 的同步通道已由 kJavaObjectScript + JsBridge 全局提供
+    //（syncWebView），所有作用域行为一致；这里不再单独覆盖，避免发现页
+    // 与其它作用域拿到不同类型的返回值。
     // source 变量：原项目注入的是书源实体本身（JsExtensions.getSource()），
     // 书源可访问 put/get、书源属性、getUserAgent 等。
     // 早期只提供了 getVariable/setVariable，其余调用会静默失败。

@@ -26,6 +26,7 @@ import '../utils/url_encoder.dart';
 import './js_extensions.dart';
 import 'config/js_config_bridge.dart'; // 阅读配置 / 主题配置读取
 import 'source_lock.dart'; // 进程级 singleFlight / lock / tick 状态
+import 'sync_webview.dart'; // java.webView 的全平台同步通道
 
 /// JsExtensions 的包装类，用于实例化
 ///
@@ -938,6 +939,47 @@ class JsBridge {
         list.length > 1 ? list[1] : null,
         list.length > 2 ? list[2] : false,
       );
+    });
+
+    // java.webView 的全平台同步通道。
+    //
+    // 上游用 runBlocking 等 Android WebView 渲染完再同步返回 HTML；本端
+    // QuickJS 与 WebView 同在主 isolate，阻塞会把渲染的事件循环冻住。
+    // 因此同步调用先返回内容（渲染缓存 / HTTP 源码），同时在后台触发一次
+    // 真实渲染写入缓存，后续同步调用即可拿到渲染后 HTML。
+    _register('syncWebView', (args) {
+      final list = args is List ? args : <dynamic>[args];
+      String? at(int i) => list.length > i ? list[i]?.toString() : null;
+      final url = at(1);
+      final javaScript = at(2);
+      final result = SyncWebView.fetch(
+        html: at(0),
+        url: url,
+        javaScript: javaScript,
+        cacheFirst: list.length > 3 &&
+            (list[3] == true || list[3]?.toString() == 'true'),
+        sourceUrl: jsExt.source?.getKey?.call()?.toString() ?? '',
+      );
+      if (url != null && url.isNotEmpty) {
+        unawaited(() async {
+          try {
+            final rendered = await jsExt.webViewAsync(
+              at(0),
+              url,
+              javaScript,
+              cacheFirst: true,
+            );
+            if (rendered != null &&
+                rendered.isNotEmpty &&
+                !rendered.startsWith('Error:')) {
+              SyncWebView.putRendered(url, javaScript, rendered);
+            }
+          } catch (_) {
+            // 渲染失败不影响本次同步结果
+          }
+        }());
+      }
+      return result;
     });
 
     // 并发工具：状态放在宿主进程全局（source_lock.dart），不会随每次

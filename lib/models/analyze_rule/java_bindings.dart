@@ -335,7 +335,18 @@ const String kJavaObjectScript = '''
       return java.connect(u);
     },
     downloadFile: function() { return downloadFile.apply(null, arguments); },
-    webView: function() { return webView.apply(null, arguments); },
+    // 全平台同步通道：任何作用域都能立即拿到字符串，而不是 Promise /
+    // "[object Promise]"。有 WebView 引擎的平台会在后台渲染并写缓存，
+    // 后续同步调用即可拿到渲染后 HTML；失败才回落异步桥。
+    webView: function(html, url, js) {
+      if (typeof syncWebView === 'function') {
+        // 上游允许省略 url 时用当前书源地址；发现页脚本常这么写
+        var u = url || (typeof baseUrl !== 'undefined' ? baseUrl : '');
+        var sync = syncWebView(html, u, js, arguments[3]);
+        if (sync !== null && sync !== undefined && sync !== '') return sync;
+      }
+      return webView.apply(null, arguments);
+    },
     webViewAsync: function() { return webViewAsync.apply(null, arguments); },
     webViewGetSource: function() { return webViewGetSource.apply(null, arguments); },
     webViewGetOverrideUrl: function() { return webViewGetOverrideUrl.apply(null, arguments); },
