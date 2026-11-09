@@ -118,6 +118,10 @@ class WorkerJsEvaluator {
   static final Map<String, Future<WorkerJsEvaluator>> _scopes =
       <String, Future<WorkerJsEvaluator>>{};
 
+  /// 已被 LRU 淘汰、但仍在进行求值，等空闲后再销毁的实例。
+  static final Set<WorkerJsEvaluator> _pendingDispose =
+      <WorkerJsEvaluator>{};
+
   static const int _maxScopes = 8;
 
   /// 当前存活的 worker 作用域数（诊断 / 测试用）。
@@ -158,6 +162,11 @@ class WorkerJsEvaluator {
   /// 这类通道只需要把参数交回主 isolate，不需要桥回调返回值。
   Map<String, void Function(dynamic)> _channelHandlers =
       const <String, void Function(dynamic)>{};
+
+  /// 正在进行的求值次数。QuickJS 求值 / FFI 桥回调期间不能 kill isolate
+  /// 或释放共享槽，否则 native 栈仍会访问已 free 的内存——表现为没有
+  /// Dart 异常、也没有崩溃日志的极小概率闪退。
+  int _inFlight = 0;
 
   WorkerJsEvaluator._(this._gate, this._collector);
 
@@ -252,6 +261,7 @@ class WorkerJsEvaluator {
     if (bridgeOverrides != null) _collector.bridges.addAll(bridgeOverrides);
     _channelHandlers =
         channelHandlers ?? const <String, void Function(dynamic)>{};
+    _inFlight++;
     SyncWebView.blockingRenderDepth++;
     try {
       _gate.sendCommand(jsonEncode(<String, dynamic>{
@@ -280,6 +290,10 @@ class WorkerJsEvaluator {
       return WorkerEvalResult(data['value'], data['postValue']);
     } finally {
       SyncWebView.blockingRenderDepth--;
+      _inFlight--;
+      if (_inFlight == 0 && _pendingDispose.remove(this)) {
+        unawaited(_shutdown());
+      }
     }
   }
 
@@ -351,11 +365,29 @@ class WorkerJsEvaluator {
   Future<void> dispose() async {
     if (_closed) return;
     _closed = true;
+    // 求值还在飞：此刻 kill / free 会让 worker 的 native 栈访问已释放的
+    // 槽。等 evaluateDetailed 的 finally 把在途计数归零后再真正销毁。
+    if (_inFlight > 0) {
+      _pendingDispose.add(this);
+      return;
+    }
+    await _shutdown();
+  }
+
+  /// 真正销毁：先让 worker 自己退出并确认，再释放共享内存。
+  Future<void> _shutdown() async {
     _gate.sendCommand(jsonEncode(<String, dynamic>{'op': 'close'}));
     var waited = 0;
-    while (!_gate.isClosed && waited < 2000) {
+    while (!_gate.isClosed && waited < 5000) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
       waited++;
+    }
+    if (!_gate.isClosed) {
+      // worker 没确认退出（可能仍卡在 QuickJS 求值或 FFI 桥回调里）。
+      // 只杀 isolate、**不释放共享内存**：泄漏几百字节远好于让 native 栈
+      // 访问已 free 的槽，那会造成没有 Dart 异常的进程闪退。
+      _isolate?.kill(priority: Isolate.immediate);
+      return;
     }
     _isolate?.kill(priority: Isolate.immediate);
     _gate.dispose();

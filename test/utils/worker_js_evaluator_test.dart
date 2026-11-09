@@ -122,6 +122,23 @@ void main() {
         expect(decoded['clone'], 'function');
       });
 
+      test('求值进行中销毁 worker 会延迟到求值结束（避免原生 UAF）', () async {
+        final worker = await WorkerJsEvaluator.create();
+        final future = worker.evaluate(
+          'ajax("slow")',
+          bridgeOverrides: <String, Function>{
+            'ajax': (dynamic args) async {
+              await Future<void>.delayed(const Duration(milliseconds: 80));
+              return 'DONE';
+            },
+          },
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        // 若此时杀掉 isolate / 释放共享槽，求值会超时或触发原生崩溃
+        await worker.dispose();
+        expect(await future, 'DONE');
+      });
+
       test('postScript 在同一 worker 求值后回传附加结果（infoMap 持久化）', () async {
         final result = await evaluator.evaluateDetailed(
           'var infoMap = {a: 1}; infoMap.b = 2; "OK";',
