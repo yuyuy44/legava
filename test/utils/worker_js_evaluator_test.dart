@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:legava/helpers/sync_webview.dart';
 import 'package:legava/models/analyze_rule/java_bindings.dart';
+import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import 'package:legava/utils/js_engine/worker_js_evaluator.dart';
 import 'package:test/test.dart';
 
@@ -111,18 +112,37 @@ void main() {
         expect(decoded['bytes'], [97, 98, 99]);
       });
 
-      test('java.ajax 同步通道空响应时回落异步桥（JSON.parse 回归）', () async {
-        // 书源 `D=JSON.parse(java.ajax(fl_url)).data;` 之前会因同步通道
-        // 返回空串而抛 Unexpected end of JSON input。
+      test('worker 里 java.ajax 走异步桥，同步 HTTP 不再阻塞主 isolate', () async {
+        // 番茄系 jsLib 的 jv.ajax(...) 在 worker 求值下若走同步 Rust HTTP，
+        // 桥回调会阻塞主 isolate，表现为发现页内容加载转圈。
         final result = await evaluator.evaluate(
           '$kJavaObjectScript\n'
           'JSON.parse(java.ajax("https://x.test/api")).data;',
           bridgeOverrides: <String, Function>{
-            'pkgSyncAjax': (dynamic args) => '',
+            // 触发了同步通道就会拿到这个哨兵，JSON.parse 随即失败
+            'pkgSyncAjax': (dynamic args) => 'SYNC_SHOULD_NOT_RUN',
             'ajax': (dynamic args) => '{"data":42}',
           },
         );
         expect(result, '42');
+      });
+
+      test('主 isolate 同步求值下 java.ajax 空响应仍回落异步桥', () async {
+        // worker 里已跳过同步通道，但主 isolate 同步求值仍依赖它；
+        // 空响应必须继续回落，否则 JSON.parse('') 又会出现。
+        final manager = JsEngineManager.createSync();
+        final engine = manager.createEngine('ajax_fallback');
+        engine.evaluate(
+          'var pkgSyncAjax = function(){ return ""; };'
+          'var __ajaxCalls = 0;'
+          'var ajax = function(){ __ajaxCalls++; return "OK"; };',
+        );
+        engine.evaluate(kJavaObjectScript);
+        final r = engine.evaluate(
+          'java.ajax("https://x.test") + "|" + __ajaxCalls;',
+        );
+        expect(r.stringResult, 'OK|1');
+        await manager.dispose();
       });
 
       test('worker 引擎注入 JS 全局能力补齐（Intl / structuredClone）', () async {

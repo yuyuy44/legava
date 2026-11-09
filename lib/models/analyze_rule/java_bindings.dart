@@ -266,7 +266,12 @@ const String kJavaObjectScript = '''
     // Promise 并被 String() 成 "[object Promise]"。
     // Windows 原型里优先走同步 HTTP，与上游 Rhino 语义一致。
     ajax: function() {
-      if (typeof pkgSyncAjax === 'function') {
+      // worker isolate 的桥回调在**主 isolate** 执行：这里若走同步 Rust
+      // HTTP，仍会把主 isolate 冻住（发现页内容加载转圈）。worker 的
+      // 统一桥包装会 await Future，所以改走异步 ajax 桥，主 isolate
+      // 事件循环保持自由。主 isolate 同步求值仍必须用同步通道。
+      if (typeof __legadoWorkerIsolate === 'undefined' &&
+          typeof pkgSyncAjax === 'function') {
         try {
           var syncResult = pkgSyncAjax.apply(null, arguments);
           // 宿主用 {__async:true} 表示「这条请求走异步桥」（如回环地址）

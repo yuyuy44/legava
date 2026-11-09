@@ -463,12 +463,14 @@ extension BookSourceExtensions on BookSource {
         if (json.isNotEmpty && json != 'undefined' && json != 'null') {
           cachePutSync('infoMap_$bookSourceUrl', json);
         }
+        return;
       } catch (e) {
+        // worker 不可用（启动失败 / 超时）：不吞掉功能，继续走下面的
+        // 主 isolate 求值路径。
         AppLog().put(
-          'ExploreUI Button ${buttonName ?? action} JavaScript error\n$e',
+          'ExploreUI Button ${buttonName ?? action} worker 不可用，回落主 isolate: $e',
         );
       }
-      return;
     }
 
     final engine = scope.engine;
@@ -524,17 +526,21 @@ extension BookSourceExtensions on BookSource {
     try {
       final scope = await _getExploreScope();
       if (WorkerJsEvaluator.exploreEnabled) {
-        final worker = await WorkerJsEvaluator.forScope(
-          'explore:$bookSourceUrl',
-          source: this,
-        );
-        final value = await worker.evaluate(
-          normalizeArrowParams(js),
-          setup: scope.setupScript,
-          bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
-        );
-        final text = value?.toString().trim() ?? '';
-        return text.isEmpty ? null : text;
+        try {
+          final worker = await WorkerJsEvaluator.forScope(
+            'explore:$bookSourceUrl',
+            source: this,
+          );
+          final value = await worker.evaluate(
+            normalizeArrowParams(js),
+            setup: scope.setupScript,
+            bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
+          );
+          final text = value?.toString().trim() ?? '';
+          return text.isEmpty ? null : text;
+        } catch (_) {
+          // worker 不可用：回落下面的主 isolate 求值
+        }
       }
       await WebViewPrerender.run(js, tag: bookSourceUrl);
       final result = scope.engine.evaluate(normalizeArrowParams(js));
@@ -715,8 +721,13 @@ extension BookSourceExtensions on BookSource {
                 );
                 ruleStr = value?.toString().trim() ?? '';
               } catch (e) {
-                ruleStr = e.toString();
-                ok = false;
+                // worker 启动失败 / 超时不该变成「分类加载失败」或长时间
+                // 转圈：直接在同一个持久作用域里用主 isolate 求值。
+                final engine = scope.engine;
+                await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
+                final fallback = engine.evaluate(normalizeArrowParams(jsStr));
+                ruleStr = fallback.stringResult.trim();
+                ok = !fallback.isError;
               }
             } else {
               final engine = scope.engine;

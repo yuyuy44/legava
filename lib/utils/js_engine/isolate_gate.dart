@@ -123,14 +123,21 @@ class IsolateGate {
   }) async {
     var waited = 0;
     while (waited < timeoutMs) {
+      var handled = 0;
       for (var i = 0; i < slotCount; i++) {
         if ((_requests + i).value != 0) {
           await onBridgeRequest(i);
+          handled++;
         }
       }
       final reply = takeReply();
       if (reply != null) return reply;
-      await Future<void>.delayed(_poll);
+      // 密集 Packages.* 书源（签名算法）一次求值会触发几百次桥调用。
+      // 刚处理过桥请求就立刻再轮询一轮，避免每次都白等 1ms；空闲时才
+      // 用常规间隔，不在长时间 WebView 渲染期间空转 CPU。
+      await Future<void>.delayed(
+        handled > 0 ? Duration.zero : _poll,
+      );
       waited++;
     }
     return null;

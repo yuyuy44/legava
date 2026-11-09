@@ -120,6 +120,10 @@ class WorkerJsEvaluator {
   static final Set<WorkerJsEvaluator> _pendingDispose =
       <WorkerJsEvaluator>{};
 
+  /// 启动失败的作用域。短时间内不再重试，避免每次求值都白等一轮启动
+  /// 超时（表现为发现页反复长时间转圈）；调用方会回落主 isolate。
+  static final Map<String, DateTime> _failedScopes = <String, DateTime>{};
+
   static const int _maxScopes = 8;
 
   /// 当前存活的 worker 作用域数（诊断 / 测试用）。
@@ -133,6 +137,11 @@ class WorkerJsEvaluator {
   static Future<WorkerJsEvaluator> forScope(String key, {dynamic source}) {
     final existing = _scopes[key];
     if (existing != null) return existing;
+    final failedAt = _failedScopes[key];
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) < const Duration(minutes: 2)) {
+      throw StateError('worker 作用域 $key 启动曾失败，直接回落主 isolate');
+    }
     while (_scopes.length >= _maxScopes) {
       final oldest = _scopes.keys.first;
       final stale = _scopes.remove(oldest);
@@ -142,9 +151,10 @@ class WorkerJsEvaluator {
     _scopes[key] = future;
     unawaited(
       future.then<void>(
-        (_) {},
+        (_) => _failedScopes.remove(key),
         onError: (Object error, StackTrace stack) {
           _scopes.remove(key)?.ignore();
+          _failedScopes[key] = DateTime.now();
         },
       ),
     );
@@ -204,16 +214,21 @@ class WorkerJsEvaluator {
     );
     evaluator._isolate = isolate;
 
-    // worker 创建 QuickJS 引擎后写 ready 槽。这里是 await 轮询而不是同步
-    // sleep，主 isolate 事件循环保持可用。
-    var waited = 0;
-    while (!gate.isReady && !gate.isClosed && waited < 15000) {
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-      waited++;
+    // worker 创建 QuickJS 引擎后写 ready 槽。用**真实墙钟**计时：主
+    // isolate 若正被同步桥（例如 pkgSyncAjax 的 HTTP）占住，
+    // Future.delayed 的实际间隔会被拉长，按循环次数计时会误判。
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (!gate.isReady &&
+        !gate.isClosed &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
     }
     if (!gate.isReady) {
       await evaluator.dispose();
-      throw StateError('worker JS isolate 启动超时');
+      throw StateError(
+        'worker JS isolate 启动失败：ready=${gate.isReady} '
+        'closed=${gate.isClosed}（15s 内未就绪）',
+      );
     }
     return evaluator;
   }
@@ -454,7 +469,7 @@ void _workerMain(Map<String, dynamic> init) {
   /// 安装一个桥：注册 FFI 通道 + 注入 JS 同步包装。
   /// 创建时安装的是 `JsBridge.registerAllSync()` 的全表；求值期间还会按
   /// 主 isolate 下发的新名字补装实例级桥。
-  void installBridge(String name) {
+  void installBridge(String name, {StringBuffer? batch}) {
     if (!installed.add(name)) return;
     runtime.onMessage(name, (dynamic args) {
       final index = nextSlot++ % IsolateGate.slotCount;
@@ -491,16 +506,36 @@ void _workerMain(Map<String, dynamic> init) {
         } catch (_) {}
       }
     });
-    try {
-      runtime.evaluate(_bridgeWrapper(name));
-    } catch (_) {
-      // 单个包装注入失败不应阻断其它桥
+    final wrapper = _bridgeWrapper(name);
+    if (batch != null) {
+      batch.writeln(wrapper);
+    } else {
+      try {
+        runtime.evaluate(wrapper);
+      } catch (_) {
+        // 单个包装注入失败不应阻断其它桥
+      }
     }
   }
 
+  // 启动时把数百个桥包装合并成一次 evaluate。逐个 evaluate 会让 QuickJS
+  // 每次都冲刷微任务，累积可达十几秒——正是「worker JS isolate 启动超时」
+  // 与发现页展开时长时间转圈的主因。
+  final initialWrappers = StringBuffer();
   for (final name in names) {
-    installBridge(name);
+    installBridge(name, batch: initialWrappers);
   }
+  try {
+    runtime.evaluate(initialWrappers.toString());
+  } catch (_) {
+    // 合并注入失败不阻断引擎启动；后续动态补装仍会逐个注入
+  }
+
+  // 供 kJavaObjectScript 判断当前引擎是否在 worker：worker 的桥回调在
+  // 主 isolate 执行，java.ajax 若仍走同步 Rust HTTP 就会阻塞主 isolate。
+  try {
+    runtime.evaluate('var __legadoWorkerIsolate = true;');
+  } catch (_) {}
 
   // 引擎级全局绑定，顺序与主 isolate 一致：createEngine() 注入 polyfill
   //（Intl / structuredClone），_ensureJsEngine() 注入 Packages.java.*。
