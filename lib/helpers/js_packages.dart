@@ -844,10 +844,17 @@ class JsPackages {
               '${text.length > 400 ? text.substring(0, 400) : text}',
             );
           }
+          // 空 body 不能当成功结果交给书源（常见 JSON.parse 会抛
+          // Unexpected end of JSON input）。返回 null 让 java.ajax
+          // 回落到异步桥，后者带书源 headers / Cookie，更可能拿到内容。
+          if (text.trim().isEmpty) {
+            AppLog().put('[pkgSyncAjax] $method $url -> ${r.code} 空响应，回落异步桥');
+            return null;
+          }
           return text;
         } catch (e) {
           AppLog().put('[pkgSyncAjax] $method $url 失败: $e');
-          return 'Error: $e';
+          return null;
         }
       });
     }

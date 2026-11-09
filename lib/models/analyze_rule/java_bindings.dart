@@ -273,6 +273,15 @@ const String kJavaObjectScript = '''
           if (syncResult && typeof syncResult === 'object' && syncResult.__async) {
             return ajax.apply(null, arguments);
           }
+          // 同步通道返回空串 / 错误串，说明本次没拿到内容（HTTP 空 body、
+          // 原生库异常、被限流等）。书源常写 JSON.parse(java.ajax(...))，
+          // 把空串当成功结果返回会抛语义不明的
+          // "Unexpected end of JSON input"；回落到异步桥再取一次。
+          if (syncResult === '' ||
+              (typeof syncResult === 'string' &&
+               syncResult.indexOf('Error:') === 0)) {
+            return ajax.apply(null, arguments);
+          }
           if (syncResult !== undefined && syncResult !== null) return syncResult;
         } catch (e) {
           // 回落异步桥

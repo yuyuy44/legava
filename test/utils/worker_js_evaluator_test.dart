@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:legava/helpers/sync_webview.dart';
+import 'package:legava/models/analyze_rule/java_bindings.dart';
 import 'package:legava/utils/js_engine/worker_js_evaluator.dart';
 import 'package:test/test.dart';
 
@@ -108,6 +109,20 @@ void main() {
         expect(decoded['jsoup'], isNot('undefined'));
         // getBytes 走 pkgStringToBytes 桥，顺带验证兼容层桥也跨 isolate 可用
         expect(decoded['bytes'], [97, 98, 99]);
+      });
+
+      test('java.ajax 同步通道空响应时回落异步桥（JSON.parse 回归）', () async {
+        // 书源 `D=JSON.parse(java.ajax(fl_url)).data;` 之前会因同步通道
+        // 返回空串而抛 Unexpected end of JSON input。
+        final result = await evaluator.evaluate(
+          '$kJavaObjectScript\n'
+          'JSON.parse(java.ajax("https://x.test/api")).data;',
+          bridgeOverrides: <String, Function>{
+            'pkgSyncAjax': (dynamic args) => '',
+            'ajax': (dynamic args) => '{"data":42}',
+          },
+        );
+        expect(result, '42');
       });
 
       test('worker 引擎注入 JS 全局能力补齐（Intl / structuredClone）', () async {
