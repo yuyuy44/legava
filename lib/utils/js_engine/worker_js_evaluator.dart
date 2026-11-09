@@ -105,6 +105,12 @@ class WorkerJsEvaluator {
   /// 所有公开同步 API（见 analyze_rule_tool.dart 的接入注释）。
   static bool enabled = true;
 
+  /// 发现页持久作用域是否走 worker。
+  ///
+  /// 不再有设置项：按「仅删开关、保持开启」的要求，代码级默认开启。
+  /// 置 false 可即时回落到主 isolate 求值（无需重启），用于对比排查。
+  static bool exploreEnabled = true;
+
   /// 按书源 key 复用 worker，避免每次求值都 spawn 一个 isolate。
   /// 与 `SharedJsScope` 的作用域语义一致：同一书源共享 JS 全局变量。
   static final Map<String, Future<WorkerJsEvaluator>> _scopes =
@@ -159,6 +165,12 @@ class WorkerJsEvaluator {
   /// 或释放共享槽，否则 native 栈仍会访问已 free 的内存——表现为没有
   /// Dart 异常、也没有崩溃日志的极小概率闪退。
   int _inFlight = 0;
+
+  /// setup 是否已下发过。发现页展开时每个标签都要求值一次，而 setup
+  ///（jsLib + Packages + java 绑定）可能几十 KB；每次都 jsonEncode 并跨
+  /// isolate 传一遍会明显拖慢展开。worker 侧也只在首次注入，重复下发
+  /// 没有意义。
+  bool _setupSent = false;
 
   WorkerJsEvaluator._(this._gate, this._collector);
 
@@ -256,10 +268,14 @@ class WorkerJsEvaluator {
     _inFlight++;
     SyncWebView.blockingRenderDepth++;
     try {
+      final setupToSend = _setupSent ? null : setup;
+      if (!_setupSent && setup != null && setup.isNotEmpty) {
+        _setupSent = true;
+      }
       _gate.sendCommand(jsonEncode(<String, dynamic>{
         'op': 'eval',
         'script': script,
-        'setup': setup,
+        'setup': setupToSend,
         'postScript': postScript,
         // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
         // 到主 isolate 引擎的，worker 需要按名字补装 JS 包装。
@@ -544,11 +560,13 @@ void _workerMain(Map<String, dynamic> init) {
       if (setup != null && setup.isNotEmpty) {
         try {
           runtime.evaluate(setup);
+          // 只在真正注入后标记：首次求值时 setup 可能为空（例如规则
+          // 求值没有 jsLib），此时不能把后续发现页的 setup 挡掉。
+          setupDone = true;
         } catch (_) {
           // jsLib 求值失败不该阻断规则求值，与主 isolate 现有行为一致
         }
       }
-      setupDone = true;
     }
     try {
       final result = runtime.evaluate(message['script']?.toString() ?? '');
