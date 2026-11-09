@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/explore_kind.dart';
 import 'package:legava/helpers/source/book_source_extensions.dart';
+import 'package:legava/utils/js_engine/worker_js_evaluator.dart';
 import 'test_setup.dart'; // setupDllPath
 
 /// 发现页按钮项支持测试
@@ -99,5 +100,26 @@ void main() {
     await source.runExploreAction(r'source.setVariable(JSON.stringify(c));');
 
     expect(source.getVariable(), '{"ch":"男频"}');
+  });
+
+  test('开启 worker 通道后仍共用持久作用域且桥回调生效', () async {
+    WorkerJsEvaluator.exploreEnabled = true;
+    addTearDown(() => WorkerJsEvaluator.exploreEnabled = false);
+
+    final source = BookSource();
+    // 用独立域名，避免与上面按 bookSourceUrl 缓存的主 isolate 作用域串味
+    source.bookSourceUrl = 'https://worker-scope.example';
+
+    var refreshed = false;
+    await source.runExploreAction(
+      r'c = {ch:"女频"}; java.refreshExplore();',
+      onRefreshExplore: () => refreshed = true,
+    );
+    expect(refreshed, true, reason: 'refreshExplore 桥应跨 isolate 回到主 isolate');
+
+    // 第二次求值必须看到第一次 action 设置的全局变量（持久作用域语义）
+    final text = await source.evalExploreUiJs('JSON.stringify(c)');
+    expect(text, '{"ch":"女频"}');
+    expect(WorkerJsEvaluator.totalEvalCount, greaterThan(1));
   });
 }
