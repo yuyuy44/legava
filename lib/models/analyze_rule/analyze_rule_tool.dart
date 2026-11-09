@@ -13,6 +13,7 @@ import 'dart:collection';
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime, QuickJsRuntime2
 
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator
 
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
@@ -1266,6 +1267,40 @@ class AnalyzeRule {
     return result;
   }
 
+  /// 把整段脚本（含 bindings / java 对象）交给 worker isolate 求值。
+  ///
+  /// 主 isolate 上当前绑定的实例级桥通过 `JsBridge.exportCallbacks` 一并
+  /// 转发，保证 `java.getString` / `java.getElements` 这类依赖当前
+  /// result / content 的方法在 worker 里仍指向正确的 AnalyzeRule 实例。
+  ///
+  /// 返回 `ok=false` 表示 worker 侧异常，调用方回落到原来的主 isolate
+  /// 同步求值，避免一次引擎级改造让书源规则直接失败。
+  Future<({bool ok, dynamic value})> _tryEvalJsInWorker(
+    String wrappedScript,
+  ) async {
+    try {
+      final key = _jsScopeKeyCache ?? _debugSourceKey() ?? '';
+      final worker = await WorkerJsEvaluator.forScope(key, source: _source);
+      final lib = _sourceJsLibOf(_source);
+      final runtime = _jsRuntime;
+      final value = await worker.evaluate(
+        normalizeArrowParams(wrappedScript),
+        setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
+        bridgeOverrides:
+            runtime == null ? null : JsBridge.exportCallbacks(runtime),
+      );
+      if (value is String) {
+        return (ok: true, value: _decodeJsStringResult(value));
+      }
+      return (ok: true, value: value);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[evalJSAsync] worker 求值失败，回落主 isolate: $e');
+      }
+      return (ok: false, value: null);
+    }
+  }
+
   Future<dynamic> evalJSAsync(
     String script, {
     dynamic result,
@@ -1339,8 +1374,19 @@ class AnalyzeRule {
       //（番茄是 `FQ_api` 里的 `jv.ajax(...)`），规则字符串本身只有
       // `FQ_pickBooks(...)`，_containsAsyncCall 检测不到。若留在同步分支，
       // 脚本内发生同步桥调用之后 evaluate() 的返回值会丢失（恒为 null）。
-      final needsAsync =
-          _containsAsyncCall(script) || forceAsync || _jsLibUsesAjax();
+      // 动态 URL 的 java.webView：求值前预渲染覆盖不到，改由 worker
+      // isolate 求值。worker 里 JS 线程阻塞等桥结果、主 isolate 空闲渲染，
+      // java.webView 已经是同步等价的，因此不必再包 async IIFE / await；
+      // 含 ajax 的脚本仍需原来的异步链，不走这条路。
+      final hasAjax =
+          forceAsync || _jsLibUsesAjax() || script.contains('ajax');
+      final workerPath = WorkerJsEvaluator.enabled &&
+          script.contains('webView') &&
+          WebViewPrerender.collectUrls(script).isEmpty &&
+          !hasAjax;
+      final needsAsync = workerPath
+          ? false
+          : (_containsAsyncCall(script) || forceAsync || _jsLibUsesAjax());
       String finalScript;
       if (needsAsync) {
         finalScript = _preprocessJsForAsync(script);
@@ -1492,6 +1538,15 @@ class AnalyzeRule {
         }
         return asyncResult;
       } else {
+        // 动态 URL 的 java.webView：worker 求值时 JS 线程阻塞等桥结果、
+        // 主 isolate 空闲做真实 WebView 渲染，单次同步调用就拿到渲染后
+        // HTML（对齐上游 runBlocking + WebView）。开关见
+        // WorkerJsEvaluator.enabled；worker 异常时回落到下面的原路径。
+        if (workerPath) {
+          final workerResult = await _tryEvalJsInWorker(wrappedScript);
+          if (workerResult.ok) return workerResult.value;
+        }
+
         // 同步脚本：直接执行
         // 同步结果的备用通道：脚本末尾会经 sendMessage 送一份规范化结果。
         //
