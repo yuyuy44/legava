@@ -142,11 +142,15 @@ void main() {
     final previous = RssJsActions.instance;
     RssJsActions.instance = _FakeRssJsActions(recorded);
     try {
-      final result = await rule0().evalJSAsync(
+      await rule0().evalJSAsync(
         'java.open("login", null, null, "https://example.com/rss")',
       );
-      expect(result, isNotNull, reason: 'java.open 不应抛错');
-      expect(recorded, hasLength(1));
+      // 上游 RssJsExtensions.open 是 Unit（JS 侧 undefined）；
+      // _wrapScriptForSyncResult 在 debug 下把它编码成 __LEGADO_NULL__:
+      // 标记，_decodeJsStringResult 还原成 null。这是**正常结果**，不是
+      // 求值失败，不能拿返回值判空。真正要验证的是调用被转发到
+      // RssJsActions（下面两条断言）。
+      expect(recorded, hasLength(1), reason: 'java.open 应触发一次导航动作');
       expect(recorded.single, 'login|https://example.com/rss');
     } finally {
       RssJsActions.instance = previous;
