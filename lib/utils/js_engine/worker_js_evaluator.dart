@@ -80,6 +80,15 @@ class _BridgeCollector implements RemoteBridgeCollector {
       JsEvalResult('', null);
 }
 
+/// 一次 worker 求值的结果：[value] 是主脚本结果，[postValue] 是附加脚本
+/// （如 `JSON.stringify(infoMap)`）的结果，没有附加脚本时为 null。
+class WorkerEvalResult {
+  final dynamic value;
+  final dynamic postValue;
+
+  const WorkerEvalResult(this.value, this.postValue);
+}
+
 /// 主 isolate 侧的 worker 求值句柄。
 ///
 /// 每个实例独占一个 worker isolate 与一份 [IsolateGate]，内部 QuickJS 引擎
@@ -198,6 +207,29 @@ class WorkerJsEvaluator {
     Map<String, Function>? bridgeOverrides,
     Map<String, void Function(dynamic)>? channelHandlers,
   }) async {
+    final result = await evaluateDetailed(
+      script,
+      setup: setup,
+      bridgeOverrides: bridgeOverrides,
+      channelHandlers: channelHandlers,
+    );
+    return result.value;
+  }
+
+  /// 与 [evaluate] 相同，但在主脚本求值完成后额外求值 [postScript]，
+  /// 并把它的结果一并返回。
+  ///
+  /// 发现页的 `infoMap` 是 JS 侧的持久对象，脚本跑完需要再求一次
+  /// `JSON.stringify(infoMap)` 才能回写 Dart 缓存（对应上游
+  /// `InfoMap.saveNow()`）。这条附加脚本必须在同一个 worker、同一次求值
+  /// 之后执行——另起求值会丢掉脚本刚改过的状态。
+  Future<WorkerEvalResult> evaluateDetailed(
+    String script, {
+    String? setup,
+    Map<String, Function>? bridgeOverrides,
+    Map<String, void Function(dynamic)>? channelHandlers,
+    String? postScript,
+  }) async {
     if (_closed) throw StateError('WorkerJsEvaluator 已关闭');
     if (bridgeOverrides != null) _collector.bridges.addAll(bridgeOverrides);
     _channelHandlers =
@@ -208,6 +240,7 @@ class WorkerJsEvaluator {
         'op': 'eval',
         'script': script,
         'setup': setup,
+        'postScript': postScript,
         // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
         // 到主 isolate 引擎的，worker 需要按名字补装 JS 包装。
         'bridges': <String>{
@@ -226,7 +259,7 @@ class WorkerJsEvaluator {
         throw StateError(data['error']?.toString() ?? 'JS 求值失败');
       }
       _evalCount++;
-      return data['value'];
+      return WorkerEvalResult(data['value'], data['postValue']);
     } finally {
       SyncWebView.blockingRenderDepth--;
     }
@@ -479,10 +512,23 @@ void _workerMain(Map<String, dynamic> init) {
           }
         } catch (_) {}
       }
+      // 附加脚本在同一 worker、主脚本求值之后执行，能看到脚本刚改过的
+      // 全局状态（infoMap）。它的结果单独回传，不覆盖主结果。
+      dynamic postValue;
+      final postScript = message['postScript']?.toString();
+      if (postScript != null && postScript.isNotEmpty) {
+        try {
+          final post = runtime.evaluate(postScript);
+          if (!post.isError && post.rawResult != null) {
+            postValue = post.stringResult;
+          }
+        } catch (_) {}
+      }
       IsolateGate.publishReply(
         replyAddress,
         jsonEncode(<String, dynamic>{
           'value': isNull ? null : value,
+          'postValue': postValue,
           'string': result.stringResult,
           'isError': result.isError,
           'error': result.isError ? result.rawResult?.toString() : null,

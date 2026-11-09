@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:legava/helpers/sync_webview.dart';
 import 'package:legava/utils/js_engine/worker_js_evaluator.dart';
@@ -87,6 +88,15 @@ void main() {
         expect(result, 'ASYNC_BRIDGE_OK');
         // 桥回调的 60ms 等待期间主 isolate 事件循环没有被冻住
         expect(mainIsolateTicked, isTrue);
+      });
+
+      test('postScript 在同一 worker 求值后回传附加结果（infoMap 持久化）', () async {
+        final result = await evaluator.evaluateDetailed(
+          'var infoMap = {a: 1}; infoMap.b = 2; "OK";',
+          postScript: 'JSON.stringify(infoMap)',
+        );
+        expect(result.value, 'OK');
+        expect(jsonDecode(result.postValue as String), {'a': 1, 'b': 2});
       });
     },
     skip: engineReady ? false : 'QuickJS 原生库未构建',
