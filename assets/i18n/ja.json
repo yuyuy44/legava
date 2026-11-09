@@ -1332,8 +1332,6 @@
   "scan_not_supported": "このプラットフォームはカメラ読み取りに対応していません",
   "js_error_detail": "JS エラーの詳細",
   "js_error_detail_summary": "書源の JS 実行に失敗したとき、該当行と未定義関数も出力します（調査用・既定はオフ）",
-  "explore_js_worker": "探索ページの JS を別 isolate で実行",
-  "explore_js_worker_summary": "探索ルールの JS を別 isolate で実行し、複雑な書源による画面フリーズを防ぎます（実験的機能、既定はオフ）",
   "float_window": "ピクチャ・イン・ピクチャ",
   "pip_audio_interrupt_message": "他のアプリが音声を再生しています。ピクチャ・イン・ピクチャにすると中断されます。続行しますか？",
   "lock_screen": "画面ロック",

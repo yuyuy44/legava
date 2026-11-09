@@ -14,7 +14,6 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
-import '../../utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator
 import '../../helpers/js_bridge.dart'; // JsBridge
 import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容层）
 import '../../constants/app_log.dart'; // AppLog
@@ -47,11 +46,6 @@ class _ExploreScope {
   /// 故只在创建作用域时注册一次，回调内容通过此字段替换。
   VoidCallback? onRefreshExplore;
 
-  /// 作用域完整初始化脚本（jsLib / java / source / infoMap 等）。
-  /// 主 isolate 上逐段 evaluate；worker 路径把它一次性作为 setup 注入，
-  /// 两边得到相同的全局状态。
-  String setupScript = '';
-
   _ExploreScope(this.manager, this.engine, this.bridge);
 }
 
@@ -80,21 +74,8 @@ extension BookSourceExtensions on BookSource {
   /// 按书源缓存，保留最近 8 个，避免引擎无限堆积。
   static final Map<String, _ExploreScope> _exploreScopes = {};
 
-  /// 上一次求值使用的通道。设置页切换开关后，主 isolate 作用域里的 JS
-  /// 全局状态属于另一条求值路径，直接复用会让分类脚本读到过期变量
-  ///（例如切换频道用的 c），检测到变化时重建作用域。
-  static bool _lastWorkerEnabled = WorkerJsEvaluator.exploreEnabled;
-
   /// 获取（必要时创建）本书源的持久 JS 作用域
   Future<_ExploreScope> _getExploreScope() async {
-    final workerEnabled = WorkerJsEvaluator.exploreEnabled;
-    if (workerEnabled != _lastWorkerEnabled) {
-      _lastWorkerEnabled = workerEnabled;
-      for (final old in _exploreScopes.values) {
-        unawaited(old.manager.dispose());
-      }
-      _exploreScopes.clear();
-    }
     final cached = _exploreScopes[bookSourceUrl];
     if (cached != null) {
       // 刷新 JsExtensions 的 source 引用：书源可能刚被编辑（headers / 并发率），
@@ -150,15 +131,6 @@ extension BookSourceExtensions on BookSource {
       return true;
     });
     final scope = _ExploreScope(manager, engine, bridge);
-
-    // 同一段脚本在主 isolate 求值（保持开关关闭时的原行为），同时攒成一份
-    // setup 供 worker 首次注入，两边得到相同的全局状态。
-    final setup = StringBuffer();
-    void inject(String code) {
-      setup.writeln(code);
-      engine.evaluate(code);
-    }
-
     bridge.register('javaRefreshExplore', (args) {
       try {
         scope.onRefreshExplore?.call();
@@ -303,11 +275,11 @@ extension BookSourceExtensions on BookSource {
 
     // cookie 全方法统一由共享绑定注册（后注册覆盖上面的历史同名桥）
     registerCookieBindings(bridge);
-    inject(JsPackages.jsSource);
+    engine.evaluate(JsPackages.jsSource);
     // 与规则求值共用同一份 java 绑定：原项目注入的是 JsExtensions 实例，
     // 发现页脚本同样能调用 java.ajax / java.md5Encode / java.htmlFormat 等。
     // 此前这里只有 refreshExplore/put/get，脚本用到其余方法会静默失败。
-    inject(kJavaObjectScript);
+    engine.evaluate(kJavaObjectScript);
 
     // java.webView 的同步通道已由 kJavaObjectScript + JsBridge 全局提供
     //（syncWebView），所有作用域行为一致；这里不再单独覆盖，避免发现页
@@ -334,14 +306,14 @@ extension BookSourceExtensions on BookSource {
     // `source.xxx is not a function`（或读到 undefined 的字段）。
     // 共享实现还带上了 lastUpdateTime / bookSourceComment /
     // variableComment / loginUrl 等书源常读的属性。
-    inject(buildSourceObjectScript(this));
+    engine.evaluate(buildSourceObjectScript(this));
     // cache 对象：与其它作用域共用同一份绑定。发现页原先只有
     // cachePut/cacheGet 两个桥却没有 JS 对象，脚本里 `cache.put(...)`
     // 会直接 ReferenceError。
-    inject(cacheObjectScript);
+    engine.evaluate(cacheObjectScript);
     // cookie 对象：发现页原先只有 getCookie/setCookie 等桥，没有 JS 对象。
     // 共享脚本会创建对象并补齐 clear / cookieToMap / mapToCookie 等方法。
-    inject(cookieObjectScript);
+    engine.evaluate(cookieObjectScript);
 
     // infoMap：发现页控件之间共享的取值表。
     //
@@ -368,14 +340,14 @@ extension BookSourceExtensions on BookSource {
     //   bindings["sourceApi"] = this
     // 发现页脚本常直接拼 URL（`${baseUrl}/${path}`），缺 baseUrl 会抛
     // `ReferenceError: 'baseUrl' is not defined`，整个分类脚本中断。
-    inject('var baseUrl = ${jsonEncode(bookSourceUrl)};');
+    engine.evaluate('var baseUrl = ${jsonEncode(bookSourceUrl)};');
     // sourceApi 已由 buildSourceObjectScript 定义，不再重复声明
-    inject('var infoMap = $infoMapInit;');
+    engine.evaluate('var infoMap = $infoMapInit;');
     // 上游 InfoMap 是 Kotlin 类，自带 save()/saveNow()；书源脚本会显式调用
     // `infoMap.save()`。这里注入的是普通 JS 对象，补上同名方法（no-op：
     // 每次脚本/按钮执行完我们已自动回写缓存），否则脚本抛
     // 「TypeError: infoMap.save is not a function」，整个发现页生成中断。
-    inject(
+    engine.evaluate(
       'Object.defineProperty(infoMap, "save", {'
       '  value: function () { return true; }, enumerable: false'
       '});'
@@ -389,13 +361,12 @@ extension BookSourceExtensions on BookSource {
     final lib = jsLib;
     if (lib != null && lib.trim().isNotEmpty) {
       try {
-        inject(normalizeArrowParams(lib));
+        engine.evaluate(normalizeArrowParams(lib));
       } catch (_) {
         // jsLib 求值失败不应阻断后续脚本
       }
     }
 
-    scope.setupScript = setup.toString();
     _exploreScopes[bookSourceUrl] = scope;
     return scope;
   }
@@ -435,57 +406,37 @@ extension BookSourceExtensions on BookSource {
     // 与发现页脚本共用**同一个持久作用域**：按钮改的是脚本里的全局变量
     // （如 c），只有在同一作用域中，重新执行脚本时才能看到改动。
     final scope = await _getExploreScope();
+    final engine = scope.engine;
+
     scope.onRefreshExplore = onRefreshExplore;
 
     // 写入共享 infoMap：上游 ExploreAdapter 用的是同一个持久 Map，
-    // select/toggle/text 选中后把「标题 -> 值」放进去。用 Object.assign
-    // **合并**而不是覆盖，否则会清掉脚本在生成分类阶段自己写入的键。
-    final infoAssign = (infoMap != null && infoMap.isNotEmpty)
-        ? 'Object.assign(infoMap, ${jsonEncode(infoMap)});\n'
-        : '';
-
-    if (WorkerJsEvaluator.exploreEnabled) {
-      // worker 路径：JS 求值不占主 isolate，兑现 279e76d2 留下的
-      // 「把规则 JS 搬到后台 isolate」TODO。setup 只在 worker 首次创建时
-      // 注入，之后三个入口共用同一份持久全局状态。
+    // select/toggle/text 选中后把「标题 -> 值」放进去，action 里通过
+    // `infoMap['标题']` 读取。
+    //
+    // 用 Object.assign **合并**而不是 `var infoMap = {...}` 覆盖：
+    // 覆盖会清掉脚本在生成分类阶段自己写入的键，切换一次接口就丢状态。
+    if (infoMap != null && infoMap.isNotEmpty) {
       try {
-        final worker = await WorkerJsEvaluator.forScope(
-          'explore:$bookSourceUrl',
-          source: this,
-        );
-        final result = await worker.evaluateDetailed(
-          '$infoAssign${normalizeArrowParams(action)}',
-          setup: scope.setupScript,
-          bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
-          postScript: 'JSON.stringify(infoMap)',
-        );
-        final json = result.postValue?.toString().trim() ?? '';
-        if (json.isNotEmpty && json != 'undefined' && json != 'null') {
-          cachePutSync('infoMap_$bookSourceUrl', json);
-        }
-      } catch (e) {
-        AppLog().put(
-          'ExploreUI Button ${buttonName ?? action} JavaScript error\n$e',
-        );
-      }
-      return;
-    }
-
-    final engine = scope.engine;
-    if (infoAssign.isNotEmpty) {
-      try {
-        engine.evaluate(infoAssign);
+        engine.evaluate('Object.assign(infoMap, ${jsonEncode(infoMap)});');
       } catch (_) {
         // 写入失败不阻断 action
       }
     }
 
-    // 直接执行 action，不做任何变量注入；c 是脚本自己的全局变量。
+    // 直接执行 action，不做任何变量注入。
+    //
+    // 曾一度把 c 预置为「自定义变量」并回写，这是错的：
+    // source.getVariable() 是用户填写的自定义变量，与发现页的频道状态无关，
+    // 该处并未填写；回写反而会凭空生成一个用户没设置的自定义变量。
+    // c 是脚本自己的全局变量，由脚本定义。
     await WebViewPrerender.run(action, tag: bookSourceUrl);
     final result = engine.evaluate(normalizeArrowParams(action));
 
     // 上游 ExploreAdapter.evalButtonClick 用 try/catch 把脚本异常写进
-    // AppLog；QuickJS 的 JS 异常不抛 Dart 异常，而是作为错误结果返回。
+    // AppLog("ExploreUI Button $name JavaScript error")；QuickJS 的 JS
+    // 异常不抛 Dart 异常，而是作为错误结果返回，这里等价补上，
+    // 否则按钮点了没反应且没有任何日志（极难排查）。
     if (result.isError) {
       AppLog().put(
         'ExploreUI Button ${buttonName ?? action} JavaScript error\n'
@@ -493,9 +444,12 @@ extension BookSourceExtensions on BookSource {
       );
     }
 
-    // action 可能改写了 infoMap，取回最新内容落缓存。
+    // action 可能改写了 infoMap（如脚本里自己 `infoMap[...] = ...`），
+    // 取回最新内容落缓存，下次生成分类才能读到。
     await _persistInfoMap(scope);
-    // 不能 dispose 作用域，否则全局变量（含刚改过的 c）会丢失。
+
+    // 注意：这里**不能** dispose 作用域，
+    // 否则脚本里的全局变量（含刚改过的 c）会随之丢失。
   }
 
   /// 把 JS 侧 infoMap 的当前内容回写缓存
@@ -523,19 +477,6 @@ extension BookSourceExtensions on BookSource {
   Future<String?> evalExploreUiJs(String js) async {
     try {
       final scope = await _getExploreScope();
-      if (WorkerJsEvaluator.exploreEnabled) {
-        final worker = await WorkerJsEvaluator.forScope(
-          'explore:$bookSourceUrl',
-          source: this,
-        );
-        final value = await worker.evaluate(
-          normalizeArrowParams(js),
-          setup: scope.setupScript,
-          bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
-        );
-        final text = value?.toString().trim() ?? '';
-        return text.isEmpty ? null : text;
-      }
       await WebViewPrerender.run(js, tag: bookSourceUrl);
       final result = scope.engine.evaluate(normalizeArrowParams(js));
       if (result.isError) return null;
@@ -699,41 +640,20 @@ extension BookSourceExtensions on BookSource {
             // 作用域内已求值 jsLib、Packages 与 source/java 绑定，
             // 且与按钮 action 共享全局变量 —— 这是发现页按频道分层的前提。
             final scope = await _getExploreScope();
-            var ok = true;
-            if (WorkerJsEvaluator.exploreEnabled) {
-              // 分类脚本常常在 jsLib 里发同步 HTTP；放到 worker 后主
-              // isolate 不再被这段求值占住（279e76d2 的界面冻结）。
-              try {
-                final worker = await WorkerJsEvaluator.forScope(
-                  'explore:$bookSourceUrl',
-                  source: this,
-                );
-                final value = await worker.evaluate(
-                  normalizeArrowParams(jsStr),
-                  setup: scope.setupScript,
-                  bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
-                );
-                ruleStr = value?.toString().trim() ?? '';
-              } catch (e) {
-                ruleStr = e.toString();
-                ok = false;
-              }
-            } else {
-              final engine = scope.engine;
-              // 求值前把脚本里字面量 URL 的 WebView 页面渲染好，
-              // 同步求值时 java.webView 就能命中缓存，单次拿到渲染后 HTML。
-              await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
-              final result = engine.evaluate(normalizeArrowParams(jsStr));
-              ruleStr = result.stringResult.trim();
-              ok = !result.isError;
-            }
+            final engine = scope.engine;
+
+            // 求值前把脚本里字面量 URL 的 WebView 页面渲染好，
+            // 同步求值时 java.webView 就能命中缓存，单次拿到渲染后 HTML。
+            await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
+            final result = engine.evaluate(normalizeArrowParams(jsStr));
+            ruleStr = result.stringResult.trim();
             // 不 dispose：脚本定义的全局变量（如 c）必须留存，
             // 否则按钮切换频道后重新执行脚本时状态已被清空。
 
             // 不要把错误结果写入缓存。
             // 否则即使后续修好了脚本/环境，仍会一直读到缓存里的旧错误，
             // 表现为「发现页分类始终显示错误信息」，极易误导排查方向。
-            if (ok && !looksLikeJsError(ruleStr)) {
+            if (!result.isError && !looksLikeJsError(ruleStr)) {
               await aCache.put(exploreKindsKey, ruleStr);
             }
           } else {

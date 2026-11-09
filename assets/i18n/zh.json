@@ -1331,8 +1331,6 @@
   "scan_not_supported": "当前平台不支持摄像头扫码",
   "js_error_detail": "JS 错误详情",
   "js_error_detail_summary": "书源 JS 执行失败时，额外输出现位置与缺失的函数（排错用，默认关闭）",
-  "explore_js_worker": "发现页 JS 后台求值",
-  "explore_js_worker_summary": "把发现页规则 JS 放到独立 isolate 执行，避免复杂书源卡住界面（实验性，默认关闭）",
   "float_window": "画中画",
   "pip_audio_interrupt_message": "其它应用正在播放音频，进入画中画会打断它，是否继续？",
   "lock_screen": "锁屏",

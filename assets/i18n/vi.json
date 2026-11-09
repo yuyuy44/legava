@@ -1332,8 +1332,6 @@
   "scan_not_supported": "Nền tảng này không hỗ trợ quét bằng camera",
   "js_error_detail": "Chi tiết lỗi JS",
   "js_error_detail_summary": "Khi JS của nguồn lỗi, ghi thêm dòng lỗi và hàm thiếu (để chẩn đoán; mặc định tắt)",
-  "explore_js_worker": "Chạy JS khám phá trong isolate riêng",
-  "explore_js_worker_summary": "Chạy JS quy tắc khám phá trong isolate riêng để tránh đóng băng giao diện (thử nghiệm, tắt mặc định)",
   "float_window": "Hình trong hình",
   "pip_audio_interrupt_message": "Ứng dụng khác đang phát âm thanh. Vào hình trong hình sẽ làm gián đoạn. Tiếp tục?",
   "lock_screen": "Khóa màn hình",

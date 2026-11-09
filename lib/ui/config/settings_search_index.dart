@@ -369,11 +369,6 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   // 补登记：设置页里有控件、此前索引漏掉的条目（护栏测试会锁住）
   SettingsSearchEntry(titleKey: 'show_discovery_fast_scroller', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'js_error_detail', configTag: ConfigTag.otherConfig),
-  SettingsSearchEntry(
-    titleKey: 'explore_js_worker',
-    subtitleKey: 'explore_js_worker_summary',
-    configTag: ConfigTag.otherConfig,
-  ),
   SettingsSearchEntry(titleKey: 'bottom_bar_height', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'web_service_token_required', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'allow_insecure_https', configTag: ConfigTag.otherConfig),

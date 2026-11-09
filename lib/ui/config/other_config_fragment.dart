@@ -21,7 +21,6 @@ import 'package:legava/services/web_service.dart';
 import 'package:legava/ui/config/config_view_model.dart';
 import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator
 import 'package:legava/utils/log_utils.dart';
 import 'package:legava/ui/widget/code/code_view.dart'; // 编辑器主题表
 
@@ -165,41 +164,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             });
             // 发现页读取该开关决定是否常驻滚动条
             postEvent(EventBus.notifyMain, true);
-          },
-        ),
-
-        // JS 错误详情（本端新增，原项目没有这个开关）
-        //
-        // 关闭（默认）：只输出引擎原文「≡JS执行失败: <原文>」，与原项目一致。
-        // 打开：额外输出出错行源码、函数是否有定义、缺函数排查方向。
-        // 用于排查依赖 Packages.java.* 的第三方 jsLib。
-        SwitchListTile(
-          title: Text('js_error_detail'.getString(context)),
-          subtitle: Text('js_error_detail_summary'.getString(context)),
-          value: AppConfig.instance.jsErrorDetail,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.jsErrorDetail = value;
-            });
-          },
-        ),
-
-        // 发现页 JS 后台求值（本端新增，原项目没有这个开关）
-        //
-        // 上游 Rhino 跑在 IO 后台线程、主线程只渲染 WebView；本端发现页的
-        // 持久作用域在主 isolate，复杂书源 jsLib 里的同步 ajax 会卡住界面。
-        // 开启后改由 worker isolate 求值，用于真机对比开关前后的流畅度。
-        SwitchListTile(
-          title: Text('explore_js_worker'.getString(context)),
-          subtitle: Text('explore_js_worker_summary'.getString(context)),
-          value: AppConfig.instance.exploreJsWorker,
-          onChanged: (value) {
-            setState(() {
-              AppConfig.instance.exploreJsWorker = value;
-              // 即时生效，无需重启；_getExploreScope 检测到通道变化会
-              // 重建持久作用域，避免复用另一条路径的过期全局状态。
-              WorkerJsEvaluator.exploreEnabled = value;
-            });
           },
         ),
 
@@ -761,6 +725,22 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               postEvent(PreferKey.threadCount, '');
             },
           ),
+        ),
+
+        // JS 错误详情（本端新增，原项目没有这个开关）
+        //
+        // 关闭（默认）：只输出引擎原文「≡JS执行失败: <原文>」，与原项目一致。
+        // 打开：额外输出出错行源码、函数是否有定义、缺函数排查方向。
+        // 用于排查依赖 Packages.java.* 的第三方 jsLib。
+        SwitchListTile(
+          title: Text('js_error_detail'.getString(context)),
+          subtitle: Text('js_error_detail_summary'.getString(context)),
+          value: AppConfig.instance.jsErrorDetail,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.jsErrorDetail = value;
+            });
+          },
         ),
 
         // 记录日志（对应原项目 XML Line 212-217）

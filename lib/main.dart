@@ -10,7 +10,6 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart'; // 本地配置
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/source_config.dart'; // SourceConfig
-import 'package:legava/utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/crash_handler.dart';
 import 'package:legava/helpers/default_data.dart';
@@ -101,10 +100,6 @@ void main() async {
 
   // 初始化配置管理
   await AppConfig.instance.init();
-
-  // 发现页 JS 求值通道：把配置同步到进程内静态开关。
-  // 设置页切换开关时会再同步一次，无需重启应用。
-  WorkerJsEvaluator.exploreEnabled = AppConfig.instance.exploreJsWorker;
 
   // 初始化书源配置（对应原项目 SourceConfig 的 SharedPreferences 初始化）
   // 必须在换源功能使用前完成，否则 SourceConfig.prefs 会抛出未初始化异常

@@ -105,14 +105,6 @@ class WorkerJsEvaluator {
   /// 所有公开同步 API（见 analyze_rule_tool.dart 的接入注释）。
   static bool enabled = true;
 
-  /// 发现页持久作用域是否走 worker。
-  ///
-  /// 由设置项 `AppConfig.exploreJsWorker` 驱动：main() 启动时同步，设置页
-  /// 切换时即时更新。默认关闭——发现页原本就有过界面冻结（279e76d2 实测
-  /// jsLib 里的同步 ajax 卡住 UI 约 1 秒），切到 worker 正是要消除它，
-  /// 但 setup 重放、infoMap 持久化和桥表都是新路径，先在真机验证。
-  static bool exploreEnabled = false;
-
   /// 按书源 key 复用 worker，避免每次求值都 spawn 一个 isolate。
   /// 与 `SharedJsScope` 的作用域语义一致：同一书源共享 JS 全局变量。
   static final Map<String, Future<WorkerJsEvaluator>> _scopes =

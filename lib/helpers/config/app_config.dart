@@ -2144,18 +2144,6 @@ class AppConfig {
     unawaited(prefs.setBool('jsErrorDetail', value));
   }
 
-  /// 发现页规则 JS 是否放到 worker isolate 执行（本端新增，原项目没有）。
-  ///
-  /// 上游 Rhino 一律跑在 Dispatchers.IO 后台线程、主线程只渲染 WebView；
-  /// 本端发现页的持久作用域仍在主 isolate，jsLib 里的同步 ajax 会卡住
-  /// 界面（279e76d2 实测约 1 秒）。开启后改由 worker isolate 求值。
-  /// 默认关闭，便于真机对比开关前后的流畅度；main() 启动时同步到
-  /// WorkerJsEvaluator.exploreEnabled，设置页切换即时生效。
-  bool get exploreJsWorker => prefs.getBool('exploreJsWorker') ?? false;
-  set exploreJsWorker(bool value) {
-    unawaited(prefs.setBool('exploreJsWorker', value));
-  }
-
   /// 发现页是否显示快速滚动条（对应上游 PreferKey.showDiscoveryFastScroller）
   ///
   /// 上游是给 RecyclerView 加 FastScroller（常驻的快速拖动把手）；
