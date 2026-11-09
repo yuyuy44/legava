@@ -1374,19 +1374,24 @@ class AnalyzeRule {
       //（番茄是 `FQ_api` 里的 `jv.ajax(...)`），规则字符串本身只有
       // `FQ_pickBooks(...)`，_containsAsyncCall 检测不到。若留在同步分支，
       // 脚本内发生同步桥调用之后 evaluate() 的返回值会丢失（恒为 null）。
-      // 动态 URL 的 java.webView：求值前预渲染覆盖不到，改由 worker
-      // isolate 求值。worker 里 JS 线程阻塞等桥结果、主 isolate 空闲渲染，
-      // java.webView 已经是同步等价的，因此不必再包 async IIFE / await；
-      // 含 ajax 的脚本仍需原来的异步链，不走这条路。
+      // worker 求值覆盖两类脚本：
+      // 1) 动态 URL 的 java.webView：求值前预渲染覆盖不到，worker 里 JS
+      //    线程阻塞等桥结果、主 isolate 空闲渲染，单次同步调用即拿到渲染
+      //    后 HTML；已经是同步等价的，不必再包 async IIFE / await。
+      // 2) 其余纯同步规则：整体交给 worker，主 isolate 不再跑 QuickJS。
+      // 含 ajax / 强制异步 / jsLib 异步的脚本仍走原来的异步链。
+      final asyncChain =
+          _containsAsyncCall(script) || forceAsync || _jsLibUsesAjax();
       final hasAjax =
           forceAsync || _jsLibUsesAjax() || script.contains('ajax');
-      final workerPath = WorkerJsEvaluator.enabled &&
+      final webViewWorker = WorkerJsEvaluator.enabled &&
           script.contains('webView') &&
           WebViewPrerender.collectUrls(script).isEmpty &&
           !hasAjax;
-      final needsAsync = workerPath
-          ? false
-          : (_containsAsyncCall(script) || forceAsync || _jsLibUsesAjax());
+      final plainWorker =
+          WorkerJsEvaluator.enabled && !asyncChain && !hasAjax;
+      final workerPath = webViewWorker || plainWorker;
+      final needsAsync = webViewWorker ? false : asyncChain;
       String finalScript;
       if (needsAsync) {
         finalScript = _preprocessJsForAsync(script);

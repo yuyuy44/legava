@@ -33,6 +33,26 @@ void main() {
         // 确认确实创建了 worker 作用域，而不是走回主 isolate 的预渲染兜底
         expect(WorkerJsEvaluator.activeScopeCount, greaterThan(0));
       }, timeout: const Timeout(Duration(seconds: 60)));
+
+      test('纯同步规则也整体交给 worker 求值', () async {
+        final before = WorkerJsEvaluator.totalEvalCount;
+        final rule = AnalyzeRule();
+        expect(await rule.evalJSAsync('1 + 41'), '42');
+        expect(
+          WorkerJsEvaluator.totalEvalCount,
+          greaterThan(before),
+          reason: '不含异步调用的脚本应走 worker，而不是主 isolate QuickJS',
+        );
+      }, timeout: const Timeout(Duration(seconds: 60)));
+
+      test('关闭开关后回落主 isolate 求值', () async {
+        WorkerJsEvaluator.enabled = false;
+        addTearDown(() => WorkerJsEvaluator.enabled = true);
+        final before = WorkerJsEvaluator.totalEvalCount;
+        final rule = AnalyzeRule();
+        expect(await rule.evalJSAsync('2 + 40'), '42');
+        expect(WorkerJsEvaluator.totalEvalCount, before);
+      }, timeout: const Timeout(Duration(seconds: 60)));
     },
     skip: engineReady ? false : 'QuickJS 原生库未构建',
   );

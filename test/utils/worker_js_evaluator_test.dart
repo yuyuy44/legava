@@ -26,12 +26,12 @@ void main() {
       });
 
       test('基本 JS 求值', () async {
-        expect(await evaluator.evaluate('1 + 1'), 2);
+        expect(await evaluator.evaluate('1 + 1'), '2');
       });
 
       test('同一 worker 跨多次求值保留 JS 全局状态', () async {
         await evaluator.evaluate('var _workerCounter = 41;');
-        expect(await evaluator.evaluate('_workerCounter + 1'), 42);
+        expect(await evaluator.evaluate('_workerCounter + 1'), '42');
       });
 
       test('桥回调跨 isolate 转发（同步桥）', () async {

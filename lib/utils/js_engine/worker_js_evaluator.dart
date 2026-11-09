@@ -104,6 +104,11 @@ class WorkerJsEvaluator {
   /// 当前存活的 worker 作用域数（诊断 / 测试用）。
   static int get activeScopeCount => _scopes.length;
 
+  static int _evalCount = 0;
+
+  /// 累计完成的 worker 求值次数（诊断 / 测试用）。
+  static int get totalEvalCount => _evalCount;
+
   static Future<WorkerJsEvaluator> forScope(String key, {dynamic source}) {
     final existing = _scopes[key];
     if (existing != null) return existing;
@@ -195,6 +200,9 @@ class WorkerJsEvaluator {
         'op': 'eval',
         'script': script,
         'setup': setup,
+        // 实例级桥是运行时才注册到主 isolate 引擎的（如 javaGetElements），
+        // worker 需要按名字补装对应的 JS 包装，否则脚本会 ReferenceError。
+        'bridges': bridgeOverrides?.keys.toList(growable: false),
       }));
       final reply = await _gate.waitReplyAsync(
         onBridgeRequest: _handleBridge,
@@ -206,6 +214,7 @@ class WorkerJsEvaluator {
       if (data['isError'] == true) {
         throw StateError(data['error']?.toString() ?? 'JS 求值失败');
       }
+      _evalCount++;
       return data['value'];
     } finally {
       SyncWebView.blockingRenderDepth--;
@@ -323,7 +332,13 @@ void _workerMain(Map<String, dynamic> init) {
   }
 
   var nextSlot = 0;
-  for (final name in names) {
+  final installed = <String>{};
+
+  /// 安装一个桥：注册 FFI 通道 + 注入 JS 同步包装。
+  /// 创建时安装的是 `JsBridge.registerAllSync()` 的全表；求值期间还会按
+  /// 主 isolate 下发的新名字补装实例级桥。
+  void installBridge(String name) {
+    if (!installed.add(name)) return;
     runtime.onMessage(name, (dynamic args) {
       final index = nextSlot++ % IsolateGate.slotCount;
       String request;
@@ -366,6 +381,10 @@ void _workerMain(Map<String, dynamic> init) {
     }
   }
 
+  for (final name in names) {
+    installBridge(name);
+  }
+
   IsolateGate.signalReady(readyAddress);
 
   var setupDone = false;
@@ -390,6 +409,14 @@ void _workerMain(Map<String, dynamic> init) {
       return;
     }
     if (message['op'] != 'eval') return;
+    // 主 isolate 每次求值会下发当前绑定的桥名；新出现的实例级桥在这里
+    // 补装，必须在用户脚本求值之前完成。
+    final extraBridges = message['bridges'];
+    if (extraBridges is List) {
+      for (final name in extraBridges) {
+        installBridge(name.toString());
+      }
+    }
     if (!setupDone) {
       final setup = message['setup']?.toString();
       if (setup != null && setup.isNotEmpty) {
@@ -403,10 +430,27 @@ void _workerMain(Map<String, dynamic> init) {
     }
     try {
       final result = runtime.evaluate(message['script']?.toString() ?? '');
+      // 与主 isolate 的 JsEvalResult 语义严格对齐：调用方读的是
+      // stringResult，并用 rawResult == null 判定 JS 的 null / undefined。
+      var value = result.stringResult;
+      var isNull = result.rawResult == null;
+      if (isNull) {
+        // _wrapScriptForSyncResult 会把规范化结果存进全局 __legadoNormResult：
+        // 脚本内发生过同步桥调用时 evaluate 的完成值可能丢失，主 isolate
+        // 原本靠再求值一次取回；worker 里必须做同样的兜底，否则列表规则
+        //（Elements）会静默变空。
+        try {
+          final fallback = runtime.evaluate('__legadoNormResult');
+          if (!fallback.isError && fallback.rawResult != null) {
+            value = fallback.stringResult;
+            isNull = false;
+          }
+        } catch (_) {}
+      }
       IsolateGate.publishReply(
         replyAddress,
         jsonEncode(<String, dynamic>{
-          'value': _serializable(result.rawResult),
+          'value': isNull ? null : value,
           'string': result.stringResult,
           'isError': result.isError,
           'error': result.isError ? result.rawResult?.toString() : null,
