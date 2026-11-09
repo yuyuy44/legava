@@ -1,0 +1,427 @@
+/// worker isolate JS 求值 + 跨 isolate 桥转发。
+///
+/// ## 为什么需要它
+///
+/// 上游 `java.webView` 用 `runBlocking` 阻塞 Rhino 线程、让 UI 线程的
+/// WebView 渲染，书源**单次同步调用**就拿到渲染后 HTML。本端 QuickJS 与
+/// Flutter WebView 原本都在主 isolate，JS 一阻塞就把 WebView 的事件循环
+/// 一起冻住（自锁）；`WebViewPrerender` 只能覆盖脚本里的字面量 URL，
+/// 动态拼出来的地址、纯同步 `evalJS` 路径仍然拿不到渲染结果。
+///
+/// 这里把 JS 求值整体放进 worker isolate，并把 `JsBridge` 的整套桥回调
+/// 转发回主 isolate：
+///
+/// ```text
+/// worker isolate                      主 isolate
+///   JS 求值 ── sendMessage ──────────▶ 桥回调（可 await WebView / 数据库）
+///   FFI 回调阻塞在共享内存门闩上  ◀──── 写回结果
+///   JS 继续，同步拿到返回值
+/// ```
+///
+/// 对应上游「JS 线程阻塞、UI 线程自由」的语义：worker 阻塞时主 isolate
+/// 的事件循环完全可用，因此动态 URL 的 `java.webView` 也能在**同一次**
+/// 同步调用里拿到真实渲染 HTML。
+///
+/// ## 为什么 `JsBridge` 几乎不用改
+///
+/// `JsBridge` 在 `_engine` 不是 `JavascriptRuntime` 时走
+/// `registerBridge(name, callback)` 降级分支，回调里没有任何 JS 注入副作用。
+/// 用 [_BridgeCollector] 收集这张回调表，worker 侧按名字注入同步包装函数，
+/// 即可复用那上百个 `java.*` 实现，不需要逐个改写。
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:flutter_qjs_next/flutter_qjs.dart';
+
+import '../../helpers/js_bridge.dart';
+import '../../helpers/js_extensions.dart';
+import '../../helpers/sync_webview.dart';
+import 'isolate_gate.dart';
+
+/// 与 `JsEngineManager.createRuntime()` 保持一致的引擎参数。
+JavascriptRuntime createWorkerQuickJsRuntime() => getJavascriptRuntime(
+  timeout: 60000,
+  stackSize: 4 * 1024 * 1024,
+  memoryLimit: 0,
+  webApis: const JsWebApis.standard(fetch: JsFetchOptions()),
+);
+
+class _JsExtensionsWrapper with JsExtensions {
+  _JsExtensionsWrapper(dynamic source) {
+    this.source = source;
+  }
+}
+
+/// 只收集桥回调，不注册到任何 JS 引擎。
+class _BridgeCollector implements RemoteBridgeCollector {
+  final Map<String, Function> bridges = <String, Function>{};
+  final Set<String> asyncBridges = <String>{};
+
+  @override
+  void registerBridge(String name, dynamic Function(dynamic) callback) {
+    bridges[name] = callback;
+  }
+
+  @override
+  void registerAsyncBridge(
+    String name,
+    Future<dynamic> Function(dynamic) callback,
+  ) {
+    bridges[name] = callback;
+    asyncBridges.add(name);
+  }
+
+  /// `JsBridge.registerAllSync()` 不注入 console，但保留一个空实现，
+  /// 避免将来注册逻辑变化时抛 NoSuchMethodError。
+  JsEvalResult evaluate(String code, {String? sourceUrl}) =>
+      JsEvalResult('', null);
+}
+
+/// 主 isolate 侧的 worker 求值句柄。
+///
+/// 每个实例独占一个 worker isolate 与一份 [IsolateGate]，内部 QuickJS 引擎
+/// 长驻，可跨多次 [evaluate] 复用 JS 全局状态（对齐 `SharedJsScope` 语义）。
+class WorkerJsEvaluator {
+  /// 全局回退开关（置 false 立即恢复原来的主 isolate 求值，不重启即可生效）。
+  ///
+  /// 目前接入的是 `AnalyzeRule.evalJSAsync` 里「含动态 URL 的
+  /// `java.webView`」这一条：求值前预渲染覆盖不到它，而 worker 求值能让
+  /// JS 线程阻塞、主 isolate 空闲渲染，从而严格等价于上游
+  /// `runBlocking + WebView`。其余求值路径仍走主 isolate，避免一次性改动
+  /// 所有公开同步 API（见 analyze_rule_tool.dart 的接入注释）。
+  static bool enabled = true;
+
+  /// 按书源 key 复用 worker，避免每次求值都 spawn 一个 isolate。
+  /// 与 `SharedJsScope` 的作用域语义一致：同一书源共享 JS 全局变量。
+  static final Map<String, Future<WorkerJsEvaluator>> _scopes =
+      <String, Future<WorkerJsEvaluator>>{};
+
+  static const int _maxScopes = 8;
+
+  /// 当前存活的 worker 作用域数（诊断 / 测试用）。
+  static int get activeScopeCount => _scopes.length;
+
+  static Future<WorkerJsEvaluator> forScope(String key, {dynamic source}) {
+    final existing = _scopes[key];
+    if (existing != null) return existing;
+    while (_scopes.length >= _maxScopes) {
+      final oldest = _scopes.keys.first;
+      final stale = _scopes.remove(oldest);
+      if (stale != null) unawaited(stale.then((e) => e.dispose()));
+    }
+    final future = create(source: source);
+    _scopes[key] = future;
+    unawaited(
+      future.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stack) {
+          _scopes.remove(key)?.ignore();
+        },
+      ),
+    );
+    return future;
+  }
+
+  final IsolateGate _gate;
+  final _BridgeCollector _collector;
+  Isolate? _isolate;
+  bool _closed = false;
+
+  WorkerJsEvaluator._(this._gate, this._collector);
+
+  /// 创建 worker。必须在主 isolate 调用（桥回调要用主 isolate 的服务）。
+  static Future<WorkerJsEvaluator> create({dynamic source}) async {
+    final collector = _BridgeCollector();
+    JsBridge(collector, jsExt: _JsExtensionsWrapper(source)).registerAllSync();
+    // _wrapScriptForSyncResult 会在脚本末尾发一份规范化结果到这个通道。
+    // worker 里它是空实现（主返回值已由 evaluate 给出），但通道必须存在，
+    // 否则 sendMessage 打到未注册通道会让整段求值失败。
+    collector.registerBridge('__legadoSyncOut', (dynamic args) => null);
+
+    final gate = IsolateGate();
+    final addresses = gate.addresses;
+    final evaluator = WorkerJsEvaluator._(gate, collector);
+    final isolate = await Isolate.spawn(
+      _workerMain,
+      <String, dynamic>{
+        'gate': addresses,
+        'bridges': collector.bridges.keys.toList(growable: false),
+      },
+      errorsAreFatal: false,
+    );
+    evaluator._isolate = isolate;
+
+    // worker 创建 QuickJS 引擎后写 ready 槽。这里是 await 轮询而不是同步
+    // sleep，主 isolate 事件循环保持可用。
+    var waited = 0;
+    while (!gate.isReady && !gate.isClosed && waited < 15000) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      waited++;
+    }
+    if (!gate.isReady) {
+      await evaluator.dispose();
+      throw StateError('worker JS isolate 启动超时');
+    }
+    return evaluator;
+  }
+
+  /// 在 worker 里求值 [script]，返回 JS 结果。
+  ///
+  /// [script] 需要自带绑定（`kJavaObjectScript` + 规则变量），与现有
+  /// `AnalyzeRule` 拼装的脚本形态一致。
+  ///
+  /// [setup] 是该 worker 作用域需要先求值一次的脚本（书源 jsLib）。worker
+  /// 长驻、全局状态保留，因此只在首次收到时注入。
+  ///
+  /// [bridgeOverrides] 是主 isolate 当前绑定的实例级桥（`java.getString`
+  /// 等，见 `JsBridge.exportCallbacks`）。每次求值前刷新，保证共享作用域
+  /// 下换规则、换 content 后桥回调仍指向正确的 AnalyzeRule 实例。
+  ///
+  /// 主 isolate 在等待期间**让出事件循环**，这是 [SyncWebView] 能做真实
+  /// WebView 渲染的前提。
+  Future<dynamic> evaluate(
+    String script, {
+    String? setup,
+    Map<String, Function>? bridgeOverrides,
+  }) async {
+    if (_closed) throw StateError('WorkerJsEvaluator 已关闭');
+    if (bridgeOverrides != null) _collector.bridges.addAll(bridgeOverrides);
+    SyncWebView.blockingRenderDepth++;
+    try {
+      _gate.sendCommand(jsonEncode(<String, dynamic>{
+        'op': 'eval',
+        'script': script,
+        'setup': setup,
+      }));
+      final reply = await _gate.waitReplyAsync(
+        onBridgeRequest: _handleBridge,
+      );
+      if (reply == null || reply.isEmpty) {
+        throw StateError('worker JS 求值超时');
+      }
+      final data = jsonDecode(reply) as Map;
+      if (data['isError'] == true) {
+        throw StateError(data['error']?.toString() ?? 'JS 求值失败');
+      }
+      return data['value'];
+    } finally {
+      SyncWebView.blockingRenderDepth--;
+    }
+  }
+
+  /// 主 isolate 执行 worker 发来的桥调用，并把结果写回门闩。
+  ///
+  /// `await` 桥回调是关键：异步桥（`java.ajax`）与阻塞渲染的
+  /// `syncWebView` 都需要主 isolate 的事件循环才能完成。
+  Future<void> _handleBridge(int index) async {
+    final raw = _gate.takeBridgeRequest(index);
+    if (raw == null || raw.isEmpty) return;
+    Map<dynamic, dynamic> request;
+    try {
+      request = jsonDecode(raw) as Map;
+    } catch (_) {
+      return;
+    }
+    final name = request['name']?.toString() ?? '';
+    final args = request['args'];
+    String script;
+    try {
+      final callback = _collector.bridges[name];
+      if (callback == null) throw StateError('未注册的 JS 桥: $name');
+      final result = await callback(args);
+      script = '_bridgeResult_$name = ${_toJsLiteral(
+        result,
+        forceString: _collector.asyncBridges.contains(name),
+      )};';
+    } catch (e) {
+      script = '_bridgeResult_$name = ${_jsLiteral('ERROR: $e')};';
+    }
+    _gate.publishBridgeResult(
+      index,
+      jsonEncode(<String, dynamic>{'script': script}),
+    );
+  }
+
+  /// 与 `JsBridge._register` / `_registerAsync` 的序列化规则保持一致：
+  /// - 同步桥的 Map/List → JS 对象/数组字面量（书源可直接 `.length` / `[0]`）
+  /// - 异步桥的 Map/List → JSON **字符串**（JS 包装层会 `JSON.parse`）
+  static String _toJsLiteral(dynamic value, {required bool forceString}) {
+    if (value is Map || value is List) {
+      final encoded = jsonEncode(value);
+      return forceString ? _jsLiteral(encoded) : encoded;
+    }
+    if (value == null) return 'null';
+    if (value is bool) return value ? 'true' : 'false';
+    if (value is num) return value.toString();
+    return _jsLiteral(value.toString());
+  }
+
+  static String _jsLiteral(String value) =>
+      "'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n').replaceAll('\r', '\\r')}'";
+
+  Future<void> dispose() async {
+    if (_closed) return;
+    _closed = true;
+    _gate.sendCommand(jsonEncode(<String, dynamic>{'op': 'close'}));
+    var waited = 0;
+    while (!_gate.isClosed && waited < 2000) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      waited++;
+    }
+    _isolate?.kill(priority: Isolate.immediate);
+    _gate.dispose();
+  }
+}
+
+/// worker 侧注入的同步桥包装。
+///
+/// 结构与 `JsBridge._register` 一致，超时放大到 60s：跨 isolate 的桥调用
+/// 可能真的在等一次 WebView 渲染或网络请求。
+String _bridgeWrapper(String name) => '''
+var _bridgeResult_$name;
+var $name = function() {
+  var args = Array.prototype.slice.call(arguments);
+  _bridgeResult_$name = undefined;
+  sendMessage('$name', JSON.stringify(args));
+  var t = Date.now();
+  while (_bridgeResult_$name === undefined) {
+    if (Date.now() - t > 60000) return null;
+  }
+  return _bridgeResult_$name;
+};
+''';
+
+/// 把不可 JSON 化的 JS 值退化成字符串。
+dynamic _serializable(dynamic value) {
+  try {
+    jsonEncode(value);
+    return value;
+  } catch (_) {
+    return value?.toString();
+  }
+}
+
+/// worker isolate 入口（必须是顶层函数）。
+void _workerMain(Map<String, dynamic> init) {
+  final addresses = (init['gate'] as Map).cast<String, int>();
+  final names = (init['bridges'] as List).cast<String>();
+  final commandAddress = addresses['command']!;
+  final replyAddress = addresses['reply']!;
+  final readyAddress = addresses['ready']!;
+  final requestsAddress = addresses['requests']!;
+  final resultsAddress = addresses['results']!;
+
+  JavascriptRuntime runtime;
+  try {
+    runtime = createWorkerQuickJsRuntime();
+  } catch (_) {
+    IsolateGate.signalClosed(readyAddress);
+    return;
+  }
+
+  var nextSlot = 0;
+  for (final name in names) {
+    runtime.onMessage(name, (dynamic args) {
+      final index = nextSlot++ % IsolateGate.slotCount;
+      String request;
+      try {
+        request = jsonEncode(<String, dynamic>{
+          'name': name,
+          'args': _serializable(args),
+        });
+      } catch (_) {
+        request = jsonEncode(<String, dynamic>{'name': name, 'args': <dynamic>[]});
+      }
+      IsolateGate.publishBridgeRequest(requestsAddress, index, request);
+      final response = IsolateGate.waitBridgeResult(
+        resultsAddress,
+        index: index,
+      );
+      var script = '_bridgeResult_$name = null;';
+      if (response != null && response.isNotEmpty) {
+        try {
+          script = (jsonDecode(response) as Map)['script']?.toString() ??
+              script;
+        } catch (_) {
+          // 保持 null 兜底
+        }
+      }
+      // 在 FFI 回调里重入 evaluate 写回全局变量，与 JsBridge._register
+      // 现有做法一致（QuickJS 支持同一调用栈内再次 jsEval）。
+      try {
+        runtime.evaluate(script);
+      } catch (_) {
+        try {
+          runtime.evaluate('_bridgeResult_$name = null;');
+        } catch (_) {}
+      }
+    });
+    try {
+      runtime.evaluate(_bridgeWrapper(name));
+    } catch (_) {
+      // 单个包装注入失败不应阻断其它桥
+    }
+  }
+
+  IsolateGate.signalReady(readyAddress);
+
+  var setupDone = false;
+
+  // Timer 轮询命令而不是同步 sleep 循环：worker 的 Dart 事件循环必须保持
+  // 可用，否则 JsWebApis 的 fetch / setTimeout 会全部失效。
+  Timer.periodic(const Duration(milliseconds: 1), (timer) {
+    final command = IsolateGate.takeCommand(commandAddress);
+    if (command == null) return;
+    Map<dynamic, dynamic> message;
+    try {
+      message = jsonDecode(command) as Map;
+    } catch (_) {
+      return;
+    }
+    if (message['op'] == 'close') {
+      timer.cancel();
+      try {
+        runtime.dispose();
+      } catch (_) {}
+      IsolateGate.signalClosed(readyAddress);
+      return;
+    }
+    if (message['op'] != 'eval') return;
+    if (!setupDone) {
+      final setup = message['setup']?.toString();
+      if (setup != null && setup.isNotEmpty) {
+        try {
+          runtime.evaluate(setup);
+        } catch (_) {
+          // jsLib 求值失败不该阻断规则求值，与主 isolate 现有行为一致
+        }
+      }
+      setupDone = true;
+    }
+    try {
+      final result = runtime.evaluate(message['script']?.toString() ?? '');
+      IsolateGate.publishReply(
+        replyAddress,
+        jsonEncode(<String, dynamic>{
+          'value': _serializable(result.rawResult),
+          'string': result.stringResult,
+          'isError': result.isError,
+          'error': result.isError ? result.rawResult?.toString() : null,
+        }),
+      );
+    } catch (e) {
+      IsolateGate.publishReply(
+        replyAddress,
+        jsonEncode(<String, dynamic>{
+          'value': null,
+          'string': '',
+          'isError': true,
+          'error': e.toString(),
+        }),
+      );
+    }
+  });
+}

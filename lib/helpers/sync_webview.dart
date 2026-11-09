@@ -18,6 +18,13 @@ import '../utils/sync_http_rust.dart';
 import 'cache_manager.dart';
 
 class SyncWebView {
+  /// 当前有多少个 worker isolate 求值正在等待 `syncWebView` 的结果。
+  ///
+  /// >0 时主 isolate 的事件循环是自由的（worker 阻塞、主 isolate await），
+  /// 桥回调可以 `await` 一次真实 WebView 渲染；=0 时仍是原来的同步降级
+  /// 路径，返回 Future 会破坏同 isolate 求值，故由 `JsBridge` 分流。
+  static int blockingRenderDepth = 0;
+
   static const Duration _timeout = Duration(seconds: 30);
 
   /// 渲染结果缓存时长（秒）：页面结构短期内不会变，避免每次都重新渲染

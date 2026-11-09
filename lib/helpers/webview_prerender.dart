@@ -36,6 +36,67 @@ class WebViewPrerender {
     return urls;
   }
 
+  /// 阻塞式渲染单个页面并返回 HTML（供 worker isolate 求值时转发调用）。
+  ///
+  /// 与 [run] 的区别：[run] 只能在求值**前**猜字面量 URL；本方法是在 JS
+  /// 已经运行、URL 由脚本动态拼好之后，由 `syncWebView` 桥把真实 URL 转发
+  /// 过来再渲染。主 isolate 此刻空闲（`WorkerJsEvaluator` 在 await），
+  /// 所以这里的 `await` 不会造成自锁。
+  static Future<String?> renderNow({
+    String? html,
+    String? url,
+    String? javaScript,
+    Map<String, String>? headerMap,
+    String sourceUrl = '',
+  }) async {
+    if (html != null && html.isNotEmpty) return html;
+    final target = url?.trim() ?? '';
+    if (target.isEmpty) return null;
+
+    // 已有渲染结果直接复用（对应上游 cacheFirst），不再弹一次 WebView。
+    if (SyncWebView.hasRendered(target, javaScript) ||
+        SyncWebView.hasRendered(target, null)) {
+      return SyncWebView.fetch(
+        html: html,
+        url: target,
+        javaScript: javaScript,
+        cacheFirst: true,
+        sourceUrl: sourceUrl,
+      );
+    }
+
+    final context = appNavigatorKey.currentContext;
+    if (context != null) {
+      try {
+        final response = await BackstageWebViewHelper.execute(
+          context: context,
+          url: target,
+          javaScript: javaScript,
+          headerMap: headerMap,
+          tag: sourceUrl,
+          // 上游 BackstageWebView 无 javaScript 时默认等 900ms 让页面
+          // 自己的 JS 跑完，这里保持一致。
+          delayTime: (javaScript == null || javaScript.isEmpty) ? 900 : 0,
+          cacheFirst: true,
+        );
+        final body = response.body ?? '';
+        if (body.isNotEmpty && !body.startsWith('Error:')) {
+          SyncWebView.putRendered(target, javaScript, body);
+          return body;
+        }
+      } catch (_) {
+        // 没有 WebView 引擎 / 渲染失败：回落到 HTTP 源码
+      }
+    }
+    return SyncWebView.fetch(
+      html: html,
+      url: target,
+      javaScript: javaScript,
+      cacheFirst: true,
+      sourceUrl: sourceUrl,
+    );
+  }
+
   /// 在求值前渲染脚本会用到的页面
   ///
   /// 必须在 `engine.evaluate(script)` **之前** await。已经是渲染结果缓存的

@@ -27,6 +27,8 @@ import './js_extensions.dart';
 import 'config/js_config_bridge.dart'; // 阅读配置 / 主题配置读取
 import 'source_lock.dart'; // 进程级 singleFlight / lock / tick 状态
 import 'sync_webview.dart'; // java.webView 的全平台同步通道
+import 'webview_prerender.dart'; // worker 求值时的阻塞式真实渲染
+import '../utils/js_engine/isolate_gate.dart'; // RemoteBridgeCollector
 
 /// JsExtensions 的包装类，用于实例化
 ///
@@ -952,6 +954,17 @@ class JsBridge {
       String? at(int i) => list.length > i ? list[i]?.toString() : null;
       final url = at(1);
       final javaScript = at(2);
+      // worker isolate 求值：主 isolate 事件循环是自由的，可以真正等一次
+      // WebView 渲染再回写结果——动态拼出来的 URL 也能在同一次同步调用里
+      // 拿到渲染后 HTML，与上游 runBlocking + WebView 严格等价。
+      if (SyncWebView.blockingRenderDepth > 0) {
+        return WebViewPrerender.renderNow(
+          html: at(0),
+          url: url,
+          javaScript: javaScript,
+          sourceUrl: jsExt.source?.getKey?.call()?.toString() ?? '',
+        );
+      }
       final result = SyncWebView.fetch(
         html: at(0),
         url: url,
@@ -1448,6 +1461,21 @@ class JsBridge {
   static final Expando<Map<String, Future<dynamic> Function(dynamic)>>
   _asyncCallbacks = Expando('JsBridge.asyncCallbacks');
 
+  /// 导出某个引擎上**当前**绑定的桥回调，供 worker isolate 转发复用。
+  ///
+  /// 共享作用域下同一引擎会先后绑定多个 JsBridge 实例（每个 AnalyzeRule
+  /// 一个），Expando 里始终保存着最后一次注册的那套回调，因此按引擎导出
+  /// 就能拿到当前 result / content 对应的实例级桥（`java.getString`、
+  /// `java.getElements` 等），而不只是书源级的全局方法。
+  static Map<String, Function> exportCallbacks(Object engine) {
+    final callbacks = <String, Function>{};
+    final sync = _syncCallbacks[engine];
+    if (sync != null) callbacks.addAll(sync);
+    final async = _asyncCallbacks[engine];
+    if (async != null) callbacks.addAll(async);
+    return callbacks;
+  }
+
   /// 桥接方法抛异常时的统一出口
   ///
   /// 之前这里只把 `"ERROR: xxx"` 写进 JS 全局变量，Dart 侧一行日志都没有：
@@ -1617,6 +1645,12 @@ class JsBridge {
             });
           };
         ''');
+      } else if (_engine is RemoteBridgeCollector) {
+        // worker isolate 转发：把原始 Future 回调交给收集器，由主 isolate
+        // 执行并等待。序列化按异步桥约定（Map/List → JSON 字符串），
+        // 与 kJavaObjectScript 里的 JSON.parse 保持一致。
+        final RemoteBridgeCollector collector = _engine;
+        collector.registerAsyncBridge(name, callback);
       } else {
         // 其他引擎降级为同步注册
         _engine.registerBridge(name, (args) {
