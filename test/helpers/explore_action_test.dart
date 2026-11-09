@@ -122,4 +122,22 @@ void main() {
     expect(text, '{"ch":"女频"}');
     expect(WorkerJsEvaluator.totalEvalCount, greaterThan(1));
   });
+
+  test('切换 worker 通道后重建作用域，不串用另一条路径的全局状态', () async {
+    WorkerJsEvaluator.exploreEnabled = false;
+    addTearDown(() => WorkerJsEvaluator.exploreEnabled = false);
+    final source = BookSource();
+    source.bookSourceUrl = 'https://switch-scope.example';
+
+    await source.runExploreAction(r'c = {ch:"主isolate"};');
+    expect(await source.evalExploreUiJs('JSON.stringify(c)'), '{"ch":"主isolate"}');
+
+    // 切到 worker：主 isolate 作用域里的 c 不该被带过去，也不能因为
+    // 复用旧作用域而读到过期值。
+    WorkerJsEvaluator.exploreEnabled = true;
+    expect(await source.evalExploreUiJs('typeof c'), 'undefined');
+
+    await source.runExploreAction(r'c = {ch:"worker"};');
+    expect(await source.evalExploreUiJs('JSON.stringify(c)'), '{"ch":"worker"}');
+  });
 }
