@@ -1332,6 +1332,8 @@
   "scan_not_supported": "Esta plataforma não suporta leitura por câmera",
   "js_error_detail": "Detalhes de erro de JS",
   "js_error_detail_summary": "Quando o JS da fonte falhar, registra a linha e a função ausente (para diagnóstico; desligado por padrão)",
+  "explore_js_worker": "JS de exploração em isolate separado",
+  "explore_js_worker_summary": "Executa o JS das regras de exploração em um isolate separado para evitar travamentos da interface (experimental, desativado por padrão)",
   "float_window": "Imagem em imagem",
   "pip_audio_interrupt_message": "Outro aplicativo está reproduzindo áudio. Entrar em imagem em imagem irá interrompê-lo. Continuar?",
   "lock_screen": "Bloquear tela",
