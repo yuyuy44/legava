@@ -216,7 +216,13 @@ class SyncHttpWorker {
     // 自定义 Hosts 可以在设置页 / 备份恢复里随时变化；这里是主 isolate
     // 侧的统一请求入口，同步一次即可覆盖所有 worker（Rust 状态进程级共享）。
     // setCustomHosts 内部按值去重，实际 FFI 调用只在配置变化时发生。
-    RustSyncHttp.setCustomHosts(AppConfig.instance.customHosts);
+    // AppConfig 未初始化时（部分单元测试只搭 HTTP 栈）跳过：hosts 默认为空，
+    // 不影响请求语义，也不能让「读配置」把整条 HTTP 链路弄挂。
+    try {
+      RustSyncHttp.setCustomHosts(AppConfig.instance.customHosts);
+    } catch (_) {
+      // 配置未初始化：保持原生侧现有值
+    }
     lastError = null;
     final ports = await _ensureStarted();
     // 没有 worker（测试环境）→ 直接阻塞调用，语义一致
