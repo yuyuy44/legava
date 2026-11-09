@@ -390,4 +390,5 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'backup_content', subtitleKey: 'backup_content_summary', configTag: ConfigTag.backupConfig),
   SettingsSearchEntry(titleKey: 'read_record_cover_day', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
   SettingsSearchEntry(titleKey: 'read_record_cover_night', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
+  SettingsSearchEntry(titleKey: 'webdav_book_auto_restore_t', subtitleKey: 'webdav_book_auto_restore_s', configTag: ConfigTag.backupConfig),
 ];

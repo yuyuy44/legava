@@ -935,6 +935,16 @@ class AppConfig {
     unawaited(prefs.setInt('webDavBackupKeepCount', value < 1 ? 1 : value));
   }
 
+  /// 恢复缺失的本地书（对应上游 webDavBookAutoRestore，默认关闭）
+  ///
+  /// 开启后，本地书文件丢失且书籍本身没带 webDav:: 远程地址时，
+  /// 会去默认 WebDAV 的 books 目录按相同文件名找回并重新绑定路径。
+  /// 默认 false 与上游一致，也保持升级前「不自动联网找书」的行为。
+  bool get webDavBookAutoRestore =>
+      prefs.getBool(PreferKey.webDavBookAutoRestore) ?? false;
+  set webDavBookAutoRestore(bool value) =>
+      prefs.setBool(PreferKey.webDavBookAutoRestore, value);
+
   /// 本地导入书籍后自动上传到 WebDav（对应上游 webDavBookAutoUpload，默认关闭）
   ///
   /// 与「恢复缺失的本地书」配套：开启后导入即上传，另一台设备恢复备份时

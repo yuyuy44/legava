@@ -3227,5 +3227,7 @@
   "backup_content_source_variables": "Source runtime variables",
   "read_record_cover_day": "Read record cover (day)",
   "read_record_cover_night": "Read record cover (night)",
-  "read_record_cover_summary": "Pick a background for the stats card; long press to clear"
+  "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
+  "webdav_book_auto_restore_t": "Restore missing local books",
+  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing"
 }

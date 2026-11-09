@@ -3235,5 +3235,7 @@
   "backup_content_source_variables": "書源執行時期變數",
   "read_record_cover_day": "閱讀記錄封面（日間）",
   "read_record_cover_night": "閱讀記錄封面（夜間）",
-  "read_record_cover_summary": "選擇統計卡片背景圖；長按清除"
+  "read_record_cover_summary": "選擇統計卡片背景圖；長按清除",
+  "webdav_book_auto_restore_t": "復原遺失的本機書",
+  "webdav_book_auto_restore_s": "本機書檔遺失時，從 WebDAV 的 books 目錄復原同名檔案"
 }

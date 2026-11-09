@@ -45,6 +45,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   /// 导入书籍后自动上传（对应上游 webDavBookAutoUpload）
   bool _bookAutoUpload = false;
 
+  /// 恢复缺失的本地书（对应上游 webDavBookAutoRestore，默认关闭）
+  bool _bookAutoRestore = false;
+
   // 同步设置
   bool _syncBookProgress = true;
   bool _syncBookProgressPlus = false;
@@ -98,6 +101,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       _webDavDeviceName = AppConfig.instance.webDavDeviceName;
       _backupKeepCount = AppConfig.instance.webDavBackupKeepCount;
       _bookAutoUpload = AppConfig.instance.webDavBookAutoUpload;
+      _bookAutoRestore = AppConfig.instance.webDavBookAutoRestore;
 
       // 同步设置
       _syncBookProgress = AppConfig.instance.syncBookProgress;
@@ -510,6 +514,19 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   setState(() {
                     _bookAutoUpload = value;
                     AppConfig.instance.webDavBookAutoUpload = value;
+                  });
+                },
+              ),
+
+              // 恢复缺失的本地书（对应上游 pref_config_backup.xml Line 62-69）
+              SwitchListTile(
+                title: Text('webdav_book_auto_restore_t'.getString(context)),
+                subtitle: Text('webdav_book_auto_restore_s'.getString(context)),
+                value: _bookAutoRestore,
+                onChanged: (value) {
+                  setState(() {
+                    _bookAutoRestore = value;
+                    AppConfig.instance.webDavBookAutoRestore = value;
                   });
                 },
               ),

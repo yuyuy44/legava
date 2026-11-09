@@ -20,6 +20,7 @@ import 'package:legava/helpers/book/book_extensions.dart'; // BookExtensions (is
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
+import 'package:legava/helpers/book/local_book_restore.dart'; // WebDAV 自动恢复策略
 import 'package:legava/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'package:legava/utils/archive_utils.dart'; // ArchiveUtils
 import 'package:legava/models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
@@ -987,10 +988,17 @@ class LocalBookUtils {
   ///
   /// 返回是否下载成功
   static Future<bool> downloadRemoteBook(Book localBook) async {
-    final webDavUrl = _getRemoteUrl(localBook);
-    if (webDavUrl == null || webDavUrl.isEmpty) {
-      throw Exception('Book file is not webDav File');
+    var webDavUrl = _getRemoteUrl(localBook);
+    // 对应原项目 LocalBook.kt:646-649：
+    //   val webDavUrl = localBook.getRemoteUrl()?.takeIf(String::isNotBlank)
+    //   if (webDavUrl == null && !AppConfig.webDavBookAutoRestore) return false
+    // 带 webDav:: 地址的书是用户明确指定的数据源，不论开关都恢复；
+    // 没有地址时，只有开启「恢复缺失的本地书」才去默认 books 目录按名找。
+    if ((webDavUrl == null || webDavUrl.isEmpty) &&
+        !AppConfig.instance.webDavBookAutoRestore) {
+      return false;
     }
+    if (webDavUrl != null && webDavUrl.isEmpty) webDavUrl = null;
 
     try {
       // 检查默认书籍保存位置
@@ -1007,9 +1015,31 @@ class LocalBookUtils {
         throw Exception(AppI18n.t('webdav_not_initialized'));
       }
 
+      // 没有明确远程地址：列默认 books 目录按文件名精确匹配
+      // （对应上游 getRemoteBookList + findExactRemoteBook）。
+      // 压缩包书籍用 archiveName，其余用 originName，与上游一致。
+      var saveFileName = localBook.originName;
+      if (webDavUrl == null) {
+        saveFileName = localBook.isArchive
+            ? localBook.archiveName
+            : localBook.originName;
+        final remoteBooks = await bookWebDav
+            .getRemoteBookList(bookWebDav.rootBookUrl)
+            .timeout(const Duration(seconds: 8));
+        final matched = findExactRemoteBook(remoteBooks, saveFileName);
+        if (matched == null) {
+          AppLog().put('WebDAV 书库中没有同名文件: $saveFileName');
+          return false;
+        }
+        webDavUrl = webDavBookFileUrl(
+          bookWebDav.rootBookUrl,
+          matched.filename,
+        );
+      }
+
       // 下载文件（对应原项目 Line 491-493）
       final remoteBook = RemoteBook(
-        filename: localBook.originName,
+        filename: saveFileName,
         path: webDavUrl,
         size: 0,
         lastModify: 0,
@@ -1156,9 +1186,18 @@ class LocalBookUtils {
           // 递归获取新书籍的输入流
           return getBookInputStream(newBooks.first);
         }
-      } else if (webDavUrl != null && await downloadRemoteBook(book)) {
-        // WebDAV 下载后递归获取输入流
-        return getBookInputStream(book);
+      } else if (shouldRestoreFromWebDav(
+            autoRestoreEnabled: AppConfig.instance.webDavBookAutoRestore,
+            hasRemoteUrl: webDavUrl != null,
+            localFileMissing: true,
+          ) &&
+          await downloadRemoteBook(book)) {
+        // WebDAV 下载后递归获取输入流。先确认文件真的落盘再递归：
+        // 自动恢复开启后没有 webDav:: 地址的书也会走这里，若下载被判成功
+        // 却没写出文件，无限递归会把阅读器卡死。
+        if (await File(book.bookUrl).exists()) {
+          return getBookInputStream(book);
+        }
       }
     }
 

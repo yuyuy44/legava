@@ -308,6 +308,8 @@ class PreferKey {
   static const String webDavPassword = 'web_dav_password';
   static const String webDavDir = 'webDavDir';
   static const String webDavDeviceName = 'webDavDeviceName';
+  /// 恢复缺失的本地书（对应上游 pref_config_backup.xml webDavBookAutoRestore）
+  static const String webDavBookAutoRestore = 'webDavBookAutoRestore';
   static const String syncBookProgress = 'syncBookProgress';
   static const String syncBookProgressPlus = 'syncBookProgressPlus';
 
