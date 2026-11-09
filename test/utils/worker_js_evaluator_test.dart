@@ -65,6 +65,29 @@ void main() {
         // 这正是 WebView 能真正渲染的前提。
         expect(mainIsolateTicked, isTrue);
       });
+
+      test('异步 Future 桥回调跨 isolate 转发，主 isolate 保持自由', () async {
+        var mainIsolateTicked = false;
+        final ticker = Future<void>.delayed(
+          const Duration(milliseconds: 20),
+          () => mainIsolateTicked = true,
+        );
+        // 覆盖一个原本返回 Future 的桥（ajax），验证主 isolate 会 await
+        // 它、worker 会同步阻塞等到结果，而不是拿到 [object Promise]。
+        final result = await evaluator.evaluate(
+          'ajax("probe")',
+          bridgeOverrides: <String, Function>{
+            'ajax': (dynamic args) async {
+              await Future<void>.delayed(const Duration(milliseconds: 60));
+              return 'ASYNC_BRIDGE_OK';
+            },
+          },
+        );
+        await ticker;
+        expect(result, 'ASYNC_BRIDGE_OK');
+        // 桥回调的 60ms 等待期间主 isolate 事件循环没有被冻住
+        expect(mainIsolateTicked, isTrue);
+      });
     },
     skip: engineReady ? false : 'QuickJS 原生库未构建',
     timeout: const Timeout(Duration(seconds: 60)),

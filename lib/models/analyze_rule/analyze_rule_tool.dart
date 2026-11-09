@@ -1532,9 +1532,12 @@ class AnalyzeRule {
           })();
         ''';
 
-        // 求值前把脚本里字面量 URL 的 WebView 页面渲染好：主 isolate
-        // 此时还没进入同步 evaluate，事件循环可用，不会自锁。
-        await WebViewPrerender.run(script, tag: _source?.getKey());
+        // 求值前预渲染只在主 isolate 求值时需要：worker 路径由
+        // java.webView 的 renderNow 按运行时真实 URL 渲染，提前渲染既重复
+        // 又覆盖不到动态地址。
+        if (!WorkerJsEvaluator.enabled) {
+          await WebViewPrerender.run(script, tag: _source?.getKey());
+        }
 
         // worker 求值：bindings + async IIFE 整体在 worker isolate 执行，
         // 一次性结果通道转发回主 isolate 的 completer。主 isolate 在等待
@@ -1552,6 +1555,10 @@ class AnalyzeRule {
           if (usedWorker && !completer.isCompleted) usedWorker = false;
         }
         if (!usedWorker) {
+          // worker 失败回落主 isolate：此时才需要求值前预渲染
+          if (WorkerJsEvaluator.enabled) {
+            await WebViewPrerender.run(script, tag: _source?.getKey());
+          }
           _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
 
           // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，
