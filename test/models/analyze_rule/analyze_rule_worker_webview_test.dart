@@ -45,6 +45,19 @@ void main() {
         );
       }, timeout: const Timeout(Duration(seconds: 60)));
 
+      test('异步脚本（async IIFE）也走 worker 求值', () async {
+        final before = WorkerJsEvaluator.totalEvalCount;
+        final rule = AnalyzeRule();
+        // forceAsync 让脚本走 async IIFE 分支；结果通道应转发回主 isolate
+        final result = await rule.evalJSAsync('1 + 41', forceAsync: true);
+        expect(result?.toString(), '42');
+        expect(
+          WorkerJsEvaluator.totalEvalCount,
+          greaterThan(before),
+          reason: '异步脚本也应交给 worker，而不是主 isolate QuickJS',
+        );
+      }, timeout: const Timeout(Duration(seconds: 60)));
+
       test('关闭开关后回落主 isolate 求值', () async {
         WorkerJsEvaluator.enabled = false;
         addTearDown(() => WorkerJsEvaluator.enabled = true);

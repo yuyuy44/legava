@@ -1301,6 +1301,39 @@ class AnalyzeRule {
     }
   }
 
+  /// 把 async IIFE 整段脚本交给 worker 求值。
+  ///
+  /// 结果通过一次性通道 [resultHandler] 转发回主 isolate 的 [channelHandler]，
+  /// 与原来主 isolate 的 `sendMessage + Completer` 语义一致。返回 false
+  /// 表示 worker 侧失败或没拿到结果，由调用方回落到原路径。
+  Future<bool> _tryEvalAsyncInWorker(
+    String script, {
+    required String resultHandler,
+    required void Function(dynamic) channelHandler,
+  }) async {
+    try {
+      final key = _jsScopeKeyCache ?? _debugSourceKey() ?? '';
+      final worker = await WorkerJsEvaluator.forScope(key, source: _source);
+      final lib = _sourceJsLibOf(_source);
+      final runtime = _jsRuntime;
+      await worker.evaluate(
+        normalizeArrowParams(script),
+        setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
+        bridgeOverrides:
+            runtime == null ? null : JsBridge.exportCallbacks(runtime),
+        channelHandlers: <String, void Function(dynamic)>{
+          resultHandler: channelHandler,
+        },
+      );
+      return true;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[evalJSAsync] worker 异步求值失败，回落主 isolate: $e');
+      }
+      return false;
+    }
+  }
+
   Future<dynamic> evalJSAsync(
     String script, {
     dynamic result,
@@ -1502,11 +1535,29 @@ class AnalyzeRule {
         // 求值前把脚本里字面量 URL 的 WebView 页面渲染好：主 isolate
         // 此时还没进入同步 evaluate，事件循环可用，不会自锁。
         await WebViewPrerender.run(script, tag: _source?.getKey());
-        _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
 
-        // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，
-        // 不冲刷就永远走不到 sendMessage（结果只能等 30s 超时变 null）。
-        _flushJsJobs();
+        // worker 求值：bindings + async IIFE 整体在 worker isolate 执行，
+        // 一次性结果通道转发回主 isolate 的 completer。主 isolate 在等待
+        // 期间让出事件循环，java.ajax / java.webView 的桥都能正常完成。
+        var usedWorker = false;
+        if (WorkerJsEvaluator.enabled) {
+          usedWorker = await _tryEvalAsyncInWorker(
+            '$bindingsScript$asyncWrappedScript',
+            resultHandler: resultHandler,
+            channelHandler: (args) {
+              if (!completer.isCompleted) completer.complete(args);
+            },
+          );
+          // worker 跑完却没触发结果通道时回落原路径，避免白等 30s
+          if (usedWorker && !completer.isCompleted) usedWorker = false;
+        }
+        if (!usedWorker) {
+          _jsRuntime!.evaluate(normalizeArrowParams(asyncWrappedScript));
+
+          // QuickJS 的同步 evaluate 只跑同步代码：async IIFE 的续体是微任务，
+          // 不冲刷就永远走不到 sendMessage（结果只能等 30s 超时变 null）。
+          _flushJsJobs();
+        }
 
         // 等待异步结果（超时30秒）
         final asyncResult = await completer.future.timeout(

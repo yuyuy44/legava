@@ -135,6 +135,11 @@ class WorkerJsEvaluator {
   Isolate? _isolate;
   bool _closed = false;
 
+  /// 本次求值的一次性结果通道（如 `AnalyzeRule` 的 async IIFE 结果回调）。
+  /// 这类通道只需要把参数交回主 isolate，不需要桥回调返回值。
+  Map<String, void Function(dynamic)> _channelHandlers =
+      const <String, void Function(dynamic)>{};
+
   WorkerJsEvaluator._(this._gate, this._collector);
 
   /// 创建 worker。必须在主 isolate 调用（桥回调要用主 isolate 的服务）。
@@ -191,18 +196,24 @@ class WorkerJsEvaluator {
     String script, {
     String? setup,
     Map<String, Function>? bridgeOverrides,
+    Map<String, void Function(dynamic)>? channelHandlers,
   }) async {
     if (_closed) throw StateError('WorkerJsEvaluator 已关闭');
     if (bridgeOverrides != null) _collector.bridges.addAll(bridgeOverrides);
+    _channelHandlers =
+        channelHandlers ?? const <String, void Function(dynamic)>{};
     SyncWebView.blockingRenderDepth++;
     try {
       _gate.sendCommand(jsonEncode(<String, dynamic>{
         'op': 'eval',
         'script': script,
         'setup': setup,
-        // 实例级桥是运行时才注册到主 isolate 引擎的（如 javaGetElements），
-        // worker 需要按名字补装对应的 JS 包装，否则脚本会 ReferenceError。
-        'bridges': bridgeOverrides?.keys.toList(growable: false),
+        // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
+        // 到主 isolate 引擎的，worker 需要按名字补装 JS 包装。
+        'bridges': <String>{
+          ...?bridgeOverrides?.keys,
+          ...?channelHandlers?.keys,
+        }.toList(growable: false),
       }));
       final reply = await _gate.waitReplyAsync(
         onBridgeRequest: _handleBridge,
@@ -236,6 +247,21 @@ class WorkerJsEvaluator {
     }
     final name = request['name']?.toString() ?? '';
     final args = request['args'];
+    // 一次性结果通道：只把参数交回主 isolate（例如 async IIFE 的
+    // completer），不需要桥回调计算返回值。
+    final channel = _channelHandlers[name];
+    if (channel != null) {
+      try {
+        channel(args);
+      } catch (_) {}
+      _gate.publishBridgeResult(
+        index,
+        jsonEncode(<String, dynamic>{
+          'script': '_bridgeResult_$name = null;',
+        }),
+      );
+      return;
+    }
     String script;
     try {
       final callback = _collector.bridges[name];
@@ -430,6 +456,12 @@ void _workerMain(Map<String, dynamic> init) {
     }
     try {
       final result = runtime.evaluate(message['script']?.toString() ?? '');
+      // async IIFE / await 的续体排在微任务队列里，必须在 publishReply
+      // 之前冲刷：结果通道的 sendMessage 要在这个阶段触发并转发回主
+      // isolate，否则主 isolate 的 completer 永远等不到结果。
+      try {
+        runtime.executePendingJobs();
+      } catch (_) {}
       // 与主 isolate 的 JsEvalResult 语义严格对齐：调用方读的是
       // stringResult，并用 rawResult == null 判定 JS 的 null / undefined。
       var value = result.stringResult;
