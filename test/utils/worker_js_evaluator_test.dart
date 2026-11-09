@@ -90,6 +90,38 @@ void main() {
         expect(mainIsolateTicked, isTrue);
       });
 
+      test('worker 引擎提供 Packages.java.* 兼容层（书源 jsLib 回归）', () async {
+        // 主 isolate 由 _ensureJsEngine() 注入 JsPackages.jsSource；worker
+        // 引擎漏注入时，用 MessageDigest / org.jsoup.Jsoup 的漫画书源会报
+        // ReferenceError: 'Packages' is not defined。
+        final result = await evaluator.evaluate(
+          'JSON.stringify({'
+          "defined: typeof Packages !== 'undefined',"
+          'str: typeof Packages.java.lang.String,'
+          'jsoup: typeof Packages.org.jsoup.Jsoup,'
+          "bytes: new Packages.java.lang.String('abc').getBytes()"
+          '})',
+        );
+        final decoded = jsonDecode(result as String) as Map;
+        expect(decoded['defined'], true);
+        expect(decoded['str'], isNot('undefined'));
+        expect(decoded['jsoup'], isNot('undefined'));
+        // getBytes 走 pkgStringToBytes 桥，顺带验证兼容层桥也跨 isolate 可用
+        expect(decoded['bytes'], [97, 98, 99]);
+      });
+
+      test('worker 引擎注入 JS 全局能力补齐（Intl / structuredClone）', () async {
+        // JsEngineManager.createEngine() 会给每个主 isolate 引擎注入
+        // kJsPolyfillSource，worker 引擎同样不能漏，否则用 Intl 的规则会
+        // 接着报 xxx is not defined。
+        final result = await evaluator.evaluate(
+          'JSON.stringify({intl: typeof Intl, clone: typeof structuredClone})',
+        );
+        final decoded = jsonDecode(result as String) as Map;
+        expect(decoded['intl'], isNot('undefined'));
+        expect(decoded['clone'], 'function');
+      });
+
       test('postScript 在同一 worker 求值后回传附加结果（infoMap 持久化）', () async {
         final result = await evaluator.evaluateDetailed(
           'var infoMap = {a: 1}; infoMap.b = 2; "OK";',

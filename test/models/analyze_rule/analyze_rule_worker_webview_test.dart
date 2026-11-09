@@ -58,6 +58,16 @@ void main() {
         );
       }, timeout: const Timeout(Duration(seconds: 60)));
 
+      test('规则求值走 worker 时仍可用 Packages.java.*（漫画书源回归）', () async {
+        // 纯同步规则会走 worker；漏注入 JsPackages.jsSource 时这里会
+        // 变成 null / 错误日志，表现为书源整块不可用。
+        final rule = AnalyzeRule();
+        final result = await rule.evalJSAsync(
+          "new Packages.java.lang.String('abc').toString()",
+        );
+        expect(result?.toString(), 'abc');
+      }, timeout: const Timeout(Duration(seconds: 60)));
+
       test('关闭开关后回落主 isolate 求值', () async {
         WorkerJsEvaluator.enabled = false;
         addTearDown(() => WorkerJsEvaluator.enabled = true);

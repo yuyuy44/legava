@@ -38,8 +38,10 @@ import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
+import '../../helpers/js_packages.dart';
 import '../../helpers/sync_webview.dart';
 import 'isolate_gate.dart';
+import 'js_polyfill.dart';
 
 /// 与 `JsEngineManager.createRuntime()` 保持一致的引擎参数。
 JavascriptRuntime createWorkerQuickJsRuntime() => getJavascriptRuntime(
@@ -162,7 +164,13 @@ class WorkerJsEvaluator {
   /// 创建 worker。必须在主 isolate 调用（桥回调要用主 isolate 的服务）。
   static Future<WorkerJsEvaluator> create({dynamic source}) async {
     final collector = _BridgeCollector();
-    JsBridge(collector, jsExt: _JsExtensionsWrapper(source)).registerAllSync();
+    final bridge = JsBridge(collector, jsExt: _JsExtensionsWrapper(source));
+    bridge.registerAllSync();
+    // Rhino 的 Packages.java.* 兼容层是**引擎级全局对象**：主 isolate 由
+    // _ensureJsEngine() 注入 JsPackages.jsSource，worker 引擎也必须注入，
+    // 否则用到 MessageDigest / Base64 / org.jsoup.Jsoup 的书源 jsLib
+    // 会直接报 ReferenceError: 'Packages' is not defined。
+    JsPackages.registerTo(bridge);
     // _wrapScriptForSyncResult 会在脚本末尾发一份规范化结果到这个通道。
     // worker 里它是空实现（主返回值已由 evaluate 给出），但通道必须存在，
     // 否则 sendMessage 打到未注册通道会让整段求值失败。
@@ -176,6 +184,8 @@ class WorkerJsEvaluator {
       <String, dynamic>{
         'gate': addresses,
         'bridges': collector.bridges.keys.toList(growable: false),
+        'polyfillScript': kJsPolyfillSource,
+        'packagesScript': JsPackages.jsSource,
       },
       errorsAreFatal: false,
     );
@@ -450,6 +460,27 @@ void _workerMain(Map<String, dynamic> init) {
 
   for (final name in names) {
     installBridge(name);
+  }
+
+  // 引擎级全局绑定，顺序与主 isolate 一致：createEngine() 注入 polyfill
+  //（Intl / structuredClone），_ensureJsEngine() 注入 Packages.java.*。
+  // 两者都必须早于任何用户脚本求值。
+  final polyfillScript = init['polyfillScript']?.toString();
+  if (polyfillScript != null && polyfillScript.isNotEmpty) {
+    try {
+      runtime.evaluate(polyfillScript);
+    } catch (_) {
+      // 幂等脚本，注入失败不该阻断引擎启动
+    }
+  }
+  // jsSource 内部引用 pkg* 桥函数，必须晚于桥包装注入。
+  final packagesScript = init['packagesScript']?.toString();
+  if (packagesScript != null && packagesScript.isNotEmpty) {
+    try {
+      runtime.evaluate(packagesScript);
+    } catch (_) {
+      // 兼容层注入失败会让用到 Packages 的规则报错，但不该阻断引擎启动
+    }
   }
 
   IsolateGate.signalReady(readyAddress);
