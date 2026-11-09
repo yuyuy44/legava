@@ -80,8 +80,21 @@ extension BookSourceExtensions on BookSource {
   /// 按书源缓存，保留最近 8 个，避免引擎无限堆积。
   static final Map<String, _ExploreScope> _exploreScopes = {};
 
+  /// 上一次求值使用的通道。设置页切换开关后，主 isolate 作用域里的 JS
+  /// 全局状态属于另一条求值路径，直接复用会让分类脚本读到过期变量
+  ///（例如切换频道用的 c），检测到变化时重建作用域。
+  static bool _lastWorkerEnabled = WorkerJsEvaluator.exploreEnabled;
+
   /// 获取（必要时创建）本书源的持久 JS 作用域
   Future<_ExploreScope> _getExploreScope() async {
+    final workerEnabled = WorkerJsEvaluator.exploreEnabled;
+    if (workerEnabled != _lastWorkerEnabled) {
+      _lastWorkerEnabled = workerEnabled;
+      for (final old in _exploreScopes.values) {
+        unawaited(old.manager.dispose());
+      }
+      _exploreScopes.clear();
+    }
     final cached = _exploreScopes[bookSourceUrl];
     if (cached != null) {
       // 刷新 JsExtensions 的 source 引用：书源可能刚被编辑（headers / 并发率），

@@ -105,9 +105,10 @@ class WorkerJsEvaluator {
 
   /// 发现页持久作用域是否走 worker。
   ///
-  /// 默认关闭：发现页原本就有过界面冻结（279e76d2 实测 jsLib 里的同步
-  /// ajax 卡住 UI 约 1 秒），切到 worker 正是要消除它，但这条链路的
-  /// setup 重放、infoMap 持久化和桥表都是新路径，先在真机验证再启用。
+  /// 由设置项 `AppConfig.exploreJsWorker` 驱动：main() 启动时同步，设置页
+  /// 切换时即时更新。默认关闭——发现页原本就有过界面冻结（279e76d2 实测
+  /// jsLib 里的同步 ajax 卡住 UI 约 1 秒），切到 worker 正是要消除它，
+  /// 但 setup 重放、infoMap 持久化和桥表都是新路径，先在真机验证。
   static bool exploreEnabled = false;
 
   /// 按书源 key 复用 worker，避免每次求值都 spawn 一个 isolate。
