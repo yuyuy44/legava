@@ -1,0 +1,262 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive_io.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/helpers/bottom_bar_skin_format.dart';
+import 'package:legava/helpers/bottom_bar_skin_manager.dart';
+import 'package:legava/ui/config/bottom_bar_skin_activity.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/app_paths.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 底栏图集（bottomBarSkin）回归。
+///
+/// 上游 4 个槽位 bookshelf/home/notes/settings，本端 4 个 Tab
+/// bookshelf/explore/rss/my 按身份映射；每个槽位两张图，未选图缺失时
+/// 用选中图 + 40% 透明度。默认不启用 = 保持内置 Material 图标。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempRoot;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await AppConfig.instance.init();
+    tempRoot = await Directory.systemTemp.createTemp('bottom_bar_skin_test_');
+    AppPaths.setRootForTest(tempRoot.path);
+    BottomBarSkinManager.instance.setRootForTest(
+      '${tempRoot.path}${Platform.pathSeparator}bottomBarSkins',
+    );
+    await BottomBarSkinManager.instance.init();
+  });
+
+  tearDown(() {
+    AppPaths.setRootForTest(null);
+    AppConfig.instance.bottomBarSkin = '';
+    if (tempRoot.existsSync()) tempRoot.deleteSync(recursive: true);
+  });
+
+  String read(String path) => File(path).readAsStringSync();
+  final Uint8List pngBytes = Uint8List.fromList([137, 80, 78, 71, 1, 2, 3]);
+
+  group('文件名纯函数', () {
+    test('本端 Tab 按身份映射到上游槽位（不依赖下标）', () {
+      expect(bottomBarSkinSlotForTab('bookshelf'), 'bookshelf');
+      expect(bottomBarSkinSlotForTab('explore'), 'home');
+      expect(bottomBarSkinSlotForTab('rss'), 'notes');
+      expect(bottomBarSkinSlotForTab('my'), 'settings');
+      expect(bottomBarSkinSlotForTab('unknown'), '');
+    });
+
+    test('只接受位图，拒绝 svg / 目录 / 无扩展名', () {
+      expect(isBottomBarSkinImage('a/bookshelf_selected.PNG'), isTrue);
+      expect(isBottomBarSkinImage('x.webp'), isTrue);
+      expect(isBottomBarSkinImage('x.svg'), isFalse);
+      expect(isBottomBarSkinImage('folder/'), isFalse);
+      expect(isBottomBarSkinImage('bookshelf'), isFalse);
+    });
+
+    test('解析 selected / normal 条目名', () {
+      expect(
+        parseBottomBarSkinEntry('zip/home_normal.jpg')?.slot,
+        'home',
+      );
+      expect(
+        parseBottomBarSkinEntry('zip/home_normal.jpg')?.selected,
+        isFalse,
+      );
+      expect(
+        parseBottomBarSkinEntry('bookshelf_selected.png')?.selected,
+        isTrue,
+      );
+      expect(parseBottomBarSkinEntry('other_selected.png'), isNull);
+      expect(parseBottomBarSkinEntry('bookshelf.png'), isNull);
+    });
+
+    test('图集名清洗与重名去重', () {
+      expect(sanitizeBottomBarSkinName(' a/b:c '), 'a_b_c');
+      expect(sanitizeBottomBarSkinName('  '), 'skin');
+      expect(
+        uniqueBottomBarSkinName('skin', ['skin', 'skin (2)']),
+        'skin (3)',
+      );
+    });
+
+    test('防 Zip Slip：只取 basename，拒绝 .. 与控制字符', () {
+      expect(
+        bottomBarSkinImageBaseName('../../evil.png'),
+        'evil.png',
+      );
+      expect(bottomBarSkinImageBaseName('..'), isNull);
+      expect(bottomBarSkinImageBaseName('dir\\a.jpg'), 'a.jpg');
+      expect(bottomBarSkinImageBaseName('a\x00.png'), isNull);
+    });
+
+    test('落盘文件名固定，不采用 zip 条目路径', () {
+      expect(
+        bottomBarSkinIconFileName('notes', selected: false),
+        'notes_normal.png',
+      );
+    });
+  });
+
+  group('管理器集成', () {
+    test('默认不启用时 resolveIconSync 返回 null（外观不变）', () {
+      expect(AppConfig.instance.bottomBarSkin, isEmpty);
+      expect(
+        BottomBarSkinManager.instance
+            .resolveIconSync('bookshelf', true),
+        isNull,
+      );
+    });
+
+    test('导入后按槽位解析图标，未选图缺失时淡化回退', () async {
+      final manager = BottomBarSkinManager.instance;
+      final name = await manager.importSkin(
+        desiredName: '我的图集',
+        selected: {
+          'bookshelf': pngBytes,
+          'home': pngBytes,
+        },
+        normal: {'bookshelf': pngBytes},
+      );
+      expect(manager.listSync(), contains(name));
+      expect(manager.hasSkin(name), isTrue);
+      manager.active = name;
+      expect(AppConfig.instance.bottomBarSkin, name);
+
+      final selected = manager.resolveIconSync('bookshelf', true);
+      expect(selected, isNotNull);
+      expect(selected!.faded, isFalse);
+      expect(selected.file.existsSync(), isTrue);
+
+      final normal = manager.resolveIconSync('bookshelf', false);
+      expect(normal, isNotNull);
+      expect(normal!.faded, isFalse);
+
+      // home 没给未选图 -> 用选中图 + faded
+      final fallback = manager.resolveIconSync('home', false);
+      expect(fallback, isNotNull);
+      expect(fallback!.faded, isTrue);
+      expect(
+        fallback.file.path,
+        manager.resolveIconSync('home', true)!.file.path,
+      );
+
+      // 没分配图片的槽位返回 null，回退内置图标
+      expect(manager.resolveIconSync('notes', true), isNull);
+    });
+
+    test('至少一个槽位要有选中图', () async {
+      expect(
+        () => BottomBarSkinManager.instance.importSkin(
+          desiredName: 'empty',
+          selected: <String, Uint8List>{},
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('删除当前图集会回到默认图标', () async {
+      final manager = BottomBarSkinManager.instance;
+      final name = await manager.importSkin(
+        desiredName: 'todelete',
+        selected: {'bookshelf': pngBytes},
+      );
+      manager.active = name;
+      await manager.delete(name);
+      expect(manager.hasSkin(name), isFalse);
+      expect(AppConfig.instance.bottomBarSkin, isEmpty);
+    });
+
+    test('同名导入自动追加序号，不覆盖已有图集', () async {
+      final manager = BottomBarSkinManager.instance;
+      final first = await manager.importSkin(
+        desiredName: 'same',
+        selected: {'bookshelf': pngBytes},
+      );
+      final second = await manager.importSkin(
+        desiredName: 'same',
+        selected: {'home': pngBytes},
+      );
+      expect(first, 'same');
+      expect(second, 'same (2)');
+      expect(manager.listSync().length, 2);
+    });
+
+    test('zip 内的位图可被读取并智能预填', () {
+      final archive = Archive()
+        ..addFile(ArchiveFile('bookshelf_selected.png', 7, pngBytes))
+        ..addFile(ArchiveFile('home_normal.png', 7, pngBytes))
+        ..addFile(ArchiveFile('readme.txt', 4, [1, 2, 3, 4]));
+      final zip = File(
+        '${tempRoot.path}${Platform.pathSeparator}skin.zip',
+      )..writeAsBytesSync(ZipEncoder().encode(archive));
+      final images = BottomBarSkinManager.readZipImages(zip.path);
+      expect(images.keys, containsAll(<String>[
+        'bookshelf_selected.png',
+        'home_normal.png',
+      ]));
+      expect(images.containsKey('readme.txt'), isFalse);
+      final assigned = BottomBarSkinManager.autoAssign(images);
+      expect(assigned.selected.keys, contains('bookshelf'));
+      expect(assigned.normal.keys, contains('home'));
+    });
+  });
+
+  group('链路护栏', () {
+    test('主题页有入口、底栏消费图集、事件订阅齐全', () {
+      final theme = read('lib/ui/config/theme_config_fragment.dart');
+      expect(theme.contains("'bottom_bar_skin'"), isTrue);
+      expect(theme.contains('BottomBarSkinActivity()'), isTrue);
+      final main = read('lib/ui/main/main_activity.dart');
+      expect(main.contains('bottomBarSkinSlotForTab(tab.name)'), isTrue,
+          reason: '必须按 tab 身份映射，不能靠下标');
+      expect(main.contains('resolveIconSync('), isTrue);
+      expect(main.contains('EventBus.bottomBarSkin'), isTrue);
+      expect(main.contains('BottomBarSkinManager.instance.init()'), isTrue);
+    });
+
+    test('搜索索引与 8 语言文案齐全', () {
+      final index = read('lib/ui/config/settings_search_index.dart');
+      expect(index.contains("titleKey: 'bottom_bar_skin'"), isTrue);
+      expect(index.contains('ConfigTag.themeConfig'), isTrue);
+      for (final name in [
+        'zh.json',
+        'zh_TW.json',
+        'zh_HK.json',
+        'en.json',
+        'es.json',
+        'pt.json',
+        'vi.json',
+        'ja.json',
+      ]) {
+        final map =
+            jsonDecode(read('assets/i18n/$name')) as Map<String, dynamic>;
+        for (final key in [
+          'bottom_bar_skin',
+          'bottom_bar_skin_summary',
+          'bottom_bar_skin_assign',
+          'bottom_bar_skin_need_selected',
+        ]) {
+          expect(map.containsKey(key), isTrue, reason: '$name 缺 $key');
+        }
+      }
+    });
+  });
+
+  group('管理页', () {
+    testWidgets('可打开且显示默认图标与导入入口', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: BottomBarSkinActivity()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ListTile), findsWidgets);
+      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.byIcon(Icons.file_open_outlined), findsOneWidget);
+    });
+  });
+}

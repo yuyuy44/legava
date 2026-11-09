@@ -400,4 +400,5 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'cover_title_large_size', configTag: ConfigTag.coverFontConfig),
   SettingsSearchEntry(titleKey: 'cover_title_small_size', configTag: ConfigTag.coverFontConfig),
   SettingsSearchEntry(titleKey: 'custom_hosts', subtitleKey: 'custom_hosts_summary', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'bottom_bar_skin', subtitleKey: 'bottom_bar_skin_summary', configTag: ConfigTag.themeConfig),
 ];

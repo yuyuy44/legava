@@ -16,6 +16,8 @@ import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/bottom_bar_skin_format.dart';
+import 'package:legava/helpers/bottom_bar_skin_manager.dart';
 import 'package:legava/helpers/clipboard_helper.dart'; // ClipboardHelper（iOS 粘贴提示）
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -140,6 +142,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
       _upBottomMenu();
       _upHomePage();
       _registerEventListeners();
+      // 底栏图集根目录（异步算路径，完成后刷新底栏）
+      unawaited(
+        BottomBarSkinManager.instance.init().then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
       // 对应原项目 onPostCreate
       unawaited(_onPostCreate());
     });
@@ -618,6 +626,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
       }),
     );
 
+    // 底栏图集导入 / 切换 / 删除后刷新（对应上游 EventBus.BOTTOM_BAR_SKIN）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.bottomBarSkin, (_) {
+        if (mounted) setState(() {});
+      }),
+    );
+
     // 监听 NOTIFY_MAIN 事件（对应原项目 observeEvent(EventBus.NOTIFY_MAIN)）
     _eventUnsubscribes.add(
       observeEvent(EventBus.notifyMain, (data) {
@@ -1073,12 +1088,34 @@ class _MainActivityState extends ConsumerState<MainActivity>
                 final isSelected = index == _currentIndex;
                 final iconColor = isSelected ? accentColor : secondaryTextColor;
 
-                Widget iconWidget = Icon(tab.icon, color: iconColor);
+                // 图集模式：用自定义图片替换内置图标。
+                // 上游 getStateDrawable 在图片模式下不套 tint，这里同样
+                // 不给图片染色；未选图缺失时用选中图 + 40% 透明度。
+                final skinIcon = BottomBarSkinManager.instance
+                    .resolveIconSync(
+                  bottomBarSkinSlotForTab(tab.name),
+                  isSelected,
+                );
+                Widget iconWidget;
+                if (skinIcon != null) {
+                  Widget image = Image.file(
+                    skinIcon.file,
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.contain,
+                  );
+                  if (skinIcon.faded) {
+                    image = Opacity(opacity: 0.4, child: image);
+                  }
+                  iconWidget = image;
+                } else {
+                  iconWidget = Icon(tab.icon, color: iconColor);
+                }
                 // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
                 if (tab == MainTab.bookshelf && upBooksCount > 0) {
                   iconWidget = Badge(
                     label: Text('$upBooksCount'),
-                    child: Icon(tab.icon, color: iconColor),
+                    child: iconWidget,
                   );
                 }
 

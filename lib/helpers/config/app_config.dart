@@ -945,6 +945,13 @@ class AppConfig {
   set webDavBookAutoRestore(bool value) =>
       prefs.setBool(PreferKey.webDavBookAutoRestore, value);
 
+  /// 当前启用的底栏图集名；空串表示使用内置 Material 图标。
+  /// 默认空，保持升级前后底栏外观不变。
+  String get bottomBarSkin =>
+      prefs.getString(PreferKey.bottomBarSkin) ?? '';
+  set bottomBarSkin(String value) =>
+      prefs.setString(PreferKey.bottomBarSkin, value);
+
   /// 自定义 Hosts：JSON 对象字符串，形如
   /// `{"example.com": "1.2.3.4"}` 或 `{"example.com": ["1.2.3.4", "5.6.7.8"]}`。
   /// 对应上游 AppConfig.customHosts / addressCache。默认空 = 系统 DNS，

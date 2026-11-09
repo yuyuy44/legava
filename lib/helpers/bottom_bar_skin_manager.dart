@@ -1,0 +1,185 @@
+/// 底栏图集管理（对应上游 help/BottomBarSkinManager.kt）
+///
+/// 图集存放在应用文件根目录的 `bottomBarSkins/<名称>/` 下，每个槽位最多
+/// 两张图：`{slot}_selected.png` 与 `{slot}_normal.png`。当前启用哪一个
+/// 由 `AppConfig.bottomBarSkin` 持久化；空串 = 使用内置 Material 图标。
+///
+/// 与上游的差异（有意为之）：上游把任意图片（含 SVG）统一转成 512px
+/// 正方形 PNG；本端没有 SVG 渲染通道，只接受位图并原样保存字节，
+/// Flutter 的 ImageCodec 按内容解码，不依赖 `.png` 后缀。
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive_io.dart';
+
+import '../constants/event_bus.dart';
+import '../helpers/config/app_config.dart';
+import '../utils/app_paths.dart';
+import 'bottom_bar_skin_format.dart';
+
+class BottomBarSkinManager {
+  BottomBarSkinManager._();
+
+  static final BottomBarSkinManager instance = BottomBarSkinManager._();
+
+  /// 启动后缓存根目录，供 build 期间的同步查找使用
+  String? _rootPath;
+
+  Future<String> init() async {
+    final path = await AppPaths.sub('bottomBarSkins');
+    final dir = Directory(path);
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    _rootPath = path;
+    return path;
+  }
+
+  String get active => AppConfig.instance.bottomBarSkin;
+
+  set active(String name) {
+    AppConfig.instance.bottomBarSkin = name;
+    postEvent(EventBus.bottomBarSkin, '');
+  }
+
+  /// 仅供测试注入根路径，避免依赖真实文件系统
+  void setRootForTest(String path) => _rootPath = path;
+
+  Directory skinDir(String name) => Directory(
+        '$_rootPath${Platform.pathSeparator}$name',
+      );
+
+  List<String> listSync() {
+    final root = _rootPath;
+    if (root == null) return const <String>[];
+    final dir = Directory(root);
+    if (!dir.existsSync()) return const <String>[];
+    final names = dir
+        .listSync()
+        .whereType<Directory>()
+        .map((d) => d.path.split(Platform.pathSeparator).last)
+        .where((name) => !name.startsWith('.'))
+        .toList()
+      ..sort();
+    return names;
+  }
+
+  bool hasSkin(String name) =>
+      name.isNotEmpty && _rootPath != null && skinDir(name).existsSync();
+
+  /// 返回要显示的图标文件与是否需要淡化。
+  ///
+  /// 未选图缺失时回退到选中图 + 40% 透明度（上游 alpha 102 ≈ 0.4）；
+  /// 图集未启用 / 文件缺失则返回 null，由调用方画内置图标。
+  ({File file, bool faded})? resolveIconSync(String slot, bool isSelected) {
+    if (slot.isEmpty || !hasSkin(active)) return null;
+    final dir = skinDir(active);
+    final selected = File(
+      '${dir.path}${Platform.pathSeparator}'
+      '${bottomBarSkinIconFileName(slot, selected: true)}',
+    );
+    if (!selected.existsSync()) return null;
+    if (isSelected) return (file: selected, faded: false);
+    final normal = File(
+      '${dir.path}${Platform.pathSeparator}'
+      '${bottomBarSkinIconFileName(slot, selected: false)}',
+    );
+    if (normal.existsSync()) return (file: normal, faded: false);
+    return (file: selected, faded: true);
+  }
+
+  /// 读取 zip 内的位图条目：安全 basename -> 字节。
+  ///
+  /// 对应上游 BottomBarSkinArchive 的四道限额（总包 / 单条目 / 解压总量 /
+  /// 条目数），防止超大或恶意压缩包把内存打爆；同名条目追加 " (2)" 去重。
+  /// SVG 与目录项直接跳过（本端没有 SVG 渲染通道）。
+  static Map<String, Uint8List> readZipImages(String zipPath) {
+    final bytes = File(zipPath).readAsBytesSync();
+    if (bytes.length > maxSkinArchiveBytes) {
+      throw const FormatException('zip too large');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final images = <String, Uint8List>{};
+    var total = 0;
+    for (final entry in archive.files) {
+      if (!entry.isFile || images.length >= maxSkinEntries) continue;
+      final base = bottomBarSkinImageBaseName(entry.name);
+      if (base == null) continue;
+      final size = entry.size;
+      if (size <= 0 || size > maxSkinEntryBytes) continue;
+      total += size;
+      if (total > maxSkinTotalBytes) break;
+      final content = entry.content;
+      if (content.isEmpty) continue;
+      var name = base;
+      var i = 2;
+      while (images.containsKey(name)) {
+        final dot = base.lastIndexOf('.');
+        name = dot > 0
+            ? '${base.substring(0, dot)} ($i)${base.substring(dot)}'
+            : '$base ($i)';
+        i++;
+      }
+      images[name] = Uint8List.fromList(content);
+    }
+    return images;
+  }
+
+  /// 按文件名智能预填分配结果（对应上游 parseEntryName 的用途）。
+  static ({
+    Map<String, Uint8List> selected,
+    Map<String, Uint8List> normal,
+  }) autoAssign(Map<String, Uint8List> images) {
+    final selected = <String, Uint8List>{};
+    final normal = <String, Uint8List>{};
+    for (final entry in images.entries) {
+      final parsed = parseBottomBarSkinEntry(entry.key);
+      if (parsed == null) continue;
+      (parsed.selected ? selected : normal)[parsed.slot] = entry.value;
+    }
+    return (selected: selected, normal: normal);
+  }
+
+  /// 落盘一套图集，返回最终名称。至少需要一个槽位的选中图。
+  Future<String> importSkin({
+    required String desiredName,
+    required Map<String, Uint8List> selected,
+    Map<String, Uint8List> normal = const <String, Uint8List>{},
+  }) async {
+    if (selected.isEmpty) {
+      throw ArgumentError('至少为一个按钮设置选中图');
+    }
+    final root = _rootPath ?? await init();
+    final existing = listSync();
+    final name = uniqueBottomBarSkinName(desiredName, existing);
+    final dir = Directory(
+      '$root${Platform.pathSeparator}$name',
+    );
+    await dir.create(recursive: true);
+    for (final slot in bottomBarSkinSlots) {
+      final bytes = selected[slot];
+      if (bytes == null) continue;
+      await File(
+        '${dir.path}${Platform.pathSeparator}'
+        '${bottomBarSkinIconFileName(slot, selected: true)}',
+      ).writeAsBytes(bytes);
+      final normalBytes = normal[slot];
+      if (normalBytes != null) {
+        await File(
+          '${dir.path}${Platform.pathSeparator}'
+          '${bottomBarSkinIconFileName(slot, selected: false)}',
+        ).writeAsBytes(normalBytes);
+      }
+    }
+    return name;
+  }
+
+  Future<void> delete(String name) async {
+    if (!hasSkin(name)) return;
+    if (active == name) active = '';
+    await skinDir(name).delete(recursive: true);
+    postEvent(EventBus.bottomBarSkin, '');
+  }
+}

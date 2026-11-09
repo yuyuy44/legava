@@ -2,6 +2,7 @@
 library;
 
 import 'settings_anchor_list.dart';
+import 'bottom_bar_skin_activity.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -84,6 +85,20 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showLauncherIconDialog(),
           ),
+
+        // 底栏图集（对应上游 pref_config_theme.xml bottomBarSkin）
+        ListTile(
+          key: const ValueKey('bottom_bar_skin'),
+          title: Text('bottom_bar_skin'.getString(context)),
+          subtitle: Text('bottom_bar_skin_summary'.getString(context)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const BottomBarSkinActivity(),
+            ),
+          ),
+        ),
 
         // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
         ListTile(
