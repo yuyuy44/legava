@@ -59,4 +59,17 @@ void main() {
     expect(r.stringResult, contains('"fallback":"STUB:https://example.com"'));
     expect(r.stringResult, contains('"htmlPassthrough":"string"'));
   });
+
+  test('同步降级返回内容而不抛错（勿照搬上游 isMainThread 断言）', () {
+    // 上游在主线程调 webView 会 error，但那是永不触发的防御性断言（所有
+    // Rhino eval 都在 IO 协程）。本端登录 UI / URL / 发现页仍有同步求值跑
+    // 在主 isolate，抛错会把「降级仍可用」变成书源直接报错。把这条保留的
+    // 合理增强固化成回归契约，避免以后误「对齐」。
+    expect(
+      SyncWebView.fetch(html: '<html>源码</html>', javaScript: 'document.title'),
+      '<html>源码</html>',
+    );
+    expect(SyncWebView.fetch(url: ''), isNull);
+    expect(SyncWebView.fetch(url: '   '), isNull);
+  });
 }

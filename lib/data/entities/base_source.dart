@@ -575,6 +575,13 @@ if(typeof login=='function'){
   ///     }
   ///     ...
   /// }
+  ///
+  /// 保留**同步签名**是有意的：`source_login_dialog.dart` 的三处调用都通过
+  /// `bindingsConfig` 注入 `var result = ...` 并注册 loginUi 专用桥，
+  /// `evalJSAsync` 目前没有等价能力，直接替换会破坏登录 UI 脚本。上游
+  /// `BaseSource.evalJS` 同样只是普通同步 fun（异步性放在外层 Dispatchers.IO
+  /// 协程），所以这里不需要改成 Future；worker 求值覆盖的是
+  /// `AnalyzeRule.evalJSAsync` 这条主链路。
   dynamic evalJS(
     String jsStr, {
     void Function(JavascriptRuntime engine)? bindingsConfig,

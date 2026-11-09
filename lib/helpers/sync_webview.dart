@@ -11,6 +11,22 @@
 ///   渲染并写回缓存，后续同步调用即可拿到渲染后 HTML
 /// - 没有 WebView 引擎的平台始终返回 HTTP 源码，行为一致，不会拿到
 ///   Promise / "[object Promise]"
+///
+/// ## 为什么不照搬上游的 `isMainThread` 抛错
+///
+/// 上游 `JsExtensions.webView` 开头有
+/// `if (isMainThread) error("webView must be called on a background thread")`，
+/// 但那是**永不触发的防御性断言**：上游所有 Rhino eval 都在 Dispatchers.IO
+/// 后台协程，主线程只负责 WebView 渲染。本端仍有同步求值跑在主 isolate
+/// （登录 UI、URL 规则等），照搬抛错会真实且频繁触发，把「降级仍可用」
+/// 变成书源直接报错。历史提交 c8bb04ef 明确选择「渲染失败不影响本次
+/// 结果」，正是为了避免主 isolate 自锁导致界面冻结（279e76d2 的耗时画像
+/// 里 1 秒同步桥就让发现页卡住）。
+///
+/// 因此这里保留降级：真正产生行为差异的场景（显式传了页面 JS 却没执行）
+/// 由 `_noteSyncFallback` 写调试日志，其余场景返回 HTTP 源码本身是有效
+/// 内容。worker 求值通道已能在同一次调用内等到真实渲染，降级只发生在仍
+/// 留在主 isolate 的同步路径上。
 library;
 
 import '../models/debug.dart';
@@ -89,6 +105,9 @@ class SyncWebView {
     return cached != null && cached.isNotEmpty;
   }
 
+  /// 只在「显式传了页面 JS」时记录降级：没传 JS 时返回 HTTP 源码本身是
+  /// 有效内容（只是未经渲染），记日志只会刷屏；传了 JS 却没执行才是真实
+  /// 的行为差异，必须让调试面板可见。
   static void _noteSyncFallback(
     String what,
     String? javaScript,
