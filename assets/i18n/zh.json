@@ -3235,5 +3235,9 @@
   "read_record_cover_summary": "选择统计卡片背景图；长按清除",
   "webdav_book_auto_restore_t": "恢复缺失的本地书",
   "webdav_book_auto_restore_s": "本地书文件缺失时，从 WebDAV 的 books 目录恢复同名文件",
-  "scan_from_image_hint": "选择包含二维码的图片进行识别"
+  "scan_from_image_hint": "选择包含二维码的图片进行识别",
+  "custom_hosts": "自定义Hosts",
+  "custom_hosts_summary": "域名到IP的映射",
+  "custom_hosts_hint": "JSON 对象，如 {\"example.com\": \"1.2.3.4\"}，值也可是 IP 数组",
+  "custom_hosts_invalid": "必须是合法的 JSON 对象"
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/utils/sync_http_rust.dart';
 import 'package:legava/bootstrap/app_container.dart'; // appContainer / initAppContainer
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/helpers/book/book_help.dart';
@@ -100,6 +101,8 @@ void main() async {
 
   // 初始化配置管理
   await AppConfig.instance.init();
+  // 同步全局自定义 Hosts 到 Rust（进程级状态，所有 isolate 共享）
+  RustSyncHttp.setCustomHosts(AppConfig.instance.customHosts);
 
   // 初始化书源配置（对应原项目 SourceConfig 的 SharedPreferences 初始化）
   // 必须在换源功能使用前完成，否则 SourceConfig.prefs 会抛出未初始化异常

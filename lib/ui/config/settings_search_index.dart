@@ -399,4 +399,5 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'cover_title_adaptive', configTag: ConfigTag.coverFontConfig),
   SettingsSearchEntry(titleKey: 'cover_title_large_size', configTag: ConfigTag.coverFontConfig),
   SettingsSearchEntry(titleKey: 'cover_title_small_size', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'custom_hosts', subtitleKey: 'custom_hosts_summary', configTag: ConfigTag.otherConfig),
 ];

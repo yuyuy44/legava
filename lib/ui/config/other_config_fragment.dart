@@ -15,11 +15,13 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/app_freeze_monitor.dart'; // AppFreezeMonitor
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/http/custom_hosts.dart';
 import 'package:legava/helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'package:legava/helpers/direct_link_upload.dart';
 import 'package:legava/helpers/download_path_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/services/web_service.dart';
+import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp.setCustomHosts
 import 'package:legava/ui/config/config_view_model.dart';
 import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -328,6 +330,21 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showUserAgentDialog(),
+        ),
+
+        // 自定义 Hosts（对应上游 pref_config_other.xml customHosts）
+        ListTile(
+          key: const ValueKey('custom_hosts'),
+          title: Text('custom_hosts'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.customHosts.isEmpty
+                ? 'custom_hosts_summary'.getString(context)
+                : AppConfig.instance.customHosts,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.dns_outlined),
+          onTap: () => _showCustomHostsDialog(),
         ),
 
         // Web 与 MCP 访问令牌（对应原项目 XML jsSourceApiToken）
@@ -1063,6 +1080,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
   Future<void> _showUserAgentDialog() =>
       _showUserAgentDialogImpl(context: context, state: this);
+
+  /// 显示自定义 Hosts 编辑对话框（对应原项目 customHosts Preference）
+  Future<void> _showCustomHostsDialog() =>
+      _showCustomHostsDialogImpl(context: context, state: this);
 
   /// 显示 Web 与 MCP 访问令牌编辑对话框（对应原项目 OtherConfigFragment jsSourceApiToken）
   Future<void> _showWebServiceTokenDialog() =>

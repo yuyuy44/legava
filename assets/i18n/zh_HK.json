@@ -3237,5 +3237,9 @@
   "read_record_cover_summary": "選擇統計卡片背景圖；長按清除",
   "webdav_book_auto_restore_t": "復原遺失的本機書",
   "webdav_book_auto_restore_s": "本機書檔遺失時，從 WebDAV 的 books 目錄復原同名檔案",
-  "scan_from_image_hint": "選擇包含 QR Code 的圖片進行辨識"
+  "scan_from_image_hint": "選擇包含 QR Code 的圖片進行辨識",
+  "custom_hosts": "自訂Hosts",
+  "custom_hosts_summary": "網域到 IP 的對應",
+  "custom_hosts_hint": "JSON 物件，例如 {\"example.com\": \"1.2.3.4\"}，值也可以是 IP 陣列",
+  "custom_hosts_invalid": "必須是合法的 JSON 物件"
 }

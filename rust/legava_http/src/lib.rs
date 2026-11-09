@@ -157,7 +157,7 @@ impl Opts {
     /// agent 缓存键。`user_agent` 是请求头，不影响连接池，故不参与。
     fn cache_key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}|{}|{}|{}",
             self.timeout_ms,
             self.follow_redirects,
             self.max_redirects,
@@ -167,6 +167,9 @@ impl Opts {
             // dnsIp 会改变 ClientBuilder.resolve，必须参与缓存键，
             // 否则不同 IP 的请求会复用同一个 agent 而解析不生效。
             self.dns_ip.as_deref().unwrap_or(""),
+            // 全局 customHosts 同样改变 DNS 映射；配置变更后必须让
+            // agent 缓存失效，否则用户改了 Hosts 却仍连旧 IP。
+            current_custom_hosts(),
         )
     }
 }
@@ -258,6 +261,93 @@ fn parse_dns_addresses(raw: &str, port: u16) -> Result<Vec<std::net::SocketAddr>
     Ok(out)
 }
 
+/// 全局自定义 Hosts（JSON 字符串），由 Dart 主 isolate 在启动 / 配置变更时写入。
+///
+/// Rust 的静态状态是**进程级**的，因此主 isolate 设置一次后，所有 worker
+/// isolate 里的请求都能读到，不必把整张表塞进每次请求的 options。
+fn custom_hosts_store() -> &'static Mutex<String> {
+    static STORE: OnceLock<Mutex<String>> = OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(String::new()))
+}
+
+fn current_custom_hosts() -> String {
+    custom_hosts_store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+/// 展开 `{"域名": "ip1,ip2"}` 或 `{"域名": ["ip1","ip2"]}`。
+///
+/// 对应上游 AppConfig.addressCache / String.parseIpsFromString：
+/// 值可以是逗号分隔字符串或数组；非法 IP 只跳过该条，不影响其它域名。
+/// 用 `resolve_to_addrs` 而不是替换 URL host —— 这样请求 Host、TLS SNI
+/// 和证书校验仍用原域名，与上游 OkHttp 的 Dns 覆盖等价。
+fn parse_custom_hosts(raw: &str, port: u16) -> Vec<(String, Vec<std::net::SocketAddr>)> {
+    let mut out = Vec::new();
+    if raw.trim().is_empty() {
+        return out;
+    }
+    let value: serde_json::Value = match serde_json::from_str(raw) {
+        Ok(v) => v,
+        Err(_) => return out,
+    };
+    let Some(obj) = value.as_object() else {
+        return out;
+    };
+    for (host, entry) in obj {
+        let domain = host.trim();
+        if domain.is_empty() {
+            continue;
+        }
+        let joined = match entry {
+            serde_json::Value::String(text) => text.clone(),
+            serde_json::Value::Array(items) => items
+                .iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join(","),
+            _ => continue,
+        };
+        // 复用 dnsIp 的解析：支持逗号 / 竖线 / 分号、裸 IP 自动补端口
+        if let Ok(addrs) = parse_dns_addresses(&joined, port) {
+            if !addrs.is_empty() {
+                out.push((domain.to_string(), addrs));
+            }
+        }
+    }
+    out
+}
+
+/// 设置全局自定义 Hosts。
+///
+/// `raw` 为 JSON 对象字符串；传 null / 空串表示清空。只校验「是 JSON
+/// 对象」（对齐上游 isJsonObject），单条 IP 是否合法由 parse 时自行跳过。
+/// 返回 0 成功，非 0 表示 UTF-8 或 JSON 格式错误，Dart 侧据此提示用户。
+#[no_mangle]
+pub extern "C" fn legava_http_set_custom_hosts(raw: *const c_char) -> i32 {
+    let text = if raw.is_null() {
+        String::new()
+    } else {
+        match unsafe { CStr::from_ptr(raw) }.to_str() {
+            Ok(value) => value.to_string(),
+            Err(_) => return ERR_INVALID_UTF8,
+        }
+    };
+    if !text.trim().is_empty() {
+        let is_object = serde_json::from_str::<serde_json::Value>(&text)
+            .map(|v| v.is_object())
+            .unwrap_or(false);
+        if !is_object {
+            return ERR_BAD_OPTIONS;
+        }
+    }
+    *custom_hosts_store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = text;
+    OK
+}
+
 fn build_agent(o: &Opts, url: &url::Url) -> Result<reqwest::blocking::Client, String> {
     // 连接超时单独设短：这个 FFI 调用是**同步阻塞**调用方 isolate 的
     //（书源规则要求 `String(jv.ajax(...))` 立即拿到字符串），连接阶段卡住
@@ -282,6 +372,15 @@ fn build_agent(o: &Opts, url: &url::Url) -> Result<reqwest::blocking::Client, St
         let proxy = reqwest::Proxy::all(proxy)
             .map_err(|e| format!("代理地址无效({proxy}): {e}"))?;
         builder = builder.proxy(proxy);
+    }
+    // 全局自定义 Hosts：先应用整张表，再让 per-URL 的 dnsIp 覆盖同域名
+    // （后者更具体）。两者都只改 DNS 解析结果，不动 Host / SNI。
+    let hosts = current_custom_hosts();
+    if !hosts.trim().is_empty() {
+        let port = url.port_or_known_default().unwrap_or(443);
+        for (domain, addrs) in parse_custom_hosts(&hosts, port) {
+            builder = builder.resolve_to_addrs(&domain, &addrs);
+        }
     }
     if let Some(raw) = &o.dns_ip {
         let host = url
@@ -1059,4 +1158,44 @@ pub extern "C" fn legava_http_version() -> *const c_char {
     VERSION
         .get_or_init(|| CString::new(env!("CARGO_PKG_VERSION")).unwrap())
         .as_ptr()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_custom_hosts;
+
+    #[test]
+    fn parse_string_and_array_values() {
+        let out = parse_custom_hosts(
+            r#"{"a.example":"1.2.3.4,5.6.7.8","b.example":["9.10.11.12"]}"#,
+            443,
+        );
+        assert_eq!(out.len(), 2);
+        let a = out.iter().find(|(host, _)| host == "a.example").unwrap();
+        assert_eq!(a.1.len(), 2);
+        assert_eq!(a.1[0].ip().to_string(), "1.2.3.4");
+        assert_eq!(a.1[0].port(), 443);
+        let b = out.iter().find(|(host, _)| host == "b.example").unwrap();
+        assert_eq!(b.1[0].ip().to_string(), "9.10.11.12");
+    }
+
+    #[test]
+    fn skips_invalid_entries_and_non_objects() {
+        assert!(parse_custom_hosts("[]", 443).is_empty());
+        assert!(parse_custom_hosts("not json", 443).is_empty());
+        assert!(parse_custom_hosts("", 443).is_empty());
+        let out = parse_custom_hosts(
+            r#"{"good":"1.2.3.4","bad":"not-an-ip","num":123,"empty":[]}"#,
+            443,
+        );
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].0, "good");
+    }
+
+    #[test]
+    fn explicit_port_is_kept() {
+        let out = parse_custom_hosts(r#"{"v6":"[::1]:8443"}"#, 443);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].1[0].port(), 8443);
+    }
 }

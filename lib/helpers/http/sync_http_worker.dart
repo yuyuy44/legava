@@ -22,6 +22,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../../constants/app_log.dart'; // AppLog（预热耗时留痕）
@@ -212,6 +213,10 @@ class SyncHttpWorker {
 
   /// 发起请求（异步；内部在 worker 里阻塞）
   Future<SyncHttpResponse?> request(SyncHttpRequest req) async {
+    // 自定义 Hosts 可以在设置页 / 备份恢复里随时变化；这里是主 isolate
+    // 侧的统一请求入口，同步一次即可覆盖所有 worker（Rust 状态进程级共享）。
+    // setCustomHosts 内部按值去重，实际 FFI 调用只在配置变化时发生。
+    RustSyncHttp.setCustomHosts(AppConfig.instance.customHosts);
     lastError = null;
     final ports = await _ensureStarted();
     // 没有 worker（测试环境）→ 直接阻塞调用，语义一致

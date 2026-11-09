@@ -310,6 +310,8 @@ class PreferKey {
   static const String webDavDeviceName = 'webDavDeviceName';
   /// 恢复缺失的本地书（对应上游 pref_config_backup.xml webDavBookAutoRestore）
   static const String webDavBookAutoRestore = 'webDavBookAutoRestore';
+  /// 自定义 Hosts（对应上游 pref_config_other.xml / PreferKey.customHosts）
+  static const String customHosts = 'customHosts';
   static const String syncBookProgress = 'syncBookProgress';
   static const String syncBookProgressPlus = 'syncBookProgressPlus';
 

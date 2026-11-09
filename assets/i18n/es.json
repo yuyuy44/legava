@@ -3229,5 +3229,9 @@
   "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
   "webdav_book_auto_restore_t": "Restore missing local books",
   "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing",
-  "scan_from_image_hint": "Pick an image containing a QR code to scan it"
+  "scan_from_image_hint": "Pick an image containing a QR code to scan it",
+  "custom_hosts": "Custom Hosts",
+  "custom_hosts_summary": "Domain name to IP mapping",
+  "custom_hosts_hint": "JSON object, e.g. {\"example.com\": \"1.2.3.4\"}; an array of IPs is also allowed",
+  "custom_hosts_invalid": "Must be a valid JSON object"
 }

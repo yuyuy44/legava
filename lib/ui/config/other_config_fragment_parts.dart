@@ -544,3 +544,71 @@ Future<int?> showBottomBarHeightDialog(BuildContext context) {
     },
   );
 }
+
+/// 自定义 Hosts 编辑（对应上游 OtherConfigFragment.showCustomHostsDialog）
+///
+/// 上游用 `isJsonObject()` 校验：不是 JSON 对象就 removePref 清除配置。
+/// 本端同样只接受 JSON 对象，并把结果立刻同步给 Rust 的进程级状态，
+/// 避免「保存了但要等下次请求才生效」。
+Future<void> _showCustomHostsDialogImpl({
+  required BuildContext context,
+  required _OtherConfigFragmentState state,
+}) async {
+  final controller = TextEditingController(
+    text: AppConfig.instance.customHosts,
+  );
+  String? errorText;
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: Text('custom_hosts'.getString(dialogContext)),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: TextField(
+                controller: controller,
+                maxLines: 8,
+                decoration: InputDecoration(
+                  hintText: 'custom_hosts_hint'.getString(dialogContext),
+                  errorText: errorText,
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) {
+                  if (!isValidCustomHosts(value)) {
+                    setState(() => errorText =
+                        AppI18n.t('custom_hosts_invalid'));
+                    return;
+                  }
+                  AppConfig.instance.customHosts = value;
+                } else {
+                  // 清空 = 回到系统 DNS（上游 removePref 的语义）
+                  unawaited(
+                    AppConfig.instance.prefs.remove(PreferKey.customHosts),
+                  );
+                }
+                RustSyncHttp.setCustomHosts(AppConfig.instance.customHosts);
+                Navigator.pop(dialogContext);
+                state._requestRebuild();
+              },
+              child: Text('confirm'.getString(dialogContext)),
+            ),
+          ],
+        ),
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
+}

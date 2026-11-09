@@ -115,6 +115,10 @@ typedef NativeStreamClose = Int32 Function(Uint64 id);
 typedef DartStreamClose = int Function(int id);
 
 typedef NativeLastError = Pointer<Utf8> Function();
+/// 全局自定义 Hosts（进程级，跨 isolate 共享）
+typedef NativeSetCustomHosts = Int32 Function(Pointer<Utf8> hosts);
+typedef DartSetCustomHosts = int Function(Pointer<Utf8> hosts);
+
 typedef NativeVoid = Void Function();
 typedef DartVoid = void Function();
 
@@ -148,6 +152,35 @@ class RustSyncHttp {
 
   /// 原生库版本号；不可用或取不到时返回 null
   static String? get version => RustLib.version;
+
+  /// 最近一次成功写入原生侧的 Hosts，值没变时跳过 FFI 调用
+  static String? _lastAppliedHosts;
+
+  /// 把全局自定义 Hosts 同步到 Rust。
+  ///
+  /// Rust 的静态状态是**进程级**的，主 isolate 写一次，所有 worker isolate
+  /// 的请求都能读到；不必把整张表塞进每次请求的 options。
+  /// 原生库不可用或旧产物缺符号时静默忽略（纯 Dart 环境本来也没有 HTTP 栈）。
+  /// 返回 0 表示成功；-1 表示原生库不可用 / 旧 DLL 缺符号；
+  /// 其它值为 Rust 侧错误码（UTF-8 或 JSON 格式错误）。
+  static int setCustomHosts(String hosts) {
+    if (_lastAppliedHosts == hosts) return 0;
+    final lib = RustLib.instance;
+    if (lib == null) return -1;
+    try {
+      final ptr = hosts.toNativeUtf8();
+      final code = lib
+          .lookupFunction<NativeSetCustomHosts, DartSetCustomHosts>(
+            'legava_http_set_custom_hosts',
+          )(ptr);
+      calloc.free(ptr);
+      if (code == 0) _lastAppliedHosts = hosts;
+      return code;
+    } catch (_) {
+      // 旧 DLL 没有该符号：降级为无自定义 Hosts，不影响其它请求
+      return -1;
+    }
+  }
 
   /// 清空原生侧的 cookie jar（对应上游「清除 Cookie」）
   static void clearCookies() {

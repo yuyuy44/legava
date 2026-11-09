@@ -945,6 +945,14 @@ class AppConfig {
   set webDavBookAutoRestore(bool value) =>
       prefs.setBool(PreferKey.webDavBookAutoRestore, value);
 
+  /// 自定义 Hosts：JSON 对象字符串，形如
+  /// `{"example.com": "1.2.3.4"}` 或 `{"example.com": ["1.2.3.4", "5.6.7.8"]}`。
+  /// 对应上游 AppConfig.customHosts / addressCache。默认空 = 系统 DNS，
+  /// 保持升级前后行为一致。
+  String get customHosts => prefs.getString(PreferKey.customHosts) ?? '';
+  set customHosts(String value) =>
+      prefs.setString(PreferKey.customHosts, value);
+
   /// 本地导入书籍后自动上传到 WebDav（对应上游 webDavBookAutoUpload，默认关闭）
   ///
   /// 与「恢复缺失的本地书」配套：开启后导入即上传，另一台设备恢复备份时
