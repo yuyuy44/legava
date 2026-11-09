@@ -1329,7 +1329,6 @@
   "image_type": "Image",
   "video_type": "Video",
   "video_url_empty": "Video URL is empty",
-  "scan_not_supported": "Camera scanning is not supported on this platform",
   "js_error_detail": "JS error details",
   "js_error_detail_summary": "When book source JS fails, also log the failing line and missing function (for troubleshooting; off by default)",
   "float_window": "Picture-in-picture",
@@ -3229,5 +3228,6 @@
   "read_record_cover_night": "Read record cover (night)",
   "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
   "webdav_book_auto_restore_t": "Restore missing local books",
-  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing"
+  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing",
+  "scan_from_image_hint": "Pick an image containing a QR code to scan it"
 }

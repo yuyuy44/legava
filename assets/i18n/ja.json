@@ -1329,7 +1329,6 @@
   "image_type": "Image",
   "video_type": "動画",
   "video_url_empty": "動画のURLが空です",
-  "scan_not_supported": "このプラットフォームはカメラ読み取りに対応していません",
   "js_error_detail": "JS エラーの詳細",
   "js_error_detail_summary": "書源の JS 実行に失敗したとき、該当行と未定義関数も出力します（調査用・既定はオフ）",
   "float_window": "ピクチャ・イン・ピクチャ",
@@ -3229,5 +3228,6 @@
   "read_record_cover_night": "Read record cover (night)",
   "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
   "webdav_book_auto_restore_t": "Restore missing local books",
-  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing"
+  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing",
+  "scan_from_image_hint": "Pick an image containing a QR code to scan it"
 }

@@ -391,4 +391,12 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'read_record_cover_day', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
   SettingsSearchEntry(titleKey: 'read_record_cover_night', subtitleKey: 'read_record_cover_summary', configTag: ConfigTag.coverConfig),
   SettingsSearchEntry(titleKey: 'webdav_book_auto_restore_t', subtitleKey: 'webdav_book_auto_restore_s', configTag: ConfigTag.backupConfig),
+  SettingsSearchEntry(titleKey: 'cover_author_large_size', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_author_small_size', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_custom_font_size', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_font_select', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_horizontal', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_title_adaptive', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_title_large_size', configTag: ConfigTag.coverFontConfig),
+  SettingsSearchEntry(titleKey: 'cover_title_small_size', configTag: ConfigTag.coverFontConfig),
 ];

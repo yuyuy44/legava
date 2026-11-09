@@ -1,6 +1,8 @@
 /// 启动页设置页面 - 对应原 Android 项目的 WelcomeConfigFragment.kt
 library;
 
+import 'config_tag.dart';
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +28,8 @@ class WelcomeConfigFragment extends ConsumerStatefulWidget {
 class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SettingsAnchorList(
+        configTag: ConfigTag.welcomeConfig,
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-12）====================
 

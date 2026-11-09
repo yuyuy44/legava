@@ -1329,7 +1329,6 @@
   "image_type": "Image",
   "video_type": "Video",
   "video_url_empty": "Địa chỉ video trống",
-  "scan_not_supported": "Nền tảng này không hỗ trợ quét bằng camera",
   "js_error_detail": "Chi tiết lỗi JS",
   "js_error_detail_summary": "Khi JS của nguồn lỗi, ghi thêm dòng lỗi và hàm thiếu (để chẩn đoán; mặc định tắt)",
   "float_window": "Hình trong hình",
@@ -3229,5 +3228,6 @@
   "read_record_cover_night": "Read record cover (night)",
   "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
   "webdav_book_auto_restore_t": "Restore missing local books",
-  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing"
+  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing",
+  "scan_from_image_hint": "Pick an image containing a QR code to scan it"
 }

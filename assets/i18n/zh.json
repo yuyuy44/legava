@@ -1328,7 +1328,6 @@
 
   "video_url_empty": "视频地址为空",
 
-  "scan_not_supported": "当前平台不支持摄像头扫码",
   "js_error_detail": "JS 错误详情",
   "js_error_detail_summary": "书源 JS 执行失败时，额外输出现位置与缺失的函数（排错用，默认关闭）",
   "float_window": "画中画",
@@ -3235,5 +3234,6 @@
   "read_record_cover_night": "阅读记录封面（夜间）",
   "read_record_cover_summary": "选择统计卡片背景图；长按清除",
   "webdav_book_auto_restore_t": "恢复缺失的本地书",
-  "webdav_book_auto_restore_s": "本地书文件缺失时，从 WebDAV 的 books 目录恢复同名文件"
+  "webdav_book_auto_restore_s": "本地书文件缺失时，从 WebDAV 的 books 目录恢复同名文件",
+  "scan_from_image_hint": "选择包含二维码的图片进行识别"
 }

@@ -9,6 +9,8 @@
 /// 旧版基准，为免升级后封面突变故默认关），100% 字号 = 原有大字号。
 library;
 
+import 'config_tag.dart';
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -43,7 +45,8 @@ class _CoverFontConfigFragmentState
   @override
   Widget build(BuildContext context) {
     final config = AppConfig.instance;
-    return ListView(
+    return SettingsAnchorList(
+      configTag: ConfigTag.coverFontConfig,
       children: [
         // ==================== 封面预览（对应上游 CoverPreviewPreference）====================
         _buildPreview(),

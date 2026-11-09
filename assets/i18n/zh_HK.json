@@ -1331,7 +1331,6 @@
 
   "video_url_empty": "視頻地址為空",
 
-  "scan_not_supported": "目前平台不支援相機掃碼",
   "js_error_detail": "JS 錯誤詳情",
   "js_error_detail_summary": "書源 JS 執行失敗時，額外輸出錯位置與缺少的函數（排錯用，預設關閉）",
   "float_window": "畫中畫",
@@ -3237,5 +3236,6 @@
   "read_record_cover_night": "閱讀記錄封面（夜間）",
   "read_record_cover_summary": "選擇統計卡片背景圖；長按清除",
   "webdav_book_auto_restore_t": "復原遺失的本機書",
-  "webdav_book_auto_restore_s": "本機書檔遺失時，從 WebDAV 的 books 目錄復原同名檔案"
+  "webdav_book_auto_restore_s": "本機書檔遺失時，從 WebDAV 的 books 目錄復原同名檔案",
+  "scan_from_image_hint": "選擇包含 QR Code 的圖片進行辨識"
 }

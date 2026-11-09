@@ -1,6 +1,7 @@
 /// 封面设置页面 - 对应原 Android 项目的 CoverConfigFragment.kt
 library;
 
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -29,7 +30,8 @@ class CoverConfigFragment extends ConsumerStatefulWidget {
 class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SettingsAnchorList(
+        configTag: ConfigTag.coverConfig,
         children: [
           // 默认书名样式子页（对应原项目 pref_config_cover_font.xml 独立页面）
           ListTile(

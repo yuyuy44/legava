@@ -1,6 +1,7 @@
 /// 主题设置页面 - 对应原 Android 项目的 ThemeConfigFragment.kt
 library;
 
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -40,7 +41,8 @@ class ThemeConfigFragment extends ConsumerStatefulWidget {
 class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SettingsAnchorList(
+      configTag: ConfigTag.themeConfig,
       children: [
         // ==================== 主题模式切换（对应原项目 menu_theme_mode）====================
         // 对应原项目 ThemeConfigFragment.onMenuItemSelected Line 127-136:

@@ -7,6 +7,7 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 
 import 'package:legava/ui/config/config_activity.dart';
 import 'package:legava/ui/config/config_tag.dart';
+import 'package:legava/ui/config/settings_anchor_list.dart';
 import 'package:legava/ui/config/settings_search_index.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -39,6 +40,8 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         return AppI18n.t('backup_restore');
       case ConfigTag.coverConfig:
         return AppI18n.t('cover_setting');
+      case ConfigTag.coverFontConfig:
+        return AppI18n.t('cover_font_config');
       case ConfigTag.welcomeConfig:
         return AppI18n.t('welcome_setting');
       default:
@@ -110,6 +113,13 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
                   subtitle: Text(_categoryLabel(entry.configTag)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
+                    // 对应上游 scrollToPreference：把目标标题交给设置页的
+                    // SettingsAnchorList，进入后滚动并高亮具体设置项，
+                    // 而不是只跳到整页顶部让用户自己找。
+                    SettingsScrollTarget.request(
+                      configTag: entry.configTag,
+                      title: AppI18n.t(entry.titleKey),
+                    );
                     Navigator.of(context).pushReplacement(
                       MaterialPageRoute(
                         builder: (_) =>

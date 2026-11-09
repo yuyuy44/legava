@@ -27,6 +27,9 @@ const Map<String, List<String>> _sources = {
     'lib/ui/config/cover_config_fragment.dart',
     'lib/ui/config/cover_font_config_fragment.dart',
   ],
+  ConfigTag.coverFontConfig: [
+    'lib/ui/config/cover_font_config_fragment.dart',
+  ],
   ConfigTag.welcomeConfig: [
     'lib/ui/config/welcome_config_fragment.dart',
   ],
@@ -83,6 +86,8 @@ void main() {
       'cover_font_config',
       'backup_scope',
       'record_http_log',
+      'cover_custom_font_size',
+      'webdav_book_auto_restore_t',
     ]) {
       expect(keys, contains(key), reason: '$key 未被搜索索引登记');
     }

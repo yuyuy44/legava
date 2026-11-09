@@ -1329,7 +1329,6 @@
   "image_type": "Image",
   "video_type": "Vídeo",
   "video_url_empty": "La URL del vídeo está vacía",
-  "scan_not_supported": "Esta plataforma no admite escaneo con cámara",
   "js_error_detail": "Detalles de error de JS",
   "js_error_detail_summary": "Si falla el JS de la fuente, registra la línea y la función faltante (para diagnóstico; desactivado por defecto)",
   "float_window": "Imagen en imagen",
@@ -3229,5 +3228,6 @@
   "read_record_cover_night": "Read record cover (night)",
   "read_record_cover_summary": "Pick a background for the stats card; long press to clear",
   "webdav_book_auto_restore_t": "Restore missing local books",
-  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing"
+  "webdav_book_auto_restore_s": "Restore an exact-name match from the WebDAV books directory when a local book file is missing",
+  "scan_from_image_hint": "Pick an image containing a QR code to scan it"
 }

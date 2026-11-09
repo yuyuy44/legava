@@ -1,15 +1,11 @@
 /// 二维码扫码 Activity - 对应原 Android 项目的 QrCodeActivity.kt
 library;
 
-import 'dart:io' show Platform;
-
-import 'package:file_selector/file_selector.dart'; // 桌面选图
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:legava/utils/qrcode_utils.dart'; // QRCodeUtils
+import 'qr_image_picker.dart';
 import 'qrcode_fragment.dart';
 import 'scan_result_callback.dart';
 
@@ -23,8 +19,6 @@ class QrCodeActivity extends StatefulWidget {
 
 class _QrCodeActivityState extends State<QrCodeActivity>
     implements ScanResultCallback {
-  final ImagePicker _picker = ImagePicker();
-
   @override
   void initState() {
     super.initState();
@@ -50,11 +44,11 @@ class _QrCodeActivityState extends State<QrCodeActivity>
 
   /// 从相册 / 文件选择二维码图片
   ///
-  /// `image_picker` 只有移动端实现，桌面端用 `file_selector` 选文件；
-  /// 解码本身走纯 Dart（见 qr_image_decoder.dart），因此三端都能用。
+  /// 选图由 qr_image_picker.dart 统一处理（移动端 image_picker、
+  /// 桌面 file_selector），解码走纯 Dart，三端都能用。
   Future<void> _chooseFromGallery() async {
     try {
-      final String? path = await _pickImagePath();
+      final String? path = await pickQrImagePath();
       if (path == null) return;
 
       // 解析图片中的二维码（对应原项目 HandleFileContract.IMAGE + QRCodeUtils.parseCodeResult）
@@ -78,20 +72,6 @@ class _QrCodeActivityState extends State<QrCodeActivity>
         context,
       ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_image_failed_format', [e]))));
     }
-  }
-
-  /// 选一张图片，返回本地路径（移动端相册 / 桌面文件选择）
-  Future<String?> _pickImagePath() async {
-    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-      final image = await _picker.pickImage(source: ImageSource.gallery);
-      return image?.path;
-    }
-    const typeGroup = XTypeGroup(
-      label: 'image',
-      extensions: <String>['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
-    );
-    final file = await openFile(acceptedTypeGroups: const [typeGroup]);
-    return file?.path;
   }
 
   @override

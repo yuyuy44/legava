@@ -1,6 +1,8 @@
 /// 备份设置页面 - 对应原 Android 项目的 BackupConfigFragment.kt
 library;
 
+import 'config_tag.dart';
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -391,7 +393,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   Widget build(BuildContext context) {
     return _isLoading
         ? const Center(child: CircularProgressIndicator())
-        : ListView(
+        : SettingsAnchorList(
+            configTag: ConfigTag.backupConfig,
             children: [
               // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
               // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）

@@ -1,12 +1,12 @@
 /// 二维码扫码 Fragment - 对应原 Android 项目的 QrCodeFragment.kt
 ///
-/// ⚠️ 平台限制：`mobile_scanner` 只实现了 Android / iOS。
-/// 在桌面端（Windows/macOS/Linux）创建 `MobileScannerController` 或
-/// `MobileScanner` 部件会抛
-///   `MissingPluginException(No implementation found for method listen on
-///    channel dev.steenbakker.mobile_scanner/scanner/event)`
-/// 直接崩溃（从「调试源 → 扫描二维码」进来就会踩到）。
-/// 因此这里先判平台，不支持时显示提示，**不创建任何控制器**。
+/// 摄像头扫码（mobile_scanner）只实现了 Android / iOS，在桌面端创建
+/// `MobileScannerController` 会抛 MissingPluginException 直接崩溃，因此
+/// 只在支持的平台创建控制器。
+///
+/// 桌面端不显示「不支持」占位：二维码图片解码是纯 Dart 的全平台能力，
+/// 这里直接提供「选择二维码图片」按钮走 pickQrImagePath + 解码，
+/// 与移动端 AppBar 的相册入口等价。
 library;
 
 import 'dart:async';
@@ -17,6 +17,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/qrcode_utils.dart';
+import 'qr_image_picker.dart';
 import 'scan_result_callback.dart';
 
 /// 当前平台是否支持摄像头扫码（mobile_scanner 仅 Android / iOS）
@@ -65,14 +68,32 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
   Widget build(BuildContext context) {
     final c = controller;
     if (c == null) {
-      // 桌面端/Web：没有摄像头插件实现，给明确提示而不是让页面炸掉
+      // 桌面端 / Web：没有摄像头插件，但图片识别全平台可用。
+      // 给一个直接可点的主操作，而不是「不支持」提示。
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            'scan_not_supported'.getString(context),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.qr_code_scanner,
+                size: 56,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'scan_from_image_hint'.getString(context),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _scanFromImage,
+                icon: const Icon(Icons.image_outlined),
+                label: Text('select_from_album'.getString(context)),
+              ),
+            ],
           ),
         ),
       );
@@ -97,6 +118,30 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
         }
       },
     );
+  }
+
+  /// 从本地图片识别二维码（桌面 / Web 的主路径）
+  Future<void> _scanFromImage() async {
+    try {
+      final path = await pickQrImagePath();
+      if (path == null || !mounted) return;
+      final result = await QRCodeUtils.parseCodeFromFile(path);
+      if (!mounted) return;
+      if (result != null && result.isNotEmpty) {
+        widget.callback?.onScanResultCallback(result);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('qr_not_recognized'))),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_image_failed_format', [e])),
+        ),
+      );
+    }
   }
 
   /// 重新开始扫描

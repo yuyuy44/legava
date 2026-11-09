@@ -1,6 +1,8 @@
 /// 其他设置页面 - 对应原 Android 项目的 OtherConfigFragment.kt
 library;
 
+import 'config_tag.dart';
+import 'settings_anchor_list.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io'; // Platform（iOS 隐藏自动检查更新开关）
@@ -43,7 +45,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   Widget build(BuildContext context) {
     final viewModel = ref.read(configViewModelProvider.notifier);
 
-    return ListView(
+    return SettingsAnchorList(
+      configTag: ConfigTag.otherConfig,
       children: [
         // ==================== 语言设置（对应原项目 XML Line 5-10）====================
         ListTile(
