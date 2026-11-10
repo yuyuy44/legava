@@ -51,10 +51,11 @@ void main() {
       expect(bottomBarSkinSlotForTab('unknown'), '');
     });
 
-    test('只接受位图，拒绝 svg / 目录 / 无扩展名', () {
+    test('接受位图与 svg，拒绝目录 / 无扩展名', () {
       expect(isBottomBarSkinImage('a/bookshelf_selected.PNG'), isTrue);
       expect(isBottomBarSkinImage('x.webp'), isTrue);
-      expect(isBottomBarSkinImage('x.svg'), isFalse);
+      expect(isBottomBarSkinImage('x.svg'), isTrue);
+      expect(isBottomBarSkinImage('x.SVG'), isTrue);
       expect(isBottomBarSkinImage('folder/'), isFalse);
       expect(isBottomBarSkinImage('bookshelf'), isFalse);
     });
@@ -187,7 +188,7 @@ void main() {
       expect(manager.listSync().length, 2);
     });
 
-    test('zip 内的位图可被读取并智能预填', () {
+    test('zip 内的位图可被读取并智能预填', () async {
       final archive = Archive()
         ..addFile(ArchiveFile('bookshelf_selected.png', 7, pngBytes))
         ..addFile(ArchiveFile('home_normal.png', 7, pngBytes))
@@ -195,7 +196,7 @@ void main() {
       final zip = File(
         '${tempRoot.path}${Platform.pathSeparator}skin.zip',
       )..writeAsBytesSync(ZipEncoder().encode(archive));
-      final images = BottomBarSkinManager.readZipImages(zip.path);
+      final images = await BottomBarSkinManager.readZipImages(zip.path);
       expect(images.keys, containsAll(<String>[
         'bookshelf_selected.png',
         'home_normal.png',
@@ -204,6 +205,29 @@ void main() {
       final assigned = BottomBarSkinManager.autoAssign(images);
       expect(assigned.selected.keys, contains('bookshelf'));
       expect(assigned.normal.keys, contains('home'));
+    });
+
+    test('zip 内的 SVG 渲染成 PNG 并以标准名进入预填', () async {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" '
+          'height="8" viewBox="0 0 8 8">'
+          '<rect width="8" height="8" fill="#ff0000"/></svg>';
+      final svgBytes = Uint8List.fromList(utf8.encode(svg));
+      final archive = Archive()
+        ..addFile(ArchiveFile(
+          'bookshelf_selected.svg',
+          svgBytes.length,
+          svgBytes,
+        ));
+      final zip = File(
+        '${tempRoot.path}${Platform.pathSeparator}svg-skin.zip',
+      )..writeAsBytesSync(ZipEncoder().encode(archive));
+      final images = await BottomBarSkinManager.readZipImages(zip.path);
+      expect(images.keys, contains('bookshelf_selected.png'));
+      final png = images['bookshelf_selected.png']!;
+      // PNG magic：确认落盘的不是原始 SVG 文本
+      expect(png.sublist(0, 8), <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+      final assigned = BottomBarSkinManager.autoAssign(images);
+      expect(assigned.selected.keys, contains('bookshelf'));
     });
   });
 

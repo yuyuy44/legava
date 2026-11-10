@@ -4,9 +4,9 @@
 /// 两张图：`{slot}_selected.png` 与 `{slot}_normal.png`。当前启用哪一个
 /// 由 `AppConfig.bottomBarSkin` 持久化；空串 = 使用内置 Material 图标。
 ///
-/// 与上游的差异（有意为之）：上游把任意图片（含 SVG）统一转成 512px
-/// 正方形 PNG；本端没有 SVG 渲染通道，只接受位图并原样保存字节，
-/// Flutter 的 ImageCodec 按内容解码，不依赖 `.png` 后缀。
+/// 与上游一致：导入的 SVG 会经 `SvgUtils` 渲染成 512px PNG（对应上游
+/// `SvgUtils.createBitmap`），并以标准 `.png` 名字进入分配流程。
+/// 落盘文件名固定为 `{slot}_selected.png` / `{slot}_normal.png`。
 library;
 
 import 'dart:io';
@@ -17,6 +17,7 @@ import 'package:archive/archive_io.dart';
 import '../constants/event_bus.dart';
 import '../helpers/config/app_config.dart';
 import '../utils/app_paths.dart';
+import '../utils/svg_utils.dart';
 import 'bottom_bar_skin_format.dart';
 
 class BottomBarSkinManager {
@@ -90,12 +91,13 @@ class BottomBarSkinManager {
     return (file: selected, faded: true);
   }
 
-  /// 读取 zip 内的位图条目：安全 basename -> 字节。
+  /// 读取 zip 内的图片条目：安全 basename -> 字节。
   ///
   /// 对应上游 BottomBarSkinArchive 的四道限额（总包 / 单条目 / 解压总量 /
   /// 条目数），防止超大或恶意压缩包把内存打爆；同名条目追加 " (2)" 去重。
-  /// SVG 与目录项直接跳过（本端没有 SVG 渲染通道）。
-  static Map<String, Uint8List> readZipImages(String zipPath) {
+  /// SVG 条目在这里就经 `SvgUtils` 渲染成 512px PNG 并换成 `.png` 名字，
+  /// 等价于上游 `writePng()` 对 svg 的处理；渲染失败则跳过该条目。
+  static Future<Map<String, Uint8List>> readZipImages(String zipPath) async {
     final bytes = File(zipPath).readAsBytesSync();
     if (bytes.length > maxSkinArchiveBytes) {
       throw const FormatException('zip too large');
@@ -113,16 +115,30 @@ class BottomBarSkinManager {
       if (total > maxSkinTotalBytes) break;
       final content = entry.content;
       if (content.isEmpty) continue;
-      var name = base;
+      final isSvg = base.toLowerCase().endsWith('.svg');
+      final name = isSvg ? bottomBarSkinAsPngName(base) : base;
+      late final Uint8List data;
+      if (isSvg) {
+        final png = await SvgUtils.createImageFromBytes(
+          Uint8List.fromList(content),
+          bottomBarSkinStoredIconSize,
+          bottomBarSkinStoredIconSize,
+        );
+        if (png == null || png.isEmpty) continue;
+        data = png;
+      } else {
+        data = Uint8List.fromList(content);
+      }
+      var unique = name;
       var i = 2;
-      while (images.containsKey(name)) {
-        final dot = base.lastIndexOf('.');
-        name = dot > 0
-            ? '${base.substring(0, dot)} ($i)${base.substring(dot)}'
-            : '$base ($i)';
+      while (images.containsKey(unique)) {
+        final dot = name.lastIndexOf('.');
+        unique = dot > 0
+            ? '${name.substring(0, dot)} ($i)${name.substring(dot)}'
+            : '$name ($i)';
         i++;
       }
-      images[name] = Uint8List.fromList(content);
+      images[unique] = data;
     }
     return images;
   }

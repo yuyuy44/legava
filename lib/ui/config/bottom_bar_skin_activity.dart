@@ -48,7 +48,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
       const group = XTypeGroup(label: 'ZIP', extensions: <String>['zip']);
       final file = await openFile(acceptedTypeGroups: const [group]);
       if (file == null) return;
-      final images = BottomBarSkinManager.readZipImages(file.path);
+      final images = await BottomBarSkinManager.readZipImages(file.path);
       if (images.isEmpty) {
         _snack(AppI18n.t('bottom_bar_skin_no_images'));
         return;

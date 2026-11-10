@@ -13,8 +13,15 @@ const List<String> bottomBarSkinSlots = [
   'settings',
 ];
 
-/// 允许的位图后缀（不含点）。上游额外支持 svg，本端没有 SVG 渲染通道，
-/// 导入时跳过并提示，避免做出「选了却不显示」的假选项。
+/// 落盘图标的目标边长（对应上游 BottomBarSkinManager.STORED_ICON_SIZE）。
+/// SVG 按 512×512 渲染成 PNG，位图等比缩放到最长边 512 后编码为 PNG。
+const int bottomBarSkinStoredIconSize = 512;
+
+/// 允许导入的图片后缀（不含点）。
+///
+/// 上游额外支持 svg；本端已有 `lib/utils/svg_utils.dart` 的 `SvgUtils`
+///（flutter_svg + PictureRecorder → PNG 字节，对应上游 androidsvg），
+/// 所以这里不再跳过 SVG，导入时统一转成位图。
 const List<String> bottomBarSkinImageExts = [
   'png',
   'jpg',
@@ -22,6 +29,7 @@ const List<String> bottomBarSkinImageExts = [
   'webp',
   'bmp',
   'gif',
+  'svg',
 ];
 
 /// 本端 MainTab 名 -> 上游槽位名
@@ -39,7 +47,7 @@ String _baseName(String name) => name
     .last
     .toLowerCase();
 
-/// 是否是允许导入的位图文件名
+/// 是否是允许导入的图片文件名
 bool isBottomBarSkinImage(String name) {
   final file = _baseName(name);
   final dot = file.lastIndexOf('.');
@@ -92,10 +100,17 @@ String uniqueBottomBarSkinName(String desired, List<String> existing) {
   }
 }
 
-/// 落盘后的图标文件名（统一 .png 后缀，字节原样保留；Flutter 的
-/// Image.file 按内容解码，不依赖扩展名）
+/// 落盘后的图标文件名（对应上游 canonicalSkinFiles 的固定命名）。
 String bottomBarSkinIconFileName(String slot, {required bool selected}) =>
     '${slot}_${selected ? 'selected' : 'normal'}.png';
+
+/// SVG 条目转成 PNG 后的展示名，让智能预填与下拉列表看到的仍是
+/// `bookshelf_selected.png` 这类标准名，而不是 `.svg`。
+String bottomBarSkinAsPngName(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot <= 0) return name;
+  return '${name.substring(0, dot)}.png';
+}
 
 /// 取 zip 条目的安全 basename；非法路径 / 非位图返回 null。
 ///
