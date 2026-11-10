@@ -83,7 +83,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     // 初始化搜索范围（对应原项目 SearchActivity.receiptIntent Line 329-331）
     _searchScope = SearchScope(AppConfig().searchScope);
     if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
-      _searchScope.update(widget.searchScope!, postValue: false);
+      _searchScope.update(
+        widget.searchScope!,
+        postValue: false,
+        save: false, // 外部临时范围不缓存（对应上游 receiptIntent）
+      );
     }
     _subscribeBookshelfKeys();
     unawaited(_loadReadRecordIndex());
@@ -820,9 +824,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         builder: (context) => SearchScopeDialog(
           currentScope: _searchScope,
           onConfirm: (scope) {
-            setState(() {
-              _searchScope = scope;
-            });
+            // 用户主动选择的范围要持久化（对应上游 onSearchScopeOk
+            // -> searchScope.update(scope.toString())）
+            _searchScope.update(scope.toString());
+            setState(() {});
           },
         ),
       ),

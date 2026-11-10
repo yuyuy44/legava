@@ -55,20 +55,21 @@ class SearchContentItem extends StatelessWidget {
     }
 
     // 实现文本高亮（对应原项目 SearchResult.getHtmlCompat Line 20-56）
-    final queryIndexInSurrounding = result.resultText.indexOf(result.query);
-
-    if (queryIndexInSurrounding == -1) {
-      // 如果找不到关键词，直接显示原文本
+    //
+    // 不能用 resultText.indexOf(query)：正则模式下 query 是模式串
+    // （如 `第\d+章`），在结果文本里永远找不到，会导致整条结果不高亮。
+    // ViewModel 已经算好了命中起点 queryIndexInResult 与命中长度
+    // matchLength，直接按这两个值切分。
+    final parts = highlightParts(result);
+    if (parts == null) {
       return Text(
         result.resultText,
         style: theme.textTheme.bodyMedium,
       );
     }
-
-    final leftString = result.resultText.substring(0, queryIndexInSurrounding);
-    final rightString = result.resultText.substring(
-      queryIndexInSurrounding + result.query.length,
-    );
+    final leftString = parts.left;
+    final rightString = parts.right;
+    final matchedText = parts.matched;
 
     // 获取主题色
     final accentColor = theme.colorScheme.primary;
@@ -81,9 +82,9 @@ class SearchContentItem extends StatelessWidget {
         children: [
           // 左侧文本
           if (leftString.isNotEmpty) TextSpan(text: leftString),
-          // 关键词（高亮显示）
+          // 关键词（高亮显示）：用真实命中文本，正则模式下才是 `第12章`
           TextSpan(
-            text: result.query,
+            text: matchedText,
             style: TextStyle(color: accentColor, fontWeight: FontWeight.bold),
           ),
           // 右侧文本

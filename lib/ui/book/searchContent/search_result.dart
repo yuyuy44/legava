@@ -11,6 +11,10 @@ class SearchResult {
   final int queryIndexInResult;
   final int queryIndexInChapter;
 
+  /// 命中文本长度。正则模式下命中长度与输入关键词不同
+  /// （如 `第\d+章` 命中 `第12章`），高亮必须用它而不是 query.length。
+  final int matchLength;
+
   const SearchResult({
     this.resultCount = 0,
     this.resultCountWithinChapter = 0,
@@ -22,6 +26,7 @@ class SearchResult {
     this.pageIndex = 0,
     this.queryIndexInResult = 0,
     this.queryIndexInChapter = 0,
+    this.matchLength = 0,
   });
 
   SearchResult copyWith({
@@ -35,6 +40,7 @@ class SearchResult {
     int? pageIndex,
     int? queryIndexInResult,
     int? queryIndexInChapter,
+    int? matchLength,
   }) {
     return SearchResult(
       resultCount: resultCount ?? this.resultCount,
@@ -48,6 +54,7 @@ class SearchResult {
       pageIndex: pageIndex ?? this.pageIndex,
       queryIndexInResult: queryIndexInResult ?? this.queryIndexInResult,
       queryIndexInChapter: queryIndexInChapter ?? this.queryIndexInChapter,
+      matchLength: matchLength ?? this.matchLength,
     );
   }
 
@@ -55,4 +62,25 @@ class SearchResult {
   String toString() {
     return 'SearchResult(chapterTitle: $chapterTitle, resultText: $resultText)';
   }
+}
+
+/// 把结果文本切成「高亮前 / 命中 / 高亮后」三段。
+///
+/// 返回 null 表示命中位置不可用（旧数据没有 matchLength 时按 query 长度
+/// 回退；越界或空命中则不高亮）。抽成纯函数便于回归测试：
+/// 正则模式下 query 是模式串，绝不能用 `indexOf(query)` 找位置。
+({String left, String matched, String right})? highlightParts(
+  SearchResult result,
+) {
+  final start = result.queryIndexInResult;
+  final hitLength =
+      result.matchLength > 0 ? result.matchLength : result.query.length;
+  if (start < 0 || hitLength <= 0 || start + hitLength > result.resultText.length) {
+    return null;
+  }
+  return (
+    left: result.resultText.substring(0, start),
+    matched: result.resultText.substring(start, start + hitLength),
+    right: result.resultText.substring(start + hitLength),
+  );
 }

@@ -25,12 +25,19 @@ class SearchScope extends ChangeNotifier {
   String get scope => _scope;
 
   /// 更新搜索范围
-  void update(String newScope, {bool postValue = true}) {
+  /// 更新范围。
+  ///
+  /// [save] 对应上游 `SearchScope.kt:34-40` 的第三个参数：从外部（书源编辑、
+  /// 发现页、JS 桥）带进来的**临时**范围不能落盘，否则下次进搜索页会残留
+  /// 单书源/分组；用户在范围对话框主动选择时才 save。
+  void update(String newScope, {bool postValue = true, bool save = true}) {
     _scope = newScope;
     if (postValue) {
       notifyListeners();
     }
-    save();
+    if (save) {
+      this.save();
+    }
   }
 
   /// 从分组列表更新

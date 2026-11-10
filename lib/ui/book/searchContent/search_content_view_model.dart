@@ -256,6 +256,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
             chapterIndex: chapter.index,
             queryIndexInResult: queryIndexInResult,
             queryIndexInChapter: start,
+            matchLength: hitLength,
           ),
         );
       }

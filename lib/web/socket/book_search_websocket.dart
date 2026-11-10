@@ -30,6 +30,11 @@ class BookSearchWebSocket {
 
     // 设置搜索成功回调（对应原项目 Line 89-91）
     _searchModel.onSearchSuccess = _onSearchSuccess;
+    // 完成 / 取消时关闭连接（对应上游 onSearchFinish / onSearchCancel）。
+    // 之前只设了 onSearchSuccess，注释里说「搜索完成会自动关闭」但实际
+    // 从未赋值这两个回调，连接只能靠心跳超时或客户端断开。
+    _searchModel.onSearchFinish = _onSearchFinish;
+    _searchModel.onSearchCancel = _onSearchCancel;
 
     _init();
   }
@@ -121,6 +126,20 @@ class BookSearchWebSocket {
       webSocket.add(AppI18n.tFormat('search_error', [e]));
       unawaited(webSocket.close(1000, _searchFinish));
     }
+  }
+
+  /// 搜索完成（对应上游 `onSearchFinish -> close(normalClosure, SEARCH_FINISH)`）
+  void _onSearchFinish(bool isEmpty, bool hasMore) => _close(_searchFinish);
+
+  /// 搜索取消（对应上游 `onSearchCancel`）
+  void _onSearchCancel(Exception? exception) =>
+      _close(exception?.toString() ?? _searchFinish);
+
+  void _close(String reason) {
+    if (webSocket.readyState != WebSocket.open) return;
+    // WebSocket 关闭原因上限 123 字节，异常信息可能很长，先截断
+    final text = reason.length > 120 ? reason.substring(0, 120) : reason;
+    unawaited(webSocket.close(1000, text));
   }
 
   /// 搜索成功回调（对应原项目 Line 89-91）
