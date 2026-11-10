@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
@@ -228,6 +229,47 @@ void main() {
       expect(png.sublist(0, 8), <int>[137, 80, 78, 71, 13, 10, 26, 10]);
       final assigned = BottomBarSkinManager.autoAssign(images);
       expect(assigned.selected.keys, contains('bookshelf'));
+    });
+
+    test('位图统一等比缩放到 512px 并编码 PNG（对齐上游 writePng）', () async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, 600, 300),
+        ui.Paint()..color = const ui.Color(0xffff0000),
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(600, 300);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final big =
+          data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      picture.dispose();
+      image.dispose();
+
+      final normalized = await BottomBarSkinManager.normalizeIconBytes(big);
+      expect(normalized.sublist(0, 8), <int>[137, 80, 78, 71, 13, 10, 26, 10]);
+      // PNG IHDR: 宽高各 4 字节，big-endian
+      final header = ByteData.sublistView(normalized);
+      expect(header.getUint32(16), 512);
+      expect(header.getUint32(20), 256);
+
+      // 落盘时也必须走规范化，而不是原样保存超大图
+      final manager = BottomBarSkinManager.instance;
+      final name = await manager.importSkin(
+        desiredName: '规范化',
+        selected: {'bookshelf': big},
+      );
+      final stored = File(
+        '${manager.skinDir(name).path}${Platform.pathSeparator}'
+        'bookshelf_selected.png',
+      ).readAsBytesSync();
+      expect(ByteData.sublistView(stored).getUint32(16), 512);
+    });
+
+    test('无法解码的字节原样保留，不阻断导入', () async {
+      final fallback =
+          await BottomBarSkinManager.normalizeIconBytes(pngBytes);
+      expect(fallback, same(pngBytes));
     });
   });
 

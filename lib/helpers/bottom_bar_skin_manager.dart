@@ -4,13 +4,16 @@
 /// 两张图：`{slot}_selected.png` 与 `{slot}_normal.png`。当前启用哪一个
 /// 由 `AppConfig.bottomBarSkin` 持久化；空串 = 使用内置 Material 图标。
 ///
-/// 与上游一致：导入的 SVG 会经 `SvgUtils` 渲染成 512px PNG（对应上游
-/// `SvgUtils.createBitmap`），并以标准 `.png` 名字进入分配流程。
-/// 落盘文件名固定为 `{slot}_selected.png` / `{slot}_normal.png`。
+/// 与上游一致：任意图片（含 SVG）落盘前都统一成最长边 512px 的 PNG
+///（对应上游 `writePng()` 的 `SvgUtils.createBitmap` / `Bitmap.createScaledBitmap`
+/// + `compress(PNG, 100)`）。磁盘上始终是 `{slot}_selected.png` /
+/// `{slot}_normal.png`，导出分享的 zip 与上游互通，也避免超大原图拖慢底栏。
 library;
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive_io.dart';
 
@@ -158,6 +161,74 @@ class BottomBarSkinManager {
     return (selected: selected, normal: normal);
   }
 
+  /// 把任意位图统一成「最长边 512px 的 PNG」，对应上游
+  /// `BottomBarSkinManager.writePng()` 的位图分支：解码 → 等比缩放到
+  /// maxSide<=512 → `compress(Bitmap.CompressFormat.PNG, 100)`。
+  ///
+  /// 解码失败（损坏图、测试桩、平台解码器不支持的格式）时**原样返回**，
+  /// 让导入流程继续；Flutter 的 `Image.file` 仍按内容自行处理。
+  static Future<Uint8List> normalizeIconBytes(Uint8List bytes) async {
+    ui.Codec? codec;
+    ui.Image? source;
+    ui.Image? stored;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      source = frame.image;
+      final maxSide = math.max(source.width, source.height);
+      final scale = maxSide > bottomBarSkinStoredIconSize
+          ? bottomBarSkinStoredIconSize / maxSide
+          : 1.0;
+      final width = scale < 1.0
+          ? (source.width * scale)
+              .round()
+              .clamp(1, bottomBarSkinStoredIconSize)
+          : source.width;
+      final height = scale < 1.0
+          ? (source.height * scale)
+              .round()
+              .clamp(1, bottomBarSkinStoredIconSize)
+          : source.height;
+      if (scale < 1.0) {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        canvas.drawImageRect(
+          source,
+          ui.Rect.fromLTWH(
+            0,
+            0,
+            source.width.toDouble(),
+            source.height.toDouble(),
+          ),
+          ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          ui.Paint()..filterQuality = ui.FilterQuality.high,
+        );
+        final picture = recorder.endRecording();
+        stored = await picture.toImage(width, height);
+        picture.dispose();
+      } else {
+        stored = source;
+      }
+      final data = await stored.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return bytes;
+      final png =
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      if (png.isEmpty) return bytes;
+      // 与上游 writePng 的 MAX_ENTRY_BYTES 校验一致
+      if (png.length > maxSkinEntryBytes) {
+        throw const FormatException('encoded image too large');
+      }
+      return png;
+    } catch (e) {
+      if (e is FormatException) rethrow;
+      return bytes;
+    } finally {
+      if (stored != null && !identical(stored, source)) stored.dispose();
+      source?.dispose();
+      codec?.dispose();
+    }
+  }
+
   /// 落盘一套图集，返回最终名称。至少需要一个槽位的选中图。
   Future<String> importSkin({
     required String desiredName,
@@ -177,16 +248,18 @@ class BottomBarSkinManager {
     for (final slot in bottomBarSkinSlots) {
       final bytes = selected[slot];
       if (bytes == null) continue;
+      final stored = await normalizeIconBytes(bytes);
       await File(
         '${dir.path}${Platform.pathSeparator}'
         '${bottomBarSkinIconFileName(slot, selected: true)}',
-      ).writeAsBytes(bytes);
+      ).writeAsBytes(stored);
       final normalBytes = normal[slot];
       if (normalBytes != null) {
+        final storedNormal = await normalizeIconBytes(normalBytes);
         await File(
           '${dir.path}${Platform.pathSeparator}'
           '${bottomBarSkinIconFileName(slot, selected: false)}',
-        ).writeAsBytes(normalBytes);
+        ).writeAsBytes(storedNormal);
       }
     }
     return name;
