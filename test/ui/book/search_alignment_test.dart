@@ -181,4 +181,30 @@ void main() {
       }
     });
   });
+
+  group('P2：死代码清理与注释准确性', () {
+    test('无引用的旧搜索组件已删除', () {
+      expect(
+        File('lib/ui/book/read/search_menu.dart').existsSync(),
+        isFalse,
+        reason: '旧简化版全文搜索，已被 SearchContentScreen 取代',
+      );
+      expect(
+        File('lib/ui/widget/search_view.dart').existsSync(),
+        isFalse,
+        reason: 'AppSearchView 零业务引用',
+      );
+      expect(
+        File('test/ui/widget/search_view_test.dart').existsSync(),
+        isFalse,
+      );
+    });
+
+    test('搜索结果定位的异常不再静默吞掉', () {
+      final src = read('lib/ui/book/read/read_book_activity_parts.dart');
+      expect(src.contains('平台限制：[ContentTextView]'), isFalse,
+          reason: '相关方法真实存在，旧注释是误导');
+      expect(src.contains("AppLog().put('搜索结果字符级定位失败'"), isTrue);
+    });
+  });
 }

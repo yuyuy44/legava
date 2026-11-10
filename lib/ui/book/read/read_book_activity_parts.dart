@@ -1116,8 +1116,12 @@ void _jumpToPositionImpl({
             TextPos(relativePagePos: 1, lineIndex: 0, columnIndex: charIndex2),
           );
         }
-      } catch (_) {
-        // 平台限制：[ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
+      } catch (e) {
+        // 字符级定位在极端排版（超长行、跨页偏移）下可能越界。相关方法
+        // 本身是存在的（page_view.dart / content_text_view.dart 的
+        // selectStartMoveIndex / selectEndMoveIndex），这里只是防御性
+        // 捕获：记录日志、保留已完成的跳页，不打断阅读。
+        AppLog().put('搜索结果字符级定位失败', error: e);
       }
       state._isSelectingSearchResult = false;
     },
