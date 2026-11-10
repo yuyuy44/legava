@@ -271,9 +271,78 @@ void main() {
           await BottomBarSkinManager.normalizeIconBytes(pngBytes);
       expect(fallback, same(pngBytes));
     });
+
+    test('导出 zip 内含标准文件名且可解压，分享缓存可写', () async {
+      final manager = BottomBarSkinManager.instance;
+      final name = await manager.importSkin(
+        desiredName: '导出用',
+        selected: {'bookshelf': pngBytes},
+      );
+      final bytes = await manager.buildZipBytes(name);
+      final archive = ZipDecoder().decodeBytes(bytes);
+      expect(
+        archive.files.map((f) => f.name),
+        contains('bookshelf_selected.png'),
+      );
+      final shared = await manager.cacheShareZip(name);
+      expect(shared.existsSync(), isTrue);
+      expect(shared.path, contains('bottom-bar-skin.zip'));
+    });
+
+    test('空图集导出抛 FormatException（对齐上游 empty skin）', () {
+      expect(
+        () => BottomBarSkinManager.instance.buildZipBytes('不存在的图集'),
+        throwsFormatException,
+      );
+    });
+
+    test('编辑图集：同名原地覆盖，改名后删除旧目录并更新 active', () async {
+      final manager = BottomBarSkinManager.instance;
+      final name = await manager.importSkin(
+        desiredName: '可编辑',
+        selected: {'bookshelf': pngBytes},
+        normal: {'bookshelf': pngBytes},
+      );
+      manager.active = name;
+
+      final same = await manager.importSkin(
+        desiredName: name,
+        selected: {'bookshelf': pngBytes},
+        editName: name,
+      );
+      expect(same, name, reason: '同名编辑不应追加 (2)');
+      expect(
+        File(
+          '${manager.skinDir(name).path}${Platform.pathSeparator}'
+          'bookshelf_normal.png',
+        ).existsSync(),
+        isFalse,
+        reason: '编辑时移除的 normal 图不应残留',
+      );
+
+      final renamed = await manager.importSkin(
+        desiredName: '新名字',
+        selected: {'bookshelf': pngBytes},
+        editName: name,
+      );
+      expect(renamed, '新名字');
+      expect(manager.hasSkin(name), isFalse);
+      expect(manager.active, '新名字');
+    });
   });
 
   group('链路护栏', () {
+    test('管理页提供编辑 / 导出 / 分享 / 删除四项菜单', () {
+      final page = read('lib/ui/config/bottom_bar_skin_activity.dart');
+      for (final key in ['edit', 'export', 'share', 'delete']) {
+        expect(page.contains("AppI18n.t('$key')"), isTrue,
+            reason: '菜单项应复用上游同名通用文案 $key');
+      }
+      expect(page.contains('buildZipBytes('), isTrue);
+      expect(page.contains('cacheShareZip('), isTrue);
+      expect(page.contains('editName: name'), isTrue);
+    });
+
     test('主题页有入口、底栏消费图集、事件订阅齐全', () {
       final theme = read('lib/ui/config/theme_config_fragment.dart');
       expect(theme.contains("'bottom_bar_skin'"), isTrue);

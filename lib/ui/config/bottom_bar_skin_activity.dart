@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../helpers/bottom_bar_skin_format.dart';
 import '../../helpers/bottom_bar_skin_manager.dart';
@@ -71,6 +72,70 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
       if (mounted) setState(() {});
     } catch (e) {
       _snack('${AppI18n.t('bottom_bar_skin_import_failed')}: $e');
+    }
+  }
+
+  /// 编辑既有图集：把落盘的标准文件名读回来，复用分配对话框，保存时
+  /// 通过 editName 原地覆盖（改名则写新目录、成功后删旧目录）。
+  Future<void> _edit(String name) async {
+    try {
+      final images = <String, Uint8List>{};
+      for (final file in _manager.canonicalSkinFiles(name)) {
+        images[file.path.split(Platform.pathSeparator).last] =
+            await file.readAsBytes();
+      }
+      if (images.isEmpty) {
+        _snack(AppI18n.t('bottom_bar_skin_no_images'));
+        return;
+      }
+      if (!mounted) return;
+      final result = await showDialog<_AssignResult>(
+        context: context,
+        builder: (_) => _AssignDialog(images: images, defaultName: name),
+      );
+      if (result == null) return;
+      await _manager.importSkin(
+        desiredName: result.name,
+        selected: result.selected,
+        normal: result.normal,
+        editName: name,
+      );
+      if (mounted) setState(() {});
+    } catch (e) {
+      _snack('${AppI18n.t('bottom_bar_skin_import_failed')}: $e');
+    }
+  }
+
+  /// 导出图集 zip 到用户选定位置（对应上游 exportSkin）。
+  Future<void> _export(String name) async {
+    try {
+      final bytes = await _manager.buildZipBytes(name);
+      final location = await getSaveLocation(
+        acceptedTypeGroups: const <XTypeGroup>[
+          XTypeGroup(label: 'ZIP', extensions: <String>['zip']),
+        ],
+        suggestedName: '$name.zip',
+      );
+      if (location == null) return;
+      await File(location.path).writeAsBytes(bytes);
+      _snack(AppI18n.t('export_success'));
+    } catch (e) {
+      _snack(AppI18n.tFormat('export_failed_arg', [e]));
+    }
+  }
+
+  /// 分享图集 zip 给其它应用（对应上游 shareSkin）。
+  Future<void> _share(String name) async {
+    try {
+      final file = await _manager.cacheShareZip(name);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(file.path)],
+          subject: name,
+        ),
+      );
+    } catch (e) {
+      _snack(AppI18n.tFormat('export_failed_arg', [e]));
     }
   }
 
@@ -140,10 +205,33 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
               subtitle: active == name
                   ? Text(AppI18n.t('bottom_bar_skin_active'))
                   : null,
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                tooltip: AppI18n.t('bottom_bar_skin_delete'),
-                onPressed: () => unawaited(_confirmDelete(name)),
+              // 对应上游长按菜单：编辑 / 导出 / 分享 / 删除。
+              trailing: PopupMenuButton<int>(
+                tooltip: AppI18n.t('edit'),
+                onSelected: (value) {
+                  if (value == 0) unawaited(_edit(name));
+                  if (value == 1) unawaited(_export(name));
+                  if (value == 2) unawaited(_share(name));
+                  if (value == 3) unawaited(_confirmDelete(name));
+                },
+                itemBuilder: (context) => <PopupMenuEntry<int>>[
+                  PopupMenuItem<int>(
+                    value: 0,
+                    child: Text(AppI18n.t('edit')),
+                  ),
+                  PopupMenuItem<int>(
+                    value: 1,
+                    child: Text(AppI18n.t('export')),
+                  ),
+                  PopupMenuItem<int>(
+                    value: 2,
+                    child: Text(AppI18n.t('share')),
+                  ),
+                  PopupMenuItem<int>(
+                    value: 3,
+                    child: Text(AppI18n.t('delete')),
+                  ),
+                ],
               ),
               onTap: () => setState(() => _manager.active = name),
             ),

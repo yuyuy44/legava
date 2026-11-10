@@ -230,21 +230,36 @@ class BottomBarSkinManager {
   }
 
   /// 落盘一套图集，返回最终名称。至少需要一个槽位的选中图。
+  ///
+  /// [editName] 表示编辑既有图集（对应上游 `saveSkin` 的 editName）：名称
+  /// 不变时原地覆盖；改名时先写新目录、成功后删除旧目录，写入失败不会破坏
+  /// 原图集。不传时按导入处理，重名自动追加序号。
   Future<String> importSkin({
     required String desiredName,
     required Map<String, Uint8List> selected,
     Map<String, Uint8List> normal = const <String, Uint8List>{},
+    String? editName,
   }) async {
     if (selected.isEmpty) {
       throw ArgumentError('至少为一个按钮设置选中图');
     }
     final root = _rootPath ?? await init();
     final existing = listSync();
-    final name = uniqueBottomBarSkinName(desiredName, existing);
+    final sanitized = sanitizeBottomBarSkinName(desiredName);
+    final sameName = editName != null && sanitized == editName;
+    final name = sameName
+        ? editName
+        : uniqueBottomBarSkinName(desiredName, existing);
     final dir = Directory(
       '$root${Platform.pathSeparator}$name',
     );
     await dir.create(recursive: true);
+    // 原地覆盖前清掉旧图，避免编辑时移除的槽位残留旧图标
+    if (sameName) {
+      for (final old in canonicalSkinFiles(name)) {
+        await old.delete();
+      }
+    }
     for (final slot in bottomBarSkinSlots) {
       final bytes = selected[slot];
       if (bytes == null) continue;
@@ -262,7 +277,78 @@ class BottomBarSkinManager {
         ).writeAsBytes(storedNormal);
       }
     }
+    if (editName != null && name != editName) {
+      final oldDir = skinDir(editName);
+      if (await oldDir.exists()) await oldDir.delete(recursive: true);
+      if (active == editName) {
+        active = name; // setter 会发事件刷新底栏
+        return name;
+      }
+    }
+    if (editName != null) postEvent(EventBus.bottomBarSkin, '');
     return name;
+  }
+
+  /// 图集内的规范文件（对应上游 canonicalSkinFiles）。
+  List<File> canonicalSkinFiles(String name) {
+    final dir = skinDir(name);
+    final files = <File>[];
+    for (final slot in bottomBarSkinSlots) {
+      for (final isSelected in const <bool>[true, false]) {
+        final file = File(
+          '${dir.path}${Platform.pathSeparator}'
+          '${bottomBarSkinIconFileName(slot, selected: isSelected)}',
+        );
+        if (file.existsSync()) files.add(file);
+      }
+    }
+    return files;
+  }
+
+  /// 导出为 zip 字节（对应上游 buildZipBytes）。
+  ///
+  /// 三道限额与上游一致：单条目 / 解压总量 / 打包后大小。
+  Future<Uint8List> buildZipBytes(String name) async {
+    final files = canonicalSkinFiles(name);
+    if (files.isEmpty) throw const FormatException('empty skin');
+    final archive = Archive();
+    var total = 0;
+    for (final file in files) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > maxSkinEntryBytes) {
+        throw const FormatException('invalid image size');
+      }
+      total += bytes.length;
+      if (total > maxSkinTotalBytes) {
+        throw const FormatException('skin too large');
+      }
+      archive.addFile(ArchiveFile(
+        file.path.split(Platform.pathSeparator).last,
+        bytes.length,
+        bytes,
+      ));
+    }
+    final encoded = ZipEncoder().encode(archive);
+    if (encoded.length > maxSkinArchiveBytes) {
+      throw const FormatException('skin zip too large');
+    }
+    return Uint8List.fromList(encoded);
+  }
+
+  /// 写一份分享用 zip 到缓存目录（对应上游 cacheShareZip）。
+  Future<File> cacheShareZip(String name) async {
+    final bytes = await buildZipBytes(name);
+    final root = Directory(await AppPaths.cacheDir);
+    if (!await root.exists()) await root.create(recursive: true);
+    final dir = Directory(
+      '${root.path}${Platform.pathSeparator}bottomBarSkinShare',
+    );
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}bottom-bar-skin.zip',
+    );
+    await file.writeAsBytes(bytes);
+    return file;
   }
 
   Future<void> delete(String name) async {
