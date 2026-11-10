@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,53 @@ void main() {
       expect(src.contains('void _onSearchCancel('), isTrue);
       expect(src.contains('webSocket.readyState != WebSocket.open'), isTrue,
           reason: '重复关闭要跳过');
+    });
+  });
+
+  group('P1：文本对话框查找 / 目录高亮 / 并发上限', () {
+    test('TextDialog 有搜索栏、高亮、上下导航与计数', () {
+      final src = read('lib/ui/widget/dialog/text_dialog.dart');
+      expect(src.contains('_toggleSearch'), isTrue);
+      expect(src.contains('_buildSearchBar'), isTrue);
+      expect(src.contains('_buildHighlightedText'), isTrue);
+      expect(src.contains('cycleTextMatchIndex'), isTrue);
+      expect(src.contains('SelectableText.rich'), isTrue);
+      expect(src.contains('help_search_prev'), isTrue);
+      expect(src.contains('help_search_next'), isTrue);
+      // 含标签的 WebView 无法注入高亮，不显示查找入口
+      expect(src.contains('_supportsSearch'), isTrue);
+    });
+
+    test('目录搜索把 searchKey 传给列表项并高亮标题', () {
+      final fragment = read('lib/ui/book/toc/chapter_list_fragment.dart');
+      expect(fragment.contains('searchKey: tocState.searchKey'), isTrue);
+      final adapter = read('lib/ui/book/toc/chapter_list_adapter.dart');
+      expect(adapter.contains('final String searchKey'), isTrue);
+      expect(adapter.contains('findTextRanges(title, searchKey)'), isTrue);
+      expect(adapter.contains('Text.rich'), isTrue);
+    });
+
+    test('搜索并发上限对齐上游 MAX_THREAD = 9', () {
+      final src = read('lib/view_models/search_model.dart');
+      expect(src.contains('clamp(1, 9)'), isTrue);
+      expect(src.contains('clamp(1, 16)'), isFalse);
+    });
+
+    test('查找导航文案 8 语言齐全', () {
+      for (final name in [
+        'zh.json',
+        'zh_TW.json',
+        'zh_HK.json',
+        'en.json',
+        'es.json',
+        'pt.json',
+        'vi.json',
+        'ja.json',
+      ]) {
+        final map = jsonDecode(read('assets/i18n/$name')) as Map<String, dynamic>;
+        expect(map.containsKey('help_search_prev'), isTrue, reason: name);
+        expect(map.containsKey('help_search_next'), isTrue, reason: name);
+      }
     });
   });
 }

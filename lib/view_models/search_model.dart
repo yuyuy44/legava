@@ -222,8 +222,9 @@ class SearchModelNotifier extends _$SearchModelNotifier {
       state = state.copyWith(status: SearchStatus.searching);
 
       // 获取线程池大小（对应原项目 Line 36, 50: min(threadCount, MAX_THREAD)）
+      // 上游 AppConst.MAX_THREAD = 9，不是 16：并发过高更容易触发站点风控
       final threadCount = AppConfig.instance.threadCount;
-      final maxThreads = threadCount.clamp(1, 16);
+      final maxThreads = threadCount.clamp(1, 9);
 
       // 创建并发控制器（对应原项目 Executors.newFixedThreadPool）
       // 每次搜索创建新的实例，避免上一次搜索的 abort 状态影响

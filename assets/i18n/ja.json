@@ -3251,5 +3251,7 @@
   "bottom_bar_skin_slot_home": "Explore",
   "bottom_bar_skin_slot_notes": "RSS",
   "bottom_bar_skin_slot_settings": "Mine",
-  "bottom_bar_skin_import_failed": "Import failed"
+  "bottom_bar_skin_import_failed": "Import failed",
+  "help_search_prev": "Previous match",
+  "help_search_next": "Next match"
 }

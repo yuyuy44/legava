@@ -3251,5 +3251,7 @@
   "bottom_bar_skin_slot_home": "發現",
   "bottom_bar_skin_slot_notes": "訂閱",
   "bottom_bar_skin_slot_settings": "我的",
-  "bottom_bar_skin_import_failed": "匯入失敗"
+  "bottom_bar_skin_import_failed": "匯入失敗",
+  "help_search_prev": "上一個符合項",
+  "help_search_next": "下一個符合項"
 }

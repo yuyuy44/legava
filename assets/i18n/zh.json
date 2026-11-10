@@ -3257,5 +3257,7 @@
   "bottom_bar_skin_slot_home": "发现",
   "bottom_bar_skin_slot_notes": "订阅",
   "bottom_bar_skin_slot_settings": "我的",
-  "bottom_bar_skin_import_failed": "导入失败"
+  "bottom_bar_skin_import_failed": "导入失败",
+  "help_search_prev": "上一个匹配项",
+  "help_search_next": "下一个匹配项"
 }

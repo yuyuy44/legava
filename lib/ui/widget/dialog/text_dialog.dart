@@ -15,6 +15,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/utils/text_search.dart';
 
 import '../../association/on_line_import_activity.dart';
 
@@ -79,6 +80,15 @@ class _TextDialogState extends State<TextDialog> {
   final ValueNotifier<int> _remainingTimeNotifier = ValueNotifier<int>(0);
   Timer? _timer;
 
+  // ==================== 页内查找（对应上游 TextDialog 的搜索栏）====================
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _searchVisible = false;
+  String _searchQuery = '';
+  List<({int start, int end})> _searchRanges = const [];
+  int _searchIndex = -1;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +103,9 @@ class _TextDialogState extends State<TextDialog> {
   void dispose() {
     _timer?.cancel();
     _remainingTimeNotifier.dispose();
+    _scrollController.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -122,6 +135,12 @@ class _TextDialogState extends State<TextDialog> {
       title: Row(
         children: [
           Expanded(child: Text(widget.title)),
+          if (_supportsSearch)
+            IconButton(
+              icon: Icon(_searchVisible ? Icons.search_off : Icons.search),
+              tooltip: 'search'.getString(context),
+              onPressed: _toggleSearch,
+            ),
           // 倒计时 Badge（对齐原项目 Line 104, 109）
           // ValueListenableBuilder 仅重建 Badge，避免每秒重建 Dialog 内容
           ValueListenableBuilder<int>(
@@ -152,7 +171,17 @@ class _TextDialogState extends State<TextDialog> {
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
-        child: SingleChildScrollView(child: _buildContent()),
+        child: Column(
+          children: [
+            if (_searchVisible) _buildSearchBar(),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                child: _buildContent(),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -166,7 +195,141 @@ class _TextDialogState extends State<TextDialog> {
     );
   }
 
+  /// 当前内容是否支持页内查找。
+  ///
+  /// 含 HTML 标签的 WebView 渲染无法注入高亮，因此不显示查找入口
+  /// （不弹「不支持」提示）；Markdown 在查找态改用原文 + 高亮显示，
+  /// 清空搜索后恢复 Markdown 渲染。
+  bool get _supportsSearch =>
+      !(widget.mode == TextDialogMode.html &&
+          _containsHtmlTags(widget.content ?? ''));
+
+  /// 查找所针对的文本：纯文本模式与实际展示一致（含 32KB 截断）
+  String get _searchableText {
+    final content = widget.content ?? '';
+    if (widget.mode == TextDialogMode.text && content.length >= 32 * 1024) {
+      return content.substring(0, 32 * 1024);
+    }
+    return content;
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchVisible = !_searchVisible;
+      if (!_searchVisible) {
+        _searchController.clear();
+        _searchQuery = '';
+        _searchRanges = const [];
+        _searchIndex = -1;
+      }
+    });
+    if (_searchVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocusNode.requestFocus();
+      });
+    }
+  }
+
+  void _onSearchChanged(String query) {
+    final ranges = findTextRanges(_searchableText, query);
+    setState(() {
+      _searchQuery = query;
+      _searchRanges = ranges;
+      _searchIndex = ranges.isEmpty ? -1 : 0;
+    });
+  }
+
+  void _moveSearch(int direction) {
+    if (_searchRanges.isEmpty) return;
+    setState(() {
+      _searchIndex = cycleTextMatchIndex(
+        _searchIndex,
+        direction,
+        _searchRanges.length,
+      );
+    });
+  }
+
+  Widget _buildSearchBar() {
+    final count = _searchRanges.isEmpty
+        ? '0/0'
+        : '${_searchIndex + 1}/${_searchRanges.length}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'search'.getString(context),
+                prefixIcon: const Icon(Icons.search, size: 18),
+              ),
+              textInputAction: TextInputAction.search,
+              onChanged: _onSearchChanged,
+              onSubmitted: (_) => _moveSearch(1),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(count, style: Theme.of(context).textTheme.bodySmall),
+          IconButton(
+            icon: const Icon(Icons.keyboard_arrow_up),
+            tooltip: 'help_search_prev'.getString(context),
+            onPressed: _searchRanges.isEmpty ? null : () => _moveSearch(-1),
+          ),
+          IconButton(
+            icon: const Icon(Icons.keyboard_arrow_down),
+            tooltip: 'help_search_next'.getString(context),
+            onPressed: _searchRanges.isEmpty ? null : () => _moveSearch(1),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 按命中区间渲染带高亮的文本（当前命中加深）
+  Widget _buildHighlightedText(String text) {
+    final accent = Color(ThemeConfig.getAccentColor());
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (var i = 0; i < _searchRanges.length; i++) {
+      final range = _searchRanges[i];
+      if (range.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, range.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(range.start, range.end),
+          style: TextStyle(
+            backgroundColor: accent.withValues(
+              alpha: i == _searchIndex ? 0.55 : 0.22,
+            ),
+            fontWeight: i == _searchIndex ? FontWeight.bold : null,
+          ),
+        ),
+      );
+      cursor = range.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    return SelectableText.rich(
+      TextSpan(
+        children: spans,
+        style: const TextStyle(fontFamily: 'monospace'),
+      ),
+    );
+  }
+
   Widget _buildContent() {
+    // 查找激活且有输入时，统一显示「原文 + 高亮」：MarkdownBody 无法
+    // 注入 TextSpan，只能临时降级为原文，清空搜索后恢复渲染。
+    if (_searchVisible && _searchQuery.isNotEmpty) {
+      return _buildHighlightedText(_searchableText);
+    }
+
     final content = widget.content ?? '';
 
     switch (widget.mode) {

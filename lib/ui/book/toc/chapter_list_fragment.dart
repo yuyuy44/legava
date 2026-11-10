@@ -243,6 +243,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                       isCurrentChapter: isCurrent,
                       hasCache: hasCache,
                       displayTitle: displayTitle,
+                      searchKey: tocState.searchKey,
                       isFolded: chapter.isVolume &&
                           tocState.foldedVolumes.contains(chapter.index),
                       onToggleFold: chapter.isVolume

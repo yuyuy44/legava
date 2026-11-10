@@ -3,6 +3,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/text_search.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
 class ChapterListAdapter extends StatelessWidget {
@@ -14,6 +15,9 @@ class ChapterListAdapter extends StatelessWidget {
 
   /// 预计算的显示标题（对应原项目 ChapterListAdapter.displayTitleMap）
   final String? displayTitle;
+
+  /// 目录搜索关键词；非空时标题按命中高亮（对应上游 TocAdapter 的 Spannable）
+  final String searchKey;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -31,11 +35,59 @@ class ChapterListAdapter extends StatelessWidget {
     this.titleReplaceRules,
     this.useReplace = true,
     this.displayTitle,
+    this.searchKey = '',
     this.onTap,
     this.onLongPress,
     this.isFolded = false,
     this.onToggleFold,
   });
+
+  /// 目录搜索命中高亮（对应上游 TocAdapter 用 Spannable 给标题着色）
+  Widget _buildTitle(String title, TextStyle? style) {
+    if (searchKey.isEmpty) {
+      return Text(
+        title,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    final ranges = findTextRanges(title, searchKey);
+    if (ranges.isEmpty) {
+      return Text(
+        title,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    final accent = Color(ThemeConfig.getAccentColor());
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (final range in ranges) {
+      if (range.start > cursor) {
+        spans.add(TextSpan(text: title.substring(cursor, range.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: title.substring(range.start, range.end),
+          style: TextStyle(
+            backgroundColor: accent.withValues(alpha: 0.3),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+      cursor = range.end;
+    }
+    if (cursor < title.length) {
+      spans.add(TextSpan(text: title.substring(cursor)));
+    }
+    return Text.rich(
+      TextSpan(children: spans, style: style),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,9 +149,9 @@ class ChapterListAdapter extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // 章节标题（对应原项目 tv_chapter_name）
-                  Text(
+                  _buildTitle(
                     title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
+                    theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: isCurrentChapter
                           ? FontWeight.bold
                           : FontWeight.normal,
@@ -109,8 +161,6 @@ class ChapterListAdapter extends StatelessWidget {
                           ? Color(ThemeConfig.getAccentColor())
                           : null,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   // 字数和标签行（对应原项目 tv_word_count + tv_tag）
                   if (showWordCount || showTag)
