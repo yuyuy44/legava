@@ -8,6 +8,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'search_content_view_model.dart';
+import 'content_search_anchor.dart';
 import 'content_search_scope.dart';
 import 'search_content_adapter.dart'; // SearchContentItem
 
@@ -16,7 +17,16 @@ import 'dart:async';
 class SearchContentScreen extends ConsumerStatefulWidget {
   final String bookUrl;
 
-  const SearchContentScreen({super.key, required this.bookUrl});
+  /// 打开搜索页时的阅读位置锚点（对应上游 searchAnchorKey）
+  ///
+  /// 仅「向下 / 向上」搜索使用；为空时退化为只按章节裁剪（旧行为）。
+  final ContentSearchAnchor? anchor;
+
+  const SearchContentScreen({
+    super.key,
+    required this.bookUrl,
+    this.anchor,
+  });
 
   @override
   ConsumerState<SearchContentScreen> createState() =>
@@ -38,7 +48,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(ref
           .read(searchContentProvider(widget.bookUrl).notifier)
-          .initBook());
+          .initBook(anchor: widget.anchor));
     });
 
     // 监听 SAVE_CONTENT 事件（对应原项目 observeLiveBus: observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT)）
@@ -283,7 +293,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                         onPressed: () {
                           unawaited(ref
                               .read(searchContentProvider(widget.bookUrl).notifier)
-                              .initBook());
+                              .initBook(anchor: widget.anchor));
                         },
                         child: Text('retry'.getString(context)),
                       ),

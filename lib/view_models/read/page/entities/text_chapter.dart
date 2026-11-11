@@ -12,6 +12,13 @@ class TextChapter {
   final bool isPay;
   final List<dynamic>? effectiveReplaceRules; // ReplaceRule
 
+  /// 排版后的标题长度（含标题行换行）。
+  ///
+  /// 排版坐标（page/line.chapterPosition）包含标题，而内容处理器的搜索文本
+  /// 也把标题算进来；全文搜索的位置锚点必须用同一个坐标系，否则每次跳转
+  /// 都会整体偏移标题长度。
+  final int layoutTitleLength;
+
   final List<TextPage> textPages;
 
   // 计算属性
@@ -64,6 +71,7 @@ class TextChapter {
     this.isVip = false,
     this.isPay = false,
     this.effectiveReplaceRules,
+    this.layoutTitleLength = 0,
     List<TextPage>? textPages,
   }) : textPages = textPages ?? [] {
     // 反向引用必须在构造时建立。

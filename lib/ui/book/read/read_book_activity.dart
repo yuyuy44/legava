@@ -72,6 +72,7 @@ import 'package:legava/ui/book/read/read_menu.dart';
 import 'package:legava/services/review_service.dart'; // ReviewService
 import 'package:legava/ui/association/import_book_source_dialog.dart'; // ImportBookSourceDialog
 import 'package:legava/ui/book/read/text_action_menu.dart';
+import 'package:legava/ui/book/searchContent/content_search_anchor.dart';
 import 'package:legava/ui/book/searchContent/search_content_activity.dart';
 import 'package:legava/ui/book/searchContent/search_content_view_model.dart';
 import 'package:legava/ui/book/searchContent/search_result.dart';

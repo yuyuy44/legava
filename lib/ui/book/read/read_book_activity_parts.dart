@@ -99,7 +99,9 @@ List<int> _searchResultPositionsOf(
     final page = curTextChapter.getPage(pageIndex);
     if (page == null) return [pageIndex, 0, 0, 0, 0];
 
-    final queryLength = query.length;
+    // 正则模式下命中长度与关键词长度不同，必须用结果自带的命中长度
+    final queryLength =
+        result.matchLength > 0 ? result.matchLength : query.length;
     // 在页面文本中查找搜索关键词的位置
     int charIndex = result.queryIndexInChapter;
     int lineIndex = 0;
@@ -993,10 +995,28 @@ Future<void> _openSearchActivityImpl({
   await searchNotifier.initBook();
 
   if (!state.mounted) return;
+
+  // 捕获当前阅读位置锚点（对应上游 ReadBookActivity.openSearchActivity
+  // 里的 ContentSearchAnchor.capture）：方向性搜索靠它裁剪章内命中，
+  // 跳转靠它精确定位。
+  final readState = state._readState;
+  final curTextChapter = readState.curTextChapter;
+  final anchor = curTextChapter == null
+      ? null
+      : ContentSearchAnchor.capture(
+          chapterIndex: readState.durChapterIndex,
+          text: curTextChapter.getContent(),
+          titleLength: curTextChapter.layoutTitleLength,
+          position: readState.durChapterPos,
+        );
+
   final result = await Navigator.push<SearchResult>(
     state.context,
     MaterialPageRoute(
-      builder: (_) => SearchContentScreen(bookUrl: book.bookUrl),
+      builder: (_) => SearchContentScreen(
+        bookUrl: book.bookUrl,
+        anchor: anchor,
+      ),
     ),
   );
 
@@ -1093,10 +1113,36 @@ void _jumpToPositionImpl({
   final curTextChapter = state._readState.curTextChapter;
   if (curTextChapter == null) return;
 
+  // 方向性搜索的结果带锚点：先在当前排版文本里解析真实位置。
+  // 替换净化 / 标题设置变化后，搜索时的坐标可能已经不准，锚点能纠正；
+  // 解析不出来就明确提示，不跳到一个猜测的位置。
+  var target = result;
+  if (result.contentAnchor != null) {
+    final match = resolveContentSearchMatch(
+      result,
+      curTextChapter.getContent(),
+      curTextChapter.layoutTitleLength,
+    );
+    if (match == null) {
+      AppLog().put('搜索结果定位失败：锚点无法解析');
+      final messenger = ScaffoldMessenger.maybeOf(state.context);
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.t('content_search_result_unavailable')),
+        ),
+      );
+      return;
+    }
+    target = result.copyWith(
+      queryIndexInChapter: match.start,
+      matchLength: match.length,
+    );
+  }
+
   // 计算搜索结果在页面中的位置（对应原项目 viewModel.searchResultPositions）
   final positions = _searchResultPositionsOf(
     curTextChapter,
-    result,
+    target,
     state._searchContentQuery,
   );
   final pageIndex = positions[0];
@@ -1120,7 +1166,11 @@ void _jumpToPositionImpl({
           state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
               lineIndex: lineIndex,
-              columnIndex: charIndex + state._searchContentQuery.length - 1,
+              columnIndex: charIndex +
+                  (target.matchLength > 0
+                      ? target.matchLength
+                      : state._searchContentQuery.length) -
+                  1,
             ),
           );
         } else if (addLine == 1) {

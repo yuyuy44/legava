@@ -1,3 +1,5 @@
+import 'content_search_anchor.dart';
+
 /// 搜索结果数据类 - 对应原项目 SearchResult.kt
 class SearchResult {
   final int resultCount;
@@ -15,6 +17,12 @@ class SearchResult {
   /// （如 `第\d+章` 命中 `第12章`），高亮必须用它而不是 query.length。
   final int matchLength;
 
+  /// 是否正则搜索（对应上游 SearchResult.isRegex，跳转定位要用）
+  final bool isRegex;
+
+  /// 方向性搜索的位置锚点；全书搜索为 null（对应上游 contentAnchor）
+  final ContentSearchAnchor? contentAnchor;
+
   const SearchResult({
     this.resultCount = 0,
     this.resultCountWithinChapter = 0,
@@ -27,6 +35,8 @@ class SearchResult {
     this.queryIndexInResult = 0,
     this.queryIndexInChapter = 0,
     this.matchLength = 0,
+    this.isRegex = false,
+    this.contentAnchor,
   });
 
   SearchResult copyWith({
@@ -41,6 +51,8 @@ class SearchResult {
     int? queryIndexInResult,
     int? queryIndexInChapter,
     int? matchLength,
+    bool? isRegex,
+    ContentSearchAnchor? contentAnchor,
   }) {
     return SearchResult(
       resultCount: resultCount ?? this.resultCount,
@@ -55,6 +67,8 @@ class SearchResult {
       queryIndexInResult: queryIndexInResult ?? this.queryIndexInResult,
       queryIndexInChapter: queryIndexInChapter ?? this.queryIndexInChapter,
       matchLength: matchLength ?? this.matchLength,
+      isRegex: isRegex ?? this.isRegex,
+      contentAnchor: contentAnchor ?? this.contentAnchor,
     );
   }
 

@@ -1264,6 +1264,7 @@ class ChapterProvider {
       effectiveReplaceRules:
           bookContent.effectiveReplaceRules ??
           [], // 从 bookContent 获取（对应原项目 Line 314）
+      layoutTitleLength: titleLength,
       textPages: textPages,
     );
   }

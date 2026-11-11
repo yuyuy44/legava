@@ -3260,5 +3260,7 @@
   "bottom_bar_skin_slot_settings": "我的",
   "bottom_bar_skin_import_failed": "匯入失敗",
   "help_search_prev": "上一個符合項",
-  "help_search_next": "下一個符合項"
+  "help_search_next": "下一個符合項",
+  "content_search_anchor_unavailable": "正文處理後無法可靠定位目前閱讀位置。請返回閱讀頁重試，或切換為全域搜尋。",
+  "content_search_result_unavailable": "無法在閱讀正文中可靠定位此結果。請檢查替換淨化與標題設定後重新搜尋。"
 }

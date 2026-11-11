@@ -3266,5 +3266,7 @@
   "bottom_bar_skin_slot_settings": "我的",
   "bottom_bar_skin_import_failed": "导入失败",
   "help_search_prev": "上一个匹配项",
-  "help_search_next": "下一个匹配项"
+  "help_search_next": "下一个匹配项",
+  "content_search_anchor_unavailable": "正文处理后无法可靠定位当前阅读位置。请返回阅读页重试，或切换为全局搜索。",
+  "content_search_result_unavailable": "无法在阅读正文中可靠定位此结果。请检查替换净化和标题设置后重新搜索。"
 }

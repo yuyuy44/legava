@@ -7,6 +7,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
+import 'content_search_anchor.dart';
 import 'content_search_scope.dart';
 import 'search_result.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -40,6 +41,12 @@ class SearchContentState {
   /// 用于在搜索结果列表中高亮当前章节
   final int durChapterIndex;
 
+  /// 打开搜索页时的阅读位置锚点（对应上游 searchAnchorKey）。
+  ///
+  /// 「向下 / 向上」搜索用它裁剪章内命中；跳转时用它精确定位。
+  /// 全书搜索不需要锚点，保持 null。
+  final ContentSearchAnchor? anchor;
+
   const SearchContentState({
     this.book,
     this.searchResults = const [],
@@ -55,6 +62,7 @@ class SearchContentState {
     this.searchCancelled = false,
     this.cacheChapterNames = const {},
     this.durChapterIndex = 0,
+    this.anchor,
   });
 
   SearchContentState copyWith({
@@ -72,6 +80,7 @@ class SearchContentState {
     bool? searchCancelled,
     Set<String>? cacheChapterNames,
     int? durChapterIndex,
+    ContentSearchAnchor? anchor,
   }) {
     return SearchContentState(
       book: book ?? this.book,
@@ -88,6 +97,7 @@ class SearchContentState {
       searchCancelled: searchCancelled ?? this.searchCancelled,
       cacheChapterNames: cacheChapterNames ?? this.cacheChapterNames,
       durChapterIndex: durChapterIndex ?? this.durChapterIndex,
+      anchor: anchor ?? this.anchor,
     );
   }
 }
@@ -118,7 +128,9 @@ class SearchContentNotifier extends _$SearchContentNotifier {
   }
 
   /// 初始化书籍（对应原项目 initBook Line 26-36 + initCacheFileNames）
-  Future<void> initBook() async {
+  ///
+  /// [anchor] 由阅读器在打开搜索页时捕获，仅方向性搜索使用。
+  Future<void> initBook({ContentSearchAnchor? anchor}) async {
     final bookUrl = _bookUrl;
     state = state.copyWith(isLoading: true);
 
@@ -141,6 +153,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         cacheChapterNames: cacheNames,
         // 对应原项目 durChapterIndex = it.durChapterIndex
         durChapterIndex: book.durChapterIndex,
+        anchor: anchor,
         // 记住上次的搜索选项（对应上游 contentSearchScope/Replace/Regex）
         replaceEnabled: AppConfig.instance.contentSearchReplace,
         regexEnabled: AppConfig.instance.contentSearchRegex,
@@ -217,17 +230,45 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       }
 
       // 2. 应用内容处理器（对应原项目 Line 48-50: ContentProcessor.getContent）
+      //
+      // includeTitle 必须为 true：排版把标题排成了行，搜索坐标要与阅读器
+      // 坐标同一坐标系，否则跳转永远偏移一个标题长度（对应上游默认值）。
       final processor = await ContentProcessor.getAsync(book);
       final bookContent = await processor.getContent(
         book,
         chapter,
         chapterContent,
-        includeTitle: false,
+        includeTitle: true,
         useReplace: state.replaceEnabled,
       );
 
-      // 3. 将 BookContent 的 textList 列表转换为字符串
-      final content = bookContent.textList.join('\n');
+      var content = bookContent.toString();
+      var titleLength = bookContent.titleLength;
+
+      // 3. 方向性搜索：按排版方式重建「标题行 + 正文」的搜索文本，
+      //    并解析当前阅读位置在本章的偏移（对应上游 ContentSearchText）。
+      ContentSearchText? searchText;
+      int? anchorPosition;
+      if (state.scope != ContentSearchScope.all) {
+        final rebuilt = buildDirectionalSearchText(
+          content: content,
+          titleLength: titleLength,
+          displayTitle: bookContent.displayTitle ?? chapter.title,
+          isVolume: chapter.isVolume,
+        );
+        content = rebuilt.text;
+        titleLength = rebuilt.titleLength;
+        searchText = ContentSearchText(chapter.index, content, titleLength);
+
+        final anchor = state.anchor;
+        if (anchor != null && anchor.chapterIndex == chapter.index) {
+          anchorPosition = searchText.resolve(anchor);
+          // 替换净化或标题设置变了导致定位不可靠：明确报错，不猜位置
+          if (anchorPosition == null) {
+            throw const ContentSearchAnchorException();
+          }
+        }
+      }
 
       // 4. 搜索关键词在内容中的位置
       final matches = searchMatches(content, query);
@@ -237,7 +278,8 @@ class SearchContentNotifier extends _$SearchContentNotifier {
 
       // 5. 构建搜索结果
       final results = <SearchResult>[];
-      for (final (start, hitLength) in matches) {
+      for (var index = 0; index < matches.length; index++) {
+        final (start, hitLength) = matches[index];
         final pair = getResultAndQueryIndex(
           content,
           start,
@@ -249,7 +291,8 @@ class SearchContentNotifier extends _$SearchContentNotifier {
 
         results.add(
           SearchResult(
-            resultCountWithinChapter: matches.length,
+            // 章内序号（对应上游 index）：正则/同名重复命中要靠它重新定位
+            resultCountWithinChapter: index,
             resultText: resultText,
             chapterTitle: chapter.title,
             query: query,
@@ -257,11 +300,20 @@ class SearchContentNotifier extends _$SearchContentNotifier {
             queryIndexInResult: queryIndexInResult,
             queryIndexInChapter: start,
             matchLength: hitLength,
+            isRegex: state.regexEnabled,
+            contentAnchor: searchText?.anchor(start),
           ),
         );
       }
 
-      return results;
+      // 6. 按阅读位置裁剪章内命中（向上/向下）
+      return selectContentSearchResults(
+        results,
+        state.scope,
+        anchorPosition: anchorPosition,
+      );
+    } on ContentSearchAnchorException {
+      rethrow;
     } catch (e) {
       AppLog().put('SearchContent: 搜索章节失败', error: e);
       return [];
@@ -419,6 +471,13 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       }
 
       state = state.copyWith(isLoading: false);
+    } on ContentSearchAnchorException {
+      // 对应上游 content_search_anchor_unavailable：提示用户回阅读页重试
+      // 或切换为全局搜索，而不是给一个跳不准的结果列表。
+      state = state.copyWith(
+        isLoading: false,
+        error: AppI18n.t('content_search_anchor_unavailable'),
+      );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,

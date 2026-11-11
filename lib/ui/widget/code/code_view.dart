@@ -25,6 +25,7 @@ import 'dart:async';
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:re_highlight/re_highlight.dart' show Mode; // Mode（纯文本降级）
 import 'package:re_highlight/styles/a11y-light.dart';
 import 'package:re_highlight/styles/atom-one-dark.dart';
@@ -617,6 +618,11 @@ class CodeViewState extends State<CodeView> {
       // 而 labelTextStyle 取主题前景色（浅色主题下是黑）——
       // 深蓝底 + 黑字基本看不见。这里按明暗主题给高对比组合：
       // 暗色沿用深蓝底 + 浅字，亮色改成浅蓝底 + 深字。
+      // 页内查找（对应上游 CodeDialog / CodeEditActivity 的 menu_search）：
+      // code_forge 内置 FindController，但 finderBuilder 为空时只切换状态、
+      // 不渲染任何 UI（Ctrl+F 看起来「没反应」）。这里给出搜索条。
+      finderBuilder: (context, findController) =>
+          _CodeFinderBar(findController: findController),
       suggestionStyle: _suggestionStyle(isDark, fontSize),
       textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
@@ -626,6 +632,89 @@ class CodeViewState extends State<CodeView> {
         // 否则不是裁掉最后一行就是底下留一条空白。
         height: 1.45,
         color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
+      ),
+    );
+  }
+}
+
+/// 代码编辑器页内查找条（对应上游 CodeDialog 的 SearchView）
+///
+/// 绑定 code_forge 的 [FindController]：输入即搜、上一个/下一个、
+/// `N/M` 计数、关闭后清除高亮。FindController 的 next/previous 不会
+/// 主动 notifyListeners，所以导航后手动 setState 刷新计数。
+class _CodeFinderBar extends StatefulWidget implements PreferredSizeWidget {
+  const _CodeFinderBar({required this.findController});
+
+  final FindController findController;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(44);
+
+  @override
+  State<_CodeFinderBar> createState() => _CodeFinderBarState();
+}
+
+class _CodeFinderBarState extends State<_CodeFinderBar> {
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.findController;
+    final theme = Theme.of(context);
+    final count = controller.matchCount;
+    final index = controller.currentMatchIndex;
+    final label = count == 0 ? '0/0' : '${index + 1}/$count';
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: controller.findInputController,
+                focusNode: controller.findInputFocusNode,
+                autofocus: true,
+                style: theme.textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  hintText: AppI18n.t('search'),
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) {
+                  controller.next();
+                  setState(() {});
+                },
+              ),
+            ),
+            Text(label, style: theme.textTheme.bodySmall),
+            IconButton(
+              icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+              tooltip: AppI18n.t('help_search_prev'),
+              onPressed: count == 0
+                  ? null
+                  : () {
+                      controller.previous();
+                      setState(() {});
+                    },
+            ),
+            IconButton(
+              icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+              tooltip: AppI18n.t('help_search_next'),
+              onPressed: count == 0
+                  ? null
+                  : () {
+                      controller.next();
+                      setState(() {});
+                    },
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 18),
+              tooltip: AppI18n.t('cancel'),
+              onPressed: () => controller.isActive = false,
+            ),
+          ],
+        ),
       ),
     );
   }

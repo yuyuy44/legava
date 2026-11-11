@@ -3260,5 +3260,7 @@
   "bottom_bar_skin_slot_settings": "Mine",
   "bottom_bar_skin_import_failed": "Import failed",
   "help_search_prev": "Previous match",
-  "help_search_next": "Next match"
+  "help_search_next": "Next match",
+  "content_search_anchor_unavailable": "Cannot reliably locate the current reading position after content processing. Return to the reading page and retry, or switch to a global search.",
+  "content_search_result_unavailable": "Cannot reliably locate this result in the text. Check replacement rules and title settings, then search again."
 }

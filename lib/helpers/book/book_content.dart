@@ -16,10 +16,21 @@ class BookContent {
   /// 生效的替换规则列表
   final List<ReplaceRule>? effectiveReplaceRules;
 
+  /// 标题在整章文本中的长度（含每行末尾换行）。
+  ///
+  /// 对应上游 BookContent.titleLength：排版把标题排成行，搜索坐标要能与
+  /// 排版坐标比较，就必须知道标题占了多少字符。
+  final int titleLength;
+
+  /// 重新加回正文的标题（对应上游 BookContent.displayTitle）
+  final String? displayTitle;
+
   BookContent({
     required this.sameTitleRemoved,
     required this.textList,
     required this.effectiveReplaceRules,
+    this.titleLength = 0,
+    this.displayTitle,
   });
 
   /// 对应原项目 override fun toString(): String { return textList.joinToString("\n") }

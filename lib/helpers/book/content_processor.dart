@@ -446,11 +446,12 @@ class ContentProcessor {
     }
 
     // ==================== 5. 重新添加标题 ====================
+    var displayTitle = '';
     if (includeTitle) {
       // 直接调用 chapter.getDisplayTitle()（对齐原项目 BookChapter.getDisplayTitle）
       // 手动选择替换规则时用覆盖集合与覆盖开关（对应原项目
       // getDisplayTitle(manualRules?.title ?: ..., manualRules?.enabled ?: ...)）
-      final displayTitle = chapter.getDisplayTitle(
+      displayTitle = chapter.getDisplayTitle(
         replaceRules: titleReplaceRulesOverride ?? _titleReplaceRules,
         useReplace:
             useReplace && (replaceEnabledOverride ?? book.getUseReplaceRule()),
@@ -487,10 +488,27 @@ class ContentProcessor {
       }
     }
 
+    // 标题长度：标题可能有多行（拆分标题/换行标题），逐行累加长度 + 换行。
+    // 对应上游 ContentProcessor 的 `titleLength += contents.last().length + 1`。
+    var titleLength = 0;
+    if (includeTitle && displayTitle.isNotEmpty) {
+      final titleLineCount =
+          displayTitle.split('\n').where((t) => t.trim().isNotEmpty).length;
+      for (var i = 0; i < titleLineCount && i < contents.length; i++) {
+        titleLength += contents[i].length + 1;
+      }
+      // 只有标题、没有正文时末尾换行不存在，不能超过整章文本长度
+      final totalLength = contents.fold<int>(0, (sum, item) => sum + item.length) +
+          (contents.isEmpty ? 0 : contents.length - 1);
+      if (titleLength > totalLength) titleLength = totalLength;
+    }
+
     return BookContent(
       sameTitleRemoved: sameTitleRemoved,
       textList: contents,
       effectiveReplaceRules: effectiveReplaceRules,
+      titleLength: titleLength,
+      displayTitle: displayTitle,
     );
   }
 
