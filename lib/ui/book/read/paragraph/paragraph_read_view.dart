@@ -8,11 +8,13 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/read/read_image_loader.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 
+import 'paragraph_aloud_highlight.dart';
 import 'paragraph_item.dart';
 
 /// 段落阅读视图 - 对应原项目 ParagraphReadView.kt
@@ -76,6 +78,13 @@ class ParagraphReadView extends StatefulWidget {
 class ParagraphReadViewState extends State<ParagraphReadView> {
   final ScrollController _controller = ScrollController();
   final ValueNotifier<int> _topIndex = ValueNotifier<int>(0);
+
+  /// 当前朗读高亮（对应上游 ParagraphReadView.aloudHighlight）
+  ///
+  /// 用 ValueNotifier 只刷新受影响的两个段落项，不 rebind 整个列表，
+  /// 与上游「只遍历可见 holder、不 rebind」一致。
+  final ValueNotifier<ParagraphAloudHighlight?> aloudHighlight =
+      ValueNotifier<ParagraphAloudHighlight?>(null);
   final Map<int, double> _heights = {};
   List<double>? _prefixCache;
 
@@ -135,6 +144,7 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
     _controller.removeListener(_onScroll);
     _controller.dispose();
     _topIndex.dispose();
+    aloudHighlight.dispose();
     super.dispose();
   }
 
@@ -144,9 +154,13 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
       _shownChapter = null;
       _items = const [];
       _anchorIndex = null;
+      _prefixCache = null;
+      // 对应上游 showMessage/setChapter 开头先清高亮
+      aloudHighlight.value = null;
       return;
     }
     _shownChapter = chapter;
+    _prefixCache = null;
     _items = buildParagraphItems(chapter);
     if (restorePosition) {
       final byId = widget.initialItemId == null
@@ -159,6 +173,14 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _applyAnchor());
     }
   }
+
+  /// 仅测试使用：校验富文本高亮的切分结果
+  @visibleForTesting
+  TextSpan testHighlightedSpan(
+    ParagraphItem item,
+    ParagraphAloudHighlight? highlight,
+    TextStyle base,
+  ) => _highlightedSpan(item, highlight, base);
 
   /// 顶部可见段落（对应上游 ParagraphReadView.topItem）
   ParagraphItem? get topItem =>
@@ -173,6 +195,59 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
     _anchorIndex = ParagraphPosition.findItemIndex(_items, position);
     _jumpTo(_offsetOf(_anchorIndex!));
     _reportTopItem();
+  }
+
+  /// 更新朗读高亮（对应上游 updateReadAloudHighlight）
+  ///
+  /// 只接受属于当前显示章节的高亮；相同值不触发重建。
+  void updateReadAloudHighlight(ParagraphAloudHighlight? highlight) {
+    final shown = _shownChapter?.chapter;
+    final current = highlight != null &&
+            highlight.matchesChapter(
+              shown == null ? null : shown.bookUrl as String?,
+              shown == null ? null : shown.url as String?,
+            )
+        ? highlight
+        : null;
+    if (aloudHighlight.value == current) return;
+    aloudHighlight.value = current;
+  }
+
+  /// 朗读跟随（对应上游 followSpeech）
+  ///
+  /// 按 itemId 找到显示项，**仅当它不在视口内时**才滚动；用户手动滚动
+  /// 期间不打断（上游 ParagraphScrollState.isSpeechRequestCurrent）。
+  void followSpeech(String itemId) {
+    if (_userScrolling || _items.isEmpty || !_controller.hasClients) return;
+    final index = _items.indexWhere((item) => item.id == itemId);
+    if (index < 0) return;
+    final itemTop = _offsetOf(index);
+    final itemBottom = _offsetOf(index) + _heightOf(index);
+    final viewTop = _controller.offset;
+    final viewBottom = viewTop + _viewportHeight;
+    if (itemTop >= viewTop && itemBottom <= viewBottom) return;
+    _jumpTo(itemTop);
+  }
+
+  /// 按屏滚动（对应上游 scrollScreen，音量键/翻页键在段落模式下改走它）
+  void scrollScreen(bool forward) {
+    if (!_controller.hasClients) return;
+    _beginUserScroll();
+    final distance = (_viewportHeight - MediaQuery.viewPaddingOf(context).top)
+        .clamp(1.0, double.infinity);
+    _controller.animateTo(
+      (_controller.offset + (forward ? distance : -distance))
+          .clamp(0.0, _controller.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// 按像素滚动（对应上游 scrollByPixels，鼠标滚轮在段落模式下改走它）
+  void scrollByPixels(double distance) {
+    if (distance == 0 || !_controller.hasClients) return;
+    _beginUserScroll();
+    _jumpTo(_controller.offset + distance);
   }
 
   /// 捕获当前视口（对应上游 ParagraphReadView.captureViewport）
@@ -297,6 +372,37 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
       _reportedPosition = item.chapterPosition;
       widget.onTopItemChanged?.call(item);
     }
+  }
+
+  /// 把「剩余未读部分」[start, text.length) 染色
+  ///
+  /// 对应上游 `applyReadAloudHighlight`：用 AloudColorSpan 从当前读到的字
+  /// 一直染到段末；墨水屏强调色是纯黑，额外叠下划线才看得出来。
+  TextSpan _highlightedSpan(
+    ParagraphItem item,
+    ParagraphAloudHighlight? highlight,
+    TextStyle base,
+  ) {
+    final start = highlight?.textStart(item);
+    if (start == null || start <= 0 || start >= item.text.length) {
+      return TextSpan(text: item.text, style: base);
+    }
+    final aloudStyle = TextStyle(
+      color: Color(ThemeConfig.getAccentColor()),
+      decoration: AppConfig.instance.isEInkMode
+          ? TextDecoration.underline
+          : TextDecoration.none,
+    );
+    return TextSpan(
+      style: base,
+      children: <InlineSpan>[
+        TextSpan(text: item.text.substring(0, start)),
+        TextSpan(
+          text: item.text.substring(start),
+          style: aloudStyle,
+        ),
+      ],
+    );
   }
 
   TextStyle _textStyle(bool isTitle) {
@@ -483,12 +589,16 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
           alignment: item.isTitle && ReadBookConfig().isMiddleTitle
               ? Alignment.center
               : Alignment.centerLeft,
-          child: Text(
-            item.text,
-            style: _textStyle(item.isTitle),
-            textAlign: item.isTitle && ReadBookConfig().isMiddleTitle
-                ? TextAlign.center
-                : TextAlign.start,
+          child: ValueListenableBuilder<ParagraphAloudHighlight?>(
+            valueListenable: aloudHighlight,
+            builder: (context, highlight, _) {
+              return Text.rich(
+                _highlightedSpan(item, highlight, _textStyle(item.isTitle)),
+                textAlign: item.isTitle && ReadBookConfig().isMiddleTitle
+                    ? TextAlign.center
+                    : TextAlign.start,
+              );
+            },
           ),
         ),
       ),

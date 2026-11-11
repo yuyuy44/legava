@@ -164,6 +164,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelTimeChangedListener;
   void Function()? _cancelBatteryChangedListener;
   final _readViewKey = GlobalKey();
+
+  /// 段落阅读页句柄：段落模式下按键/滚轮需改道到原生列表滚动
+  final GlobalKey<ParagraphReadPageState> _paragraphReadPageKey =
+      GlobalKey<ParagraphReadPageState>();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
   late final LeadingTrailingDebounce _prevPageDebounce;
@@ -398,6 +402,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void onMenuHide() {
+    // 对应上游 onMenuHide Line 2949：段落模式不恢复自动翻页器
+    if (AppConfig.instance.paragraphReadMode) return;
     _autoPager?.resume();
   }
 
@@ -650,6 +656,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         ),
         Positioned.fill(
           child: ParagraphReadPage(
+            key: _paragraphReadPageKey,
             onMenu: showActionMenu,
             onPreviousChapter: () => unawaited(
               _readNotifier.moveToPrevChapter(false, toLast: false),
@@ -937,6 +944,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   // ========== 自动翻页（对应原项目 autoPage Line 1127-1137 / autoPageStop Line 1139-1146） ==========
 
   void _autoPage() {
+    // 对应上游 autoPage Line 2064：自动翻页器属于自绘分页视图，
+    // 段落阅读模式是原生连续滚动列表，禁用。
+    if (AppConfig.instance.paragraphReadMode) return;
     // 对应原项目: ReadAloud.stop(this)
     unawaited(ref.read(readAloudProvider.notifier).stop());
     if (_isAutoPage) {

@@ -143,6 +143,7 @@ void main() {
     test('ParagraphTtsStart 可 map 往返', () {
       const event = ParagraphTtsStart(
         bookUrl: book,
+        chapterUrl: chapter,
         chapterIndex: 7,
         itemId: 'body:1',
         chapterPosition: 88,

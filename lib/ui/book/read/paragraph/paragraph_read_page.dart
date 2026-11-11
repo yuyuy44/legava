@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/services/paragraph_read_aloud.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
 
+import 'paragraph_aloud_highlight.dart';
 import 'paragraph_item.dart';
 import 'paragraph_read_view.dart';
 
@@ -40,6 +43,74 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
 
   /// 暂停朗读时的段落视口（对应上游 pausedParagraphViewport）
   double? _pausedParagraphViewport;
+
+  final List<void Function()> _cancelEvents = <void Function()>[];
+
+  /// 最近一次 PARAGRAPH_TTS_START 的显示项，用于把细粒度进度事件
+  /// 换算成高亮（上游 currentParagraphHighlight 的 UI 侧等价）
+  ParagraphTtsStart? _spokenItem;
+
+  @override
+  void initState() {
+    super.initState();
+    _cancelEvents.add(
+      observeEvent(EventBus.paragraphTtsStart, (data) {
+        final event = ParagraphTtsStart.maybeFromMap(data);
+        if (event == null || !mounted) return;
+        _spokenItem = event;
+        final view = viewKey.currentState;
+        view?.updateReadAloudHighlight(_highlightFrom(event, event.chapterPosition));
+        // 上游仅在「正在播放且跟随朗读」时 followSpeech
+        final aloud = ref.read(readAloudProvider);
+        if (aloud.isSpeaking && aloud.followReadAloudPosition) {
+          view?.followSpeech(event.itemId);
+        }
+      }),
+    );
+    _cancelEvents.add(
+      observeEvent(EventBus.ttsProgress, (data) {
+        if (!mounted || _spokenItem == null) return;
+        int? progress;
+        if (data is int) {
+          progress = data;
+        } else if (data is Map) {
+          progress = data['progress'] as int?;
+        }
+        if (progress == null) return;
+        // 段落模式 TTS_PROGRESS 只重算高亮，不翻页、不改浏览位置
+        viewKey.currentState?.updateReadAloudHighlight(
+          _highlightFrom(_spokenItem!, progress),
+        );
+      }),
+    );
+    _cancelEvents.add(
+      observeEvent(EventBus.aloudState, (data) {
+        // STOP(0) 清空高亮；PAUSE(3) 保留当前高亮（上游只重算）
+        if (data == 0) {
+          _spokenItem = null;
+          viewKey.currentState?.updateReadAloudHighlight(null);
+        }
+      }),
+    );
+  }
+
+  ParagraphAloudHighlight _highlightFrom(
+    ParagraphTtsStart event,
+    int position,
+  ) => ParagraphAloudHighlight(
+    bookUrl: event.bookUrl,
+    chapterUrl: event.chapterUrl,
+    itemId: event.itemId,
+    chapterPosition: position,
+  );
+
+  @override
+  void dispose() {
+    for (final cancel in _cancelEvents) {
+      cancel();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +245,13 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
       unawaited(notifier.saveProgress());
     }
   }
+
+  /// 段落模式下按键/滚轮改道到原生列表（对应上游 keyPage / mouseWheelPage）
+  void scrollScreen(bool forward) =>
+      viewKey.currentState?.scrollScreen(forward);
+
+  void scrollByPixels(double distance) =>
+      viewKey.currentState?.scrollByPixels(distance);
 
   /// 用户主动滚动时让朗读位置脱离跟随（对应上游 onUserScroll）
   void _onUserScroll() {

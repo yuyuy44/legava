@@ -5,12 +5,14 @@ import 'package:legava/ui/book/read/paragraph/paragraph_item.dart';
 /// 段落朗读起点事件（对应上游 `ParagraphTtsStart`）
 class ParagraphTtsStart {
   final String bookUrl;
+  final String chapterUrl;
   final int chapterIndex;
   final String itemId;
   final int chapterPosition;
 
   const ParagraphTtsStart({
     required this.bookUrl,
+    required this.chapterUrl,
     required this.chapterIndex,
     required this.itemId,
     required this.chapterPosition,
@@ -18,6 +20,7 @@ class ParagraphTtsStart {
 
   Map<String, dynamic> toMap() => <String, dynamic>{
     'bookUrl': bookUrl,
+    'chapterUrl': chapterUrl,
     'chapterIndex': chapterIndex,
     'itemId': itemId,
     'chapterPosition': chapterPosition,
@@ -27,15 +30,18 @@ class ParagraphTtsStart {
     if (value is ParagraphTtsStart) return value;
     if (value is Map) {
       final bookUrl = value['bookUrl'];
+      final chapterUrl = value['chapterUrl'];
       final chapterIndex = value['chapterIndex'];
       final itemId = value['itemId'];
       final chapterPosition = value['chapterPosition'];
       if (bookUrl is String &&
+          chapterUrl is String &&
           chapterIndex is int &&
           itemId is String &&
           chapterPosition is int) {
         return ParagraphTtsStart(
           bookUrl: bookUrl,
+          chapterUrl: chapterUrl,
           chapterIndex: chapterIndex,
           itemId: itemId,
           chapterPosition: chapterPosition,
@@ -186,6 +192,7 @@ class ParagraphReadAloudSession {
     announcedParagraphId = item.id;
     return ParagraphTtsStart(
       bookUrl: bookUrl,
+      chapterUrl: chapterUrl,
       chapterIndex: chapterIndex,
       itemId: item.id,
       chapterPosition: item.chapterPosition,

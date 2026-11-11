@@ -829,6 +829,14 @@ void _onPointerSignalImpl({
   final dy = event.scrollDelta.dy;
   if (dy == 0) return;
 
+  // 段落阅读模式：原生列表自己滚动，不用 direction 翻页
+  // （对应上游 mouseWheelPage Line 1684-1688，距离符号取反、速度除以 2）
+  if (AppConfig.instance.paragraphReadMode) {
+    final distance = -(dy * (AppConfig.instance.mouseWheelScrollSpeed / 2));
+    state._paragraphReadPageKey.currentState?.scrollByPixels(distance);
+    return;
+  }
+
   // 滚动阅读模式下按滚轮增量滚动，滚动距离受「滚轮速度」调节
   // （对应原项目: scrollDistance = distance * (mouseWheelScrollSpeed / 2f)）
   if (state.readViewState?.isScroll ?? false) {
@@ -924,6 +932,16 @@ void _keyPageImpl({
   required _ReadBookActivityState state,
   required PageDirection direction,
 }) {
+  // 对应上游 keyPage Line 1745-1748：段落模式改走 scrollScreen，
+  // 不再触发自绘视图的翻页动画（此时该视图已被隐藏）。
+  if (AppConfig.instance.paragraphReadMode) {
+    if (direction != PageDirection.none) {
+      state._paragraphReadPageKey.currentState?.scrollScreen(
+        direction == PageDirection.next,
+      );
+    }
+    return;
+  }
   try {
     state.readViewState?.keyTurnPage(direction);
   } catch (e) {
@@ -2521,6 +2539,14 @@ void _registerEventListenersImpl({
     (data) {
       state.autoPageStop();
       apply(() {});
+      // 对应上游 updateParagraphMode Line 397-400：页/段落两套坐标不兼容，
+      // 模式切换且朗读运行中必须重建朗读队列，否则继续用旧队列朗读。
+      final aloud = state.ref.read(readAloudProvider);
+      if (aloud.isRun) {
+        unawaited(
+          state.ref.read(readBookProvider.notifier).readAloud(),
+        );
+      }
     },
   );
   // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
