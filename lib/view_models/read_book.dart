@@ -731,8 +731,10 @@ class ReadBookNotifier extends _$ReadBookNotifier
             aloud.followReadAloudPosition &&
             AppConfig.instance.readAloudFollowManualPage;
         if (restartReadAloud) {
-          if (ReadBookConfig.instance.pageAnim == 3) {
-            // 滚动动画模式（原项目 scrollPageAnim && pageChanged）
+          if (ReadBookConfig.instance.pageAnim == 3 &&
+              !AppConfig.instance.paragraphReadMode) {
+            // 滚动动画模式（上游 !AppConfig.paragraphReadMode && pageAnim() == 3）
+            // 段落阅读模式下原生列表自己滚动，翻页动画不应再介入朗读。
             unawaited(aloudNotifier.pause());
           } else {
             unawaited(readAloud());

@@ -64,6 +64,7 @@ import 'package:legava/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:legava/ui/book/read/page/read_view.dart';
 import 'package:legava/ui/book/read/page/read_view_state_interface.dart'; // ReadViewStateInterface
+import 'package:legava/ui/book/read/paragraph/paragraph_read_page.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle, HighlightStyles
 import 'package:legava/ui/book/read/highlight_preset_sheet.dart'; // showHighlightPresetSheet
 import 'package:legava/ui/book/read/read_book_search_bar.dart';
@@ -152,6 +153,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
+  void Function()? _cancelParagraphReadModeListener;
   void Function()? _cancelAloudStateListener;
   void Function()? _cancelTtsProgressListener;
   void Function()? _cancelKeepLightListener;
@@ -302,6 +304,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _prevPageDebounce.dispose();
     _focusNode.dispose();
     _cancelUpConfigListener?.call();
+    _cancelParagraphReadModeListener?.call();
     _cancelAloudStateListener?.call();
     _cancelTtsProgressListener?.call();
     _cancelKeepLightListener?.call();
@@ -610,7 +613,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   Widget buildReadContent(BuildContext context) {
-    return Listener(
+    final readView = Listener(
       onPointerSignal: _onPointerSignal,
       // 双指长按进入替换预览（对应原项目 ReadView.startReplacePreviewGesture）
       onPointerDown: _onPointerDownForPreview,
@@ -625,6 +628,39 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           onAutoPagerReady: (pager) => _autoPager = pager,
         ),
       ),
+    );
+
+    // 对应原项目 updateParagraphMode：段落模式下 readView 设为 INVISIBLE
+    // （仍参与布局，ChapterProvider.upViewSize 依赖它的 LayoutBuilder），
+    // 并剥夺其无障碍焦点，改由原生列表提供逐段读屏焦点。
+    if (!AppConfig.instance.paragraphReadMode) return readView;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          excluding: true,
+          child: Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            maintainInteractivity: false,
+            child: readView,
+          ),
+        ),
+        Positioned.fill(
+          child: ParagraphReadPage(
+            onMenu: showActionMenu,
+            onPreviousChapter: () => unawaited(
+              _readNotifier.moveToPrevChapter(false, toLast: false),
+            ),
+            onNextChapter: () =>
+                unawaited(_readNotifier.moveToNextChapter(false)),
+            onPlayPause: () => unawaited(_onClickReadAloud()),
+            onImageTap: (src) => _showPhotoDialogImpl(state: this, src: src),
+          ),
+        ),
+      ],
     );
   }
 

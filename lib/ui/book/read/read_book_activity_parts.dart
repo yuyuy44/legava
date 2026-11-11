@@ -2513,6 +2513,16 @@ void _registerEventListenersImpl({
       state._upScreenTimeOut();
     }
   });
+  // 段落阅读模式三个开关变化（对应上游 MoreConfigDialog -> updateParagraphMode）
+  // 切换时停止自动翻页，并重建内容区；子开关只影响视图内部的进度/控制行，
+  // 由 ParagraphReadView 每次 build 直接读取 AppConfig，无需额外重排。
+  state._cancelParagraphReadModeListener = observeEvent(
+    EventBus.paragraphReadMode,
+    (data) {
+      state.autoPageStop();
+      apply(() {});
+    },
+  );
   // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
   state._cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
     if (data is int) {

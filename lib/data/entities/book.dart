@@ -949,6 +949,59 @@ class Book with RuleDataInterface, BaseBook {
   }
 }
 
+/// 段落阅读模式的阅读位置锚点
+///
+/// 对应原项目 `Book.ParagraphAnchor`（Book.kt Line 499-504）。
+/// 同一章节位置可能同时命中正文与图片，单靠字符位置无法区分，
+/// 因此额外记录段落项 id；章节 url 用于判定锚点是否仍属于当前章。
+class ParagraphAnchor {
+  final String chapterUrl;
+  final String itemId;
+  final int chapterPosition;
+
+  const ParagraphAnchor({
+    required this.chapterUrl,
+    required this.itemId,
+    required this.chapterPosition,
+  });
+
+  factory ParagraphAnchor.fromJson(Map<String, dynamic> json) =>
+      ParagraphAnchor(
+        // 上游 GSON 直接输出 camelCase，本端 ReadConfig 走 snake_case，
+        // 两种键都兼容，避免旧备份/上游数据互通时锚点丢失。
+        chapterUrl:
+            (json['chapter_url'] ?? json['chapterUrl']) as String? ?? '',
+        itemId: (json['item_id'] ?? json['itemId']) as String? ?? '',
+        chapterPosition:
+            ((json['chapter_position'] ?? json['chapterPosition']) as num?)
+                ?.toInt() ??
+            0,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'chapter_url': chapterUrl,
+    'item_id': itemId,
+    'chapter_position': chapterPosition,
+  };
+
+  static ParagraphAnchor? maybeFromJson(Object? value) {
+    if (value is Map) {
+      return ParagraphAnchor.fromJson(Map<String, dynamic>.from(value));
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ParagraphAnchor &&
+      other.chapterUrl == chapterUrl &&
+      other.itemId == itemId &&
+      other.chapterPosition == chapterPosition;
+
+  @override
+  int get hashCode => Object.hash(chapterUrl, itemId, chapterPosition);
+}
+
 /// 阅读配置 - 对应原 Android 项目的 Book.ReadConfig
 @JsonSerializable()
 class ReadConfig {
@@ -993,6 +1046,13 @@ class ReadConfig {
   @JsonKey(name: 'manual_replace_rule_ids', defaultValue: <int>[])
   List<int> manualReplaceRuleIds;
 
+  /// 段落阅读模式的阅读位置锚点（对应原项目 ReadConfig.paragraphAnchor）
+  ///
+  /// 不交给 json_serializable 生成，由 [ReadConfig.fromJson]/[toJson] 手动接入，
+  /// 避免改动生成文件；旧数据没有该字段时保持 null。
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  ParagraphAnchor? paragraphAnchor;
+
   ReadConfig({
     this.reverseToc = false,
     this.pageAnim,
@@ -1007,11 +1067,26 @@ class ReadConfig {
     this.startChapter,
     this.dailyChapters = 3,
     List<int>? manualReplaceRuleIds,
+    this.paragraphAnchor,
   }) : manualReplaceRuleIds = manualReplaceRuleIds ?? <int>[];
 
-  factory ReadConfig.fromJson(Map<String, dynamic> json) =>
-      _$ReadConfigFromJson(JsonUtils.camelToSnakeKeys(json));
-  Map<String, dynamic> toJson() => _$ReadConfigToJson(this);
+  factory ReadConfig.fromJson(Map<String, dynamic> json) {
+    final snakeJson = JsonUtils.camelToSnakeKeys(json);
+    final config = _$ReadConfigFromJson(snakeJson);
+    config.paragraphAnchor = ParagraphAnchor.maybeFromJson(
+      snakeJson['paragraph_anchor'] ?? json['paragraphAnchor'],
+    );
+    return config;
+  }
+
+  Map<String, dynamic> toJson() {
+    final jsonMap = _$ReadConfigToJson(this);
+    final anchor = paragraphAnchor;
+    if (anchor != null) {
+      jsonMap['paragraph_anchor'] = anchor.toJson();
+    }
+    return jsonMap;
+  }
 
   ReadConfig copyWith({
     bool? reverseToc,
@@ -1027,6 +1102,7 @@ class ReadConfig {
     int? startChapter,
     int? dailyChapters,
     List<int>? manualReplaceRuleIds,
+    ParagraphAnchor? paragraphAnchor,
   }) {
     return ReadConfig(
       reverseToc: reverseToc ?? this.reverseToc,
@@ -1042,6 +1118,7 @@ class ReadConfig {
       startChapter: startChapter ?? this.startChapter,
       dailyChapters: dailyChapters ?? this.dailyChapters,
       manualReplaceRuleIds: manualReplaceRuleIds ?? this.manualReplaceRuleIds,
+      paragraphAnchor: paragraphAnchor ?? this.paragraphAnchor,
     );
   }
 }
