@@ -28,9 +28,11 @@ void main() {
         .toList();
   }
 
-  /// 等异步的 microtask（_cleanOldLogs / _writeToFile）落地
-  Future<void> settle() =>
-      Future<void>.delayed(const Duration(milliseconds: 60));
+  /// 确定性地等所有已派发的异步日志任务落地。
+  ///
+  /// 以前靠 60ms 延时，全量测试负载高时任务会拖到下一个用例，
+  /// 读到被 reset 的静态状态而 flaky；现在改为排空任务表。
+  Future<void> settle() => LogUtils.flushForTest();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -42,8 +44,9 @@ void main() {
   });
 
   tearDown(() async {
+    // 先排空，保证没有任务还握着本用例的临时目录句柄
+    await LogUtils.flushForTest();
     LogUtils.resetForTest();
-    LogUtils.setEnabled(true);
     AppPaths.setRootForTest(null);
     if (await tempRoot.exists()) {
       await tempRoot.delete(recursive: true);

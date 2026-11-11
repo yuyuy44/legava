@@ -58,6 +58,27 @@ class LogUtils {
   /// 启用/禁用日志（控制台）
   static bool _enabled = kDebugMode;
 
+  /// 已派发但尚未完成的异步任务（清理旧日志、写文件）
+  ///
+  /// 这些任务以前是 fire-and-forget，任务体内还会读静态
+  /// [_logDirPath]/[_currentLogFile]；一旦状态被 [resetForTest] 或运行中
+  /// 切换开关清空，就会读到新状态，出现「日志写到别处 / 旧任务删掉新文件」。
+  /// 现在任务在派发时捕获快照，并登记在这里，测试可显式等待排空。
+  static final List<Future<void>> _pendingTasks = <Future<void>>[];
+
+  static void _track(Future<void> task) {
+    _pendingTasks.add(task);
+    unawaited(task.whenComplete(() => _pendingTasks.remove(task)));
+  }
+
+  /// 仅测试使用：等待所有已派发的异步日志任务落地
+  @visibleForTesting
+  static Future<void> flushForTest() async {
+    while (_pendingTasks.isNotEmpty) {
+      await Future.wait(List<Future<void>>.from(_pendingTasks));
+    }
+  }
+
   /// 启用/禁用日志
   static void setEnabled(bool enabled) {
     _enabled = enabled;
@@ -84,7 +105,16 @@ class LogUtils {
       }
 
       // 异步清理旧日志与历史遗留的空壳（对应原项目 globalExecutor.execute）
-      unawaited(Future.microtask(_cleanOldLogs));
+      // 捕获路径快照，避免清理任务晚于状态重置时读到新的日志目录。
+      final cleanDirPath = _logDirPath;
+      final cleanCurrentPath = _currentLogFile?.path;
+      if (cleanDirPath != null) {
+        _track(
+          Future.microtask(
+            () => _cleanOldLogs(cleanDirPath, cleanCurrentPath),
+          ),
+        );
+      }
 
       _initialized = true;
     } catch (e) {
@@ -177,6 +207,8 @@ class LogUtils {
     _fileLogEnabled = false;
     _currentLogFile = null;
     _logDirPath = null;
+    _enabled = kDebugMode;
+    _pendingTasks.clear();
   }
 
   /// 记录设备信息
@@ -252,18 +284,18 @@ class LogUtils {
   /// 对应原项目: createFileHandler 中的清理逻辑 L61-68
   ///
   /// 清理 7 天前的日志文件和 .lck 文件
-  static Future<void> _cleanOldLogs() async {
+  static Future<void> _cleanOldLogs(
+    String logDirPath,
+    String? currentPath,
+  ) async {
     try {
-      if (_logDirPath == null) return;
-      final logDir = Directory(_logDirPath!);
+      final logDir = Directory(logDirPath);
       if (!await logDir.exists()) return;
 
       final expiredTime = DateTime.now().subtract(
         const Duration(days: logRetentionDays),
       );
       final expiredTimeMillis = expiredTime.millisecondsSinceEpoch;
-
-      final currentPath = _currentLogFile?.path;
 
       await for (final entity in logDir.list()) {
         if (entity is! File) continue;
@@ -290,22 +322,27 @@ class LogUtils {
   ///
   /// 异步写入，不阻塞主线程（对应原项目 AsyncFileHandler）
   static void _writeToFile(String message, {String tag = _defaultTag}) {
-    if (!_fileLogEnabled || _currentLogFile == null) return;
+    final file = _currentLogFile;
+    if (!_fileLogEnabled || file == null) return;
 
-    // 使用 Future.microtask 异步写入，不阻塞主线程
-    unawaited(Future.microtask(() async {
-      try {
-        final timestamp = _formatDate(DateTime.now(), timePattern);
-        final logLine = '$timestamp: $tag $message\n';
-        await _currentLogFile!.writeAsString(
-          logLine,
-          mode: FileMode.append,
-          flush: true,
-        );
-      } catch (e) {
-        // 写入失败静默处理
-      }
-    }));
+    // 使用 Future.microtask 异步写入，不阻塞主线程。
+    // 文件句柄在派发时就捕获：全量测试里若等 microtask 执行时再读静态
+    // _currentLogFile，开关切换/下个用例 reset 会让这条日志写丢或写到别处。
+    _track(
+      Future.microtask(() async {
+        try {
+          final timestamp = _formatDate(DateTime.now(), timePattern);
+          final logLine = '$timestamp: $tag $message\n';
+          await file.writeAsString(
+            logLine,
+            mode: FileMode.append,
+            flush: true,
+          );
+        } catch (e) {
+          // 写入失败静默处理
+        }
+      }),
+    );
   }
 
   /// 格式化日期时间
