@@ -177,6 +177,31 @@ class AppConfig {
 
   // ==================== 阅读相关 ====================
 
+  /// 段落阅读模式（对应原项目 AppConfig.paragraphReadMode Line 33）
+  ///
+  /// 上游为全局开关，默认关闭；开启后所有书籍都用原生列表按整段/整图
+  /// 提供读屏焦点，不再使用分页阅读视图。
+  bool get paragraphReadMode =>
+      prefs.getBool(PreferKey.paragraphReadMode) ?? false;
+  set paragraphReadMode(bool value) =>
+      prefs.setBool(PreferKey.paragraphReadMode, value);
+
+  /// 显示段落阅读控制按钮（对应原项目 AppConfig.paragraphReadControls Line 34）
+  ///
+  /// 默认开启；上游该开关 dependency 于 paragraphReadMode，主开关关闭时不生效。
+  bool get paragraphReadControls =>
+      prefs.getBool(PreferKey.paragraphReadControls) ?? true;
+  set paragraphReadControls(bool value) =>
+      prefs.setBool(PreferKey.paragraphReadControls, value);
+
+  /// 显示段落阅读进度（对应原项目 AppConfig.paragraphReadProgress Line 35）
+  ///
+  /// 默认开启；显示的是沿用分页阅读的百分比，不是独立进度条。
+  bool get paragraphReadProgress =>
+      prefs.getBool(PreferKey.paragraphReadProgress) ?? true;
+  set paragraphReadProgress(bool value) =>
+      prefs.setBool(PreferKey.paragraphReadProgress, value);
+
   /// 是否在浏览器中打开章节URL（对应原项目 AppConfig.readUrlInBrowser Line 303-307）
   bool get readUrlInBrowser =>
       prefs.getBool(PreferKey.readUrlOpenInBrowser) ?? false;

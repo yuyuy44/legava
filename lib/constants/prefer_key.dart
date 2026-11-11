@@ -4,6 +4,17 @@
 ///
 /// 包含所有应用配置项的键名定义
 class PreferKey {
+  // ==================== 段落阅读模式（上游 2026/10/30 新增）====================
+
+  /// 主开关：整段/整图作为独立读屏焦点，对所有书籍生效
+  static const String paragraphReadMode = 'paragraphReadMode';
+
+  /// 显示段落阅读控制按钮（上一章 / 播放暂停 / 下一章）
+  static const String paragraphReadControls = 'paragraphReadControls';
+
+  /// 显示段落阅读进度
+  static const String paragraphReadProgress = 'paragraphReadProgress';
+
   // ==================== 系统相关 ====================
   static const String language = 'language';
 

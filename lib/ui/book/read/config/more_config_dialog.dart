@@ -137,6 +137,53 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           mainAxisSize: MainAxisSize.min,
                           // 顺序对应原项目 pref_config_read.xml（扁平列表，无分类分组）
                           children: [
+                            // 0.1 paragraphReadMode / paragraphReadControls /
+                            // paragraphReadProgress（上游 2026/10/30 新增，位于 XML 顶部）
+                            _buildSwitchTile(
+                              title: 'paragraph_read_mode'.getString(context),
+                              subtitle: 'paragraph_read_mode_summary'
+                                  .getString(context),
+                              value: AppConfig.instance.paragraphReadMode,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.paragraphReadMode = value;
+                                postEvent(EventBus.paragraphReadMode);
+                                setState(() {});
+                              },
+                            ),
+                            // 上游 android:dependency="paragraphReadMode"：
+                            // 主开关关闭时子开关置灰，但保留其值。
+                            _buildSwitchTile(
+                              title: 'paragraph_read_controls'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.paragraphReadControls,
+                              enabled: AppConfig.instance.paragraphReadMode,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.paragraphReadControls =
+                                    value;
+                                postEvent(EventBus.paragraphReadMode);
+                                setState(() {});
+                              },
+                            ),
+                            _buildSwitchTile(
+                              title: 'paragraph_read_progress'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.paragraphReadProgress,
+                              enabled: AppConfig.instance.paragraphReadMode,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.paragraphReadProgress =
+                                    value;
+                                postEvent(EventBus.paragraphReadMode);
+                                setState(() {});
+                              },
+                            ),
                             // 1. screenOrientation
                             _buildListPreference(
                               title: 'screen_direction'.getString(context),
@@ -770,14 +817,29 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required Color textColor,
     required Color accentColor,
     required ValueChanged<bool> onChanged,
+    bool enabled = true,
   }) {
     return SwitchListTile(
-      title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: enabled ? textColor : textColor.withValues(alpha: 0.4),
+          fontSize: 14,
+        ),
+      ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle, style: TextStyle(color: textColor, fontSize: 12)),
+          : Text(
+              subtitle,
+              style: TextStyle(
+                color: enabled
+                    ? textColor
+                    : textColor.withValues(alpha: 0.4),
+                fontSize: 12,
+              ),
+            ),
       value: value,
-      onChanged: onChanged,
+      onChanged: enabled ? onChanged : null,
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       activeThumbColor: accentColor,

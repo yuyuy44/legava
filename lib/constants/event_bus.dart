@@ -69,6 +69,11 @@ class EventBus {
   /// 更新配置
   static const String upConfig = 'upConfig';
 
+  /// 段落阅读模式三个开关变化（对应上游 MoreConfigDialog -> updateParagraphMode）
+  ///
+  /// 纯通知型事件，无载荷；阅读页收到后重建段落视图并刷新控制/进度显示。
+  static const String paragraphReadMode = 'paragraphReadMode';
+
   /// 音频副标题
   static const String audioSubTitle = 'audioSubTitle';
 
