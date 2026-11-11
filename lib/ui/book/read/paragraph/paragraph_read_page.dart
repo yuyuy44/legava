@@ -123,9 +123,22 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
     _pausedParagraphViewport = null;
     final top = viewState?.topItem;
     final notifier = ref.read(readBookProvider.notifier);
-    if (top != null &&
-        ref.read(readBookProvider).durChapterPos != top.chapterPosition) {
-      notifier.updateDurChapterPos(top.chapterPosition);
+    // 对应上游 startParagraphFromTop Line 460-465：显式带上顶部段落的
+    // itemId，让朗读队列精确从该显示项起读（同章位置可能同时命中图片）。
+    if (top != null) {
+      final state = ref.read(readBookProvider);
+      if (state.durChapterPos != top.chapterPosition) {
+        notifier.updateDurChapterPos(top.chapterPosition);
+      }
+      final book = state.book;
+      final chapter = state.currentChapter;
+      if (book != null && chapter != null) {
+        book.config.paragraphAnchor = ParagraphAnchor(
+          chapterUrl: chapter.url,
+          itemId: top.id,
+          chapterPosition: top.chapterPosition,
+        );
+      }
     }
     widget.onPlayPause();
   }

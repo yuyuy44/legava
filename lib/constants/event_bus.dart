@@ -39,6 +39,15 @@ class EventBus {
   /// TTS进度
   static const String ttsProgress = 'ttsStart';
 
+  /// 段落朗读：某个完整显示项开始朗读（对应上游 PARAGRAPH_TTS_START）
+  ///
+  /// 载荷为 `ParagraphTtsStart`：一个显示项被切成多个 chunk 时只发一次，
+  /// UI 据此把该段滚进视口并重算高亮。
+  static const String paragraphTtsStart = 'paragraphTtsStart';
+
+  /// 段落朗读：朗读服务停止（对应上游 PARAGRAPH_TTS_STOP）
+  static const String paragraphTtsStop = 'paragraphTtsStop';
+
   /// 音频数据源
   static const String audioDs = 'audioDs';
 

@@ -23,10 +23,15 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/constants/event_bus.dart';
+import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read_book.dart'; // ReadBookNotifier
+import 'package:legava/services/paragraph_read_aloud.dart';
+import 'package:legava/services/paragraph_speech_queue.dart';
+import 'package:legava/ui/book/read/paragraph/paragraph_aloud_highlight.dart';
+import 'package:legava/ui/book/read/paragraph/paragraph_item.dart';
 
 /// 朗读状态枚举（对应原项目 Status）
 enum ReadAloudStatus {
@@ -272,6 +277,21 @@ abstract class BaseReadAloudController {
   /// 与显示章节分离：用户手动翻章后显示章改变，朗读仍在自己那章继续，
   /// 「回到朗读位置」靠它定位。由 [newReadAloud] 在每章起读时刷新。
   int speechChapterIndex = -1;
+
+  // ==================== 段落朗读（对应上游 paragraphMode 一组状态） ====================
+
+  /// 当前段落朗读会话；为 null 表示分页朗读
+  ///
+  /// 页模式链路完全不读这个字段，保证两套坐标体系互不干扰。
+  ParagraphReadAloudSession? paragraphSession;
+
+  bool get paragraphMode => paragraphSession != null;
+
+  /// 系统 TTS 单次输入上限
+  ///
+  /// 上游取 `TextToSpeech.getMaxSpeechInputLength()`（Android 平台值，常见 4000）；
+  /// 本端 flutter_tts 未暴露该查询，按平台默认上限切块，避免长段被截断。
+  static const int paragraphSpeechLimit = 4000;
 
   // ==================== 音频焦点相关（对应原项目 Line 123-125） ====================
 
@@ -688,11 +708,147 @@ abstract class BaseReadAloudController {
   /// [progress] 当前朗读字符位置
   /// [chapterIndex] 该位置所属章节（朗读游标所在章；脱离跟随后与显示章不同）
   void upTtsProgress(int progress, {int chapterIndex = -1}) {
+    // 段落模式的细粒度游标用于高亮：上游 upTtsProgress 同步刷新
+    // readAloudChapterStart，UI 据此把「剩余未读部分」着色。
+    if (paragraphMode) paragraphSession!.readAloudChapterStart = progress;
     postEvent(EventBus.ttsProgress, {
       'progress': progress,
       'chapterIndex': chapterIndex >= 0 ? chapterIndex : speechChapterIndex,
     });
   }
+
+  // ==================== 段落朗读（对应上游 newParagraphReadAloud / prepareParagraphChapter） ====================
+
+  /// 按段落队列开始/重建朗读
+  ///
+  /// [position] 章内 canonical 坐标；[itemId] 非空时优先于坐标定位；
+  /// [preservePlaybackState] 为 true 时自动刷新不得把暂停态变成播放。
+  Future<void> newParagraphReadAloud({
+    required bool playFlag,
+    required int position,
+    String? itemId,
+    bool preservePlaybackState = false,
+  }) async {
+    final chapter = _getCurTextChapter();
+    if (chapter == null || !chapter.isCompleted) return;
+    final notifier = readBookNotifier;
+    final book = notifier?.book;
+    final currentChapter = notifier?.currentChapter;
+    if (book == null || currentChapter == null) return;
+
+    final displayItems = buildParagraphItems(chapter);
+    final queue = ParagraphSpeechQueue.build(
+      displayItems,
+      paragraphSpeechLimit,
+    );
+    final session = ParagraphReadAloudSession(
+      bookUrl: book.bookUrl,
+      chapterUrl: currentChapter.url,
+      chapterIndex: chapter.position,
+      displayItems: displayItems,
+      queue: queue,
+    );
+    paragraphSession = session;
+    contentList = session.contentList;
+    nowSpeak = session.startIndexFor(position, itemId);
+    paragraphStartPos = 0;
+    readAloudByPage = false;
+    pageChanged = false;
+    speechChapterIndex = chapter.position;
+    readAloudNumber = nowSpeak < queue.length
+        ? queue[nowSpeak].chapterPosition
+        : position;
+    session.readAloudChapterStart = readAloudNumber;
+
+    final shouldPlay = shouldPlayParagraphCommand(
+      playFlag,
+      preservePlaybackState,
+      pause,
+    );
+    if (shouldPlay) {
+      pause = false;
+      if (nowSpeak >= contentList.length) {
+        await nextChapter(auto: true);
+      } else {
+        await play();
+      }
+    } else {
+      pageChanged = true;
+      await pauseReadAloud();
+    }
+  }
+
+  /// 某个 chunk 开始朗读（由 TTS/HTTP 服务的 onStart 回调调用）
+  void paragraphStarted(int index) {
+    final session = paragraphSession;
+    if (session == null) return;
+    nowSpeak = index;
+    final speech = index < session.queue.length
+        ? session.queue[index]
+        : null;
+    if (speech != null) {
+      readAloudNumber = speech.chapterPosition;
+    }
+    final event = session.started(index);
+    upTtsProgress(readAloudNumber, chapterIndex: session.chapterIndex);
+    if (event == null) return;
+
+    // 对应上游 paragraphStarted：跟随时把阅读进度/锚点推进到当前显示项，
+    // 并广播一次（同一显示项的后续 chunk 已被去重）。
+    final notifier = readBookNotifier;
+    final anchor = ParagraphAnchor(
+      chapterUrl: session.chapterUrl,
+      itemId: event.itemId,
+      chapterPosition: event.chapterPosition,
+    );
+    if (notifier != null && followReadAloudPosition) {
+      notifier.updateDurChapterPos(event.chapterPosition);
+      final book = notifier.book;
+      if (book != null) {
+        book.config.paragraphAnchor = anchor;
+        unawaited(notifier.saveProgress());
+      }
+    }
+    postEvent(EventBus.paragraphTtsStart, event.toMap());
+  }
+
+  /// 某个 chunk 朗读完成，返回是否已读完本章
+  bool paragraphFinished(int index) {
+    final session = paragraphSession;
+    if (session == null) return true;
+    nowSpeak = index + 1;
+    return session.finished(index);
+  }
+
+  /// 段落模式的上一段/下一段
+  Future<void> seekParagraphItem(bool next) async {
+    final session = paragraphSession;
+    if (session == null) {
+      await (next ? nextP() : prevP());
+      return;
+    }
+    final index = session.adjacentItemStart(nowSpeak, next);
+    if (index == null) {
+      await (next ? nextChapter(auto: true) : moveToPrevChapter());
+      return;
+    }
+    await playStop();
+    nowSpeak = index;
+    paragraphStartPos = 0;
+    readAloudNumber = session.queue[index].chapterPosition;
+    session.readAloudChapterStart = readAloudNumber;
+    await play();
+  }
+
+  /// 当前应显示的高亮（UI 通过事件/状态读取）
+  ParagraphAloudHighlight? currentParagraphHighlight() =>
+      paragraphSession?.highlight(nowSpeak, isPlaying);
+
+  /// 朗读位置是否跟随显示（对应上游 ReadAloud.followReadAloudPosition）
+  ///
+  /// 由 [ReadAloudNotifier] 的 detach/restore 同步写入，避免 service 层反向
+  /// 依赖 view_models 造成循环 import。
+  bool followReadAloudPosition = true;
 
   // ==================== 段落导航 ====================
 

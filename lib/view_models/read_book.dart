@@ -386,6 +386,11 @@ class ReadBookNotifier extends _$ReadBookNotifier
   /// 提供公开访问入口，避免外部直接访问受保护成员 state
   TextChapter? get curTextChapter => state.curTextChapter;
 
+  /// 当前章节元数据（对应 ReadBookState.currentChapter）
+  ///
+  /// 供段落朗读会话记录 chapterUrl，避免服务层直接访问 state。
+  BookChapter? get currentChapter => state.currentChapter;
+
   /// 下一章 TextChapter（供朗读服务预下载下一章音频）
   /// 提供公开访问入口，避免外部直接访问受保护成员 state
   TextChapter? get nextTextChapter => state.nextTextChapter;

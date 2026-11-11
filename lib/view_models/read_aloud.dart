@@ -224,6 +224,13 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         final rewindToSentenceStart =
             data['rewindToSentenceStart'] as bool? ?? false;
         final textContent = data['textContent'] as String?;
+        // 段落朗读（上游 ReadAloud.playParagraph）：老版本事件不带这些字段，
+        // 全部按 false/0/null 回退，保持页模式兼容。
+        final paragraph = data['paragraph'] as bool? ?? false;
+        final paragraphPosition = data['paragraphPosition'] as int? ?? 0;
+        final paragraphItemId = data['paragraphItemId'] as String?;
+        final preservePlaybackState =
+            data['preservePlaybackState'] as bool? ?? false;
 
         if (play) {
           unawaited(start(
@@ -233,6 +240,10 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
             startPos: startPos,
             rewindToSentenceStart: rewindToSentenceStart,
             textContent: textContent,
+            paragraph: paragraph,
+            paragraphPosition: paragraphPosition,
+            paragraphItemId: paragraphItemId,
+            preservePlaybackState: preservePlaybackState,
           ));
         } else {
           unawaited(pause());
@@ -314,6 +325,11 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
     int startPos = 0,
     bool rewindToSentenceStart = false,
     String? textContent,
+    // 段落朗读（对应上游 ReadAloud.playParagraph）：为 true 时改走段落队列
+    bool paragraph = false,
+    int paragraphPosition = 0,
+    String? paragraphItemId,
+    bool preservePlaybackState = false,
   }) async {
     try {
       // 新一轮朗读启动：恢复位置跟随（对应原项目 ReadAloud.play 里
@@ -378,6 +394,12 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         throw Exception('无法获取章节内容');
       }
 
+      // controller 是每次 start 新建的实例（_getReadAloudController），
+      // 必须在这里绑定 notifier；否则段落会话取不到书籍/章节信息，
+      // 页模式的章节导航与进度事件也会静默失效。
+      controller.readBookNotifier = ref.read(readBookProvider.notifier);
+      controller.followReadAloudPosition = state.followReadAloudPosition;
+
       // 7. 开始朗读
       //
       // 对齐原项目 BaseReadAloudService.newReadAloud(play, pageIndex, startPos)：
@@ -388,12 +410,23 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       // 此前系统 TTS 走 playWithContent 绕过了它，导致 textChapter 从未赋值、
       // 进度事件永不上报（朗读高亮与进度因此失效）。这里统一走 newReadAloud。
       // pageIndex 是**页码**（原项目 ReadBook.durPageIndex）。
-      await controller.newReadAloud(
-        playFlag: true,
-        pageIndex: pageIndex,
-        startPos: startPos,
-        rewindToSentenceStart: rewindToSentenceStart,
-      );
+      if (paragraph) {
+        // 对应上游 PlayParagraph：坐标体系与分页模式不兼容，必须重建队列。
+        await controller.newParagraphReadAloud(
+          playFlag: true,
+          position: paragraphPosition,
+          itemId: paragraphItemId,
+          preservePlaybackState: preservePlaybackState,
+        );
+      } else {
+        controller.paragraphSession = null;
+        await controller.newReadAloud(
+          playFlag: true,
+          pageIndex: pageIndex,
+          startPos: startPos,
+          rewindToSentenceStart: rewindToSentenceStart,
+        );
+      }
 
       postEvent(EventBus.aloudState, 1);
     } catch (e) {
@@ -643,6 +676,8 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
   void detachReadAloudFollow() {
     if (!state.followReadAloudPosition) return;
     state = state.copyWith(followReadAloudPosition: false);
+    // 段落会话据此决定是否把朗读进度写回阅读位置（上游 followReadAloudPosition）
+    _getReadAloudController().followReadAloudPosition = false;
     postEvent(EventBus.readAloudFollow, false);
   }
 
@@ -653,6 +688,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
   void restoreReadAloudFollow() {
     if (state.followReadAloudPosition) return;
     state = state.copyWith(followReadAloudPosition: true);
+    _getReadAloudController().followReadAloudPosition = true;
     postEvent(EventBus.readAloudFollow, true);
   }
 

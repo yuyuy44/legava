@@ -395,6 +395,12 @@ class HttpReadAloudService extends BaseReadAloudController {
     final textChapter = this.textChapter;
     if (textChapter == null) return;
 
+    if (paragraphMode) {
+      // 对应上游段落模式 mediaId → index → paragraphStarted / upTtsProgress
+      paragraphStarted(nowSpeak);
+      return;
+    }
+
     upTtsProgress(readAloudNumber + 1);
 
     final duration = _audioPlayer?.duration;
@@ -466,6 +472,14 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// 更新下一个位置（对应原项目 HttpReadAloudService.updateNextPos Line 135-143）
   void _updateNextPos() {
+    if (paragraphMode) {
+      // 上游段落模式：updateNextPos 直接 paragraphFinished(nowSpeak)，
+      // 不做页模式的章内偏移累加；队列读完才跳章。
+      if (paragraphFinished(nowSpeak)) {
+        unawaited(nextChapter(auto: true));
+      }
+      return;
+    }
     readAloudNumber += contentList[nowSpeak].length + 1 - paragraphStartPos;
     paragraphStartPos = 0;
     if (nowSpeak < contentList.length - 1) {

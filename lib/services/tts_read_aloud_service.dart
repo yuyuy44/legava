@@ -235,6 +235,13 @@ class TtsReadAloudService extends BaseReadAloudController {
   void _onTtsStart() {
     AppLog().putDebug('TTS onStart nowSpeak:$nowSpeak pageIndex:$pageIndex');
 
+    // 段落模式：一次 speak() 对应一个队列 chunk，用 chunk 下标驱动会话，
+    // 不走分页模式的「页内偏移累加 + 自动翻页」。
+    if (paragraphMode) {
+      paragraphStarted(nowSpeak);
+      return;
+    }
+
     if (textChapter != null && nowSpeak < contentList.length) {
       // 对应原项目：如果当前段落匹配 notReadAloudRegex，跳到下一段
       if (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex)) {
@@ -255,7 +262,14 @@ class TtsReadAloudService extends BaseReadAloudController {
   /// TTS 完成朗读回调（对应原项目 TTSUtteranceListener.onDone Line 212-214）
   void _onTtsDone() {
     AppLog().putDebug('TTS onDone nowSpeak:$nowSpeak');
-    _ttsNextParagraph();
+    if (paragraphMode) {
+      if (paragraphFinished(nowSpeak)) {
+        unawaited(nextChapter(auto: true));
+        return;
+      }
+    } else {
+      _ttsNextParagraph();
+    }
 
     // 完成当前段落后继续朗读下一段
     unawaited(_speakNextParagraph());
@@ -265,6 +279,11 @@ class TtsReadAloudService extends BaseReadAloudController {
   void _onTtsError() {
     AppLog().put('TTS朗读出错 nowSpeak:$nowSpeak pageIndex:$pageIndex');
 
+    if (paragraphMode) {
+      // 上游段落模式 onError 直接暂停，不跳到下一段
+      unawaited(pauseReadAloud());
+      return;
+    }
     // 对应原项目：出错后跳到下一段
     _ttsNextParagraph();
     unawaited(_speakNextParagraph());
@@ -274,6 +293,21 @@ class TtsReadAloudService extends BaseReadAloudController {
   ///
   /// 精确位置跟踪，与页面翻页联动
   void _onTtsProgress(int start, int end) {
+    if (paragraphMode) {
+      // 对应上游 onRangeStart 的段落分支：把 chunk 内偏移换算成章内
+      // canonical 坐标，只更新细粒度游标（高亮前移），不做翻页。
+      final session = paragraphSession;
+      final speech = session != null && nowSpeak < session.queue.length
+          ? session.queue[nowSpeak]
+          : null;
+      if (speech != null) {
+        upTtsProgress(
+          speech.item.canonicalPositionAt(speech.textStart + start),
+          chapterIndex: session!.chapterIndex,
+        );
+      }
+      return;
+    }
     if (textChapter == null) return;
 
     AppLog().putDebug(
@@ -392,8 +426,10 @@ class TtsReadAloudService extends BaseReadAloudController {
       text = text.substring(paragraphStartPos);
     }
 
-    // 跳过不朗读的内容（对应原项目 Line 109-111）
-    if (text.contains(AppPattern.notReadAloudRegex)) {
+    // 跳过不朗读的内容（对应原项目 Line 109-111）。
+    // 段落队列在构建时已过滤图片/空白/静音 chunk，这里无需再走分页模式的
+    // readAloudNumber 累加与翻页逻辑。
+    if (!paragraphMode && text.contains(AppPattern.notReadAloudRegex)) {
       _ttsNextParagraph();
       await _speakNextParagraph();
       return;

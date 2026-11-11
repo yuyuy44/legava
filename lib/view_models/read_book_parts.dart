@@ -2000,6 +2000,21 @@ mixin _ReadBookChapterNavMixin
     }
 
     try {
+      // 对应上游 ReadBook.readAloud Line 1209-1214：段落模式走 playParagraph，
+      // 且服务已运行但用户已脱离跟随时不得打断当前朗读。
+      final paragraphMode = AppConfig.instance.paragraphReadMode;
+      if (paragraphMode) {
+        final aloud = ref.read(readAloudProvider);
+        if (aloud.isRun && !aloud.followReadAloudPosition) return;
+      }
+      final anchor = state.book?.readConfig?.paragraphAnchor;
+      final currentChapter = state.currentChapter;
+      final anchorItemId =
+          anchor != null && currentChapter != null &&
+              anchor.chapterUrl == currentChapter.url
+          ? anchor.itemId
+          : null;
+
       final eventData = {
         'play': true,
         'chapterIndex': state.durChapterIndex,
@@ -2010,6 +2025,10 @@ mixin _ReadBookChapterNavMixin
             rewindToSentenceStart ??
             AppConfig.instance.readAloudStartAtSentence,
         'textContent': textContent,
+        'paragraph': paragraphMode,
+        'paragraphPosition': state.durChapterPos,
+        'paragraphItemId': anchorItemId,
+        'preservePlaybackState': ref.read(readAloudProvider).isRun,
       };
 
       postEvent(EventBus.readAloudPlay, eventData);
