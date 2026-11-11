@@ -148,6 +148,7 @@ void main() {
     expect(page.contains('EventBus.paragraphTtsStart'), isTrue);
     expect(page.contains('EventBus.ttsProgress'), isTrue);
     expect(page.contains('EventBus.aloudState'), isTrue);
+    expect(page.contains('EventBus.paragraphTtsStop'), isTrue);
     expect(page.contains('followSpeech(event.itemId)'), isTrue);
     expect(page.contains('detachReadAloudFollow()'), isTrue);
 

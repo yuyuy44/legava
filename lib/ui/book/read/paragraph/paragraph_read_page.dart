@@ -92,6 +92,19 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
         }
       }),
     );
+    _cancelEvents.add(
+      observeEvent(EventBus.paragraphTtsStop, (data) {
+        // 对应上游 PARAGRAPH_TTS_STOP Line 3400-3407：服务停止时固化
+        // 顶部显示项进度，避免段落模式没有「当前页」概念而丢进度。
+        if (data is! Map || !mounted) return;
+        final state = ref.read(readBookProvider);
+        final book = state.book;
+        if (book == null || data['bookUrl'] != book.bookUrl) return;
+        final top = viewKey.currentState?.topItem;
+        if (top == null) return;
+        _onTopItemChanged(top);
+      }),
+    );
   }
 
   ParagraphAloudHighlight _highlightFrom(

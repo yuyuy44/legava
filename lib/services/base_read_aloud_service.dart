@@ -912,13 +912,24 @@ abstract class BaseReadAloudController {
   // ==================== 上一段/下一段（公开接口） ====================
 
   /// 上一段落（公开接口，对应原项目 IntentAction.prevParagraph）
+  ///
+  /// 段落模式按**完整显示项**导航（上游 seekParagraphItem），
+  /// 跳过同段的其它 chunk；分页模式沿用 prevP。
   Future<void> prevParagraph() async {
-    await prevP();
+    if (paragraphMode) {
+      await seekParagraphItem(false);
+    } else {
+      await prevP();
+    }
   }
 
   /// 下一段落（公开接口，对应原项目 IntentAction.nextParagraph）
   Future<void> nextParagraph() async {
-    await nextP();
+    if (paragraphMode) {
+      await seekParagraphItem(true);
+    } else {
+      await nextP();
+    }
   }
 
   // ==================== 章节导航 ====================
@@ -1081,6 +1092,20 @@ abstract class BaseReadAloudController {
     // 释放音频会话资源（对应原项目 abandonFocus + unregisterReceiver）
     await _disposeAudioSession();
 
+    // 对应上游 onDestroy Line 534-536：广播段落朗读停止，
+    // UI 只在会话令牌匹配时才固化顶部段落进度。
+    final session = paragraphSession;
+    if (session != null) {
+      postEvent(
+        EventBus.paragraphTtsStop,
+        ParagraphTtsStopped(
+          bookUrl: session.bookUrl,
+          chapterIndex: session.chapterIndex,
+          readerSession: session.generation,
+        ).toMap(),
+      );
+    }
+    paragraphSession = null;
     postEvent(EventBus.aloudState, 0); // Status.STOP（原项目 Status.STOP = 0）
     uploadProgress();
     await _onDispose();

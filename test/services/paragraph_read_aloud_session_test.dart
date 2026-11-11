@@ -154,6 +154,35 @@ void main() {
       expect(ParagraphTtsStart.maybeFromMap('bad'), isNull);
       expect(ParagraphTtsStart.maybeFromMap(<String, dynamic>{}), isNull);
     });
+
+    test('ParagraphTtsStopped 携带会话令牌', () {
+      const stopped = ParagraphTtsStopped(
+        bookUrl: book,
+        chapterIndex: 3,
+        readerSession: 7,
+      );
+      final map = stopped.toMap();
+      expect(map['bookUrl'], book);
+      expect(map['chapterIndex'], 3);
+      expect(map['readerSession'], 7);
+    });
+  });
+
+  group('段落导航与销毁（源码护栏）', () {
+    final base = File(
+      'lib/services/base_read_aloud_service.dart',
+    ).readAsStringSync();
+
+    test('上一段/下一段在段落模式走 seekParagraphItem', () {
+      expect(base.contains('await seekParagraphItem(false)'), isTrue);
+      expect(base.contains('await seekParagraphItem(true)'), isTrue);
+    });
+
+    test('dispose 广播 paragraphTtsStop 并清理会话', () {
+      final body = base.substring(base.indexOf('Future<void> dispose()'));
+      expect(body.contains('EventBus.paragraphTtsStop'), isTrue);
+      expect(body.contains('paragraphSession = null'), isTrue);
+    });
   });
 
   group('页模式零回归护栏（源码接线）', () {
