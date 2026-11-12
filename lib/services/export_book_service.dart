@@ -31,6 +31,7 @@ import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/app_i18n.dart';
+import 'export_content_sanitizer.dart';
 
 /// 导出格式
 enum ExportFormat {
@@ -440,7 +441,13 @@ class ExportBookService {
         // 按顺序写入（对应原项目 collectIndexed）
         for (int i = 0; i < results.length; i++) {
           final result = results[i];
-          buffer.writeln(result);
+          // 对应上游 ExportChapterContent：导出图片时剔除段评图标，
+          // 不导出图片时连普通插图一起去掉，并清掉零宽字符
+          buffer.writeln(
+            exportPictureFile
+                ? sanitizeExportContent(result)
+                : removeExportImages(result),
+          );
 
           // 导出图片文件
           if (exportPictureFile && outputDir != null) {
@@ -503,7 +510,11 @@ class ExportBookService {
               reSegment: false,
             );
 
-            buffer.writeln(processedContent.toString());
+            buffer.writeln(
+              exportPictureFile
+                  ? sanitizeExportContent(processedContent.toString())
+                  : removeExportImages(processedContent.toString()),
+            );
 
             // 导出图片文件（对应原项目 AppConfig.exportPictureFile）
             if (exportPictureFile && outputDir != null) {
@@ -584,6 +595,8 @@ class ExportBookService {
       for (final match in matches) {
         final src = match.group(1);
         if (src == null) continue;
+        // 段评图标不导出成图片文件（对齐上游 ExportContentSanitizer）
+        if (isExportReviewImage(src)) continue;
 
         // 获取图片绝对URL（对应原项目 NetworkUtils.getAbsoluteURL）
         final absoluteSrc = NetworkUtils.getAbsoluteURL(chapter.url, src);
