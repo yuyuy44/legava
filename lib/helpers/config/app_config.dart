@@ -772,6 +772,21 @@ class AppConfig {
   set showBookMemo(bool value) =>
       prefs.setBool(PreferKey.showBookMemo, value);
 
+  /// 朗读悬浮控件贴靠左右边缘（对应上游 PreferKey.readAloudControlsDock）
+  bool get readAloudControlsDock =>
+      prefs.getBool(PreferKey.readAloudControlsDock) ?? false;
+  set readAloudControlsDock(bool value) =>
+      prefs.setBool(PreferKey.readAloudControlsDock, value);
+
+  /// 朗读悬浮控件自动隐藏阈值（每页=100，10..500，默认 100）
+  int get readAloudControlsThreshold =>
+      (prefs.getInt(PreferKey.readAloudControlsThreshold) ?? 100)
+          .clamp(10, 500);
+  set readAloudControlsThreshold(int value) => prefs.setInt(
+    PreferKey.readAloudControlsThreshold,
+    value.clamp(10, 500),
+  );
+
   /// 编辑器主题跟随应用日夜（对应上游 AppConfig.editTemeAuto，默认 false）
   ///
   /// 上游默认 false：编辑器固定用亮色主题（`editTheme`），只有开启后

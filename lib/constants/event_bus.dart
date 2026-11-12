@@ -64,6 +64,12 @@ class EventBus {
   /// 载荷为 bool：true 跟随显示页，false 已脱离（朗读原位继续）。
   static const String readAloudFollow = 'readAloudFollow';
 
+  /// 重新显示朗读悬浮控件（值 1 = 同时恢复默认位置）
+  ///
+  /// 对应上游 PreferKey.readAloudControlsReveal / readAloudControlsReset
+  /// 两个动作型设置项——它们要作用到阅读页里的控件实例，故走事件。
+  static const String readAloudControlsReveal = 'readAloudControlsReveal';
+
   /// 重新导入本书书源（对应上游 ReadBookViewModel.pendingSourceReimport）
   ///
   /// 载荷为 [bookUrl, sourceUrl, sourceJson] 三元组。

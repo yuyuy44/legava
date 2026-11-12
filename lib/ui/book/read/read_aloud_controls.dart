@@ -33,6 +33,12 @@ class ReadAloudControls extends StatelessWidget {
   });
 
   /// 是否已有保存的位置（-1 表示未设置）
+  /// 清掉保存的位置（对应上游 reveal(resetPosition = true)）
+  static void clearSavedPosition() {
+    AppConfig.instance.readAloudControlsX = -1;
+    AppConfig.instance.readAloudControlsY = -1;
+  }
+
   static bool get hasSavedPosition =>
       AppConfig.instance.readAloudControlsX >= 0 &&
       AppConfig.instance.readAloudControlsY >= 0;

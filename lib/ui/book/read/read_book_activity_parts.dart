@@ -2596,6 +2596,13 @@ void _registerEventListenersImpl({
   // 段落阅读模式三个开关变化（对应上游 MoreConfigDialog -> updateParagraphMode）
   // 切换时停止自动翻页，并重建内容区；子开关只影响视图内部的进度/控制行，
   // 由 ParagraphReadView 每次 build 直接读取 AppConfig，无需额外重排。
+  // 重新显示朗读悬浮控件（对应上游 readAloudControlsReveal / readAloudControlsReset）
+  state._cancelAloudControlsRevealListener = observeEvent(
+    EventBus.readAloudControlsReveal,
+    (data) {
+      state._revealAloudControls(resetPosition: data == 1);
+    },
+  );
   state._cancelParagraphReadModeListener = observeEvent(
     EventBus.paragraphReadMode,
     (data) {

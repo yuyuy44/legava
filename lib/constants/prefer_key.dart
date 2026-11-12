@@ -21,6 +21,12 @@ class PreferKey {
   /// 阅读底部菜单显示备忘入口，上游默认 false
   static const String showBookMemo = 'showBookMemo';
 
+  /// 朗读悬浮控件贴靠左右边缘（对应上游 PreferKey.readAloudControlsDock）
+  static const String readAloudControlsDock = 'readAloudControlsDock';
+
+  /// 朗读悬浮控件自动隐藏的滚动阈值（每页=100，默认 100，范围 10..500）
+  static const String readAloudControlsThreshold = 'readAloudControlsThreshold';
+
   /// 编辑器主题跟随应用日夜（对应上游 PreferKey.editTemeAuto，默认 false）
   ///
   /// 上游键名拼写如此（`Teme`），照搬以保持备份互通。

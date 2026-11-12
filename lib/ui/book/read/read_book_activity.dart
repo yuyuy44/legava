@@ -162,6 +162,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelUpdateReadActionBarListener;
   void Function()? _cancelUpSeekBarListener;
   void Function()? _cancelUpBookTocListener;
+  void Function()? _cancelAloudControlsRevealListener;
   // 时间变化和电量变化事件监听取消函数（对应原项目 observeEvent TIME_CHANGED / BATTERY_CHANGED）
   void Function()? _cancelTimeChangedListener;
   void Function()? _cancelBatteryChangedListener;
@@ -317,6 +318,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpdateReadActionBarListener?.call();
     _cancelUpSeekBarListener?.call();
     _cancelUpBookTocListener?.call();
+    _cancelAloudControlsRevealListener?.call();
     _cancelSourceReimportListener?.call();
     _cancelTimeChangedListener?.call();
     _cancelBatteryChangedListener?.call();
@@ -1491,6 +1493,43 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   double _aloudControlsX = -1;
   double _aloudControlsY = -1;
 
+  /// 控件是否已因滚动超阈值而隐藏（对应上游 ReadAloudControls.hidden）
+  bool _aloudControlsHidden = false;
+
+  /// 累计滚动量（每页=100，对应上游 ReadAloudControls.movement）
+  double _aloudControlsMovement = 0;
+
+
+  /// 累计滚动并判断是否要隐藏（对应上游 onMovement）
+  ///
+  /// 单位与上游一致：翻一页 = 100。滚动阅读模式下按字符位置变化换算，
+  /// 因为 Flutter 侧没有上游 `visibleHeight` 那套像素度量。
+  void _onAloudControlsMovement(double percent) {
+    if (!AppConfig.instance.readAloudControlsAutoHide) return;
+    if (_showMenu || _aloudControlsHidden || percent <= 0) return;
+    _aloudControlsMovement += percent;
+    if (_aloudControlsMovement >= AppConfig.instance.readAloudControlsThreshold) {
+      setState(() => _aloudControlsHidden = true);
+    }
+  }
+
+  /// 重新显示控件（对应上游 reveal）
+  void _revealAloudControls({bool resetPosition = false}) {
+    if (resetPosition) {
+      // 上游 reset 会清掉保存的 X/Y，下次显示回到默认右下角
+      AppConfig.instance.readAloudControlsX = -1;
+      AppConfig.instance.readAloudControlsY = -1;
+      _aloudControlsX = -1;
+      _aloudControlsY = -1;
+      ReadAloudControls.clearSavedPosition();
+    }
+    if (!_aloudControlsHidden && _aloudControlsMovement == 0) return;
+    setState(() {
+      _aloudControlsHidden = false;
+      _aloudControlsMovement = 0;
+    });
+  }
+
   Widget? _buildReadAloudControls(BuildContext context) {
     final aloud = ref.watch(readAloudProvider);
     // A#25：两个独立开关——「实时显示播放控件」总闸、「显示暂停按钮」分闸
@@ -1500,14 +1539,37 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (!aloud.isRun) return null;
     if (!aloud.followReadAloudPosition) return null;
     if (_showMenu) return null;
-    // 自动隐藏开启时不常驻（对应上游 readAloudControlsAutoHide）
-    if (AppConfig.instance.readAloudControlsAutoHide) return null;
+    // 自动隐藏：滚动累计超过阈值后才隐藏；隐藏期间不渲染，等 reveal 唤回。
+    // 未开启 autoHide 时始终常驻（上游同）。
+    if (_aloudControlsHidden) return null;
+
+    // 翻页累计：每翻一页算 100（对齐上游 onMovement(100f)）
+    ref.listen<int>(readBookProvider.select((state) => state.durPageIndex), (
+      previous,
+      next,
+    ) {
+      if (previous == null || previous == next) return;
+      _onAloudControlsMovement((next - previous).abs() * 100.0);
+    });
+    // 滚动阅读模式：按字符位置变化换算成页（每页约 pageCharCount 字）
+    if (ReadBookConfig.instance.pageAnim == 3) {
+      ref.listen<int>(readBookProvider.select((state) => state.durChapterPos), (
+        previous,
+        next,
+      ) {
+        if (previous == null || previous == next) return;
+        final delta = (next - previous).abs();
+        // 1000 字符约一屏，避免依赖上游的像素高度
+        _onAloudControlsMovement(delta / 10.0);
+      });
+    }
 
     final notifier = ref.read(readAloudProvider.notifier);
     // 控件是横条：X 方向用宽度、Y 方向用高度
     final width = AppConfig.instance.readAloudControlsWidth.toDouble();
     final height = AppConfig.instance.readAloudControlsSize.toDouble();
     final screen = MediaQuery.sizeOf(context);
+    final dock = AppConfig.instance.readAloudControlsDock;
 
     // 首次显示时确定位置：优先用保存过的，否则贴右下角
     if (_aloudControlsX < 0 || _aloudControlsY < 0) {
@@ -1521,6 +1583,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             DisplaySafety.insetsOf(context).bottom -
             ReadAloudControls.margin;
       }
+    }
+    // 贴边（对应上游 dock：x<.5 贴左，否则贴右）
+    if (dock) {
+      _aloudControlsX = _aloudControlsX + width / 2 < screen.width / 2
+          ? ReadAloudControls.margin
+          : screen.width - width - ReadAloudControls.margin;
     }
 
     final draggable = AppConfig.instance.readAloudControlsDrag;

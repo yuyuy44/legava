@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/constants/event_bus.dart'; // EventBus / postEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'dart:async';
 import 'package:legava/utils/app_i18n.dart'; // IntentHelp
@@ -101,6 +102,49 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
       // 返回后刷新摘要
       if (mounted) setState(() {});
     }));
+  }
+
+  /// 阈值选择（10..500，每页=100）
+  Future<void> _showThresholdPicker(BuildContext context) async {
+    var value = AppConfig.instance.readAloudControlsThreshold;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('read_aloud_controls_threshold'.getString(context)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                AppI18n.tFormat('read_aloud_controls_threshold_value', [value]),
+              ),
+              Slider(
+                value: value.toDouble(),
+                min: 10,
+                max: 500,
+                divisions: 49,
+                label: '$value',
+                onChanged: (next) =>
+                    setDialogState(() => value = next.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, value),
+              child: Text('ok'.getString(dialogContext)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {});
+    AppConfig.instance.readAloudControlsThreshold = picked;
   }
 
   @override
@@ -349,6 +393,52 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _controlsAutoHide = value);
                   AppConfig.instance.readAloudControlsAutoHide = value;
+                },
+              ),
+              // 贴靠左右边缘（对应上游 readAloudControlsDock）
+              SwitchListTile(
+                title: Text('read_aloud_controls_dock'.getString(context)),
+                value: AppConfig.instance.readAloudControlsDock,
+                onChanged: (value) {
+                  setState(() {});
+                  AppConfig.instance.readAloudControlsDock = value;
+                },
+              ),
+              // 自动隐藏阈值（对应上游 readAloudControlsThreshold，10..500，默认 100）
+              ListTile(
+                title: Text(
+                  'read_aloud_controls_threshold'.getString(context),
+                ),
+                subtitle: Text(
+                  AppI18n.tFormat('read_aloud_controls_threshold_value', [
+                    AppConfig.instance.readAloudControlsThreshold,
+                  ]),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.tune),
+                  tooltip: 'read_aloud_controls_threshold'.getString(context),
+                  onPressed: () => unawaited(_showThresholdPicker(context)),
+                ),
+              ),
+              // 重新显示控件 / 恢复默认位置（对应上游 reveal / reset）
+              ListTile(
+                title: Text('read_aloud_controls_reveal'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_reveal_summary'.getString(context),
+                ),
+                onTap: () {
+                  postEvent(EventBus.readAloudControlsReveal, 0);
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                title: Text('read_aloud_controls_reset'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_reset_summary'.getString(context),
+                ),
+                onTap: () {
+                  postEvent(EventBus.readAloudControlsReveal, 1);
+                  Navigator.pop(context);
                 },
               ),
               // A#25：实时显示播放控件（总闸）
