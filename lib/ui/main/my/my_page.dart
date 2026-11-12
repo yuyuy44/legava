@@ -481,6 +481,14 @@ class _MyPageState extends ConsumerState<MyPage> {
   }
 
   /// 自定义入口对话框（对应上游 MultiSelectListPreference myMoreItems）
+  ///
+  /// 上游 MyFragment.kt Line 127-136 把两处文案分开：
+  /// - `title = customize_my`：Preference 自身（isVisible=false，用户看不到）
+  /// - `dialogTitle = my_more_items`：弹出多选对话框的标题
+  /// 菜单项标题也是 `customize_my`（main_my.xml）。因此按钮 tooltip 用
+  /// `customize_my`，弹窗标题必须用 `my_more_items`（「将选中的功能放入更多」），
+  /// 后者才是「勾选 = 移入更多页、未勾选 = 留在我的页面」这条语义的说明，
+  /// 两者复用同一文案会让用户看不出勾选到底影响什么。
   Future<void> _showCustomizeDialog() async {
     final selected = Set<String>.from(AppConfig.instance.myMoreItems);
     final allItems = _buildItems();
@@ -488,7 +496,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text('customize_my'.getString(dialogContext)),
+          title: Text('my_more_items'.getString(dialogContext)),
           content: SizedBox(
             width: double.maxFinite,
             child: StatefulBuilder(
