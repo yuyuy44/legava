@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/services/paragraph_read_aloud.dart';
@@ -134,12 +133,10 @@ void main() {
   });
 
   test('视图与宿主的段落朗读接线护栏', () {
-    final view = File(
-      'lib/ui/book/read/paragraph/paragraph_read_view.dart',
-    ).readAsStringSync();
-    final page = File(
-      'lib/ui/book/read/paragraph/paragraph_read_page.dart',
-    ).readAsStringSync();
+    final view = File('lib/ui/book/read/paragraph/paragraph_read_view.dart')
+        .readAsStringSync();
+    final page = File('lib/ui/book/read/paragraph/paragraph_read_page.dart')
+        .readAsStringSync();
 
     expect(view.contains('void followSpeech(String itemId)'), isTrue);
     expect(view.contains('void updateReadAloudHighlight('), isTrue);
@@ -152,17 +149,18 @@ void main() {
     expect(page.contains('followSpeech(event.itemId)'), isTrue);
     expect(page.contains('detachReadAloudFollow()'), isTrue);
 
-    final activity = File(
-      'lib/ui/book/read/read_book_activity.dart',
-    ).readAsStringSync();
-    final parts = File(
-      'lib/ui/book/read/read_book_activity_parts.dart',
-    ).readAsStringSync();
+    final activity = File('lib/ui/book/read/read_book_activity.dart')
+        .readAsStringSync();
+    final parts = File('lib/ui/book/read/read_book_activity_parts.dart')
+        .readAsStringSync();
 
     // 段落模式下按键/滚轮/自动翻页改道或禁用
     expect(parts.contains('scrollByPixels(distance)'), isTrue);
     expect(parts.contains('scrollScreen('), isTrue);
-    expect(parts.contains('if (AppConfig.instance.paragraphReadMode) {'), isTrue);
+    expect(
+      parts.contains('if (AppConfig.instance.paragraphReadMode) {'),
+      isTrue,
+    );
     // 自动翻页禁用与菜单收起不恢复，都在 activity 里
     expect(
       activity.contains('if (AppConfig.instance.paragraphReadMode) return;'),

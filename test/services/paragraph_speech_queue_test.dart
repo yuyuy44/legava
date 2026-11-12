@@ -27,10 +27,11 @@ void main() {
     test('图片不进队列，前后正文的坐标保持 canonical', () {
       final before = text('before', '图前文字', 100);
       final after = text('after', '图后文字', 117);
-      final queue = ParagraphSpeechQueue.build(
-        <ParagraphItem>[before, image('image', 104), after],
-        0x7FFFFFFF,
-      );
+      final queue = ParagraphSpeechQueue.build(<ParagraphItem>[
+        before,
+        image('image', 104),
+        after,
+      ], 0x7FFFFFFF);
       expect(queue.map((e) => e.item.id), <String>['before', 'after']);
       expect(queue.map((e) => e.chapterPosition), <int>[100, 117]);
     });
@@ -40,12 +41,11 @@ void main() {
       final queue = ParagraphSpeechQueue.build(<ParagraphItem>[item], 7);
       expect(queue.first.text, '第一句。');
       expect(queue.map((e) => e.text).join(), item.text);
-      expect(queue.every((e) => e.text.length <= 7 && e.item.id == 'long'),
-          isTrue);
       expect(
-        queue.map((e) => e.chapterPosition),
-        <int>[50, 54, 61],
+        queue.every((e) => e.text.length <= 7 && e.item.id == 'long'),
+        isTrue,
       );
+      expect(queue.map((e) => e.chapterPosition), <int>[50, 54, 61]);
     });
 
     test('切块不拆 emoji 代理对', () {
@@ -65,29 +65,26 @@ void main() {
 
     test('空白/纯标点项与静音 chunk 不留尾巴', () {
       final tail = text('tail', '正文。。。。。。。。', 0);
-      final queue = ParagraphSpeechQueue.build(
-        <ParagraphItem>[
-          text('blank', '  ', 0),
-          text('symbols', '！！', 2),
-          tail,
-        ],
-        4,
-      );
+      final queue = ParagraphSpeechQueue.build(<ParagraphItem>[
+        text('blank', '  ', 0),
+        text('symbols', '！！', 2),
+        tail,
+      ], 4);
       expect(queue.map((e) => e.item.id), <String>['tail']);
       expect(queue.single.text, '正文。。');
     });
 
     test('图片带说明文字也整体跳过', () {
-      final queue = ParagraphSpeechQueue.build(
-        <ParagraphItem>[image('image', 11, caption: '图片说明')],
-        100,
-      );
+      final queue = ParagraphSpeechQueue.build(<ParagraphItem>[
+        image('image', 11, caption: '图片说明'),
+      ], 100);
       expect(queue, isEmpty);
     });
 
     test('maxInputLength < 2 抛错（上游 require）', () {
       expect(
-        () => ParagraphSpeechQueue.build(<ParagraphItem>[text('a', '正文', 0)], 1),
+        () =>
+            ParagraphSpeechQueue.build(<ParagraphItem>[text('a', '正文', 0)], 1),
         throwsArgumentError,
       );
     });
@@ -95,12 +92,12 @@ void main() {
 
   group('ParagraphSpeechQueue.buildPrefetch', () {
     test('按可读显示项计数，保留标题与播放顺序', () {
-      final title = ParagraphItem(
+      const title = ParagraphItem(
         id: 'title',
         text: '下一章标题',
         chapterPosition: 0,
         isTitle: true,
-        positionRanges: const <ParagraphPositionRange>[
+        positionRanges: <ParagraphPositionRange>[
           ParagraphPositionRange(0, 5, 0),
         ],
       );
@@ -119,10 +116,11 @@ void main() {
         4,
         itemLimit: 3,
       );
-      expect(
-        queue.map((e) => e.item.id).toSet(),
-        <String>{'title', 'before', 'after'},
-      );
+      expect(queue.map((e) => e.item.id).toSet(), <String>{
+        'title',
+        'before',
+        'after',
+      });
       expect(queue.last.text, '图后文字');
       expect(queue.last.chapterPosition, 29);
     });
@@ -134,10 +132,11 @@ void main() {
       );
       final tenth = text('long', '长段正文' * 15, 100);
       final eleventh = text('eleventh', '下一段正文', 200);
-      final queue = ParagraphSpeechQueue.buildPrefetch(
-        <ParagraphItem>[...firstNine, tenth, eleventh],
-        4,
-      );
+      final queue = ParagraphSpeechQueue.buildPrefetch(<ParagraphItem>[
+        ...firstNine,
+        tenth,
+        eleventh,
+      ], 4);
       expect(queue.map((e) => e.item.id).toSet().length, 10);
       expect(queue.any((e) => e.item.id == 'eleventh'), isFalse);
       final longChunks = queue.where((e) => e.item.id == 'long').toList();
@@ -147,12 +146,12 @@ void main() {
 
     test('短章的预取结果与播放队列完全一致', () {
       final items = <ParagraphItem>[
-        ParagraphItem(
+        const ParagraphItem(
           id: 'title',
           text: '短章标题',
           chapterPosition: 0,
           isTitle: true,
-          positionRanges: const <ParagraphPositionRange>[
+          positionRanges: <ParagraphPositionRange>[
             ParagraphPositionRange(0, 4, 0),
           ],
         ),
@@ -176,10 +175,10 @@ void main() {
         isEmpty,
       );
       expect(
-        ParagraphSpeechQueue.buildPrefetch(
-          <ParagraphItem>[text('symbols', '。。。', 0), image('image', 4)],
-          4,
-        ),
+        ParagraphSpeechQueue.buildPrefetch(<ParagraphItem>[
+          text('symbols', '。。。', 0),
+          image('image', 4),
+        ], 4),
         isEmpty,
       );
     });
@@ -194,8 +193,7 @@ void main() {
         text('third', '丙段正文', 60),
       ];
       final queue = ParagraphSpeechQueue.build(items, 4);
-      final middleOfSecond =
-          queue.indexWhere((e) => e.item.id == 'second') + 2;
+      final middleOfSecond = queue.indexWhere((e) => e.item.id == 'second') + 2;
       final previous = ParagraphSpeechQueue.adjacentItemStart(
         queue,
         middleOfSecond,
@@ -211,16 +209,17 @@ void main() {
       expect(queue[previous].textStart, 0);
       expect(queue[next!].item.id, 'third');
       expect(queue[next].textStart, 0);
-      expect(
-        ParagraphSpeechQueue.adjacentItemStart(queue, 0, false),
-        isNull,
-      );
+      expect(ParagraphSpeechQueue.adjacentItemStart(queue, 0, false), isNull);
       expect(
         ParagraphSpeechQueue.adjacentItemStart(queue, queue.length - 1, true),
         isNull,
       );
       expect(
-        ParagraphSpeechQueue.adjacentItemStart(<ParagraphSpeechItem>[], 0, true),
+        ParagraphSpeechQueue.adjacentItemStart(
+          <ParagraphSpeechItem>[],
+          0,
+          true,
+        ),
         isNull,
       );
     });
@@ -330,7 +329,7 @@ void main() {
         ],
       );
       // '甲😀乙' 的 UTF-16: 甲(0) 高代理(1) 低代理(2) 乙(3)
-      final highlight = ParagraphAloudHighlight(
+      const highlight = ParagraphAloudHighlight(
         bookUrl: book,
         chapterUrl: chapter,
         itemId: 'a',
