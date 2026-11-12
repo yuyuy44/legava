@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/helpers/js_bridge.dart'; // JsBridge
+import 'package:legava/models/analyze_rule/rss_js_actions.dart'; // java.open 四参导航
 // AppStrings
 import 'package:legava/data/entities/rule/row_ui.dart';
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
@@ -477,8 +478,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
   }
 
-  /// 把 java.upLoginData / java.reLoginView 暴露给登录 UI 的 JS
-  /// （对应原项目 SourceLoginJsExtensions Line 34-45）
+  /// 把 SourceLoginJsExtensions 独有函数暴露给登录 UI 的 JS
+  ///
+  /// 对应上游 jsHelp.md Line 74-99 / SourceLoginJsExtensions.kt：
+  /// copyText、upLoginData、reLoginView、clearTtsCache，以及从
+  /// RssJsExtensions 继承来的四参 open(name, url, title, origin)。
+  /// 这些都是**登录/发现按钮/图片 click 作用域**独有，不应加到通用 java 对象上。
   ///
   /// JsBridge.register 只注册 Dart 侧的 onMessage 通道，JS 侧仍要显式挂到
   /// java 对象上——与 analyze_rule_tool_parts 里挂 java.searchBook 同一套路。
@@ -499,11 +504,53 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       unawaited(HttpReadAloudService().clearAllCache());
       return null;
     });
+    // 复制文本到剪贴板（jsHelp.md:84），全平台可用 Clipboard.setData。
+    bridge.register('javaCopyText', (args) {
+      final text = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : args?.toString() ?? '';
+      unawaited(Clipboard.setData(ClipboardData(text: text)));
+      return null;
+    });
+    // 四参 open：与 RSS 作用域共用 RssJsActions 的导航分派。
+    // 单参 open(url)：通用 JsExtensions.open，用已引入的 url_launcher 打开。
+    bridge.register('javaOpen', (args) {
+      final url = args is List && args.isNotEmpty
+          ? args[0]?.toString() ?? ''
+          : args?.toString() ?? '';
+      if (url.isEmpty) return null;
+      final uri = Uri.tryParse(url);
+      if (uri != null) {
+        unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+      }
+      return null;
+    });
+    bridge.register('javaOpenSource', (args) {
+      if (args is! List || args.isEmpty) return null;
+      final name = args[0]?.toString() ?? '';
+      if (name.isEmpty) return null;
+      RssJsActions.instance?.openJava(
+        name,
+        url: args.length > 1 ? args[1]?.toString() : null,
+        title: args.length > 2 ? args[2]?.toString() : null,
+        origin: args.length > 3 ? args[3]?.toString() : null,
+        currentSourceKey: widget.sourceKey,
+        currentSourceType: 'bookSource',
+      );
+      return null;
+    });
     engine.evaluate('''
       var java = java || {};
       java.upLoginData = function(d) { return javaUpLoginData(d); };
       java.reLoginView = function(d) { return javaReLoginView(d); };
       java.clearTtsCache = function() { return javaClearTtsCache(); };
+      java.copyText = function(t) { return javaCopyText(t); };
+      // 上游 open 有两个重载：通用 open(url) 与四参 open(name,url,title,origin)，
+      // 按实参个数分派（与 analyze_rule_tool_parts 的 RSS 作用域一致）。
+      java.open = function(name, url, title, origin) {
+        if (arguments.length === 1) return javaOpen(name);
+        return javaOpenSource(name, url, title, origin);
+      };
     ''');
   }
 

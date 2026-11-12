@@ -2683,7 +2683,14 @@ var Packages = (function () {
       }
       return target;
     };
-    for (var i = 0; i < arguments.length; i++) target.importPackage(arguments[i]);
+    // `new JavaImporter(Packages.javax.crypto.Mac, ...)` 传的是**类对象**，
+    // 上游 Rhino 会按 importClass 语义取短名；此前一律当包处理，
+    // 导致 with(aly) { Mac... } 抛 ReferenceError。
+    for (var i = 0; i < arguments.length; i++) {
+      var arg = arguments[i];
+      if (arg && arg.__legadoClassName) target.importClass(arg);
+      else target.importPackage(arg);
+    }
     return target;
   }
 
@@ -2835,6 +2842,178 @@ var Packages = (function () {
     park: function () {}
   };
 
+  // ---- javax.xml.bind.DatatypeConverter ----
+  // 上游内置 httpTTS.json（阿里云 NLS 登录）把它放进 JavaImporter；
+  // 书源主要用 printHexBinary / printBase64Binary / parse*Binary。
+  var DatatypeConverter = {
+    printHexBinary: function (bytes) {
+      return _asArray(bytes).map(function (b) {
+        return ('0' + ((b & 0xff).toString(16))).slice(-2);
+      }).join('').toUpperCase();
+    },
+    parseHexBinary: function (s) {
+      var hex = String(s).replace(/[\s-]/g, '');
+      var out = [];
+      for (var i = 0; i + 1 < hex.length; i += 2) {
+        out.push(parseInt(hex.substr(i, 2), 16) & 0xff);
+      }
+      return out;
+    },
+    printBase64Binary: function (bytes) {
+      return Base64.getEncoder().encodeToString(_asArray(bytes));
+    },
+    parseBase64Binary: function (s) {
+      return Base64.getDecoder().decode(String(s));
+    },
+    printString: function (s) { return String(s); },
+    parseString: function (s) { return String(s); }
+  };
+
+  // ---- java.lang.StringBuilder ----
+  function JavaStringBuilder(initial) {
+    this._s = (initial === undefined || initial === null) ? '' : String(initial);
+    this.append = function (v) {
+      this._s += (v === undefined || v === null) ? 'null' : String(v);
+      return this;
+    };
+    this.insert = function (i, v) {
+      this._s = this._s.slice(0, i) + String(v) + this._s.slice(i);
+      return this;
+    };
+    this.delete = function (a, b) {
+      this._s = this._s.slice(0, a) + this._s.slice(b);
+      return this;
+    };
+    this.deleteCharAt = function (i) {
+      this._s = this._s.slice(0, i) + this._s.slice(i + 1);
+      return this;
+    };
+    this.reverse = function () {
+      this._s = this._s.split('').reverse().join('');
+      return this;
+    };
+    this.length = function () { return this._s.length; };
+    this.setLength = function (n) { this._s = this._s.slice(0, n); };
+    this.charAt = function (i) { return this._s.charAt(i); };
+    this.indexOf = function (s) { return this._s.indexOf(String(s)); };
+    this.toString = function () { return this._s; };
+  }
+
+  // ---- java.nio.charset.StandardCharsets ----
+  // 书源常写 String(x).getBytes(StandardCharsets.UTF_8)；JavaString.getBytes
+  // 接受字符串或 {name()} 形态的 charset 对象，这里按后者提供。
+  function _charset(name) {
+    return { name: function () { return name; }, toString: function () { return name; } };
+  }
+  var StandardCharsets = {
+    UTF_8: _charset('UTF-8'),
+    US_ASCII: _charset('US-ASCII'),
+    ISO_8859_1: _charset('ISO-8859-1'),
+    UTF_16: _charset('UTF-16'),
+    UTF_16BE: _charset('UTF-16BE'),
+    UTF_16LE: _charset('UTF-16LE')
+  };
+
+  // ---- java.util.regex.Pattern / Matcher ----
+  // Rhino 里 Pattern.compile(re, flags).matcher(s) 返回 Matcher；
+  // 用 JS RegExp 实现常用的 find/group/matches/replaceAll。
+  function JavaMatcher(re, input) {
+    this._re = new RegExp(re.source, re.flags.indexOf('g') >= 0 ? re.flags : re.flags + 'g');
+    this._s = String(input);
+    this._m = null;
+    this._pos = 0;
+    this.find = function () {
+      this._re.lastIndex = this._pos;
+      this._m = this._re.exec(this._s);
+      if (!this._m) return false;
+      this._pos = this._m.index + (this._m[0].length || 1);
+      return true;
+    };
+    this.matches = function () {
+      var full = new RegExp('^(?:' + re.source + ')$', re.flags.replace('g', ''));
+      this._m = full.exec(this._s);
+      return this._m !== null;
+    };
+    this.group = function (i) {
+      if (!this._m) return null;
+      if (i === undefined || i === 0) return this._m[0];
+      return this._m[i] === undefined ? null : this._m[i];
+    };
+    this.groupCount = function () {
+      return this._m ? Math.max(0, this._m.length - 1) : 0;
+    };
+    this.start = function () { return this._m ? this._m.index : -1; };
+    this.end = function () { return this._m ? this._m.index + this._m[0].length : -1; };
+    this.replaceAll = function (rep) {
+      return this._s.replace(new RegExp(re.source, re.flags.replace('g', '') + 'g'), rep);
+    };
+    this.replaceFirst = function (rep) {
+      return this._s.replace(new RegExp(re.source, re.flags.replace('g', '')), rep);
+    };
+    this.reset = function () { this._pos = 0; this._m = null; return this; };
+  }
+  var JavaPattern = {
+    compile: function (regex, flags) {
+      var f = '';
+      if (flags !== undefined && flags !== null) {
+        var n = Number(flags) || 0;
+        if (n & 0x02) f += 'i'; // CASE_INSENSITIVE
+        if (n & 0x20) f += 'm'; // MULTILINE
+        if (n & 0x08) f += 's'; // DOTALL
+      }
+      var re = new RegExp(String(regex), f);
+      return { matcher: function (input) { return new JavaMatcher(re, input); } };
+    },
+    CASE_INSENSITIVE: 0x02,
+    MULTILINE: 0x20,
+    DOTALL: 0x08,
+    quote: function (s) {
+      return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+  };
+
+  // ---- java.util.Calendar ----
+  // 只提供书源常用的取字段/加减，时区逻辑沿用本地时间（与上游默认一致）。
+  var JavaCalendar = {
+    YEAR: 1, MONTH: 2, DAY_OF_MONTH: 5, HOUR_OF_DAY: 11,
+    MINUTE: 12, SECOND: 13, MILLISECOND: 14, DAY_OF_WEEK: 7,
+    getInstance: function () {
+      var d = new Date();
+      return {
+        _d: d,
+        get: function (field) {
+          switch (field) {
+            case 1: return d.getFullYear();
+            case 2: return d.getMonth();
+            case 5: return d.getDate();
+            case 7: return d.getDay() + 1;
+            case 11: return d.getHours();
+            case 12: return d.getMinutes();
+            case 13: return d.getSeconds();
+            case 14: return d.getMilliseconds();
+            default: return 0;
+          }
+        },
+        add: function (field, amount) {
+          var a = Number(amount) || 0;
+          switch (field) {
+            case 1: d.setFullYear(d.getFullYear() + a); break;
+            case 2: d.setMonth(d.getMonth() + a); break;
+            case 5: d.setDate(d.getDate() + a); break;
+            case 11: d.setHours(d.getHours() + a); break;
+            case 12: d.setMinutes(d.getMinutes() + a); break;
+            case 13: d.setSeconds(d.getSeconds() + a); break;
+          }
+          return this;
+        },
+        getTimeInMillis: function () { return d.getTime(); },
+        setTimeInMillis: function (ms) { d.setTime(Number(ms)); },
+        getTime: function () { return d; },
+        toString: function () { return d.toString(); }
+      };
+    }
+  };
+
   // ================= 类注册表（三端同一份实现，无 JVM） =================
   //
   // 设计（避免「每来一个书源就贴一段补丁」这种不可持续的做法）：
@@ -2903,7 +3082,13 @@ var Packages = (function () {
       unescapeEntities: function (s, inBody) {
         return pkgJsoupUnescape(String(s));
       }
-    }
+    },
+    // 上游内置数据/常用书源在用的类（纯 JS 实现，三端一致）
+    'javax.xml.bind.DatatypeConverter': DatatypeConverter,
+    'java.lang.StringBuilder': JavaStringBuilder,
+    'java.nio.charset.StandardCharsets': StandardCharsets,
+    'java.util.regex.Pattern': JavaPattern,
+    'java.util.Calendar': JavaCalendar
   };
 
   /// 未登记的类：访问子属性继续下沉，调用时抛出**带类名**的错误
@@ -2916,7 +3101,23 @@ var Packages = (function () {
         var name = String(prop);
         var full = path ? path + '.' + name : name;
         if (Object.prototype.hasOwnProperty.call(JavaClasses, full)) {
-          return JavaClasses[full];
+          var cls = JavaClasses[full];
+          // `new JavaImporter(Packages.a.b.C)` / importClass 需要按短名取到类。
+          // 注册表里存的是普通对象/函数，此前没有 __legadoClassName，
+          // JavaImporter.importClass 会静默跳过，with(aly) 里拿不到短名。
+          // 用不可枚举属性挂短名，避免污染书源对类对象的遍历。
+          if (cls !== null && (typeof cls === 'object' || typeof cls === 'function') &&
+              !Object.prototype.hasOwnProperty.call(cls, '__legadoClassName')) {
+            try {
+              Object.defineProperty(cls, '__legadoClassName', {
+                value: name,
+                enumerable: false,
+                configurable: true,
+                writable: true,
+              });
+            } catch (_) {}
+          }
+          return cls;
         }
         return makePackageProxy(full);
       },
