@@ -1097,6 +1097,7 @@
   "exit_no_save": "It has not been saved. Do you want to continue editing?",
   "expand_text_menu": "展开文本选择菜单",
   "text_select_menu_config": "文本选择菜单配置",
+  "reader_menu_config": "読書メニューをカスタマイズ",
   "text_menu_zone_bar": "浮动条区域",
   "text_menu_zone_more": "更多区域",
   "move_to_more": "移至更多",

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/models/reader_menu_config.dart';
 import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -1457,7 +1458,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 构建 OptionsMenu 菜单项 - 对应原项目 onCompatCreateOptionsMenu / book_read.xml
   /// 对应原项目 upMenu() 中的可见性和勾选状态逻辑
-  List<PopupMenuEntry<String>> _buildOptionMenuItems() {
+  /// 所有可能出现的溢出菜单项（含可见性判断后的结果）
+  ///
+  /// 保留原实现不动：配置化只负责**重排与分区**，具体条目构造、
+  /// 勾选状态与可见性仍由这里决定，避免两处状态不一致。
+  List<PopupMenuEntry<String>> _buildOptionMenuItemsLegacy() {
     final items = <PopupMenuEntry<String>>[];
 
     // 在线书籍菜单组 - 对应原项目 menu_group_on_line
@@ -1603,8 +1608,125 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     return items;
   }
 
+  /// 「更多」子菜单哨兵值（不会与真实动作冲突）
+  static const String _moreMenuValue = '__reader_more__';
+
+  /// 配置驱动的一级菜单
+  ///
+  /// 对应上游 `ReadBookActivity` 的 primary/more 分区：
+  /// 一级按用户配置的顺序渲染，「更多」里的动作收进子菜单。
+  /// 当前书籍用不到的动作由 [_isMenuItemVisible] 过滤，但仍保留在配置里。
+  List<PopupMenuEntry<String>> _buildOptionMenuItems() {
+    final byValue = <String, PopupMenuEntry<String>>{};
+    for (final entry in _buildOptionMenuItemsLegacy()) {
+      if (entry is! PopupMenuItem<String>) continue;
+      final value = entry.value;
+      if (value != null) byValue[value] = entry;
+    }
+
+    final resolved = AppConfig.instance.readerMenuConfig.resolve(
+      _isMenuItemVisible,
+    );
+
+    final items = <PopupMenuEntry<String>>[];
+    for (final item in resolved.primary) {
+      for (final value in item.values) {
+        final entry = byValue[value];
+        if (entry != null) items.add(entry);
+      }
+    }
+
+    // 本端把「浏览器打开 / 复制 URL」放在溢出菜单（上游在章节名长按里），
+    // 它们不是可配置动作，固定追加在配置项之后。
+    for (final value in const ['open_in_browser', 'copy_url']) {
+      final entry = byValue[value];
+      if (entry != null) items.add(entry);
+    }
+
+    if (resolved.more.isNotEmpty) {
+      items.add(const PopupMenuDivider());
+      items.add(
+        PopupMenuItem(
+          value: _moreMenuValue,
+          child: Text('more_options'.getString(context)),
+        ),
+      );
+    }
+
+    return items;
+  }
+
+  /// 动作在当前书籍下是否可见（对齐上游 menu_group_* 的可见性）
+  bool _isMenuItemVisible(ReaderMenuItemDef item) {
+    switch (item.visibility) {
+      case ReaderMenuVisibility.always:
+        return true;
+      case ReaderMenuVisibility.onlineOnly:
+        return !widget.isLocalBook;
+      case ReaderMenuVisibility.syncProgress:
+        return widget.canSyncProgress;
+      case ReaderMenuVisibility.epubOnly:
+        return widget.isEpub;
+    }
+  }
+
+  /// 「更多」子菜单：列出被收起的动作
+  Future<void> _showMoreMenuSheet() async {
+    final byValue = <String, PopupMenuEntry<String>>{};
+    for (final entry in _buildOptionMenuItemsLegacy()) {
+      if (entry is! PopupMenuItem<String>) continue;
+      final actionValue = entry.value;
+      if (actionValue != null) byValue[actionValue] = entry;
+    }
+    final resolved = AppConfig.instance.readerMenuConfig.resolve(
+      _isMenuItemVisible,
+    );
+    final tiles = <Widget>[];
+    for (final item in resolved.more) {
+      for (final actionValue in item.values) {
+        final entry = byValue[actionValue];
+        if (entry is! PopupMenuItem<String>) continue;
+        final checked = entry is AccentCheckedPopupMenuItem<String> &&
+            entry.checked;
+        tiles.add(
+          ListTile(
+            title: Text(_labelOfEntry(entry, item, actionValue)),
+            trailing: checked ? const Icon(Icons.check) : null,
+            onTap: () => Navigator.pop(context, actionValue),
+          ),
+        );
+      }
+    }
+    if (tiles.isEmpty) return;
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(shrinkWrap: true, children: tiles),
+      ),
+    );
+    if (value != null && mounted) _handleOptionMenuSelected(value);
+  }
+
+  /// 取菜单项文案：`manual_replace_rule` 与 `replace` 共用 checkable 组，
+  /// 但文案不同，需要单独取。
+  String _labelOfEntry(
+    PopupMenuItem<String> entry,
+    ReaderMenuItemDef item,
+    String value,
+  ) {
+    if (entry is AccentCheckedPopupMenuItem<String>) return entry.label;
+    if (value == 'manual_replace_rule') {
+      return 'manual_replace_rule'.getString(context);
+    }
+    return item.labelKey.getString(context);
+  }
+
   /// 处理 OptionsMenu 选中 - 对应原项目 onCompatOptionsItemSelected
   void _handleOptionMenuSelected(String value) {
+    if (value == _moreMenuValue) {
+      unawaited(_showMoreMenuSheet());
+      return;
+    }
     switch (value) {
       case 'change_source':
         widget.onChangeSource?.call();

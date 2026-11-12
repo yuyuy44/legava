@@ -1094,6 +1094,7 @@
   "exit_no_save": "尚未保存，是否继续编辑",
   "expand_text_menu": "展开文本选择菜单",
   "text_select_menu_config": "自定义选择菜单",
+  "reader_menu_config": "自定义阅读菜单",
   "text_menu_zone_bar": "浮动条",
   "text_menu_zone_more": "更多",
   "move_to_more": "移至更多",

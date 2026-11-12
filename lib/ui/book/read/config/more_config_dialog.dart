@@ -23,6 +23,7 @@ import 'package:legava/utils/color_utils.dart';
 import 'click_action_config_dialog.dart';
 import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
+import 'reader_menu_config_dialog.dart';
 import 'text_select_menu_config_dialog.dart';
 
 import 'dart:async';
@@ -733,6 +734,18 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                     builder: (context) =>
                                         const TextSelectMenuConfigDialog(),
                                   ),
+                                );
+                              },
+                            ),
+                            // 自定义阅读菜单（对应上游 MoreConfigDialog.kt:201
+                            // → ReadBookActivity.showReaderMenuConfig()）
+                            _buildTapTile(
+                              title: 'reader_menu_config'.getString(context),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () {
+                                unawaited(
+                                  showReaderMenuConfigDialog(context),
                                 );
                               },
                             ),

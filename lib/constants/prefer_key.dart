@@ -21,6 +21,9 @@ class PreferKey {
   /// 阅读底部菜单显示备忘入口，上游默认 false
   static const String showBookMemo = 'showBookMemo';
 
+  /// 阅读页溢出菜单的分区与顺序（JSON 字符串）
+  static const String readerMenuConfig = 'readerMenuConfig';
+
   // ==================== 系统相关 ====================
   static const String language = 'language';
 

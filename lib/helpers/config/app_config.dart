@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/app_log.dart';
+import '../../models/reader_menu_config.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
 import 'file_preferences.dart';
@@ -770,6 +771,18 @@ class AppConfig {
   bool get showBookMemo => prefs.getBool(PreferKey.showBookMemo) ?? false;
   set showBookMemo(bool value) =>
       prefs.setBool(PreferKey.showBookMemo, value);
+
+  /// 阅读页溢出菜单配置（对应上游 PreferKey.readerMenuConfig）
+  ///
+  /// 上游存 GSON 字符串，本端同样存 JSON；缺失/损坏时回落到默认
+  /// （全部动作在一级菜单），与 `loadReaderMenuConfig` 一致。
+  ReaderMenuConfig get readerMenuConfig => ReaderMenuConfig.fromJson(
+    prefs.getString(PreferKey.readerMenuConfig),
+  );
+  set readerMenuConfig(ReaderMenuConfig value) => prefs.setString(
+    PreferKey.readerMenuConfig,
+    value.normalized().toJsonString(),
+  );
 
   /// 自定义封面字体文件绝对路径；空串表示使用系统默认字体
   String get coverFont => prefs.getString(PreferKey.coverFont) ?? '';
