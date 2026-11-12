@@ -17,6 +17,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
 import 'package:legava/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
+import 'package:legava/ui/code/code_edit_page.dart';
 import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -36,6 +37,8 @@ class JsSourceEditPage extends ConsumerStatefulWidget {
 
 class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
   final GlobalKey<CodeViewState> _codeViewKey = GlobalKey<CodeViewState>();
+
+
   final CodeForgeController _controller = CodeForgeController();
 
   /// 初始文本（模板或已有 mainJs）
@@ -76,12 +79,32 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
     setState(() => _loaded = true);
   }
 
+  /// 全屏编辑：把当前文本交给独立页，返回后写回编辑器
+  Future<void> _openFullScreenEditor() async {
+    final current = _codeViewKey.currentState?.getText() ?? _initialText;
+    final edited = await showCodeEditPage(
+      context,
+      title: AppI18n.t('js_source_edit'),
+      initialText: current,
+    );
+    if (edited == null || !mounted) return;
+    // CodeView 只在初始化读 text，改写 controller 是唯一不重建组件的回写方式
+    _controller.text = edited;
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(AppI18n.t('js_source_edit')),
         actions: [
+          // 全屏编辑（对应上游 CodeEditActivity：长脚本在独立页里编辑）
+          IconButton(
+            icon: const Icon(Icons.open_in_full),
+            tooltip: AppI18n.t('full_screen'),
+            onPressed: _openFullScreenEditor,
+          ),
           // 保存并退出
           IconButton(
             icon: const Icon(Icons.check),
