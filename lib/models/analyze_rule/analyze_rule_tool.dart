@@ -36,11 +36,13 @@ import '../../helpers/js_packages.dart'; // JsPackages（Packages.java.* 兼容�
 import '../../helpers/cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 import '../../helpers/js_syntax_compat.dart'; // Rhino 宽松语法兼容
 import '../../helpers/webview_prerender.dart'; // 求值前预渲染 java.webView 页面
+import 'web_js_rule.dart'; // @webjs: 规则的 WebView 执行与结果解析
 import 'js_error_reporter.dart'; // JS 错误诊断（开关控制）
 import '../batch_content_context.dart'; // BatchContentContext（批量正文）
 import '../../helpers/js_source_runtime.dart'; // evaluateInlineJsLib（jsLib JSON 形式）
 import '../shared_js_scope.dart'; // SharedJsScope（远程 jsLib 缓存）
 import '../../utils/json_extensions.dart';
+import '../../utils/json_utils.dart'; // JsonUtils.snakeToCamelKeys
 import '../../utils/map_extensions.dart';
 import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import '../../utils/network_utils.dart'; // NetworkUtils
@@ -315,7 +317,12 @@ class AnalyzeRule {
 
           final rule = sourceRule.rule;
           if (rule.isNotEmpty) {
-            result = await _executeRuleAsync(sourceRule, rule, result);
+            result = await _executeRuleAsync(
+              sourceRule,
+              rule,
+              result,
+              webJsKind: WebJsResultKind.stringList,
+            );
           }
 
           // 处理替换
@@ -616,7 +623,12 @@ class AnalyzeRule {
 
           final rule = sourceRule.rule;
           if (rule.isNotEmpty) {
-            result = _executeRule(sourceRule, rule, result);
+            result = _executeRule(
+              sourceRule,
+              rule,
+              result,
+              webJsKind: WebJsResultKind.stringList,
+            );
           }
 
           // 处理替换
@@ -891,6 +903,15 @@ class AnalyzeRule {
     caseSensitive: false,
   );
 
+  /// WebView JS 规则（对应上游 AppPattern.WebJS_PATTERN）
+  ///
+  /// 上游要求 `@webjs:` 后至少 5 个字符，且贪婪匹配到规则末尾
+  ///（WebView 里的 JS 通常是多语句，不能按 `&&` 等切分）。
+  static final RegExp _webJsPattern = RegExp(
+    r'@webjs:([\w\W]{5,})',
+    caseSensitive: false,
+  );
+
   /// 分割源规则
   ///
   /// 对齐原项目 AnalyzeRule.splitSourceRule()：
@@ -951,6 +972,28 @@ class AnalyzeRule {
       start = match.end;
     }
 
+    // 对应上游 AnalyzeRule.splitSourceRule Line 618-628：
+    // JS_PATTERN 之后再用 WebJS_PATTERN 扫一遍，共享同一个 start 游标。
+    // `@webjs:` 不以前缀形式交给 SourceRule（否则会落到 JSoup 的 CSS 解析），
+    // 而是提取 group(1) 直接以 webJs 模式构造，rule 里不含前缀。
+    for (final match in _webJsPattern.allMatches(ruleStr)) {
+      if (match.start > start) {
+        final tmp = ruleStr.substring(start, match.start).trim();
+        if (tmp.isNotEmpty) {
+          ruleList.add(SourceRule(this, tmp, mode: mMode, isJSON: _isJSON));
+        }
+      }
+      ruleList.add(
+        SourceRule(
+          this,
+          match.group(1) ?? '',
+          mode: AnalyzeMode.webJs,
+          isJSON: _isJSON,
+        ),
+      );
+      start = match.end;
+    }
+
     // 处理最后一个JS匹配之后的剩余部分
     if (ruleStr.length > start) {
       final tmp = ruleStr.substring(start).trim();
@@ -985,14 +1028,93 @@ class AnalyzeRule {
 
   // ==================== 内部方法 ====================
 
+  /// `@webjs:` 执行所需的上下文（对应上游 getWebJsResult 的参数）
+  ///
+  /// 上游用 `getSource()?.getKey()` 作 tag、`getHeaderMap(true)` 作请求头，
+  /// 并把 `GSON.toJson(result)` 注入 `window.result`。本端把这些集中在这里，
+  /// 避免 8 个执行分支各自拼装时漏掉某个字段。
+  Map<String, String>? get _webJsHeaderMap {
+    final source = _source;
+    if (source == null) return null;
+    try {
+      // BaseSource.getHeaderMap 对书源/订阅源都可用；dynamic 调用保持兼容
+      final dynamic headers = source.getHeaderMap(hasLoginHeader: true);
+      if (headers is Map) {
+        return headers.map((k, v) => MapEntry('$k', '$v'));
+      }
+    } catch (_) {
+      // 源不提供请求头时按空处理
+    }
+    return null;
+  }
+
+  String get _webJsTag {
+    final source = _source;
+    if (source == null) return '';
+    try {
+      return source.getKey()?.toString() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  String get _webJsSourceJson {
+    final source = _source;
+    if (source == null) return '{}';
+    try {
+      // 上游用 GSON 序列化 BaseSource，字段是 camelCase；本端 toJson 是
+      // snake_case，注入前转成 camelCase 才能让书源 JS 读到同名属性。
+      return jsonEncode(JsonUtils.snakeToCamelKeys(source.toJson()));
+    } catch (_) {
+      return '{}';
+    }
+  }
+
+  String get _webJsSourceUrl => _baseUrl ?? '';
+
+  /// 同步路径执行 `@webjs:`
+  dynamic _webJsSync(String rule, dynamic content, WebJsResultKind kind) {
+    final body = evalWebJsRuleSync(
+      rule,
+      content: _content ?? content,
+      previousResult: content,
+      baseUrl: _baseUrl,
+      sourceUrl: _webJsSourceUrl,
+    );
+    return parseWebJsResult(body, kind: kind);
+  }
+
+  /// 异步路径执行 `@webjs:`（书源解析主链路）
+  Future<dynamic> _webJsAsync(
+    String rule,
+    dynamic content,
+    WebJsResultKind kind,
+  ) async {
+    final body = await evalWebJsRule(
+      rule,
+      content: _content ?? content,
+      previousResult: content,
+      baseUrl: _baseUrl,
+      sourceJson: _webJsSourceJson,
+      tag: _webJsTag,
+      sourceUrl: _webJsSourceUrl,
+      headerMap: _webJsHeaderMap,
+    );
+    return parseWebJsResult(body, kind: kind);
+  }
+
   /// 执行规则
   dynamic _executeRule(
     SourceRule sourceRule,
     String rule,
     dynamic content, {
     bool isUrl = false,
+    WebJsResultKind webJsKind = WebJsResultKind.string,
   }) {
     switch (sourceRule.mode) {
+      case AnalyzeMode.webJs:
+        // 同步通道不能阻塞等 WebView（会自锁），按既有 java.webView 惯例降级。
+        return _webJsSync(rule, content, webJsKind);
       case AnalyzeMode.js:
         return _evalJS(rule, content);
       case AnalyzeMode.json:
@@ -1049,6 +1171,8 @@ class AnalyzeRule {
     dynamic content,
   ) {
     switch (sourceRule.mode) {
+      case AnalyzeMode.webJs:
+        return _webJsSync(rule, content, WebJsResultKind.elements);
       case AnalyzeMode.regex:
         final patterns = rule.split('&&').map((p) => p.trim()).toList();
         return AnalyzeByRegex.getElements(content.toString(), patterns);
@@ -1083,6 +1207,11 @@ class AnalyzeRule {
     if (sourceRule.mode == AnalyzeMode.json) {
       return _getAnalyzeByJSonPath(content).getObject(rule);
     }
+    // 上游 getElement 的 WebJs 分支用 fromJsonObject，与 getElements 的
+    // fromJsonArray 不同，不能走 _executeRuleForElements 的解析。
+    if (sourceRule.mode == AnalyzeMode.webJs) {
+      return _webJsSync(rule, content, WebJsResultKind.element);
+    }
     return _executeRuleForElements(sourceRule, rule, content);
   }
 
@@ -1092,8 +1221,11 @@ class AnalyzeRule {
     String rule,
     dynamic content, {
     bool isUrl = false,
+    WebJsResultKind webJsKind = WebJsResultKind.string,
   }) async {
     switch (sourceRule.mode) {
+      case AnalyzeMode.webJs:
+        return await _webJsAsync(rule, content, webJsKind);
       case AnalyzeMode.js:
         return await evalJSAsync(rule, result: content);
       case AnalyzeMode.json:
@@ -1127,6 +1259,8 @@ class AnalyzeRule {
     dynamic content,
   ) async {
     switch (sourceRule.mode) {
+      case AnalyzeMode.webJs:
+        return await _webJsAsync(rule, content, WebJsResultKind.elements);
       case AnalyzeMode.regex:
         final patterns = rule.split('&&').map((p) => p.trim()).toList();
         return AnalyzeByRegex.getElements(content.toString(), patterns);
@@ -1164,6 +1298,9 @@ class AnalyzeRule {
   ) async {
     if (sourceRule.mode == AnalyzeMode.json) {
       return _getAnalyzeByJSonPath(content).getObject(rule);
+    }
+    if (sourceRule.mode == AnalyzeMode.webJs) {
+      return await _webJsAsync(rule, content, WebJsResultKind.element);
     }
     return await _executeRuleForElementsAsync(sourceRule, rule, content);
   }

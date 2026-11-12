@@ -12,6 +12,7 @@ bool _loggedNonStandardJSON = false;
 enum AnalyzeMode {
   defaultMode, // 默认（CSS选择器）
   js, // JavaScript
+  webJs, // WebView 内 JavaScript（对应上游 Mode.WebJs，规则前缀 @webjs:）
   json, // JSONPath
   xpath, // XPath
   regex, // 正则表达式
@@ -155,6 +156,9 @@ class SourceRule {
     // 识别规则模式前缀（对齐原项目 SourceRule.init）
     if (mode == AnalyzeMode.defaultMode) {
       final lowerRule = processedRule.toLowerCase();
+      // 上游 SourceRule.init 没有 '@webjs:' 前缀分支：该语法只在
+      // AnalyzeRule.splitSourceRule 的 WebJS_PATTERN 里提取并以 Mode.WebJs
+      // 构造，rule 本身不含前缀。这里保持与上游一致，不额外识别。
       if (lowerRule.startsWith('@js:')) {
         mode = AnalyzeMode.js;
         processedRule = processedRule.substring(4);
