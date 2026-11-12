@@ -22,11 +22,14 @@
 /// 异常约定：不吞异常，交由调用方（ViewModel）转成用户可见文案。
 library;
 
+import 'dart:async';
+
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/dao/book_chapter_dao.dart';
 import 'package:legava/data/dao/book_dao.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
+import 'package:legava/helpers/source/source_call_back.dart';
 
 /// 书籍仓储
 class BookRepository {
@@ -221,6 +224,9 @@ class BookRepository {
     if (chapters != null && chapters.isNotEmpty) {
       await saveChapters(chapters);
     }
+    // 书源事件监听（对应上游 ExploreShowViewModel ADD_BOOK_SHELF）
+    // 放在仓储层，书籍详情/发现页/导入等所有加入书架入口都能覆盖。
+    unawaited(_notifyShelfEvent(SourceCallBack.addBookShelf, book));
   }
 
   /// 移出书架：删除书籍并级联删除其章节
@@ -230,6 +236,7 @@ class BookRepository {
   Future<void> removeFromShelf(Book book) async {
     await _books.deleteBook(book: book);
     await _chapters.deleteByBook(book.bookUrl);
+    unawaited(_notifyShelfEvent(SourceCallBack.delBookShelf, book));
   }
 
   /// 批量移出书架：级联删除书籍与章节（均为单条 SQL，避免 N+1）
@@ -239,6 +246,31 @@ class BookRepository {
     await _chapters.deleteByBooks(
       books.map((b) => b.bookUrl).toList(growable: false),
     );
+    unawaited(_notifyShelfEvents(SourceCallBack.delBookShelf, books));
+  }
+
+  /// 按 book.origin 取书源后发通知（对应上游 callBackBook / callBackBooks）
+  ///
+  /// 事件本身是 fire-and-forget，这里不阻塞书架写操作；未启用回调的书源
+  /// 由 [SourceCallBack.isEnabled] 挡掉，不会执行任何 JS。
+  Future<void> _notifyShelfEvent(String event, Book book) async {
+    await _notifyShelfEvents(event, [book]);
+  }
+
+  Future<void> _notifyShelfEvents(String event, List<Book> books) async {
+    for (final book in books) {
+      try {
+        final source = await appDb.bookSourceDao.getBookSource(book.origin);
+        if (!SourceCallBack.isEnabled(source)) continue;
+        SourceCallBack.callBackBook(
+          event: event,
+          source: source,
+          book: book,
+        );
+      } catch (_) {
+        // 书源不存在或查询失败：事件通知失败不影响书架操作
+      }
+    }
   }
 
   /// 整书替换：先级联清掉旧书章节，再写入新书与新章节

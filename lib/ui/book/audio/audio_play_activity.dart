@@ -12,6 +12,7 @@ import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/login/source_login_v2_dialog.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
@@ -288,7 +289,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
+        if (didPop) {
+          // 结束听书（对应上游 AudioPlayActivity END_READ）
+          final audio = ref.read(audioPlayProvider);
+          SourceCallBack.callBackBook(
+            event: SourceCallBack.endRead,
+            source: audio.bookSource,
+            book: audio.book,
+            chapter: audio.currentChapter,
+          );
+          return;
+        }
         unawaited(_handleBackPress());
       },
       child: Scaffold(
@@ -297,6 +308,26 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             audioState.currentChapter?.title ?? 'audio_play'.getString(context),
           ),
           actions: [
+            // 书源自定义按钮（对应上游 AudioPlayActivity menu_custom_btn）
+            if (audioState.bookSource?.customButton == true)
+              IconButton(
+                icon: const Icon(Icons.extension),
+                tooltip: 'custom_button'.getString(context),
+                onPressed: () {
+                  final audio = ref.read(audioPlayProvider);
+                  final book = audio.book;
+                  if (book == null) return;
+                  unawaited(
+                    SourceCallBack.callBackBtn(
+                      event: SourceCallBack.clickCustomButton,
+                      source: audio.bookSource,
+                      book: book,
+                      chapter: audio.currentChapter,
+                      bookType: BookType.audio,
+                    ),
+                  );
+                },
+              ),
             // 换源按钮（对应原项目 menu_change_source，showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.swap_horiz),

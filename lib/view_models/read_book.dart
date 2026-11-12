@@ -12,6 +12,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/source/source_call_back.dart'; // 书源事件回调
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart'; // 相邻章预取阈值
 import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/data/app_database.dart';
@@ -944,6 +945,29 @@ class ReadBookNotifier extends _$ReadBookNotifier
         } catch (_) {
           // 获取章节标题失败，忽略
         }
+      }
+
+      // 书源事件监听（对应上游 ReadBook.saveRead → SAVE_READ）。
+      // 只在书源启用了回调时才补查章节，未启用的书源零额外开销。
+      // 上游 result 传本次阅读时长 durTime，本端没有该计时器，用上次保存时间代替。
+      if (SourceCallBack.isEnabled(state.bookSource)) {
+        BookChapter? callbackChapter;
+        try {
+          final chapters = await _chapterDao.getChapterList(book.bookUrl);
+          final index = state.durChapterIndex;
+          if (index >= 0 && index < chapters.length) {
+            callbackChapter = chapters[index];
+          }
+        } catch (_) {
+          // 章节不存在时仍通知事件，chapter 为 null
+        }
+        SourceCallBack.callBackBook(
+          event: SourceCallBack.saveRead,
+          source: state.bookSource,
+          book: book,
+          chapter: callbackChapter,
+          result: book.durChapterTime.toString(),
+        );
       }
 
       await _bookDao.updateBook(book: book);

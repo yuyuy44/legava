@@ -14,6 +14,7 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/constants/constants.dart';
 import 'package:legava/services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
 import 'package:legava/data/app_database.dart'; // 添加 AppDatabase
+import 'package:legava/helpers/source/source_call_back.dart'; // 书源事件回调
 import 'package:legava/view_models/web_book.dart'; // WebBook.getContentAwait
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
@@ -501,6 +502,15 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         );
       }
     }
+    // 书源事件监听（对应上游 AudioPlay.saveRead 里的 SAVE_READ）
+    // 上游 result 传本次听书时长 durTime，本端用上次保存时间代替。
+    SourceCallBack.callBackBook(
+      event: SourceCallBack.saveRead,
+      source: state.bookSource,
+      book: book,
+      chapter: state.currentChapter,
+      result: book.durChapterTime.toString(),
+    );
     await book.save();
   }
 
@@ -941,6 +951,13 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       unawaited(upData(book));
     } else {
       await resetData(book);
+      // 开始听书（对应上游 AudioPlay START_READ）
+      SourceCallBack.callBackBook(
+        event: SourceCallBack.startRead,
+        source: state.bookSource,
+        book: book,
+        chapter: state.currentChapter,
+      );
     }
   }
 

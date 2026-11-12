@@ -20,6 +20,7 @@ import 'package:legava/helpers/app_webdav.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/book/changecover/change_cover_dialog.dart';
@@ -270,10 +271,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           icon: const Icon(Icons.edit),
                           onPressed: () => _editBookInfo(),
                         ),
+                      // 书源自定义按钮（对应上游 menu_custom_btn，仅 customButton 为 true 时显示）
+                      if (state.bookSource?.customButton == true)
+                        IconButton(
+                          icon: const Icon(Icons.extension),
+                          tooltip: 'custom_button'.getString(context),
+                          onPressed: () => unawaited(
+                            _handleMenuAction('custom_button', book),
+                          ),
+                        ),
                       // 分享按钮（对应原项目 menu_share_it）
                       IconButton(
                         icon: const Icon(Icons.share),
-                        onPressed: () => _shareBook(book),
+                        onPressed: () => unawaited(_shareBook(book)),
                       ),
                       // 更多选项
                       PopupMenuButton<String>(
@@ -1057,6 +1067,20 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
+  /// 书源是否已经接管该点击动作（返回 true 时调用方跳过默认行为）
+  Future<bool> _handledBySource(
+    String event,
+    Book book, {
+    String? result,
+  }) async {
+    return SourceCallBack.callBackBtn(
+      event: event,
+      source: ref.read(bookInfoViewModelProvider).bookSource,
+      book: book,
+      result: result,
+    );
+  }
+
   Future<void> _handleMenuAction(String action, Book book) async {
     final notifier = ref.read(bookInfoViewModelProvider.notifier);
     switch (action) {
@@ -1101,16 +1125,36 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         _setBookVariable(book);
         break;
       case 'copy_book_url':
+        if (await _handledBySource(
+          SourceCallBack.clickCopyBookUrl,
+          book,
+          result: book.bookUrl,
+        )) {
+          break;
+        }
+        if (!mounted) break;
         unawaited(Clipboard.setData(ClipboardData(text: book.bookUrl)));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('book_url_copied'.getString(context))),
         );
         break;
       case 'copy_toc_url':
+        if (await _handledBySource(
+          SourceCallBack.clickCopyTocUrl,
+          book,
+          result: book.tocUrl,
+        )) {
+          break;
+        }
+        if (!mounted) break;
         unawaited(Clipboard.setData(ClipboardData(text: book.tocUrl)));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('toc_url_copied'.getString(context))),
         );
+        break;
+      case 'custom_button':
+        // 上游把该菜单项只用于触发回调，没有默认动作
+        await _handledBySource(SourceCallBack.clickCustomButton, book);
         break;
       case 'can_update':
         book.canUpdate = !book.canUpdate;
@@ -1225,9 +1269,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   ///   val shareStr = "${it.bookUrl}#$bookJson"
   ///   shareWithQr(shareStr, it.name)
   /// shareWithQr 同时分享文本和由 shareStr 生成的二维码图片
-  void _shareBook(Book book) {
+  Future<void> _shareBook(Book book) async {
     final bookJson = jsonEncode(book.toJson());
     final shareStr = '${book.bookUrl}#$bookJson';
+    // 书源事件监听：脚本返回真值时由书源接管分享，不再弹默认二维码
+    // （对应上游 BookInfoActivity CLICK_SHARE_BOOK 的 noCall 语义）
+    final source = ref.read(bookInfoViewModelProvider).bookSource;
+    final handled = await SourceCallBack.callBackBtn(
+      event: SourceCallBack.clickShareBook,
+      source: source,
+      book: book,
+      result: shareStr,
+    );
+    if (handled || !mounted) return;
     _showShareQrDialog(shareStr, book.name);
   }
 
