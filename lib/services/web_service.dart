@@ -49,6 +49,8 @@ import '../utils/json_utils.dart'; // JsonUtils
 import '../utils/app_i18n.dart';
 import '../utils/network_utils.dart'; // 局域网地址优先级
 import '../constants/app_log.dart';
+import '../models/analyze_rule/review_rule_parser.dart'; // ReviewDetailItem
+import 'review_service.dart'; // 段评接口
 
 /// Web服务状态
 enum WebServiceStatus {
@@ -659,6 +661,13 @@ class WebService {
         return await _handleGetImg(request);
       case '/getReadConfig':
         return await _handleGetWebReadConfig();
+      // 段评接口（对应上游 HttpServer.kt:149-151 → ReviewController）
+      case '/getReviewSummary':
+        return await _handleGetReviewSummary(request);
+      case '/getReviewDetail':
+        return await _handleGetReviewDetail(request);
+      case '/getReviewReplies':
+        return await _handleGetReviewReplies(request);
       case '/getRssSource':
         return await _handleGetRssSource(request);
       case '/getRssSources':
@@ -1294,6 +1303,159 @@ class WebService {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
+
+  // ==================== 段评接口（对应上游 ReviewController）====================
+
+  /// 解析段评请求上下文：书籍 + 书源 + 章节
+  ///
+  /// 上游用 `bookUrl` + `chapterUrl`（或 chapterIndex）定位；本端兼容
+  /// `url` / `bookUrl` 两种写法，章节按 `chapterIndex` 取，缺省用阅读进度。
+  Future<(Book, BookSource?, BookChapter)?> _loadReviewContext(
+    shelf.Request request,
+  ) async {
+    final params = request.url.queryParameters;
+    final bookUrl = params['bookUrl'] ?? params['url'];
+    if (bookUrl == null || bookUrl.isEmpty) return null;
+    final book = await appDb.bookDao.getBook(bookUrl);
+    if (book == null) return null;
+    final source = await appDb.bookSourceDao.getBookSource(book.origin);
+    final chapters = await appDb.bookChapterDao.getChapterList(bookUrl);
+    if (chapters.isEmpty) return null;
+    final index =
+        int.tryParse(params['chapterIndex'] ?? '') ?? book.durChapterIndex;
+    BookChapter? chapter;
+    for (final item in chapters) {
+      if (item.index == index) {
+        chapter = item;
+        break;
+      }
+    }
+    chapter ??= chapters.first;
+    return (book, source, chapter);
+  }
+
+  /// 段评统计（对应上游 ReviewController.getSummary）
+  Future<shelf.Response> _handleGetReviewSummary(shelf.Request request) async {
+    try {
+      final context = await _loadReviewContext(request);
+      if (context == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_not_found'),
+        });
+      }
+      final (book, source, chapter) = context;
+      final result = await ReviewService().getSummary(
+        book: book,
+        source: source,
+        chapter: chapter,
+      );
+      // 上游返回 {counts: {段落: 数量}, keys: {段落: 段评 key}}
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {
+          'counts': result?.counts ?? const <int, int>{},
+          'keys': result?.keys ?? const <int, String>{},
+        },
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 段评详情（对应上游 ReviewController.getDetail）
+  Future<shelf.Response> _handleGetReviewDetail(shelf.Request request) async {
+    try {
+      final context = await _loadReviewContext(request);
+      if (context == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_not_found'),
+        });
+      }
+      final params = request.url.queryParameters;
+      final source = context.$2;
+      if (source == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('source_no_pay_rule'),
+        });
+      }
+      final paragraphIndex = int.tryParse(params['paraIndex'] ?? '') ?? 0;
+      final result = await ReviewService().getDetail(
+        book: context.$1,
+        source: source,
+        chapter: context.$3,
+        paragraphIndex: paragraphIndex,
+        paragraphData: params['paraData'] ?? '$paragraphIndex',
+        page: int.tryParse(params['page'] ?? '') ?? 1,
+        nextUrl: params['nextUrl'],
+      );
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {
+          'items': result.items.map(_reviewItemToJson).toList(),
+          'nextPageUrl': result.nextPageUrl,
+        },
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 段评回复（对应上游 ReviewController.getReplies）
+  Future<shelf.Response> _handleGetReviewReplies(shelf.Request request) async {
+    try {
+      final context = await _loadReviewContext(request);
+      if (context == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('web_book_not_found'),
+        });
+      }
+      final params = request.url.queryParameters;
+      final source = context.$2;
+      final reviewId = params['reviewId'];
+      if (source == null || reviewId == null || reviewId.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': AppI18n.t('source_no_pay_rule'),
+        });
+      }
+      final paragraphIndex = int.tryParse(params['paraIndex'] ?? '') ?? 0;
+      final replies = await ReviewService().getReplies(
+        book: context.$1,
+        source: source,
+        chapter: context.$3,
+        paragraphIndex: paragraphIndex,
+        paragraphData: params['paraData'] ?? '$paragraphIndex',
+        reviewId: reviewId,
+        page: int.tryParse(params['page'] ?? '') ?? 1,
+      );
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': replies.map(_reviewItemToJson).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 段评条目序列化（字段名与上游 ReviewDetailItem 一致）
+  Map<String, dynamic> _reviewItemToJson(ReviewDetailItem item) => {
+    'id': item.id,
+    'avatar': item.avatar,
+    'name': item.name,
+    'replyToName': item.replyToName,
+    'badges': item.badges,
+    'content': item.content,
+    'imageUrl': item.imageUrl,
+    'audioUrl': item.audioUrl,
+    'time': item.time,
+    'likeCount': item.likeCount,
+    'replyCount': item.replyCount,
+    'replies': item.replies.map(_reviewItemToJson).toList(),
+  };
 
   /// 获取章节列表（对应原项目 BookController.getChapterList）
   Future<shelf.Response> _handleGetChapterList(shelf.Request request) async {
