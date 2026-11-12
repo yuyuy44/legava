@@ -31,6 +31,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../helpers/audio/other_audio_guard.dart';
 import '../../helpers/config/video_play_config.dart';
+import '../../helpers/source/source_call_back.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../models/video/danmaku.dart';
@@ -197,6 +198,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         _fail(AppI18n.t('video_url_empty'));
         return;
       }
+      // 开始观影（对应上游 VideoPlay.kt:434 START_READ，只在初始化时触发一次）
+      unawaited(_notifyVideoEvent(SourceCallBack.startRead));
       await _playChapter(target, startPosition: book.durChapterPos);
     } catch (e) {
       _fail(e.toString());
@@ -361,8 +364,34 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         ..durChapterTitle = chapter.title
         ..durChapterPos = controller.value.position.inSeconds;
       await appDb.bookDao.updateBook(book: book);
+      // 保存观影进度（对应上游 VideoPlay.kt:523 SAVE_READ）
+      unawaited(
+        _notifyVideoEvent(
+          SourceCallBack.saveRead,
+          result: controller.value.position.inSeconds.toString(),
+        ),
+      );
     } catch (_) {
       // 保存失败不影响使用
+    }
+  }
+
+  /// 按 book.origin 取书源后通知事件（对应上游 callBackBook）
+  Future<void> _notifyVideoEvent(String event, {String? result}) async {
+    final book = _book;
+    if (book == null) return;
+    try {
+      final source = await appDb.bookSourceDao.getBookSource(book.origin);
+      if (!SourceCallBack.isEnabled(source)) return;
+      SourceCallBack.callBackBook(
+        event: event,
+        source: source,
+        book: book,
+        chapter: _chapter,
+        result: result,
+      );
+    } catch (_) {
+      // 事件通知失败不影响播放
     }
   }
 

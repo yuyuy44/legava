@@ -13,6 +13,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/book_source.dart'; // BookSource
+import 'package:legava/helpers/source/source_call_back.dart'; // 书源事件回调
 import 'package:legava/data/entities/http_tts.dart';
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
@@ -78,6 +79,10 @@ class MainViewModel extends _$MainViewModel {
 
   /// 更新目录任务是否正在运行（对应原项目 upTocJob）
   bool _isUpTocRunning = false;
+
+  /// 本轮书架刷新是否已通知 START_SHELF_REFRESH
+  /// （任务可能因新书入队而重启，对应上游 putIfAbsent 去重）
+  bool _shelfRefreshNotified = false;
 
   /// 缓存书籍任务是否正在运行（对应原项目 cacheBookJob）
   bool _isCacheBookRunning = false;
@@ -226,6 +231,15 @@ class MainViewModel extends _$MainViewModel {
     upPool();
     _postUpBooksLiveData();
 
+    // 书架刷新开始（对应上游 MainViewModel.kt:221-230 START_SHELF_REFRESH）
+    // 任务可能因新书入队而递归重启，只在整轮第一次通知。
+    if (!_shelfRefreshNotified) {
+      _shelfRefreshNotified = true;
+      unawaited(
+        SourceCallBack.notifyShelfRefresh(SourceCallBack.startShelfRefresh),
+      );
+    }
+
     // 标记任务正在运行（对应原项目 upTocJob = viewModelScope.launch(...)）
     _isUpTocRunning = true;
 
@@ -254,6 +268,13 @@ class MainViewModel extends _$MainViewModel {
       if (_waitUpTocBooks.isNotEmpty) {
         // 不等待递归调用，对应原项目 startUpTocJob() 非阻塞调用
         unawaited(_startUpTocJob());
+      } else {
+        // 整轮刷新真正结束时才通知 END_SHELF_REFRESH
+        // （对应上游 MainViewModel.kt:338），并允许下一轮重新通知
+        _shelfRefreshNotified = false;
+        unawaited(
+          SourceCallBack.notifyShelfRefresh(SourceCallBack.endShelfRefresh),
+        );
       }
     }
   }

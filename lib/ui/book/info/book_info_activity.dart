@@ -398,16 +398,21 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 child: SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: GestureDetector(
-                                    onTap: () {
-                                      // 点击书名搜索（对应原项目 tvName.setOnClickListener）
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (context) => SearchScreen(
-                                            searchScope: book.name,
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                    // 点击/长按书名：书源可接管，否则按书名搜索
+                                    onTap: () => unawaited(
+                                      _searchAfterSource(
+                                        SourceCallBack.clickBookName,
+                                        book,
+                                        book.name,
+                                      ),
+                                    ),
+                                    onLongPress: () => unawaited(
+                                      _searchAfterSource(
+                                        SourceCallBack.longClickBookName,
+                                        book,
+                                        book.name,
+                                      ),
+                                    ),
                                     child: Text(
                                       book.name,
                                       style: TextStyle(
@@ -428,7 +433,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
                               child: Center(
-                                child: LabelsBar(labels: state.kinds),
+                                child: LabelsBar(
+                                  labels: state.kinds,
+                                  // 点击标签搜索；长按只交给书源（上游无默认动作）
+                                  onLabelTap: (kind) => unawaited(
+                                    _searchAfterSource(
+                                      SourceCallBack.clickBookLabel,
+                                      book,
+                                      kind,
+                                    ),
+                                  ),
+                                  onLabelLongPress: (kind) => unawaited(
+                                    _handledBySource(
+                                      SourceCallBack.longClickBookLabel,
+                                      book,
+                                      result: kind,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           // 信息行列表（对应原项目 LinearLayout padding 8/8/8）
@@ -436,11 +458,29 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             padding: const EdgeInsets.all(8),
                             child: Column(
                               children: [
-                                // 作者行（对应原项目 tv_author，图标 ic_author 18sp，格式"作者：xxx"）
-                                _buildInfoRow(
-                                  AppI18n.tFormat('author_show', [book.author]),
-                                  Icons.person_outline,
-                                  summaryColor,
+                                // 作者行（对应原项目 tv_author，点击/长按触发书源回调或按作者搜索）
+                                GestureDetector(
+                                  onTap: () => unawaited(
+                                    _searchAfterSource(
+                                      SourceCallBack.clickAuthor,
+                                      book,
+                                      book.author,
+                                    ),
+                                  ),
+                                  onLongPress: () => unawaited(
+                                    _searchAfterSource(
+                                      SourceCallBack.longClickAuthor,
+                                      book,
+                                      book.author,
+                                    ),
+                                  ),
+                                  child: _buildInfoRow(
+                                    AppI18n.tFormat('author_show', [
+                                      book.author,
+                                    ]),
+                                    Icons.person_outline,
+                                    summaryColor,
+                                  ),
                                 ),
                                 const SizedBox(height: 3),
                                 // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
@@ -1067,6 +1107,22 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
+  /// 点击作者/书名/标签：书源未接管时按关键字搜索
+  /// （对应上游 SourceCallBack.callBackBtn 的 noCall → SearchActivity.start）
+  Future<void> _searchAfterSource(
+    String event,
+    Book book,
+    String keyword,
+  ) async {
+    if (await _handledBySource(event, book, result: keyword)) return;
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(searchScope: keyword),
+      ),
+    );
+  }
+
   /// 书源是否已经接管该点击动作（返回 true 时调用方跳过默认行为）
   Future<bool> _handledBySource(
     String event,
@@ -1181,6 +1237,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         setState(() {});
         break;
       case 'clear_cache':
+        if (await _handledBySource(
+          SourceCallBack.clickClearCache,
+          book,
+        )) {
+          break;
+        }
+        if (!mounted) break;
         unawaited(notifier.clearCache());
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('cache_cleared'.getString(context))),

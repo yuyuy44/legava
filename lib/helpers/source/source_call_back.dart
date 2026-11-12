@@ -17,6 +17,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -254,6 +255,23 @@ class SourceCallBack {
         '${activeSource.bookSourceName}\n书源执行回调事件$event出错\n$e',
         error: e,
       );
+    }
+  }
+
+  /// 书架刷新开始/结束时通知所有启用回调的书源
+  ///
+  /// 对应上游 `MainViewModel.kt:221-230 / :338`：对每个参与刷新的、
+  /// `eventListener=true` 的书源调一次 `callBackSource`。上游用
+  /// putIfAbsent 去重，本端由调用方保证一轮刷新只调用一次本方法。
+  static Future<void> notifyShelfRefresh(String event) async {
+    try {
+      final sources = await appDb.bookSourceDao.all;
+      for (final source in sources) {
+        if (!isEnabled(source)) continue;
+        await callBackSource(event, source);
+      }
+    } catch (e) {
+      AppLog().put('书源执行回调事件$event出错\n$e', error: e);
     }
   }
 

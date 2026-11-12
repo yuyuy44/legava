@@ -2881,6 +2881,12 @@ Widget? _buildReadMenuImpl({
     onHelp: state._showReadMenuHelp,
     // 对应上游 ReadMenu.llMemo → callBack.showBookMemo()
     onBookMemo: state._showBookMemoDialog,
+    // 对应上游 ReadMenu.tvCustomBtn：点击 / 长按都交给书源回调
+    hasCustomButton: menu.bookSource?.customButton ?? false,
+    onCustomButton: () =>
+        unawaited(state._onReadMenuCustomButton(false)),
+    onCustomButtonLongPress: () =>
+        unawaited(state._onReadMenuCustomButton(true)),
     // 菜单项可见性和勾选状态 - 对应原项目 upMenu()
     isLocalTxt: book?.isLocalTxt ?? false,
     isEpub: book?.isEpub ?? false,

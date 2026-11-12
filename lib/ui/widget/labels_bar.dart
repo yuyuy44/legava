@@ -23,11 +23,20 @@ class LabelsBar extends StatelessWidget {
   /// 子项水平间距（对齐原项目 Line 46: lp.setMargins(0, 0, 2.dpToPx(), 0)）
   final double spacing;
 
+  /// 点击/长按标签（可选）
+  ///
+  /// 上游 BookInfoActivity 的 lb_kind 支持点击标签搜索、长按交给书源回调。
+  /// 其它页面只用纯展示，故默认 null，不改变既有行为。
+  final ValueChanged<String>? onLabelTap;
+  final ValueChanged<String>? onLabelLongPress;
+
   const LabelsBar({
     super.key,
     required this.labels,
     this.textSize = 12.0,
     this.spacing = 2.0,
+    this.onLabelTap,
+    this.onLabelLongPress,
   });
 
   @override
@@ -44,7 +53,7 @@ class LabelsBar extends StatelessWidget {
 
   /// 构建单个标签（对齐原项目 Line 40-61）
   Widget _buildLabel(String label) {
-    return Padding(
+    final child = Padding(
       // 对齐原项目 Line 43: setPadding(3.dpToPx(), 0, 3.dpToPx(), 0)
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: AccentBgTextView(
@@ -56,6 +65,14 @@ class LabelsBar extends StatelessWidget {
           // 对齐原项目 Line 49: maxLines = 1
         ),
       ),
+    );
+    if (onLabelTap == null && onLabelLongPress == null) return child;
+    return GestureDetector(
+      onTap: onLabelTap == null ? null : () => onLabelTap!(label),
+      onLongPress: onLabelLongPress == null
+          ? null
+          : () => onLabelLongPress!(label),
+      child: child,
     );
   }
 }

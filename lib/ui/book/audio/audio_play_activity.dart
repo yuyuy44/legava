@@ -795,6 +795,36 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   }
 
   /// 菜单项选择处理（对应原项目 onCompatOptionsItemSelected）
+  /// 复制播放地址：书源可接管（对应上游 CLICK_COPY_PLAY_URL 的 noCall）
+  Future<void> _handleCopyPlayUrl(AudioPlayState audioState) async {
+    final playUrl =
+        audioState.currentPlayUrl ?? audioState.currentChapter?.url ?? '';
+    final audio = ref.read(audioPlayProvider);
+    final book = audio.book;
+    if (book != null) {
+      final handled = await SourceCallBack.callBackBtn(
+        event: SourceCallBack.clickCopyPlayUrl,
+        source: audio.bookSource,
+        book: book,
+        chapter: audio.currentChapter,
+        bookType: BookType.audio,
+        result: playUrl,
+      );
+      if (handled) return;
+    }
+    if (!mounted) return;
+    if (playUrl.isNotEmpty) {
+      unawaited(Clipboard.setData(ClipboardData(text: playUrl)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('copied_play_url'.getString(context))),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('no_play_url'.getString(context))),
+      );
+    }
+  }
+
   void _onMenuSelected(String value) {
     final audioState = ref.read(audioPlayProvider);
     switch (value) {
@@ -815,23 +845,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         break;
       // 复制音频URL（对应原项目 menu_copy_audio_url）
       case 'copy_audio_url':
-        // 对应原项目 sendToClip(AudioPlayService.url)
-        final playUrl =
-            audioState.currentPlayUrl ?? audioState.currentChapter?.url ?? '';
-        if (playUrl.isNotEmpty) {
-          unawaited(Clipboard.setData(ClipboardData(text: playUrl)));
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('copied_play_url'.getString(context))),
-            );
-          }
-        } else {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('no_play_url'.getString(context))),
-            );
-          }
-        }
+        // 对应原项目 sendToClip(AudioPlayService.url)。
+        // 抽出异步方法，避免把整个 _onMenuSelected 改成 async 后
+        // 其它分支的 context 使用出现跨 await 的 lint。
+        unawaited(_handleCopyPlayUrl(audioState));
         break;
       // 编辑书源（对应原项目 menu_edit_source）
       case 'edit_source':

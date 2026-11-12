@@ -13,6 +13,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/constants/book_type.dart';
+import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/prefer_key.dart'; // PreferKey
 import 'package:legava/utils/string_extensions.dart'; // isAbsUrl（read_book_activity_parts.dart 用到）
@@ -1976,6 +1977,22 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// { putString("bookUrl", it.bookUrl) } }`，即只对当前书籍生效。
   void _showBookMemoDialog() {
     _showBookMemoDialogImpl(state: this, apply: setState);
+  }
+
+  /// 阅读菜单的书源自定义按钮（对应上游 ReadMenu.tvCustomBtn 点击/长按）
+  Future<void> _onReadMenuCustomButton(bool longPress) async {
+    final readState = ref.read(readBookProvider);
+    final book = readState.book;
+    if (book == null) return;
+    await SourceCallBack.callBackBtn(
+      event: longPress
+          ? SourceCallBack.longClickCustomButton
+          : SourceCallBack.clickCustomButton,
+      source: readState.bookSource,
+      book: book,
+      chapter: readState.currentChapter,
+      bookType: BookType.text,
+    );
   }
 
   /// 启动定时备份任务（对应原项目 ReadBookActivity.startBackupJob Line 1568-1579）

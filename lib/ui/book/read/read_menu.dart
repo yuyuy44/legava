@@ -170,6 +170,12 @@ class ReadMenu extends StatefulWidget {
   /// `binding.llMemo.isVisible = getPrefBoolean(showBookMemo, false)`）。
   final VoidCallback? onBookMemo;
 
+  /// 书源自定义按钮（对应上游 ReadMenu.tvCustomBtn：仅在
+  /// BookSource.customButton 为 true 时显示，点击/长按都交给书源回调）
+  final bool hasCustomButton;
+  final VoidCallback? onCustomButton;
+  final VoidCallback? onCustomButtonLongPress;
+
   /// 是否为本地TXT书籍（对应原项目 menu_group_text 可见性）
   final bool isLocalTxt;
 
@@ -264,6 +270,9 @@ class ReadMenu extends StatefulWidget {
     this.onLog,
     this.onHelp,
     this.onBookMemo,
+    this.hasCustomButton = false,
+    this.onCustomButton,
+    this.onCustomButtonLongPress,
     this.isLocalTxt = false,
     this.isEpub = false,
     this.isReplaceRuleChecked = true,
@@ -1406,6 +1415,17 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             icon: Icons.sticky_note_2_outlined,
             label: 'book_memo'.getString(context),
             onPressed: widget.onBookMemo,
+            textColor: textColor,
+          ),
+        ],
+        // 书源自定义按钮（对应上游 ReadMenu.tvCustomBtn，长按另发事件）
+        if (widget.hasCustomButton) ...[
+          const Expanded(flex: 2, child: SizedBox()),
+          _buildMenuButton(
+            icon: Icons.extension,
+            label: 'custom_button'.getString(context),
+            onPressed: widget.onCustomButton,
+            onLongPress: widget.onCustomButtonLongPress,
             textColor: textColor,
           ),
         ],
