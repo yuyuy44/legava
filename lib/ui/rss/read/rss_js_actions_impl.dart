@@ -13,6 +13,7 @@ import '../../book/search/book_search_activity.dart'; // SearchScreen
 import '../../login/source_login_activity.dart'; // SourceLoginActivity
 import '../../rss/article/rss_sort_activity.dart'; // RssSortActivity
 import '../../rss/read/read_rss_activity.dart'; // ReadRssActivity
+import '../../widget/dialog/bottom_web_view_sheet.dart'; // 半屏 WebView
 
 /// [RssJsActions] 的 UI 实现
 ///
@@ -176,6 +177,14 @@ class RssJsActionsImpl implements RssJsActions {
             ),
           ),
         );
+
+      default:
+        // 上游 `java.open` 的浏览器形态走 BottomWebViewDialog：
+        // 书源 JS 里传了 url 却没用已知 name 时，在半屏 WebView 里打开。
+        // 之前本端直接 return，书源的验证码/授权页永远弹不出来。
+        if (url == null || url.isEmpty) return;
+        if (!context.mounted) return;
+        await showBottomWebViewSheet(context, url: url, title: title);
     }
   }
 }
