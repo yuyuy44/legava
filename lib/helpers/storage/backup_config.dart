@@ -82,6 +82,8 @@ class BackupConfig {
     switch (fileName) {
       case 'bookshelf.json':
       case 'bookGroup.json':
+      // 上游 Backup.kt:54 把 bookMemo.json 与 bookshelf/bookGroup 同组
+      case 'bookMemo.json':
         return contentBookshelf;
       case 'bookmark.json':
       case 'highlight.json':

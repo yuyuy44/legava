@@ -12,31 +12,58 @@ part 'flex_child_style.g.dart';
 /// 弹性盒子子项样式
 @JsonSerializable()
 class FlexChildStyle {
+  // 书源常把数值/布尔写成字符串（"0.25"、"false"），
+  // 用 fromJson 走宽松解析；写在注解里而不是手改生成文件，
+  // 否则 build_runner 重新生成时会被覆盖（曾因此回归）。
   /// flex grow
-  @JsonKey(name: 'layout_flexGrow', defaultValue: 0.0)
+  @JsonKey(
+    name: 'layout_flexGrow',
+    defaultValue: 0.0,
+    fromJson: FlexChildStyle.asDouble,
+  )
   final double layoutFlexGrow;
 
   /// flex shrink
-  @JsonKey(name: 'layout_flexShrink', defaultValue: 1.0)
+  @JsonKey(
+    name: 'layout_flexShrink',
+    defaultValue: 1.0,
+    fromJson: FlexChildStyle.asDouble,
+  )
   final double layoutFlexShrink;
 
   /// align self
-  @JsonKey(name: 'layout_alignSelf', defaultValue: 'auto')
+  @JsonKey(
+    name: 'layout_alignSelf',
+    defaultValue: 'auto',
+    fromJson: FlexChildStyle.asString,
+  )
   final String layoutAlignSelf;
 
   /// flex basis percent
-  @JsonKey(name: 'layout_flexBasisPercent', defaultValue: -1.0)
+  @JsonKey(
+    name: 'layout_flexBasisPercent',
+    defaultValue: -1.0,
+    fromJson: FlexChildStyle.asDouble,
+  )
   final double layoutFlexBasisPercent;
 
   /// wrap before
-  @JsonKey(name: 'layout_wrapBefore', defaultValue: false)
+  @JsonKey(
+    name: 'layout_wrapBefore',
+    defaultValue: false,
+    fromJson: FlexChildStyle.asBool,
+  )
   final bool layoutWrapBefore;
 
   /// 自定义的内部水平对齐（对应上游 FlexChildStyle.layout_justifySelf）
   ///
   /// 上游在 ExploreAdapter / SourceLoginDialog 里按值决定子项靠左/靠右/居中，
   /// 书源用它排版发现页分类与登录表单。默认 `auto`。
-  @JsonKey(name: 'layout_justifySelf', defaultValue: 'auto')
+  @JsonKey(
+    name: 'layout_justifySelf',
+    defaultValue: 'auto',
+    fromJson: FlexChildStyle.asString,
+  )
   final String layoutJustifySelf;
 
   const FlexChildStyle({

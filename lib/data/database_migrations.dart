@@ -216,6 +216,9 @@ class DatabaseMigrations {
       case 88:
         await _migration_88_89(db);
         break;
+      case 89:
+        await _migration_89_90(db);
+        break;
 
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
@@ -1481,5 +1484,39 @@ class DatabaseMigrations {
     await addColumn('event_listener');
     await addColumn('custom_button');
     AppLog().put('数据库迁移 88 → 89 完成');
+  }
+
+  /// Migration 89 → 90: 新增书籍备忘录表
+  ///
+  /// 对应原项目 `BookMemo.kt` 的 `@Entity(tableName = "book_memos")`
+  /// 与 `DatabaseMigrations.kt:71` 的建表语句。
+  ///
+  /// 旧库（88 及以前）没有这张表，升级后 DAO 查询会直接报
+  /// "no such table: book_memos"，所以必须建表。
+  static Future<void> _migration_89_90(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 89 → 90: 新增书籍备忘录表');
+
+    // 幂等：表已存在（重复执行迁移、或从含该表的库升级）时跳过
+    final existing = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'table' "
+          "AND name IN ('book_memos', 'bookMemos')",
+        )
+        .get();
+    if (existing.isNotEmpty) {
+      AppLog().put('数据库迁移 89 → 90: book_memos 已存在，跳过');
+      return;
+    }
+
+    // 列名跟随本端 drift snake_case 约定（备份导出走 JSON）
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS book_memos (
+        book_url TEXT NOT NULL,
+        content TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (book_url)
+      )
+    ''');
+    AppLog().put('数据库迁移 89 → 90 完成');
   }
 }

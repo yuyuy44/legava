@@ -46,7 +46,7 @@ final class ImportBookSourceViewModelProvider
 }
 
 String _$importBookSourceViewModelHash() =>
-    r'2561d2672112a2228f3d4e270cad3081b5810f39';
+    r'adf1dd14d0cdd838f598f7fead51969cc396e73b';
 
 /// 导入书源 Notifier
 

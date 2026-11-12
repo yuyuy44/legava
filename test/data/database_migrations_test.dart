@@ -68,7 +68,7 @@ void mainTests() {
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 89, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 90, reason: 'schemaVersion 与迁移链末端应保持同步');
 
       // 末端 88 → 89（书源新增事件监听/自定义按钮列）必须已覆盖
       AppLog().clear();

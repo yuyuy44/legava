@@ -75,7 +75,7 @@ final class BookSourceDebugNotifierProvider
 }
 
 String _$bookSourceDebugNotifierHash() =>
-    r'8c5f0fcf4dc2577f9d363bce8c14715793982bde';
+    r'd8ac1de79d1640bc37022ba119c049b9639a8cd5';
 
 /// 书源调试 Notifier
 ///

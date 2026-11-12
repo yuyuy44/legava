@@ -9,6 +9,7 @@ import '../../constants/book_type.dart';
 import '../entities/book.dart' as b;
 import '../entities/bookshelf_book.dart';
 import 'book_chapter_dao.dart';
+import 'book_memo_dao.dart';
 
 part 'book_dao.g.dart';
 
@@ -251,6 +252,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       if (book != null) {
         // 级联删除章节（drift 未定义外键约束，需手动级联）
         await BookChapterDao(attachedDatabase).deleteByBook(book.bookUrl);
+        // 对应上游 BookDao.delete：deleteMemo(it.bookUrl) 再 deleteRows
+        await BookMemoDao(attachedDatabase).deleteByBook(book.bookUrl);
         await (delete(
           books,
         )..where((tbl) => tbl.bookUrl.equals(book.bookUrl))).go();
@@ -259,9 +262,12 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       if (booksList != null && booksList.isNotEmpty) {
         // 级联删除章节（drift 未定义外键约束，需手动级联）
         // 一次性按 bookUrl IN (...) 删除，避免 N 次独立 SQL
-        await BookChapterDao(attachedDatabase).deleteByBooks(
-          booksList.map((item) => item.bookUrl).toList(growable: false),
-        );
+        final urls = booksList
+            .map((item) => item.bookUrl)
+            .toList(growable: false);
+        await BookChapterDao(attachedDatabase).deleteByBooks(urls);
+        // 对应上游 BookDao.kt:423 的 `delete from book_memos where bookUrl in (...)`
+        await BookMemoDao(attachedDatabase).deleteByBooks(urls);
         await batch((b) {
           for (final item in booksList) {
             b.delete(books, _bookToCompanion(item));
@@ -272,9 +278,21 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 替换书籍（对应原项目 replace）
+  ///
+  /// 上游在事务里先写新书、再迁移备忘录、最后删旧备忘录；
+  /// 本端是「删旧 + 插新」，所以必须在删旧之前把备忘录迁到新 bookUrl，
+  /// 否则换源会连带把用户写的书籍备忘录删掉。
   Future<void> replaceBook(b.Book oldBook, b.Book newBook) async {
-    await deleteBook(book: oldBook);
-    await insertBook(book: newBook);
+    await transaction(() async {
+      if (oldBook.bookUrl != newBook.bookUrl) {
+        // 对应上游 copyNewerMemo：只在新记录更旧时才覆盖
+        await BookMemoDao(
+          attachedDatabase,
+        ).copyNewerMemo(oldBook.bookUrl, newBook.bookUrl);
+      }
+      await deleteBook(book: oldBook);
+      await insertBook(book: newBook);
+    });
   }
 
   // ==================== 待实现方法（需要位运算支持）====================

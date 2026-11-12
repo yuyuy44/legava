@@ -50,7 +50,7 @@ final class ExploreViewModelProvider
   }
 }
 
-String _$exploreViewModelHash() => r'521e9d2bd76c3099020ce75a529b56270e16bdb9';
+String _$exploreViewModelHash() => r'7047eab8b8e907a0262261bfb8c57572b9bdc411';
 
 /// 发现页 ViewModel
 ///

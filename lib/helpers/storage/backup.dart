@@ -44,6 +44,8 @@ class Backup {
     'highlight.json',
     'highlightRule.json',
     'bookGroup.json',
+    // 对应上游 Backup.kt Line 54：与 bookshelf/bookGroup 同批导出
+    'bookMemo.json',
     'bookSource.json',
     'rssSources.json',
     'rssStar.json',
@@ -250,6 +252,18 @@ class Backup {
       bp,
     );
     onProgress?.call(0.13);
+
+    // 书籍备忘录（对应上游 Backup.kt Line 276 的 bookMemo.json）
+    //
+    // 必须和 bookshelf.json 在同一批导出：memo 只导出仍在书架的书
+    // （DAO 的 all 是 inner join books），恢复时也按书是否存在过滤。
+    await _writeListToJson(
+      await appDb.bookMemoDao.all,
+      'bookMemo.json',
+      bp,
+      writeEmpty: true,
+    );
+    onProgress?.call(0.14);
 
     await _writeListToJson(await appDb.bookGroupDao.all, 'bookGroup.json', bp);
     onProgress?.call(0.15);
@@ -491,14 +505,17 @@ class Backup {
   static Future<void> _writeListToJson(
     List<dynamic> list,
     String fileName,
-    String path,
-  ) async {
+    String path, {
+    bool writeEmpty = false,
+  }) async {
     final contentKey = BackupConfig.contentKeyOfFile(fileName);
     if (contentKey != null && !BackupConfig.contentIsEnabled(contentKey)) {
       return;
     }
 
-    if (list.isEmpty) {
+    // 对应上游 writeListToJson(..., writeEmpty = true)：即使为空也写，
+    // 让恢复方明确知道「这份备份里确实没有该数据」，而不是文件缺失歧义。
+    if (list.isEmpty && !writeEmpty) {
       return;
     }
 

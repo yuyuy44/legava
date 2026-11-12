@@ -22,6 +22,7 @@ import 'dao/book_dao.dart';
 import 'dao/book_group_dao.dart';
 import 'dao/book_source_dao.dart';
 import 'dao/book_chapter_dao.dart';
+import 'dao/book_memo_dao.dart';
 import 'dao/replace_rule_dao.dart';
 import 'dao/search_book_dao.dart';
 import 'dao/search_keyword_dao.dart';
@@ -220,6 +221,9 @@ class AppDb {
   ServerDao get serverDao => ServerDao(driftDb);
 
   AutoTaskDao get autoTaskDao => AutoTaskDao(driftDb);
+
+  /// 书籍备忘录 DAO（对应原项目 bookMemoDao）
+  BookMemoDao get bookMemoDao => BookMemoDao(driftDb);
 
   /// 压缩数据库（对应原项目 ConfigViewModel.kt Line 43-49）
   ///

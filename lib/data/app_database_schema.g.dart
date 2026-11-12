@@ -18360,6 +18360,272 @@ class AutoTaskRulesCompanion extends UpdateCompanion<AutoTaskRuleRow> {
   }
 }
 
+class $BookMemosTable extends BookMemos
+    with TableInfo<$BookMemosTable, BookMemoRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BookMemosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bookUrlMeta = const VerificationMeta(
+    'bookUrl',
+  );
+  @override
+  late final GeneratedColumn<String> bookUrl = GeneratedColumn<String>(
+    'book_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [bookUrl, content, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'book_memos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookMemoRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('book_url')) {
+      context.handle(
+        _bookUrlMeta,
+        bookUrl.isAcceptableOrUnknown(data['book_url']!, _bookUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookUrlMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bookUrl};
+  @override
+  BookMemoRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookMemoRow(
+      bookUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_url'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BookMemosTable createAlias(String alias) {
+    return $BookMemosTable(attachedDatabase, alias);
+  }
+}
+
+class BookMemoRow extends DataClass implements Insertable<BookMemoRow> {
+  final String bookUrl;
+  final String content;
+
+  /// 毫秒时间戳，恢复时用于判定版本新旧
+  final int updatedAt;
+  const BookMemoRow({
+    required this.bookUrl,
+    required this.content,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['book_url'] = Variable<String>(bookUrl);
+    map['content'] = Variable<String>(content);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  BookMemosCompanion toCompanion(bool nullToAbsent) {
+    return BookMemosCompanion(
+      bookUrl: Value(bookUrl),
+      content: Value(content),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory BookMemoRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookMemoRow(
+      bookUrl: serializer.fromJson<String>(json['bookUrl']),
+      content: serializer.fromJson<String>(json['content']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bookUrl': serializer.toJson<String>(bookUrl),
+      'content': serializer.toJson<String>(content),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  BookMemoRow copyWith({String? bookUrl, String? content, int? updatedAt}) =>
+      BookMemoRow(
+        bookUrl: bookUrl ?? this.bookUrl,
+        content: content ?? this.content,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  BookMemoRow copyWithCompanion(BookMemosCompanion data) {
+    return BookMemoRow(
+      bookUrl: data.bookUrl.present ? data.bookUrl.value : this.bookUrl,
+      content: data.content.present ? data.content.value : this.content,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookMemoRow(')
+          ..write('bookUrl: $bookUrl, ')
+          ..write('content: $content, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(bookUrl, content, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookMemoRow &&
+          other.bookUrl == this.bookUrl &&
+          other.content == this.content &&
+          other.updatedAt == this.updatedAt);
+}
+
+class BookMemosCompanion extends UpdateCompanion<BookMemoRow> {
+  final Value<String> bookUrl;
+  final Value<String> content;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const BookMemosCompanion({
+    this.bookUrl = const Value.absent(),
+    this.content = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookMemosCompanion.insert({
+    required String bookUrl,
+    this.content = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : bookUrl = Value(bookUrl),
+       updatedAt = Value(updatedAt);
+  static Insertable<BookMemoRow> custom({
+    Expression<String>? bookUrl,
+    Expression<String>? content,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bookUrl != null) 'book_url': bookUrl,
+      if (content != null) 'content': content,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookMemosCompanion copyWith({
+    Value<String>? bookUrl,
+    Value<String>? content,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return BookMemosCompanion(
+      bookUrl: bookUrl ?? this.bookUrl,
+      content: content ?? this.content,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bookUrl.present) {
+      map['book_url'] = Variable<String>(bookUrl.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookMemosCompanion(')
+          ..write('bookUrl: $bookUrl, ')
+          ..write('content: $content, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -18389,6 +18655,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HighlightRulesTable highlightRules = $HighlightRulesTable(this);
   late final $HighlightsTable highlights = $HighlightsTable(this);
   late final $AutoTaskRulesTable autoTaskRules = $AutoTaskRulesTable(this);
+  late final $BookMemosTable bookMemos = $BookMemosTable(this);
   late final Index indexBooksNameAuthor = Index(
     'index_books_name_author',
     'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
@@ -18506,6 +18773,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     highlightRules,
     highlights,
     autoTaskRules,
+    bookMemos,
     indexBooksNameAuthor,
     indexBooksDurChapterTime,
     indexBooksOrigin,
@@ -27305,6 +27573,175 @@ typedef $$AutoTaskRulesTableProcessedTableManager =
       AutoTaskRuleRow,
       PrefetchHooks Function()
     >;
+typedef $$BookMemosTableCreateCompanionBuilder = BookMemosCompanion Function({
+  required String bookUrl,
+  Value<String> content,
+  required int updatedAt,
+  Value<int> rowid,
+});
+typedef $$BookMemosTableUpdateCompanionBuilder = BookMemosCompanion Function({
+  Value<String> bookUrl,
+  Value<String> content,
+  Value<int> updatedAt,
+  Value<int> rowid,
+});
+
+class $$BookMemosTableFilterComposer
+    extends Composer<_$AppDatabase, $BookMemosTable> {
+  $$BookMemosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bookUrl => $composableBuilder(
+    column: $table.bookUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BookMemosTableOrderingComposer
+    extends Composer<_$AppDatabase, $BookMemosTable> {
+  $$BookMemosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bookUrl => $composableBuilder(
+    column: $table.bookUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BookMemosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BookMemosTable> {
+  $$BookMemosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bookUrl =>
+      $composableBuilder(column: $table.bookUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$BookMemosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BookMemosTable,
+          BookMemoRow,
+          $$BookMemosTableFilterComposer,
+          $$BookMemosTableOrderingComposer,
+          $$BookMemosTableAnnotationComposer,
+          $$BookMemosTableCreateCompanionBuilder,
+          $$BookMemosTableUpdateCompanionBuilder,
+          (
+            BookMemoRow,
+            BaseReferences<_$AppDatabase, $BookMemosTable, BookMemoRow>,
+          ),
+          BookMemoRow,
+          PrefetchHooks Function()
+        > {
+  $$BookMemosTableTableManager(_$AppDatabase db, $BookMemosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BookMemosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BookMemosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BookMemosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> bookUrl = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookMemosCompanion(
+                bookUrl: bookUrl,
+                content: content,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bookUrl,
+                Value<String> content = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BookMemosCompanion.insert(
+                bookUrl: bookUrl,
+                content: content,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BookMemosTable, BookMemoRow>(table),
+                  BaseReferences<_$AppDatabase, $BookMemosTable, BookMemoRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BookMemosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BookMemosTable,
+      BookMemoRow,
+      $$BookMemosTableFilterComposer,
+      $$BookMemosTableOrderingComposer,
+      $$BookMemosTableAnnotationComposer,
+      $$BookMemosTableCreateCompanionBuilder,
+      $$BookMemosTableUpdateCompanionBuilder,
+      (
+        BookMemoRow,
+        BaseReferences<_$AppDatabase, $BookMemosTable, BookMemoRow>,
+      ),
+      BookMemoRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -27357,4 +27794,6 @@ class $AppDatabaseManager {
       $$HighlightsTableTableManager(_db, _db.highlights);
   $$AutoTaskRulesTableTableManager get autoTaskRules =>
       $$AutoTaskRulesTableTableManager(_db, _db.autoTaskRules);
+  $$BookMemosTableTableManager get bookMemos =>
+      $$BookMemosTableTableManager(_db, _db.bookMemos);
 }

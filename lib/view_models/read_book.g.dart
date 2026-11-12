@@ -44,7 +44,7 @@ final class ReadBookNotifierProvider
   }
 }
 
-String _$readBookNotifierHash() => r'147a4b169e887c85f465261e9c38483edc7fad8d';
+String _$readBookNotifierHash() => r'949a5483a7dfb18fbd443d8ad73bf82df877f9f4';
 
 /// 阅读器Notifier
 

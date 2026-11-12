@@ -16,6 +16,7 @@ import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:path/path.dart' as path;
 
 import '../../data/entities/book.dart';
+import '../../data/entities/book_memo.dart';
 import '../../data/entities/bookmark.dart';
 import '../../data/entities/book_highlight.dart';
 import '../../data/entities/highlight_rule.dart';
@@ -119,6 +120,12 @@ class Restore {
     // Step 4: 恢复书籍数据
     await _restoreBooks(path, incremental, lanTransfer);
     onProgress?.call(0.2);
+
+    // Step 4b: 恢复书籍备忘录
+    //
+    // 必须排在 _restoreBooks 之后：DAO 只接受「书已在书架」的条目，
+    // 与上游 `memos.filter { it.bookUrl in restoredBookUrls }` 等价。
+    await _restoreBookMemos(path);
 
     // Step 5: 恢复书签
     await _restoreBookmarks(path);
@@ -460,6 +467,17 @@ class Restore {
     );
     if (list == null || list.isEmpty) return;
     await appDb.highlightRuleDao.insertRules(list);
+  }
+
+  /// 恢复书籍备忘录（对应原项目 Restore.kt Line 304-306）
+  ///
+  /// 上游：`fileToListT&lt;BookMemo&gt;(path, "bookMemo.json")` 后调用
+  /// `bookMemoDao.restore(memos.filter { it.bookUrl in restoredBookUrls })`。
+  /// DAO 内部已按「书存在 + updatedAt 更新」过滤，与上游等价。
+  static Future<void> _restoreBookMemos(String dir) async {
+    final memos = await _fileToList(dir, 'bookMemo.json', BookMemo.fromJson);
+    if (memos == null || memos.isEmpty) return;
+    await appDb.bookMemoDao.restore(memos);
   }
 
   /// 恢复书籍分组（对应原项目的 bookGroup.json 恢复逻辑）

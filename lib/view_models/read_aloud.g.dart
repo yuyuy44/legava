@@ -53,7 +53,7 @@ final class ReadAloudNotifierProvider
   }
 }
 
-String _$readAloudNotifierHash() => r'a8af4326836d2bc6d535652edc078a984489b721';
+String _$readAloudNotifierHash() => r'5f13ab80ab8df29c7bdcaa174f94a862c3fd2dbb';
 
 /// 朗读服务Notifier
 ///

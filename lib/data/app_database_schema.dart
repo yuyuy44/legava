@@ -683,6 +683,28 @@ class Servers extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+// ==================== 25. Book Memos Table ====================
+
+/// 书籍备忘录表
+///
+/// 对应原项目 `@Entity(tableName = "book_memos")`（BookMemo.kt）。
+/// 上游明确不设外键级联：导入时替换书架行必须保留备忘录；
+/// 删除书籍时的清理在 [BookDao] 里显式级联。
+///
+/// 列名跟随本端 drift 的 snake_case 约定（备份导出走 JSON，不依赖列名）。
+@DataClassName('BookMemoRow')
+class BookMemos extends Table {
+  TextColumn get bookUrl => text()();
+
+  TextColumn get content => text().withDefault(const Constant(''))();
+
+  /// 毫秒时间戳，恢复时用于判定版本新旧
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {bookUrl};
+}
+
 // ==================== Database Class ====================
 
 /// Legado 数据库类
@@ -792,13 +814,14 @@ class Highlights extends Table {
     HighlightRules,
     Highlights,
     AutoTaskRules,
+    BookMemos,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 89;
+  int get schemaVersion => 90;
 
   @override
   MigrationStrategy get migration {
