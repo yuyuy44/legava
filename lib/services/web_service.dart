@@ -37,6 +37,7 @@ import '../models/debug.dart';
 import '../models/js_source/js_source_config.dart' show PayloadIssue;
 import '../models/js_source/js_source_upsert.dart'; // JsSourceUpsert
 import '../web/mcp/mcp_access.dart'; // McpAccess, localInetAddresses
+import '../web/mcp/mcp_sse.dart'; // SSE 传输与会话
 import '../web/mcp/mcp_tool_server.dart'; // McpToolServer
 import '../view_models/local_book.dart'; // LocalBookUtils
 import '../view_models/web_book.dart'; // WebBook
@@ -431,15 +432,122 @@ class WebService {
     final port = AppConfig.instance.mcpPort;
     try {
       final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
-      serveRequests(server, (shelf.Request request) async {
+      // 不用 shelf 的 serveRequests：SSE 需要逐帧 flush，而 shelf 会把
+      // 小帧缓冲到流结束才发（Response 体不暴露 flush），长连接会「连上但
+      // 收不到消息」。因此 GET SSE 走原生 HttpResponse，其余仍复用
+      // _handleMcp（转成 shelf.Request 再写回）。
+      server.listen((httpRequest) async {
         unawaited(serveWebService());
-        return await _handleMcp(request);
+        try {
+          final headers = _mcpHeaderMap(httpRequest);
+          final access = await _mcpAccessError(headers);
+          if (access != null) {
+            _writeMcpJson(httpRequest.response, access.code, {
+              'jsonrpc': '2.0',
+              'id': null,
+              'error': {'code': access.code, 'message': access.message},
+            });
+            return;
+          }
+          // GET + Accept: text/event-stream → SSE 长连接
+          if (httpRequest.method == 'GET' &&
+              acceptsEventStream(headers['accept'])) {
+            _serveMcpSse(httpRequest);
+            return;
+          }
+          final request = _toShelfRequest(httpRequest, headers);
+          final response = await _handleMcp(request);
+          httpRequest.response.statusCode = response.statusCode;
+          response.headers.forEach(
+            (name, value) => httpRequest.response.headers.set(name, value),
+          );
+          await response.read().pipe(httpRequest.response);
+        } catch (e) {
+          AppLog().put('MCP 请求处理失败：$e');
+          try {
+            _writeMcpJson(httpRequest.response, 500, {
+              'jsonrpc': '2.0',
+              'id': null,
+              'error': {'code': -32603, 'message': e.toString()},
+            });
+          } catch (_) {
+            // 响应可能已开始写，忽略
+          }
+        }
       });
       _mcpServer = server;
     } catch (e) {
       _mcpServer = null;
       AppLog().put('MCP 服务端口 $port 启动失败：$e');
     }
+  }
+
+  /// 原生请求头转成小写 key 的 Map（与 shelf.Request.headers 同形）
+  Map<String, String> _mcpHeaderMap(HttpRequest request) {
+    final headers = <String, String>{};
+    request.headers.forEach((name, values) {
+      if (values.isNotEmpty) headers[name.toLowerCase()] = values.join(',');
+    });
+    return headers;
+  }
+
+  /// 访问控制（Host/Origin 白名单 + 可选令牌），null 表示通过
+  Future<({String message, int code})?> _mcpAccessError(
+    Map<String, String> headers,
+  ) async {
+    final addresses = await localInetAddresses();
+    final accessError = McpAccess.validateHostOrigin(
+      hostHeader: headers['host'],
+      originHeader: headers['origin'],
+      addresses: addresses,
+    );
+    if (accessError != null) {
+      return (message: accessError, code: -32000);
+    }
+    if (AppConfig.instance.jsSourceApiTokenRequired) {
+      final configured = AppConfig.instance.jsSourceApiToken;
+      final provided = headers[McpAccess.tokenHeader.toLowerCase()];
+      if (configured == null ||
+          !AppConfig.matchesJsSourceApiToken(configured, provided)) {
+        return (message: 'MCP 访问令牌未配置或不正确', code: -32001);
+      }
+    }
+    return null;
+  }
+
+  /// shelf.Request → 用于复用 _handleMcp 的既有分派
+  shelf.Request _toShelfRequest(
+    HttpRequest request,
+    Map<String, String> headers,
+  ) {
+    final uri = request.uri;
+    return shelf.Request(
+      request.method,
+      uri.hasScheme ? uri : Uri.parse('http://${headers['host'] ?? 'localhost'}$uri'),
+      headers: headers,
+      body: request,
+    );
+  }
+
+  /// 写一个 JSON 响应（原生层，用于访问控制失败与兜底）
+  void _writeMcpJson(
+    HttpResponse response,
+    int statusCode,
+    Map<String, Object?> payload,
+  ) {
+    response.statusCode = statusCode;
+    response.headers.contentType = ContentType.json;
+    response.write(jsonEncode(payload));
+    unawaited(response.close());
+  }
+
+  /// MCP SSE 长连接（写出逻辑在 mcp_sse.dart，产品与集成测试共用）
+  void _serveMcpSse(HttpRequest request) {
+    attachSseResponse(
+      request.response,
+      McpSseHub.open(),
+      origin: request.headers.value('origin'),
+    );
   }
 
   /// 「我的 - MCP 服务」开关：不停止 Web 服务，只启停 MCP 独立端口
@@ -1851,76 +1959,142 @@ class WebService {
   /// - 令牌：`X-Legado-Token` 头（开启保护时必填，常量时间比较）
   /// - Host/Origin：仅本机回环与局域网网卡地址放行
   Future<shelf.Response> _handleMcp(shelf.Request request) async {
-    // 访问控制：Host/Origin（纯函数，McpAccess 侧）
-    final addresses = await localInetAddresses();
-    final accessError = McpAccess.validateHostOrigin(
-      hostHeader: request.headers['host'],
-      originHeader: request.headers['origin'],
-      addresses: addresses,
-    );
-    if (accessError != null) {
+    // 访问控制：原生层已校验过（_mcpAccessError），这里保留一次幂等校验，
+    // 便于直接调用本方法的测试/复用方也不会绕过防护。
+    final access = await _mcpAccessError(request.headers);
+    if (access != null) {
       return shelf.Response.forbidden(
         jsonEncode({
           'jsonrpc': '2.0',
           'id': null,
-          'error': {'code': -32000, 'message': accessError},
+          'error': {'code': access.code, 'message': access.message},
         }),
         headers: {'content-type': 'application/json'},
       );
     }
-    // 令牌校验（开启保护时）
-    if (AppConfig.instance.jsSourceApiTokenRequired) {
-      final configured = AppConfig.instance.jsSourceApiToken;
-      final provided = request.headers[McpAccess.tokenHeader];
-      if (configured == null ||
-          !AppConfig.matchesJsSourceApiToken(configured, provided)) {
-        return shelf.Response.forbidden(
-          jsonEncode({
-            'jsonrpc': '2.0',
-            'id': null,
-            'error': {'code': -32001, 'message': 'MCP 访问令牌未配置或不正确'},
-          }),
-          headers: {'content-type': 'application/json'},
-        );
+
+    // CORS 预检（浏览器里的 MCP 客户端会先发 OPTIONS；
+    // Origin 已在上面的白名单校验里通过）
+    if (request.method == 'OPTIONS') {
+      return shelf.Response.ok('', headers: _mcpCorsHeaders(request));
+    }
+    // 带 Accept: text/event-stream 的 GET 已由 _serveMcpSse（原生层）接管；
+    // 走到这里的 GET 是客户端没要求 SSE，明确告知需要什么。
+    if (request.method == 'GET') {
+      return shelf.Response(
+        405,
+        body: jsonEncode({
+          'jsonrpc': '2.0',
+          'id': null,
+          'error': {
+            'code': -32000,
+            'message': 'MCP GET 需要 Accept: text/event-stream',
+          },
+        }),
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    // DELETE → 主动终止会话（MCP 规范里的显式断开）
+    if (request.method == 'DELETE') {
+      final sessionId = request.headers['mcp-session-id'];
+      if (sessionId != null && sessionId.isNotEmpty) {
+        await McpSseHub.close(sessionId);
       }
+      return shelf.Response.ok('', headers: _mcpCorsHeaders(request));
     }
 
     try {
       final body = await request.readAsString();
-      final payload = jsonDecode(body);
-      if (payload is! Map<String, dynamic>) {
-        return _mcpJsonResponse({
-          'jsonrpc': '2.0',
-          'id': null,
-          'error': {'code': -32600, 'message': 'Invalid Request'},
-        });
+      // 批量请求（JSON 数组）按 JSON-RPC 规范逐条处理，保持既有单条行为不变
+      final decoded = jsonDecode(body);
+      final payloads = decoded is List ? decoded : <dynamic>[decoded];
+      final responses = <Map<String, Object?>>[];
+      String? sessionId;
+      for (final raw in payloads) {
+        if (raw is! Map<String, dynamic>) {
+          responses.add({
+            'jsonrpc': '2.0',
+            'id': null,
+            'error': {'code': -32600, 'message': 'Invalid Request'},
+          });
+          continue;
+        }
+        final id = raw['id'];
+        final method = raw['method'] as String? ?? '';
+        final params = (raw['params'] as Map?)?.cast<String, Object?>();
+        // initialize 时下发会话 ID（客户端后续请求可带回）
+        if (method == 'initialize' && sessionId == null) {
+          sessionId = newMcpSessionId();
+        }
+        final response = await McpToolServer.handleRequest(
+          id: id,
+          method: method,
+          params: params,
+        );
+        if (response != null) responses.add(response);
       }
-      final id = payload['id'];
-      final method = payload['method'] as String? ?? '';
-      final params = (payload['params'] as Map?)?.cast<String, Object?>();
-      final response = await McpToolServer.handleRequest(
-        id: id,
-        method: method,
-        params: params,
-      );
       // 通知（无 id）无响应体：返回 202
-      if (response == null) {
-        return shelf.Response(202, body: '');
+      if (responses.isEmpty) {
+        return shelf.Response(
+          202,
+          body: '',
+          headers: {
+            ..._mcpCorsHeaders(request),
+            'mcp-session-id': ?sessionId,
+          },
+        );
       }
-      return _mcpJsonResponse(response);
+      final payload = decoded is List ? responses : responses.first;
+      // 客户端要求 SSE 时，用单条 message 事件承载响应后关闭（规范允许）
+      if (acceptsEventStream(request.headers['accept'])) {
+        return shelf.Response.ok(
+          encodeSseFrame(data: jsonEncode(payload)),
+          headers: {
+            ..._mcpCorsHeaders(request),
+            'content-type': 'text/event-stream',
+            'cache-control': 'no-cache',
+            'mcp-session-id': ?sessionId,
+          },
+        );
+      }
+      return _mcpJsonResponse(payload, headers: request, sessionId: sessionId);
     } catch (e) {
       return _mcpJsonResponse({
         'jsonrpc': '2.0',
         'id': null,
         'error': {'code': -32603, 'message': e.toString()},
-      });
+      }, headers: request);
     }
   }
 
-  shelf.Response _mcpJsonResponse(Map<String, Object?> payload) {
+  /// MCP 的 CORS 头：回显已通过白名单校验的 Origin
+  Map<String, String> _mcpCorsHeaders(shelf.Request request) {
+    final origin = request.headers['origin'];
+    return {
+      if (origin != null && origin.isNotEmpty) ...{
+        'access-control-allow-origin': origin,
+        'access-control-allow-headers':
+            'content-type, ${McpAccess.tokenHeader}, mcp-session-id, '
+            'mcp-protocol-version, accept',
+        'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+        'access-control-expose-headers': 'mcp-session-id',
+        'vary': 'Origin',
+      },
+    };
+  }
+
+  shelf.Response _mcpJsonResponse(
+    Object payload, {
+    shelf.Request? headers,
+    String? sessionId,
+  }) {
     return shelf.Response.ok(
       jsonEncode(payload),
-      headers: {'content-type': 'application/json'},
+      headers: {
+        'content-type': 'application/json',
+        if (headers != null) ..._mcpCorsHeaders(headers),
+        'mcp-session-id': ?sessionId,
+      },
     );
   }
 
