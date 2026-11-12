@@ -148,6 +148,8 @@
   "auto_task_generated_exists": "目录更新任务已存在",
   "auto_task_generated_count_arg": "已生成 %d 个目录更新任务",
   "auto_task_manage": "定时任务",
+  "auto_task_debug": "调试任务",
+  "run": "运行",
   "auto_task_manage_desc": "管理按计划执行的 JavaScript 任务",
   "auto_task_add": "添加任务",
   "auto_task_edit": "编辑定时任务",

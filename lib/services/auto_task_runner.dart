@@ -63,9 +63,13 @@ class AutoTaskRunner {
   }
 
   /// 执行单个任务（对应上游 runTask）
+  ///
+  /// [onLog] 用于调试页实时展示动作日志（对应上游 AutoTaskDebugCollector）；
+  /// 正常调度不传，日志仍会写进任务记录。
   static Future<AutoTaskRunResult> runTask(
     AutoTaskRule task, {
     bool persist = true,
+    void Function(String line)? onLog,
   }) async {
     final script = normalizeScript(task.script);
     if (script.isEmpty) {
@@ -87,7 +91,10 @@ class AutoTaskRunner {
       final summary = await AutoTaskProtocol.handle(
         actions,
         taskName: task.name,
-        logger: (line) => actionLogs.add(line),
+        logger: (line) {
+          actionLogs.add(line);
+          onLog?.call(line);
+        },
       );
       final resultText = rawResult?.toString();
       final finishedAt = DateTime.now().millisecondsSinceEpoch;

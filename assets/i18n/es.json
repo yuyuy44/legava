@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "La tarea de actualización ya existe",
   "auto_task_generated_count_arg": "Se generaron %d tareas de actualización",
   "auto_task_manage": "Tareas automáticas",
+  "auto_task_debug": "Depurar tarea",
+  "run": "Ejecutar",
   "auto_task_manage_desc": "Programar actualización de índice, caché y notificaciones",
   "auto_task_add": "Nueva tarea",
   "auto_task_edit": "Editar tarea",

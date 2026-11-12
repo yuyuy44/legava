@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "更新タスクは既に存在します",
   "auto_task_generated_count_arg": "%d 件の更新タスクを生成しました",
   "auto_task_manage": "自動タスク",
+  "auto_task_debug": "タスクをデバッグ",
+  "run": "実行",
   "auto_task_manage_desc": "目次更新・本文キャッシュ・通知をスケジュール",
   "auto_task_add": "新規タスク",
   "auto_task_edit": "タスクを編集",

@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "Tác vụ cập nhật đã tồn tại",
   "auto_task_generated_count_arg": "Đã tạo %d tác vụ cập nhật",
   "auto_task_manage": "Tác vụ tự động",
+  "auto_task_debug": "Gỡ lỗi tác vụ",
+  "run": "Chạy",
   "auto_task_manage_desc": "Lên lịch cập nhật mục lục, bộ nhớ đệm và thông báo",
   "auto_task_add": "Tác vụ mới",
   "auto_task_edit": "Sửa tác vụ",

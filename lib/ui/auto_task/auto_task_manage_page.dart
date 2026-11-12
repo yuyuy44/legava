@@ -25,6 +25,7 @@ import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/services/auto_task_runner.dart';
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'auto_task_debug_page.dart';
 import 'auto_task_edit_page.dart';
 import 'auto_task_view_model.dart';
 import 'import_auto_task_dialog.dart';
@@ -149,6 +150,11 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
             PopupMenuItem(
               value: 'share_passphrase',
               child: Text(AppI18n.t('share_passphrase')),
+            ),
+            // 调试页（对应上游 AutoTaskDebugActivity）
+            PopupMenuItem(
+              value: 'debug',
+              child: Text(AppI18n.t('auto_task_debug')),
             ),
           ],
         ),
@@ -359,6 +365,11 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         await _exportTasks(state.tasks);
       case 'share_passphrase':
         await _sharePassphrase(state.tasks);
+      case 'debug':
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const AutoTaskDebugPage()),
+        );
     }
   }
 

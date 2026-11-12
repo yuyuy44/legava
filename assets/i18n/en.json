@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "Update task already exists",
   "auto_task_generated_count_arg": "Generated %d update tasks",
   "auto_task_manage": "Automatic tasks",
+  "auto_task_debug": "Debug task",
+  "run": "Run",
   "auto_task_manage_desc": "Schedule TOC refresh, content cache and notifications",
   "auto_task_add": "New task",
   "auto_task_edit": "Edit task",

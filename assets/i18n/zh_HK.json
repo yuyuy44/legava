@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "目錄更新任務已存在",
   "auto_task_generated_count_arg": "已產生 %d 個目錄更新任務",
   "auto_task_manage": "定時任務",
+  "auto_task_debug": "調試任務",
+  "run": "執行",
   "auto_task_manage_desc": "定時重新整理目錄、快取正文、發送通知",
   "auto_task_add": "新增任務",
   "auto_task_edit": "編輯任務",

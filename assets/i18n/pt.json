@@ -147,6 +147,8 @@
   "auto_task_generated_exists": "Tarefa de atualização já existe",
   "auto_task_generated_count_arg": "%d tarefas de atualização geradas",
   "auto_task_manage": "Tarefas automáticas",
+  "auto_task_debug": "Depurar tarefa",
+  "run": "Executar",
   "auto_task_manage_desc": "Agendar atualização de índice, cache e notificações",
   "auto_task_add": "Nova tarefa",
   "auto_task_edit": "Editar tarefa",
