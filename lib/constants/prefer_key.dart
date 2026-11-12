@@ -18,6 +18,9 @@ class PreferKey {
   /// 适配特殊样式（`<usehtml>` 富文本段净化时原样保留），上游默认 true
   static const String adaptSpecialStyle = 'adaptSpecialStyle';
 
+  /// 阅读底部菜单显示备忘入口，上游默认 false
+  static const String showBookMemo = 'showBookMemo';
+
   // ==================== 系统相关 ====================
   static const String language = 'language';
 

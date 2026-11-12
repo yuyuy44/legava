@@ -2339,6 +2339,18 @@ void _showAppLogDialogImpl({
   );
 }
 
+/// 书籍备忘录 - 对应上游 ReadBookActivity.showBookMemo Line 2176-2182
+void _showBookMemoDialogImpl({
+  required _ReadBookActivityState state,
+  required void Function(void Function()) apply,
+}) {
+  final book = state.ref.read(readBookProvider).book;
+  if (book == null) return;
+  // 打开弹窗时收起菜单（上游 showDialogFragment 也会让菜单退出）
+  apply(() => state._showMenu = false);
+  unawaited(showBookMemoDialog(state.context, book.bookUrl));
+}
+
 /// 帮助 - 对应原项目 menu_help -> showHelp("readMenuHelp")
 void _showReadMenuHelpImpl({
   required _ReadBookActivityState state,
@@ -2860,6 +2872,8 @@ Widget? _buildReadMenuImpl({
     onTocRegex: state._openTocRegexDialog,
     onLog: state._showAppLogDialog,
     onHelp: state._showReadMenuHelp,
+    // 对应上游 ReadMenu.llMemo → callBack.showBookMemo()
+    onBookMemo: state._showBookMemoDialog,
     // 菜单项可见性和勾选状态 - 对应原项目 upMenu()
     isLocalTxt: book?.isLocalTxt ?? false,
     isEpub: book?.isEpub ?? false,

@@ -44,6 +44,7 @@ import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
 import 'package:legava/receivers/network_changed_listener.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/ui/book/read/book_memo_dialog.dart';
 import 'package:legava/ui/book/bookmark/bookmark_dialog.dart';
 import 'package:legava/ui/book/changesource/change_book_source_dialog.dart';
 import 'package:legava/ui/book/changesource/change_chapter_source_dialog.dart';
@@ -1899,6 +1900,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 实现见 `read_book_activity_parts.dart` 的 [_showReadMenuHelpImpl]
   void _showReadMenuHelp() {
     _showReadMenuHelpImpl(state: this, apply: setState);
+  }
+
+  /// 书籍备忘录 - 对应上游 ReadBookActivity.showBookMemo Line 2176-2182
+  ///
+  /// 上游：`ReadBook.book?.let { showDialogFragment&lt;BookMemoDialog&gt;
+  /// { putString("bookUrl", it.bookUrl) } }`，即只对当前书籍生效。
+  void _showBookMemoDialog() {
+    _showBookMemoDialogImpl(state: this, apply: setState);
   }
 
   /// 启动定时备份任务（对应原项目 ReadBookActivity.startBackupJob Line 1568-1579）

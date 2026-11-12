@@ -163,6 +163,12 @@ class ReadMenu extends StatefulWidget {
   /// 帮助 - menu_help
   final VoidCallback? onHelp;
 
+  /// 打开书籍备忘录（对应原项目 ll_memo → callBack.showBookMemo）
+  ///
+  /// 仅在「显示备忘入口」开关打开时渲染该按钮（上游
+  /// `binding.llMemo.isVisible = getPrefBoolean(showBookMemo, false)`）。
+  final VoidCallback? onBookMemo;
+
   /// 是否为本地TXT书籍（对应原项目 menu_group_text 可见性）
   final bool isLocalTxt;
 
@@ -256,6 +262,7 @@ class ReadMenu extends StatefulWidget {
     this.onTocRegex,
     this.onLog,
     this.onHelp,
+    this.onBookMemo,
     this.isLocalTxt = false,
     this.isEpub = false,
     this.isReplaceRuleChecked = true,
@@ -1388,6 +1395,19 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           onPressed: widget.onMoreSettings,
           textColor: textColor,
         ),
+        // 备忘按钮（对应上游 ll_memo，位于 ll_setting 之后）
+        //
+        // 上游默认 `visibility="gone"`，由 ReadMenu.kt:370-371 按
+        // `showBookMemo` 开关切换，默认 false。
+        if (AppConfig.instance.showBookMemo) ...[
+          const Expanded(flex: 2, child: SizedBox()),
+          _buildMenuButton(
+            icon: Icons.sticky_note_2_outlined,
+            label: 'book_memo'.getString(context),
+            onPressed: widget.onBookMemo,
+            textColor: textColor,
+          ),
+        ],
         // 右侧间距（原项目 weight=1）
         const Expanded(child: SizedBox()),
       ],

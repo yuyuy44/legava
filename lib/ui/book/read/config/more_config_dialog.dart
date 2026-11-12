@@ -441,6 +441,20 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
+                            // 显示备忘入口（对应上游 PreferKey.showBookMemo）
+                            _buildSwitchTile(
+                              title: 'show_book_memo'.getString(context),
+                              subtitle: 'show_book_memo_summary'.getString(
+                                context,
+                              ),
+                              value: AppConfig.instance.showBookMemo,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.showBookMemo = value;
+                                setState(() {});
+                              },
+                            ),
                             // 12. mouseWheelPage
                             _buildSwitchTile(
                               title: 'mouse_wheel_page'.getString(context),

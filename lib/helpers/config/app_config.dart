@@ -766,6 +766,11 @@ class AppConfig {
   set adaptSpecialStyle(bool value) =>
       prefs.setBool(PreferKey.adaptSpecialStyle, value);
 
+  /// 阅读底部菜单显示备忘入口（对应上游 PreferKey.showBookMemo，默认 false）
+  bool get showBookMemo => prefs.getBool(PreferKey.showBookMemo) ?? false;
+  set showBookMemo(bool value) =>
+      prefs.setBool(PreferKey.showBookMemo, value);
+
   /// 自定义封面字体文件绝对路径；空串表示使用系统默认字体
   String get coverFont => prefs.getString(PreferKey.coverFont) ?? '';
   set coverFont(String value) => prefs.setString(PreferKey.coverFont, value);
