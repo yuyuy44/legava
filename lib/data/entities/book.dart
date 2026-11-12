@@ -1053,6 +1053,20 @@ class ReadConfig {
   @JsonKey(includeFromJson: false, includeToJson: false)
   ParagraphAnchor? paragraphAnchor;
 
+  /// 音频跳过片头片尾是否使用全局设置（对应上游 ReadConfig.useGlobalAudioSkip）
+  ///
+  /// 上游 `ReadConfig(useGlobalAudioSkip = true)`，即默认跟随全局。
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  bool useGlobalAudioSkip;
+
+  /// 本书自定义的跳过片头秒数（useGlobalAudioSkip 为 false 时生效）
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  int openCredits;
+
+  /// 本书自定义的跳过片尾秒数
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  int closeCredits;
+
   ReadConfig({
     this.reverseToc = false,
     this.pageAnim,
@@ -1068,6 +1082,9 @@ class ReadConfig {
     this.dailyChapters = 3,
     List<int>? manualReplaceRuleIds,
     this.paragraphAnchor,
+    this.useGlobalAudioSkip = true,
+    this.openCredits = 0,
+    this.closeCredits = 0,
   }) : manualReplaceRuleIds = manualReplaceRuleIds ?? <int>[];
 
   factory ReadConfig.fromJson(Map<String, dynamic> json) {
@@ -1076,6 +1093,18 @@ class ReadConfig {
     config.paragraphAnchor = ParagraphAnchor.maybeFromJson(
       snakeJson['paragraph_anchor'] ?? json['paragraphAnchor'],
     );
+    // 音频跳片头片尾：上游默认 useGlobalAudioSkip=true、两个秒数为 0
+    final useGlobal =
+        snakeJson['use_global_audio_skip'] ?? json['useGlobalAudioSkip'];
+    config.useGlobalAudioSkip = useGlobal is bool ? useGlobal : true;
+    config.openCredits =
+        ((snakeJson['open_credits'] ?? json['openCredits']) as num?)
+            ?.toInt() ??
+        0;
+    config.closeCredits =
+        ((snakeJson['close_credits'] ?? json['closeCredits']) as num?)
+            ?.toInt() ??
+        0;
     return config;
   }
 
@@ -1085,6 +1114,12 @@ class ReadConfig {
     if (anchor != null) {
       jsonMap['paragraph_anchor'] = anchor.toJson();
     }
+    // 只在非默认值时写出，避免污染旧数据
+    if (!useGlobalAudioSkip) {
+      jsonMap['use_global_audio_skip'] = useGlobalAudioSkip;
+    }
+    if (openCredits != 0) jsonMap['open_credits'] = openCredits;
+    if (closeCredits != 0) jsonMap['close_credits'] = closeCredits;
     return jsonMap;
   }
 
@@ -1103,6 +1138,9 @@ class ReadConfig {
     int? dailyChapters,
     List<int>? manualReplaceRuleIds,
     ParagraphAnchor? paragraphAnchor,
+    bool? useGlobalAudioSkip,
+    int? openCredits,
+    int? closeCredits,
   }) {
     return ReadConfig(
       reverseToc: reverseToc ?? this.reverseToc,
@@ -1119,8 +1157,20 @@ class ReadConfig {
       dailyChapters: dailyChapters ?? this.dailyChapters,
       manualReplaceRuleIds: manualReplaceRuleIds ?? this.manualReplaceRuleIds,
       paragraphAnchor: paragraphAnchor ?? this.paragraphAnchor,
+      useGlobalAudioSkip: useGlobalAudioSkip ?? this.useGlobalAudioSkip,
+      openCredits: openCredits ?? this.openCredits,
+      closeCredits: closeCredits ?? this.closeCredits,
     );
   }
+
+  /// 实际生效的跳过片头秒数（对应上游 Book.getOpenCredits）
+  int get effectiveOpenCredits =>
+      useGlobalAudioSkip ? AppConfig.instance.audioSkipOpenCredits : openCredits;
+
+  /// 实际生效的跳过片尾秒数（对应上游 Book.getCloseCredits）
+  int get effectiveCloseCredits => useGlobalAudioSkip
+      ? AppConfig.instance.audioSkipCloseCredits
+      : closeCredits;
 }
 
 /// Book 扩展方法

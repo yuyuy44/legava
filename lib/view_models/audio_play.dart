@@ -310,6 +310,27 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   }
 
   /// 初始化 Player 流监听
+  /// 本章片尾是否已经处理过（避免位置流每 200ms 重复触发）
+  bool _closeCreditsHandled = false;
+
+  /// 到达「时长 - 跳过片尾秒数」时主动切下一章
+  ///
+  /// 上游在 `AudioPlay` 的进度回调里做同样的判断；返回 true 表示本次已
+  /// 触发切章，调用方应跳过后续的进度上报，避免把已过期的位置写回书籍。
+  bool _trySkipCloseCredits(int positionMs) {
+    if (_closeCreditsHandled) return false;
+    final closeCredits = state.book?.readConfig?.effectiveCloseCredits ?? 0;
+    if (closeCredits <= 0) return false;
+    final durationMs = (state.duration * 1000).round();
+    // 时长还没就绪，或片尾设置超过本章时长：不处理（上游同样按 duration 判断）
+    if (durationMs <= 0 || closeCredits * 1000 >= durationMs) return false;
+    if (positionMs < durationMs - closeCredits * 1000) return false;
+
+    _closeCreditsHandled = true;
+    unawaited(next());
+    return true;
+  }
+
   void _initPlayerListeners() {
     // 监听播放位置
     _positionSub = _player.stream.position.listen((position) {
@@ -319,6 +340,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
         currentPosition: positionMs / 1000.0,
         durChapterPos: positionMs,
       );
+      // 跳过片尾（对应上游 AudioPlay：到 duration - closeCredits 就切下一章）
+      if (_trySkipCloseCredits(positionMs)) return;
       // 发送音频进度事件（对应原项目 AudioPlay.audioProgress）
       postEvent(EventBus.audioProgress, positionMs);
       // 播放位置变更时自动保存进度（对应原项目 playPositionChanged，节流3秒）
@@ -661,6 +684,12 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       // media_kit 的 Media 构造函数支持 httpHeaders 参数传递自定义请求头
       await _player.open(Media(playUrl, httpHeaders: headers));
       await _player.setRate(state.speed);
+      // 跳过片头（对应上游 AudioPlay 打开新章节后 seek 到 openCredits）
+      _closeCreditsHandled = false;
+      final openCredits = state.book?.readConfig?.effectiveOpenCredits ?? 0;
+      if (openCredits > 0) {
+        await _player.seek(Duration(seconds: openCredits));
+      }
       _updateAudioPlayNotification(isPlaying: true);
       _updateWakeLock(true);
     } catch (e) {

@@ -22,6 +22,7 @@ import 'package:legava/ui/app_router.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/throttle.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
+import 'audio_skip_credits_dialog.dart'; // 跳过片头片尾
 
 part 'audio_play_activity_parts.dart';
 
@@ -692,6 +693,14 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                               onPressed: () {
                                 unawaited(_showTimerDialog());
                               },
+                            ),
+                            // 跳过片头片尾（对应上游 menu_skip_book_credits）
+                            IconButton(
+                              icon: const Icon(Icons.content_cut),
+                              tooltip: 'skip_book_credits'.getString(context),
+                              onPressed: () => unawaited(
+                                showAudioSkipCreditsDialog(context, ref),
+                              ),
                             ),
                             // 快退/减速（对应原项目 ivFastRewind）
                             IconButton(

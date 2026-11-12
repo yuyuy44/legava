@@ -21,6 +21,12 @@ class PreferKey {
   /// 阅读底部菜单显示备忘入口，上游默认 false
   static const String showBookMemo = 'showBookMemo';
 
+  /// 全局跳过片头秒数（对应上游 PreferKey.audioSkipOpenCredits，默认 0）
+  static const String audioSkipOpenCredits = 'audioSkipOpenCredits';
+
+  /// 全局跳过片尾秒数（对应上游 PreferKey.audioSkipCloseCredits，默认 0）
+  static const String audioSkipCloseCredits = 'audioSkipCloseCredits';
+
   /// 阅读页溢出菜单的分区与顺序（JSON 字符串）
   static const String readerMenuConfig = 'readerMenuConfig';
 

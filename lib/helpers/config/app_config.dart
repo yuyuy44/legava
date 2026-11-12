@@ -772,6 +772,18 @@ class AppConfig {
   set showBookMemo(bool value) =>
       prefs.setBool(PreferKey.showBookMemo, value);
 
+  /// 全局跳过片头秒数（对应上游 AppConfig.kt:835，默认 0，负数归零）
+  int get audioSkipOpenCredits =>
+      (prefs.getInt(PreferKey.audioSkipOpenCredits) ?? 0).clamp(0, 600);
+  set audioSkipOpenCredits(int value) =>
+      prefs.setInt(PreferKey.audioSkipOpenCredits, value.clamp(0, 600));
+
+  /// 全局跳过片尾秒数（对应上游 AppConfig.kt:839）
+  int get audioSkipCloseCredits =>
+      (prefs.getInt(PreferKey.audioSkipCloseCredits) ?? 0).clamp(0, 600);
+  set audioSkipCloseCredits(int value) =>
+      prefs.setInt(PreferKey.audioSkipCloseCredits, value.clamp(0, 600));
+
   /// 阅读页溢出菜单配置（对应上游 PreferKey.readerMenuConfig）
   ///
   /// 上游存 GSON 字符串，本端同样存 JSON；缺失/损坏时回落到默认
