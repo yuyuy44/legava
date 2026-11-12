@@ -88,7 +88,7 @@ void main() {
       expect(source(maxBatchSize: 1).contentBatchSize(), 1);
     });
 
-    test('限制在 1..100（与上游一致）', () {
+    test('限制在 1..50（上游 MAX_CONTENT_BATCH_SIZE = 50）', () {
       expect(
         source(maxBatchSize: 5, contentBatch: '<js>a</js>').contentBatchSize(),
         5,
@@ -98,7 +98,7 @@ void main() {
           maxBatchSize: 500,
           contentBatch: '<js>a</js>',
         ).contentBatchSize(),
-        100,
+        50,
       );
     });
   });

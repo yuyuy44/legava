@@ -21,6 +21,8 @@ FlexChildStyle _$FlexChildStyleFromJson(Map<String, dynamic> json) =>
           FlexChildStyle.asDouble(json['layout_flexBasisPercent']) ?? -1.0,
       layoutWrapBefore:
           FlexChildStyle.asBool(json['layout_wrapBefore']) ?? false,
+      layoutJustifySelf:
+          FlexChildStyle.asString(json['layout_justifySelf']) ?? 'auto',
     );
 
 Map<String, dynamic> _$FlexChildStyleToJson(FlexChildStyle instance) =>
@@ -30,4 +32,5 @@ Map<String, dynamic> _$FlexChildStyleToJson(FlexChildStyle instance) =>
       'layout_alignSelf': instance.layoutAlignSelf,
       'layout_flexBasisPercent': instance.layoutFlexBasisPercent,
       'layout_wrapBefore': instance.layoutWrapBefore,
+      'layout_justifySelf': instance.layoutJustifySelf,
     };

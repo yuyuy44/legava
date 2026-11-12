@@ -301,11 +301,14 @@ class BookSource with JsExtensions, BaseSource {
     return contentBatch != null && contentBatch.trim().isNotEmpty;
   }
 
-  /// 批量大小（对应上游 BookSource.contentBatchSize，上限同上游 100）
+  /// 批量大小（对应上游 BookSource.MAX_CONTENT_BATCH_SIZE = 50）
   int contentBatchSize() {
     if (!supportContentBatch()) return 1;
-    return getContentRule().maxBatchSize.clamp(1, 100);
+    return getContentRule().maxBatchSize.clamp(1, maxContentBatchSize);
   }
+
+  /// 单批章节数上限（对应上游 BookSource.kt Line 303）
+  static const int maxContentBatchSize = 50;
 
   /// 获取显示名称和分组
   String getDisPlayNameGroup() {
@@ -635,6 +638,17 @@ class BookSource with JsExtensions, BaseSource {
 
   /// 是否为 JS 单文件书源（对应上游 mainJs 非空判定）
   bool get isJsSource => (mainJs ?? '').isNotEmpty;
+
+  /// 对应上游 BookSource.kt Line 265-267：JS 单文件书源的登录脚本就是
+  /// 主脚本本身，而不是 loginUrl 里嵌的 `@js:`。
+  ///
+  /// 不覆写时 BaseSource.getLoginJs() 只从 loginUrl 取，JS 单文件书源的
+  /// 登录流程会拿不到脚本而失效。
+  @override
+  String? getLoginJs() {
+    if (isJsSource) return mainJs;
+    return super.getLoginJs();
+  }
 
   /// 辅助方法：比较两个字符串，将空字符串和 null 视为相等
   bool _equalStrings(String? a, String? b) {

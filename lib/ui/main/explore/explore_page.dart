@@ -976,6 +976,10 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                     // 控件文案：动态 viewName 优先，其次单引号字面量，最后 title
                     _viewNames[kind] ?? kind.literalViewName ?? kind.title,
                     style: textStyle,
+                    // 对应上游 ExploreAdapter 的 layout_justifySelf → tv.gravity。
+                    // 书源给了 flexBasisPercent（chip 有明确宽度）时对齐才可见，
+                    // 自适应宽度的 chip 上三者视觉等价，与原项目一致。
+                    textAlign: kindStyle.justifyAlign,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

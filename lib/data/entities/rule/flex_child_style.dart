@@ -3,6 +3,8 @@
 /// 对应原项目: data/entities/rule/FlexChildStyle.kt
 library;
 
+import 'dart:ui' show TextAlign;
+
 import 'package:json_annotation/json_annotation.dart';
 
 part 'flex_child_style.g.dart';
@@ -30,12 +32,20 @@ class FlexChildStyle {
   @JsonKey(name: 'layout_wrapBefore', defaultValue: false)
   final bool layoutWrapBefore;
 
+  /// 自定义的内部水平对齐（对应上游 FlexChildStyle.layout_justifySelf）
+  ///
+  /// 上游在 ExploreAdapter / SourceLoginDialog 里按值决定子项靠左/靠右/居中，
+  /// 书源用它排版发现页分类与登录表单。默认 `auto`。
+  @JsonKey(name: 'layout_justifySelf', defaultValue: 'auto')
+  final String layoutJustifySelf;
+
   const FlexChildStyle({
     this.layoutFlexGrow = 0.0,
     this.layoutFlexShrink = 1.0,
     this.layoutAlignSelf = 'auto',
     this.layoutFlexBasisPercent = -1.0,
     this.layoutWrapBefore = false,
+    this.layoutJustifySelf = 'auto',
   });
 
   /// 默认样式
@@ -72,6 +82,26 @@ class FlexChildStyle {
 
   Map<String, dynamic> toJson() => _$FlexChildStyleToJson(this);
 
+  /// 内部水平对齐（对应上游 ExploreAdapter 对 layout_justifySelf 的 when）
+  ///
+  /// - `flex_start` → 靠左
+  /// - `flex_end`   → 靠右
+  /// - 其余（含 `auto`）→ 居中
+  ///
+  /// 上游作用在 TextView 的 gravity 上，本端用 Text.textAlign 表达。
+  static TextAlign justifyTextAlign(String justifySelf) {
+    switch (justifySelf) {
+      case 'flex_start':
+        return TextAlign.left;
+      case 'flex_end':
+        return TextAlign.right;
+      default:
+        return TextAlign.center;
+    }
+  }
+
+  TextAlign get justifyAlign => justifyTextAlign(layoutJustifySelf);
+
   /// 获取align self值
   int getAlignSelf() {
     switch (layoutAlignSelf) {
@@ -98,6 +128,7 @@ class FlexChildStyle {
     String? layoutAlignSelf,
     double? layoutFlexBasisPercent,
     bool? layoutWrapBefore,
+    String? layoutJustifySelf,
   }) {
     return FlexChildStyle(
       layoutFlexGrow: layoutFlexGrow ?? this.layoutFlexGrow,
@@ -106,6 +137,7 @@ class FlexChildStyle {
       layoutFlexBasisPercent:
           layoutFlexBasisPercent ?? this.layoutFlexBasisPercent,
       layoutWrapBefore: layoutWrapBefore ?? this.layoutWrapBefore,
+      layoutJustifySelf: layoutJustifySelf ?? this.layoutJustifySelf,
     );
   }
 
