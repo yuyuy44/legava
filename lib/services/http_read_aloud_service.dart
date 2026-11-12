@@ -146,6 +146,17 @@ class HttpReadAloudService extends BaseReadAloudController {
     final cacheDir = Directory(_cacheDir!);
     if (!await cacheDir.exists()) {
       await cacheDir.create(recursive: true);
+      return;
+    }
+    // 清理上次异常退出留下的 .part 残留（原子发布的临时文件）
+    try {
+      await for (final entity in cacheDir.list()) {
+        if (entity is File && entity.path.endsWith('.part')) {
+          await entity.delete();
+        }
+      }
+    } catch (_) {
+      // 清理失败不影响朗读
     }
   }
 
@@ -707,9 +718,24 @@ class HttpReadAloudService extends BaseReadAloudController {
   }
 
   /// 创建音频文件（对应原项目 HttpReadAloudService.createSpeakFile Line 422-428）
+  ///
+  /// 对齐上游 `HttpTtsFileCache` 的**原子发布**语义：
+  /// 1. 空响应不落盘——否则会缓存一个 0 字节文件，`_hasSpeakFile` 之后
+  ///    一直命中，这段永远只能播静音；
+  /// 2. 先写 `.part` 再 rename——播放器/预下载并发读时，要么看不到文件，
+  ///    要么看到完整文件，不会读到写了一半的 mp3。
   Future<void> _createSpeakFile(String fileName, Uint8List bytes) async {
+    if (bytes.isEmpty) {
+      throw StateError('empty http tts response');
+    }
     final file = await _getSpeakFile(fileName);
-    await file.writeAsBytes(bytes, flush: true);
+    final partFile = File('${file.path}.part');
+    await partFile.writeAsBytes(bytes, flush: true);
+    if (await file.exists()) {
+      // Windows 上 rename 到已存在文件会失败，先删再顶替
+      await file.delete();
+    }
+    await partFile.rename(file.path);
   }
 
   /// 创建静音音频（对应原项目 HttpReadAloudService.createSilentSound Line 405-408）
@@ -723,7 +749,13 @@ class HttpReadAloudService extends BaseReadAloudController {
     final bytes = durationMs > 0
         ? generateSilentWavBytes(durationMs)
         : base64Decode(_silentMp3Base64);
-    await audioFile.writeAsBytes(bytes, flush: true);
+    // 同样走 .part → rename，避免并发读到半截音频
+    final partFile = File('${audioFile.path}.part');
+    await partFile.writeAsBytes(bytes, flush: true);
+    if (await audioFile.exists()) {
+      await audioFile.delete();
+    }
+    await partFile.rename(audioFile.path);
   }
 
   /// 固定短静音 MP3（对应原项目 R.raw.silent_sound，空朗读文本替代用）
