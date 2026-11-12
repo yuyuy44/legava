@@ -282,6 +282,18 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 主题跟随日夜（对应上游 PreferKey.editTemeAuto，默认关）
+        SwitchListTile(
+          title: Text('edit_theme_auto'.getString(context)),
+          subtitle: Text('edit_theme_auto_summary'.getString(context)),
+          value: AppConfig.instance.editTemeAuto,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.editTemeAuto = value;
+            });
+          },
+        ),
+
         // 浅色 / 深色主题
         ListTile(
           title: Text('edit_theme_light'.getString(context)),

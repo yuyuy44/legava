@@ -366,6 +366,8 @@
   "edit_auto_complete": "Auto complete",
   "edit_auto_complete_summary": "Complete words already present in the document; may be slow on very large files",
   "edit_theme_light": "Light theme",
+  "edit_theme_auto": "Follow day/night theme",
+  "edit_theme_auto_summary": "When off, the editor always uses the light theme",
   "edit_theme_dark": "Dark theme",
   "book_metadata_sync_never": "Never",
   "book_metadata_sync_ask": "Ask each time",

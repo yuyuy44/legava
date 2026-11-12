@@ -366,6 +366,8 @@
   "edit_auto_complete": "自動補全",
   "edit_auto_complete_summary": "按目前文件出現過的詞元補全；大檔案可能略有延遲",
   "edit_theme_light": "淺色主題",
+  "edit_theme_auto": "主題跟隨日夜",
+  "edit_theme_auto_summary": "關閉時編輯器固定使用淺色主題",
   "edit_theme_dark": "深色主題",
   "book_metadata_sync_never": "不同步",
   "book_metadata_sync_ask": "每次提醒",

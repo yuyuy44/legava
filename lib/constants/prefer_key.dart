@@ -21,6 +21,11 @@ class PreferKey {
   /// 阅读底部菜单显示备忘入口，上游默认 false
   static const String showBookMemo = 'showBookMemo';
 
+  /// 编辑器主题跟随应用日夜（对应上游 PreferKey.editTemeAuto，默认 false）
+  ///
+  /// 上游键名拼写如此（`Teme`），照搬以保持备份互通。
+  static const String editTemeAuto = 'editTemeAuto';
+
   /// 全局跳过片头秒数（对应上游 PreferKey.audioSkipOpenCredits，默认 0）
   static const String audioSkipOpenCredits = 'audioSkipOpenCredits';
 

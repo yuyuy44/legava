@@ -772,6 +772,15 @@ class AppConfig {
   set showBookMemo(bool value) =>
       prefs.setBool(PreferKey.showBookMemo, value);
 
+  /// 编辑器主题跟随应用日夜（对应上游 AppConfig.editTemeAuto，默认 false）
+  ///
+  /// 上游默认 false：编辑器固定用亮色主题（`editTheme`），只有开启后
+  /// 才在夜间用 `editThemeDark`。本端此前无条件跟随 `Theme.brightness`，
+  /// 与上游默认行为不一致，故补齐该开关并照搬默认值。
+  bool get editTemeAuto => prefs.getBool(PreferKey.editTemeAuto) ?? false;
+  set editTemeAuto(bool value) =>
+      prefs.setBool(PreferKey.editTemeAuto, value);
+
   /// 全局跳过片头秒数（对应上游 AppConfig.kt:835，默认 0，负数归零）
   int get audioSkipOpenCredits =>
       (prefs.getInt(PreferKey.audioSkipOpenCredits) ?? 0).clamp(0, 600);

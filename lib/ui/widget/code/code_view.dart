@@ -564,10 +564,13 @@ class CodeViewState extends State<CodeView> {
 
   @override
   Widget build(BuildContext context) {
-    // 根据应用亮暗主题动态切换编辑器主题（对齐原项目 CodeView 背景来自 @color/background 的行为）
-    // - 浅色主题：atomOneLightTheme（背景 #fafafa）
-    // - 暗色主题：vs2015Theme（背景 #1e1e1e）
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // 编辑器亮暗主题（对应上游 `isDarkTheme = editTemeAuto && ThemeConfig.isDarkTheme()`）
+    //
+    // 上游默认 `editTemeAuto = false`，即编辑器固定用亮色主题（`editTheme`），
+    // 只有用户开启「主题跟随日夜」后才在夜间切到 `editThemeDark`。
+    // 此前本端无条件跟随 `Theme.brightness`，与上游默认行为不一致。
+    final isDark = AppConfig.instance.editTemeAuto &&
+        Theme.of(context).brightness == Brightness.dark;
     // 主题与字号走设置项（对应上游 editTheme / editThemeDark / editFontScale）
     final themeOptions = isDark ? kEditorDarkThemes : kEditorLightThemes;
     final themeIndex =
