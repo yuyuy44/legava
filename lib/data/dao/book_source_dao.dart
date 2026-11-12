@@ -1525,6 +1525,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       ruleContent: _parseContentRule(row.ruleContent as String?),
       ruleReview: _parseReviewRule(row.ruleReview as String?),
       mainJs: row.mainJs as String?,
+      eventListener: (row.eventListener as int? ?? 0) != 0,
+      customButton: (row.customButton as int? ?? 0) != 0,
     );
   }
 
@@ -1564,6 +1566,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       ruleContent: Value(_serializeContentRule(bookSource.ruleContent)),
       ruleReview: Value(_serializeReviewRule(bookSource.ruleReview)),
       mainJs: Value(bookSource.mainJs),
+      eventListener: Value(bookSource.eventListener ? 1 : 0),
+      customButton: Value(bookSource.customButton ? 1 : 0),
     );
   }
 }

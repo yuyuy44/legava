@@ -2672,6 +2672,30 @@ class $BookSourcesTable extends BookSources
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _eventListenerMeta = const VerificationMeta(
+    'eventListener',
+  );
+  @override
+  late final GeneratedColumn<int> eventListener = GeneratedColumn<int>(
+    'event_listener',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _customButtonMeta = const VerificationMeta(
+    'customButton',
+  );
+  @override
+  late final GeneratedColumn<int> customButton = GeneratedColumn<int>(
+    'custom_button',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     bookSourceUrl,
@@ -2705,6 +2729,8 @@ class $BookSourcesTable extends BookSources
     ruleContent,
     ruleReview,
     mainJs,
+    eventListener,
+    customButton,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2973,6 +2999,24 @@ class $BookSourcesTable extends BookSources
         mainJs.isAcceptableOrUnknown(data['main_js']!, _mainJsMeta),
       );
     }
+    if (data.containsKey('event_listener')) {
+      context.handle(
+        _eventListenerMeta,
+        eventListener.isAcceptableOrUnknown(
+          data['event_listener']!,
+          _eventListenerMeta,
+        ),
+      );
+    }
+    if (data.containsKey('custom_button')) {
+      context.handle(
+        _customButtonMeta,
+        customButton.isAcceptableOrUnknown(
+          data['custom_button']!,
+          _customButtonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3106,6 +3150,14 @@ class $BookSourcesTable extends BookSources
         DriftSqlType.string,
         data['${effectivePrefix}main_js'],
       ),
+      eventListener: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_listener'],
+      )!,
+      customButton: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}custom_button'],
+      )!,
     );
   }
 
@@ -3147,6 +3199,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
   final String? ruleContent;
   final String? ruleReview;
   final String? mainJs;
+  final int eventListener;
+  final int customButton;
   const BookSource({
     required this.bookSourceUrl,
     required this.bookSourceName,
@@ -3179,6 +3233,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     this.ruleContent,
     this.ruleReview,
     this.mainJs,
+    required this.eventListener,
+    required this.customButton,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3258,6 +3314,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     if (!nullToAbsent || mainJs != null) {
       map['main_js'] = Variable<String>(mainJs);
     }
+    map['event_listener'] = Variable<int>(eventListener);
+    map['custom_button'] = Variable<int>(customButton);
     return map;
   }
 
@@ -3338,6 +3396,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       mainJs: mainJs == null && nullToAbsent
           ? const Value.absent()
           : Value(mainJs),
+      eventListener: Value(eventListener),
+      customButton: Value(customButton),
     );
   }
 
@@ -3380,6 +3440,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       ruleContent: serializer.fromJson<String?>(json['ruleContent']),
       ruleReview: serializer.fromJson<String?>(json['ruleReview']),
       mainJs: serializer.fromJson<String?>(json['mainJs']),
+      eventListener: serializer.fromJson<int>(json['eventListener']),
+      customButton: serializer.fromJson<int>(json['customButton']),
     );
   }
   @override
@@ -3417,6 +3479,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
       'ruleContent': serializer.toJson<String?>(ruleContent),
       'ruleReview': serializer.toJson<String?>(ruleReview),
       'mainJs': serializer.toJson<String?>(mainJs),
+      'eventListener': serializer.toJson<int>(eventListener),
+      'customButton': serializer.toJson<int>(customButton),
     };
   }
 
@@ -3452,6 +3516,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     Value<String?> ruleContent = const Value.absent(),
     Value<String?> ruleReview = const Value.absent(),
     Value<String?> mainJs = const Value.absent(),
+    int? eventListener,
+    int? customButton,
   }) => BookSource(
     bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
     bookSourceName: bookSourceName ?? this.bookSourceName,
@@ -3500,6 +3566,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     ruleContent: ruleContent.present ? ruleContent.value : this.ruleContent,
     ruleReview: ruleReview.present ? ruleReview.value : this.ruleReview,
     mainJs: mainJs.present ? mainJs.value : this.mainJs,
+    eventListener: eventListener ?? this.eventListener,
+    customButton: customButton ?? this.customButton,
   );
   BookSource copyWithCompanion(BookSourcesCompanion data) {
     return BookSource(
@@ -3578,6 +3646,12 @@ class BookSource extends DataClass implements Insertable<BookSource> {
           ? data.ruleReview.value
           : this.ruleReview,
       mainJs: data.mainJs.present ? data.mainJs.value : this.mainJs,
+      eventListener: data.eventListener.present
+          ? data.eventListener.value
+          : this.eventListener,
+      customButton: data.customButton.present
+          ? data.customButton.value
+          : this.customButton,
     );
   }
 
@@ -3614,7 +3688,9 @@ class BookSource extends DataClass implements Insertable<BookSource> {
           ..write('ruleToc: $ruleToc, ')
           ..write('ruleContent: $ruleContent, ')
           ..write('ruleReview: $ruleReview, ')
-          ..write('mainJs: $mainJs')
+          ..write('mainJs: $mainJs, ')
+          ..write('eventListener: $eventListener, ')
+          ..write('customButton: $customButton')
           ..write(')'))
         .toString();
   }
@@ -3652,6 +3728,8 @@ class BookSource extends DataClass implements Insertable<BookSource> {
     ruleContent,
     ruleReview,
     mainJs,
+    eventListener,
+    customButton,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3687,7 +3765,9 @@ class BookSource extends DataClass implements Insertable<BookSource> {
           other.ruleToc == this.ruleToc &&
           other.ruleContent == this.ruleContent &&
           other.ruleReview == this.ruleReview &&
-          other.mainJs == this.mainJs);
+          other.mainJs == this.mainJs &&
+          other.eventListener == this.eventListener &&
+          other.customButton == this.customButton);
 }
 
 class BookSourcesCompanion extends UpdateCompanion<BookSource> {
@@ -3722,6 +3802,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
   final Value<String?> ruleContent;
   final Value<String?> ruleReview;
   final Value<String?> mainJs;
+  final Value<int> eventListener;
+  final Value<int> customButton;
   final Value<int> rowid;
   const BookSourcesCompanion({
     this.bookSourceUrl = const Value.absent(),
@@ -3755,6 +3837,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     this.ruleContent = const Value.absent(),
     this.ruleReview = const Value.absent(),
     this.mainJs = const Value.absent(),
+    this.eventListener = const Value.absent(),
+    this.customButton = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BookSourcesCompanion.insert({
@@ -3789,6 +3873,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     this.ruleContent = const Value.absent(),
     this.ruleReview = const Value.absent(),
     this.mainJs = const Value.absent(),
+    this.eventListener = const Value.absent(),
+    this.customButton = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : bookSourceUrl = Value(bookSourceUrl),
        bookSourceName = Value(bookSourceName),
@@ -3828,6 +3914,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     Expression<String>? ruleContent,
     Expression<String>? ruleReview,
     Expression<String>? mainJs,
+    Expression<int>? eventListener,
+    Expression<int>? customButton,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3862,6 +3950,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
       if (ruleContent != null) 'rule_content': ruleContent,
       if (ruleReview != null) 'rule_review': ruleReview,
       if (mainJs != null) 'main_js': mainJs,
+      if (eventListener != null) 'event_listener': eventListener,
+      if (customButton != null) 'custom_button': customButton,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3898,6 +3988,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     Value<String?>? ruleContent,
     Value<String?>? ruleReview,
     Value<String?>? mainJs,
+    Value<int>? eventListener,
+    Value<int>? customButton,
     Value<int>? rowid,
   }) {
     return BookSourcesCompanion(
@@ -3932,6 +4024,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
       ruleContent: ruleContent ?? this.ruleContent,
       ruleReview: ruleReview ?? this.ruleReview,
       mainJs: mainJs ?? this.mainJs,
+      eventListener: eventListener ?? this.eventListener,
+      customButton: customButton ?? this.customButton,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4032,6 +4126,12 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
     if (mainJs.present) {
       map['main_js'] = Variable<String>(mainJs.value);
     }
+    if (eventListener.present) {
+      map['event_listener'] = Variable<int>(eventListener.value);
+    }
+    if (customButton.present) {
+      map['custom_button'] = Variable<int>(customButton.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4072,6 +4172,8 @@ class BookSourcesCompanion extends UpdateCompanion<BookSource> {
           ..write('ruleContent: $ruleContent, ')
           ..write('ruleReview: $ruleReview, ')
           ..write('mainJs: $mainJs, ')
+          ..write('eventListener: $eventListener, ')
+          ..write('customButton: $customButton, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -19506,6 +19608,8 @@ typedef $$BookSourcesTableCreateCompanionBuilder =
       Value<String?> ruleContent,
       Value<String?> ruleReview,
       Value<String?> mainJs,
+      Value<int> eventListener,
+      Value<int> customButton,
       Value<int> rowid,
     });
 typedef $$BookSourcesTableUpdateCompanionBuilder =
@@ -19541,6 +19645,8 @@ typedef $$BookSourcesTableUpdateCompanionBuilder =
       Value<String?> ruleContent,
       Value<String?> ruleReview,
       Value<String?> mainJs,
+      Value<int> eventListener,
+      Value<int> customButton,
       Value<int> rowid,
     });
 
@@ -19705,6 +19811,16 @@ class $$BookSourcesTableFilterComposer
 
   ColumnFilters<String> get mainJs => $composableBuilder(
     column: $table.mainJs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventListener => $composableBuilder(
+    column: $table.eventListener,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get customButton => $composableBuilder(
+    column: $table.customButton,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -19872,6 +19988,16 @@ class $$BookSourcesTableOrderingComposer
     column: $table.mainJs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get eventListener => $composableBuilder(
+    column: $table.eventListener,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get customButton => $composableBuilder(
+    column: $table.customButton,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BookSourcesTableAnnotationComposer
@@ -20019,6 +20145,16 @@ class $$BookSourcesTableAnnotationComposer
 
   GeneratedColumn<String> get mainJs =>
       $composableBuilder(column: $table.mainJs, builder: (column) => column);
+
+  GeneratedColumn<int> get eventListener => $composableBuilder(
+    column: $table.eventListener,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get customButton => $composableBuilder(
+    column: $table.customButton,
+    builder: (column) => column,
+  );
 }
 
 class $$BookSourcesTableTableManager
@@ -20083,6 +20219,8 @@ class $$BookSourcesTableTableManager
                 Value<String?> ruleContent = const Value.absent(),
                 Value<String?> ruleReview = const Value.absent(),
                 Value<String?> mainJs = const Value.absent(),
+                Value<int> eventListener = const Value.absent(),
+                Value<int> customButton = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookSourcesCompanion(
                 bookSourceUrl: bookSourceUrl,
@@ -20116,6 +20254,8 @@ class $$BookSourcesTableTableManager
                 ruleContent: ruleContent,
                 ruleReview: ruleReview,
                 mainJs: mainJs,
+                eventListener: eventListener,
+                customButton: customButton,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20151,6 +20291,8 @@ class $$BookSourcesTableTableManager
                 Value<String?> ruleContent = const Value.absent(),
                 Value<String?> ruleReview = const Value.absent(),
                 Value<String?> mainJs = const Value.absent(),
+                Value<int> eventListener = const Value.absent(),
+                Value<int> customButton = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookSourcesCompanion.insert(
                 bookSourceUrl: bookSourceUrl,
@@ -20184,6 +20326,8 @@ class $$BookSourcesTableTableManager
                 ruleContent: ruleContent,
                 ruleReview: ruleReview,
                 mainJs: mainJs,
+                eventListener: eventListener,
+                customButton: customButton,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

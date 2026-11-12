@@ -213,6 +213,9 @@ class DatabaseMigrations {
       case 87:
         await _migration_87_88(db);
         break;
+      case 88:
+        await _migration_88_89(db);
+        break;
 
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
@@ -1440,5 +1443,43 @@ class DatabaseMigrations {
       'only_update_read',
       'only_update_read INTEGER NOT NULL DEFAULT 0',
     );
+  }
+
+  /// Migration 88 → 89: 书源表新增 event_listener / custom_button
+  ///
+  /// 对应上游 BookSource.kt:101-103 的两个开关。导入书源时缺列会让
+  /// `fromJson` 读到的值无处可写，导出/分享时又静默丢失。
+  static Future<void> _migration_88_89(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 88 → 89: 书源新增事件监听/自定义按钮字段');
+
+    Future<void> addColumn(String column) async {
+      // drift 建库是 snake_case，Android 导入的老库可能是 camelCase
+      final rows = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name IN ('book_sources', 'bookSources')",
+          )
+          .get();
+      if (rows.isEmpty) {
+        AppLog().put('数据库迁移 88 → 89: 未找到书源表，跳过');
+        return;
+      }
+      final found = rows.map((row) => row.read<String>('name')).toSet();
+      final table = found.contains('book_sources')
+          ? 'book_sources'
+          : (found.contains('bookSources') ? 'bookSources' : null);
+      if (table == null) return;
+
+      final columns = await db.customSelect('PRAGMA table_info($table)').get();
+      final exists = columns.any((row) => row.read<String>('name') == column);
+      if (exists) return;
+      await db.customStatement(
+        'ALTER TABLE $table ADD COLUMN $column INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+
+    await addColumn('event_listener');
+    await addColumn('custom_button');
+    AppLog().put('数据库迁移 88 → 89 完成');
   }
 }

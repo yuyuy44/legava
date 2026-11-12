@@ -156,6 +156,14 @@ class BookSource with JsExtensions, BaseSource {
   @JsonKey(name: 'main_js')
   String? mainJs;
 
+  /// 是否监听事件来执行回调规则（对应上游 BookSource.eventListener）
+  @JsonKey(name: 'event_listener', defaultValue: false)
+  bool eventListener;
+
+  /// 由书源控制的自定义按钮（对应上游 BookSource.customButton）
+  @JsonKey(name: 'custom_button', defaultValue: false)
+  bool customButton;
+
   BookSource({
     this.bookSourceUrl = '',
     this.bookSourceName = '',
@@ -188,6 +196,8 @@ class BookSource with JsExtensions, BaseSource {
     this.ruleContent,
     this.ruleReview,
     this.mainJs,
+    this.eventListener = false,
+    this.customButton = false,
   });
 
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
@@ -359,6 +369,8 @@ class BookSource with JsExtensions, BaseSource {
     ContentRule? ruleContent,
     ReviewRule? ruleReview,
     String? mainJs,
+    bool? eventListener,
+    bool? customButton,
   }) {
     return BookSource(
       bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
@@ -392,6 +404,8 @@ class BookSource with JsExtensions, BaseSource {
       ruleContent: ruleContent ?? this.ruleContent,
       ruleReview: ruleReview ?? this.ruleReview,
       mainJs: mainJs ?? this.mainJs,
+      eventListener: eventListener ?? this.eventListener,
+      customButton: customButton ?? this.customButton,
     );
   }
 

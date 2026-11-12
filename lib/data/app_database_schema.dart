@@ -142,6 +142,11 @@ class BookSources extends Table {
   TextColumn? get ruleContent => text().nullable()(); // 内容规则
   TextColumn? get ruleReview => text().nullable()(); // 评论规则
   TextColumn? get mainJs => text().nullable()(); // JS 单文件书源源码（非空即 JS 书源）
+  // 对应上游 BookSource.kt:101-103。导入这类书源时缺列会静默丢字段。
+  IntColumn get eventListener =>
+      integer().withDefault(const Constant(0))(); // 是否监听事件执行回调规则
+  IntColumn get customButton =>
+      integer().withDefault(const Constant(0))(); // 书源控制的自定义按钮
 
   @override
   Set<Column> get primaryKey => {bookSourceUrl};
@@ -793,7 +798,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 88;
+  int get schemaVersion => 89;
 
   @override
   MigrationStrategy get migration {
