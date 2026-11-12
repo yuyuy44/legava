@@ -15,6 +15,9 @@ class PreferKey {
   /// 显示段落阅读进度
   static const String paragraphReadProgress = 'paragraphReadProgress';
 
+  /// 适配特殊样式（`<usehtml>` 富文本段净化时原样保留），上游默认 true
+  static const String adaptSpecialStyle = 'adaptSpecialStyle';
+
   // ==================== 系统相关 ====================
   static const String language = 'language';
 

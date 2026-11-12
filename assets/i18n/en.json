@@ -3166,6 +3166,7 @@
   "highlight_shadow_offset_x": "X offset",
   "highlight_shadow_offset_y": "Y offset",
   "hanging_punctuation": "Hanging punctuation",
+  "adapt_special_style": "Adapt special styles",
   "punctuation_compress": "Punctuation compression",
   "punctuation_compress_summary": "Trim the blank space inside the em box of full width punctuation. Works best with Chinese layout enabled",
   "punctuation_compress_none": "Off (full width)",

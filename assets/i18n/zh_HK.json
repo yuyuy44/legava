@@ -3174,6 +3174,7 @@
   "highlight_shadow_offset_x": "横向",
   "highlight_shadow_offset_y": "纵向",
   "hanging_punctuation": "段首标点悬挂",
+  "adapt_special_style": "配合特殊樣式",
   "punctuation_compress": "标点挤压",
   "punctuation_compress_summary": "裁掉全角标点字框内多余的空白，开启中文排版效果最佳",
   "punctuation_compress_none": "关闭（全角）",

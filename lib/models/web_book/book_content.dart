@@ -399,13 +399,16 @@ class BookContentParser {
     // 音频/视频书获取的是链接，不需要 HTML 净化（对应上游 `if (!book.isAudio && !book.isVideo)`）
     if (!book.isAudio && !book.isVideo) {
       // `<usehtml>…</usehtml>` 内的富文本要原样保留：
-      // 先换成占位符，净化完再换回来（对应上游 adaptSpecialStyle 分支）。
+      // 先换成占位符，净化完再换回来（对应上游 ContentProcessor.kt:195
+      // 的 AppConfig.adaptSpecialStyle 分支）。开关关闭时不做占位保护。
       final useHtmlMap = <String, String>{};
-      content = content.replaceAllMapped(AppPattern.useHtmlRegex, (match) {
-        final placeholder = '{usehtml_${useHtmlMap.length}}';
-        useHtmlMap[placeholder] = match.group(0)!;
-        return placeholder;
-      });
+      if (AppConfig.instance.adaptSpecialStyle) {
+        content = content.replaceAllMapped(AppPattern.useHtmlRegex, (match) {
+          final placeholder = '{usehtml_${useHtmlMap.length}}';
+          useHtmlMap[placeholder] = match.group(0)!;
+          return placeholder;
+        });
+      }
 
       // 格式化HTML（保持图片）- 对应原项目 HtmlFormatter.formatKeepImg
       content = HtmlFormatter.formatKeepImg(content, redirectUrl: redirectUrl);

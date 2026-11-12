@@ -427,6 +427,20 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
+                            // 适配特殊样式（对应上游 PreferKey.adaptSpecialStyle）
+                            // 上游 MoreConfigDialog.kt:146 对该 key 发 UP_CONFIG[5]
+                            // 触发重排，这里保持一致。
+                            _buildSwitchTile(
+                              title: 'adapt_special_style'.getString(context),
+                              value: AppConfig.instance.adaptSpecialStyle,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.adaptSpecialStyle = value;
+                                postEvent(EventBus.upConfig, [5]);
+                                setState(() {});
+                              },
+                            ),
                             // 12. mouseWheelPage
                             _buildSwitchTile(
                               title: 'mouse_wheel_page'.getString(context),
