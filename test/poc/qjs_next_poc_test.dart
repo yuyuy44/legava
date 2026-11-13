@@ -5,6 +5,8 @@
 // 2. 超时后引擎仍可复用（否则每个卡住的源都要重建引擎）
 // 3. 同步桥接可用（书源的 java.ajax 等是同步写法，必须保持）
 
+import 'dart:io' show stdout;
+
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,8 +28,7 @@ void main() {
     final sw = Stopwatch()..start();
     final result = runtime.evaluate('while(true){}');
     sw.stop();
-    // ignore: avoid_print
-    print(
+    stdout.writeln(
       '[POC-1] elapsed=${sw.elapsedMilliseconds}ms '
       'isError=${result.isError} msg=${result.stringResult}',
     );
@@ -46,8 +47,7 @@ void main() {
     expect(interrupted.isError, isTrue);
 
     final after = runtime.evaluate('1 + 1');
-    // ignore: avoid_print
-    print(
+    stdout.writeln(
       '[POC-2] afterTimeout isError=${after.isError} '
       'value=${after.stringResult}',
     );
@@ -65,8 +65,7 @@ void main() {
     });
 
     final r = runtime.evaluate("sendMessage('echo', 'hello-qjs')");
-    // ignore: avoid_print
-    print('[POC-3] send isError=${r.isError} received=$received');
+    stdout.writeln('[POC-3] send isError=${r.isError} received=$received');
 
     expect(r.isError, isFalse);
     expect(received.join(','), contains('hello-qjs'));
@@ -81,8 +80,7 @@ void main() {
       for (var i = 0; i < 200000; i++) { s += i; }
       String(s);
     ''');
-    // ignore: avoid_print
-    print('[POC-4] isError=${r.isError} value=${r.stringResult}');
+    stdout.writeln('[POC-4] isError=${r.isError} value=${r.stringResult}');
 
     expect(r.isError, isFalse, reason: '正常脚本不应被 3s 超时误杀');
     runtime.dispose();

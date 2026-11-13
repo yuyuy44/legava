@@ -206,7 +206,8 @@ Future<bool> _privacyPolicyImpl({
             child: MarkdownBody(
               data: privacyPolicyText,
               selectable: true,
-              styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(Theme.of(context))).copyWith(p: const TextStyle(fontFamily: 'monospace')),
+              styleSheet: markdownStyleSheet(Theme.of(context))
+                  .copyWith(p: const TextStyle(fontFamily: 'monospace')),
             ),
           ),
         ),

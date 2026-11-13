@@ -78,7 +78,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   : MarkdownBody(
                       data: body,
                       selectable: true,
-                      styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(Theme.of(context))),
+                      styleSheet: markdownStyleSheet(Theme.of(context)),
                     ),
             ),
             if (_downloading && _progress != null)

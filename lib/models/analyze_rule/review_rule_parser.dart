@@ -7,6 +7,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../data/entities/base_source.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -509,9 +511,7 @@ class ReviewRuleParser {
     if (!logMissingPath && error.toString().contains('PathNotFound')) return;
     final key = '$rule\u0000${error.runtimeType}\u0000$error';
     if (loggedRules.add(key)) {
-      // 复用应用日志（对应原项目 AppLog.put）
-      // ignore: avoid_print
-      print('$message: $rule\n$error');
+      debugPrint('$message: $rule\n$error');
     }
   }
 }

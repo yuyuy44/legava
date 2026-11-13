@@ -66,15 +66,10 @@ void main() {
     final workerMs = sw.elapsedMilliseconds / n;
     mainReceive.close();
     isolate.kill(priority: Isolate.immediate);
-
-    // ignore: avoid_print
-    print('A Dio           : ${dioMs.toStringAsFixed(1)} ms/次');
-    // ignore: avoid_print
-    print('B Rust 阻塞     : ${rustMs.toStringAsFixed(1)} ms/次');
-    // ignore: avoid_print
-    print('C Rust+isolate  : ${workerMs.toStringAsFixed(1)} ms/次');
-    // ignore: avoid_print
-    print('isolate 往返净开销: '
+    stdout.writeln('A Dio           : ${dioMs.toStringAsFixed(1)} ms/次');
+    stdout.writeln('B Rust 阻塞     : ${rustMs.toStringAsFixed(1)} ms/次');
+    stdout.writeln('C Rust+isolate  : ${workerMs.toStringAsFixed(1)} ms/次');
+    stdout.writeln('isolate 往返净开销: '
         '${(workerMs - rustMs).toStringAsFixed(1)} ms/次');
 
     // D) 大负载的 isolate 传输成本（模拟 200KB 正文）
@@ -89,8 +84,7 @@ void main() {
       await reply.first;
       reply.close();
     }
-    // ignore: avoid_print
-    print('200KB 零拷贝传输: ${(sw.elapsedMicroseconds / 50 / 1000).toStringAsFixed(2)} ms/次');
+    stdout.writeln('200KB 零拷贝传输: ${(sw.elapsedMicroseconds / 50 / 1000).toStringAsFixed(2)} ms/次');
     p2.close();
     iso2.kill(priority: Isolate.immediate);
   }, timeout: const Timeout(Duration(seconds: 180)), skip: !enabled);

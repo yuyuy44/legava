@@ -341,7 +341,7 @@ class _TextDialogState extends State<TextDialog> {
         return MarkdownBody(
           data: content,
           selectable: true,
-          styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(Theme.of(context)))
+          styleSheet: markdownStyleSheet(Theme.of(context))
               .copyWith(p: const TextStyle(fontFamily: 'monospace')),
         );
 

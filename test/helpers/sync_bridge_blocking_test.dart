@@ -90,9 +90,7 @@ void main() {
       body.length > 0 ? 'ok|' + body.indexOf('hello') : 'empty|0';
     ''');
     sw.stop();
-
-    // ignore: avoid_print
-    print('sync bridge result=${result.stringResult} '
+    stdout.writeln('sync bridge result=${result.stringResult} '
         'elapsed=${sw.elapsedMilliseconds}ms');
 
     expect(result.isError, isFalse, reason: result.stringResult);

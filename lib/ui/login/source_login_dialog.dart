@@ -336,9 +336,6 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     // 如果没有样式，使用默认样式（对应原项目 rowUi.style() 返回 defaultStyle）
     final flexStyle = style ?? FlexChildStyle.defaultStyle;
 
-    // flexGrow > 0 时使用 Expanded（对应原项目 lp.flexGrow）
-    final flexGrow = flexStyle.layoutFlexGrow;
-
     Widget result = child;
 
     // 应用 flexBasisPercent（对应原项目 lp.flexBasisPercent）
@@ -374,23 +371,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       result = Align(alignment: alignment, child: result);
     }
 
-    // ⚠️ 这里**不能**包 Flexible。
-    //
-    // 原项目用 FlexboxLayout 的 layout_flexGrow/flexShrink，那是**横向**弹性布局；
-    // 本端登录表单是纵向 `Column`（且在 `SingleChildScrollView` 里）：
-    // - 包成 Flexible 且父级是 Padding → 报
-    //   "Incorrect use of ParentDataWidget"（登录页整页崩溃）；
-    // - 就算把 Flexible 直接挂到 Column 上，纵向 + 高度无界也会报
-    //   "RenderFlex children have non-zero flex but incoming height constraints
-    //    are unbounded"。
-    //
-    // 纵向堆叠本来就不需要 flex —— 这里只保留 flexBasisPercent / alignSelf
-    // 这两个真正有意义的映射；flexGrow/flexShrink 在纵向布局中直接忽略
-    // （Flutter 与 Android FlexboxLayout 的差异，非漏实现）。
-    // ignore: unused_local_variable
-    final flexGrowHint = flexGrow;
-
-    // 平台差异：layout_wrapBefore 在 Flutter 中无直接等价物，FlexboxLayout 的换行前属性无法直接映射
+    // 纵向 Column + 无界高度不能包 Flexible，会让登录页整页崩溃；
+    // flexGrow/flexShrink 属上游横向 FlexboxLayout，纵向布局中刻意忽略。
+    // 同理 layout_wrapBefore 在 Flutter 无等价物。
 
     return result;
   }

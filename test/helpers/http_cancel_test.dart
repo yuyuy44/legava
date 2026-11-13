@@ -46,9 +46,7 @@ void main() {
 
     final r = await future;
     sw.stop();
-
-    // ignore: avoid_print
-    print(
+    stdout.writeln(
       'CANCEL elapsed=${sw.elapsedMilliseconds}ms code=${r?.code} '
       'err=${SyncHttpWorker.instance.lastError}',
     );

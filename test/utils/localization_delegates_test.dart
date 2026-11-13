@@ -69,12 +69,10 @@ void main() {
       );
     });
 
-    test('桥接文件保留旧 ThemeData 并显式抑制弃用告警', () {
+    test('桥接层直接构造样式表，不再依赖旧 ThemeData', () {
       final src = read('lib/utils/markdown_theme_bridge.dart');
-      expect(src.contains("import 'package:flutter/material.dart'"), isTrue);
-      expect(src.contains('// ignore: deprecated_member_use'), isTrue);
-      expect(src.contains('flutter_material.ThemeData markdownThemeData'),
-          isTrue);
+      expect(src.contains('package:flutter/material.dart'), isFalse);
+      expect(src.contains('MarkdownStyleSheet markdownStyleSheet'), isTrue);
     });
 
     test('localization_config 不再引用已弃用的 flutter_localizations', () {

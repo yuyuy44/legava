@@ -7,9 +7,6 @@ import 'package:legava/utils/app_i18n.dart';
 /// cURL ↔ 书源 URL 规则转换 - 对应上游 `ui/code/CurlAnalyzeUrlDialog.kt`
 ///
 /// 两种方向由单选框切换；转换结果可复制，也可回插到调用方（代码编辑器）。
-///
-/// 下面 4 处 ignore：material_ui 尚未提供 RadioGroup，SDK 的跨包不生效；
-/// 待依赖跟进后改用 RadioGroup 包裹并删除这些 ignore。
 Future<String?> showCurlAnalyzeUrlDialog(
   BuildContext context, {
   String initialText = '',
@@ -109,41 +106,36 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: RadioListTile<bool>(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: true,
-                    // ignore: deprecated_member_use
-                    groupValue: _curlToAnalyze,
-                    // ignore: deprecated_member_use
-                    onChanged: (value) =>
-                        setState(() => _curlToAnalyze = value ?? true),
-                    title: Text(
-                      'curl'.getString(context),
-                      style: theme.textTheme.bodySmall,
+            RadioGroup<bool>(
+              groupValue: _curlToAnalyze,
+              onChanged: (value) =>
+                  setState(() => _curlToAnalyze = value ?? _curlToAnalyze),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: RadioListTile<bool>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: true,
+                      title: Text(
+                        'curl'.getString(context),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: RadioListTile<bool>(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: false,
-                    // ignore: deprecated_member_use
-                    groupValue: _curlToAnalyze,
-                    // ignore: deprecated_member_use
-                    onChanged: (value) =>
-                        setState(() => _curlToAnalyze = value ?? false),
-                    title: Text(
-                      'analyze_url'.getString(context),
-                      style: theme.textTheme.bodySmall,
+                  Expanded(
+                    child: RadioListTile<bool>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: false,
+                      title: Text(
+                        'analyze_url'.getString(context),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             Expanded(
               child: TextField(

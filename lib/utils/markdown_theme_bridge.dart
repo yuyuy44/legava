@@ -1,37 +1,68 @@
-/// material_ui.ThemeData → flutter/material ThemeData 的桥接
-///
-/// Flutter 3.50 把 `package:flutter/material.dart` 标记为 deprecated，
-/// `dart fix` 会把项目里的 import 迁到 `package:material_ui/material_ui.dart`。
-/// 该包是 Material 库的一份拷贝，`ThemeData` / `TextTheme` / `CardThemeData`
-/// 都是**独立类型**；而 `flutter_markdown_plus` 的
-/// `MarkdownStyleSheet.fromTheme` 仍要求 `package:flutter/material.dart`
-/// 的 `ThemeData`，直接传会编译报 `argument_type_not_assignable`。
-///
-/// 这里只映射 `fromTheme` 实际读取的字段（见 flutter_markdown_plus
-/// `src/style_sheet.dart`），`TextStyle` / `Color` 等基础类型两边共用，
-/// 因此无需逐字段转换文字样式。
-///
-/// **勿运行 dart fix**：它会换成 material_ui，而下游 flutter_markdown_plus
-/// 要求旧的 flutter/material ThemeData，换掉会导致类型不匹配。
 library;
 
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as flutter_material;
-import 'package:material_ui/material_ui.dart' as material_ui;
+import 'package:flutter/painting.dart';
+import 'package:flutter/rendering.dart' show FlexColumnWidth, TableBorder;
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart' show Colors, ThemeData;
 
-/// 把 [`material_ui.ThemeData`] 转成 flutter/material 的 `ThemeData`。
-flutter_material.ThemeData markdownThemeData(material_ui.ThemeData theme) {
-  final text = theme.textTheme;
-  return flutter_material.ThemeData(
-    primaryColor: theme.primaryColor,
-    cardTheme: flutter_material.CardThemeData(color: theme.cardTheme.color),
-    textTheme: flutter_material.TextTheme(
-      bodySmall: text.bodySmall,
-      bodyMedium: text.bodyMedium,
-      bodyLarge: text.bodyLarge,
-      headlineSmall: text.headlineSmall,
-      titleMedium: text.titleMedium,
-      titleLarge: text.titleLarge,
+/// fromTheme 只收旧版 ThemeData；直接构造也顺带让暗色主题取到真实配色。
+MarkdownStyleSheet markdownStyleSheet(ThemeData theme) {
+  final body = theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
+  final fontSize = body.fontSize ?? 14.0;
+  return MarkdownStyleSheet(
+    a: const TextStyle(color: Colors.blue),
+    p: body,
+    pPadding: EdgeInsets.zero,
+    code: body.copyWith(
+      backgroundColor: theme.cardTheme.color,
+      fontFamily: 'monospace',
+      fontSize: fontSize * 0.85,
+    ),
+    h1: theme.textTheme.headlineSmall,
+    h1Padding: EdgeInsets.zero,
+    h2: theme.textTheme.titleLarge,
+    h2Padding: EdgeInsets.zero,
+    h3: theme.textTheme.titleMedium,
+    h3Padding: EdgeInsets.zero,
+    h4: theme.textTheme.bodyLarge,
+    h4Padding: EdgeInsets.zero,
+    h5: theme.textTheme.bodyLarge,
+    h5Padding: EdgeInsets.zero,
+    h6: theme.textTheme.bodyLarge,
+    h6Padding: EdgeInsets.zero,
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.bold),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    blockquote: body,
+    img: body,
+    checkbox: body.copyWith(color: theme.primaryColor),
+    blockSpacing: 8.0,
+    listIndent: 24.0,
+    listBullet: body,
+    listBulletPadding: const EdgeInsets.only(right: 4),
+    tableHead: const TextStyle(fontWeight: FontWeight.w600),
+    tableBody: body,
+    tableHeadAlign: TextAlign.center,
+    tablePadding: const EdgeInsets.only(bottom: 4.0),
+    tableBorder: TableBorder.all(color: theme.dividerColor),
+    tableColumnWidth: const FlexColumnWidth(),
+    tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    tableCellsDecoration: const BoxDecoration(),
+    blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    blockquoteDecoration: BoxDecoration(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(3),
+      border: Border(
+        left: BorderSide(color: theme.colorScheme.primary, width: 3),
+      ),
+    ),
+    codeblockPadding: const EdgeInsets.all(8.0),
+    codeblockDecoration: BoxDecoration(
+      color: theme.cardTheme.color ?? theme.cardColor,
+      borderRadius: BorderRadius.circular(2.0),
+    ),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(width: 5.0, color: theme.dividerColor)),
     ),
   );
 }

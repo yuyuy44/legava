@@ -53,8 +53,7 @@ void main() {
 
     // 主 isolate 自己看得到
     final mainEcho = RustSyncHttp.request('$base/echo');
-    // ignore: avoid_print
-    print('主 isolate  -> ${mainEcho?.body}');
+    stdout.writeln('主 isolate  -> ${mainEcho?.body}');
 
     // worker isolate 是否也看得到
     final mainPort = ReceivePort();
@@ -67,9 +66,7 @@ void main() {
     mainPort.close();
     iso.kill(priority: Isolate.immediate);
     serverIso.kill(priority: Isolate.immediate);
-
-    // ignore: avoid_print
-    print('worker 侧   -> $workerBody');
+    stdout.writeln('worker 侧   -> $workerBody');
     expect(mainEcho?.body, contains('shared=yes'));
     expect(workerBody, contains('shared=yes'),
         reason: 'jar 未跨 isolate 共享，java.ajax 与页面请求会各存一份登录态');

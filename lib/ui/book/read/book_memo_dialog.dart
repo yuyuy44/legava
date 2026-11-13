@@ -283,7 +283,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
       child: MarkdownBody(
         data: _memo!.content,
         selectable: true,
-        styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(theme)),
+        styleSheet: markdownStyleSheet(theme),
       ),
     );
   }

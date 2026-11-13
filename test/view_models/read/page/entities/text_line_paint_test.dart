@@ -1,3 +1,4 @@
+import 'dart:io' show stdout;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -157,8 +158,7 @@ void main() {
     // 注意：本测试直接调 drawTextLine 且没有构造列，无高亮时会走逐列路径
     // 而列为空 → 像素为 0。所以这里只能断言"有高亮时确实画出了东西"。
     final markedCount = _opaqueCount(marked!);
-    // ignore: avoid_print
-    print('无高亮非透明像素=${_opaqueCount(plain!)}，有高亮=$markedCount');
+    stdout.writeln('无高亮非透明像素=${_opaqueCount(plain!)}，有高亮=$markedCount');
 
     expect(markedCount, greaterThan(0), reason: '高亮行必须画出内容');
     expect(_hasColor(marked, 255, 255, 0), isTrue,
@@ -231,8 +231,7 @@ void main() {
 
     expect(underlineY, isNotNull, reason: '必须画出红色下划线');
     expect(textY, isNotNull, reason: '必须画出正文');
-    // ignore: avoid_print
-    print('下划线平均y=$underlineY，文字平均y=$textY');
+    stdout.writeln('下划线平均y=$underlineY，文字平均y=$textY');
 
     expect(underlineY!, greaterThan(textY!),
         reason: '下划线的位置必须比正文更靠下');

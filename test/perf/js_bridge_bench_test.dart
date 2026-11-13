@@ -16,6 +16,8 @@
 /// 则「搬引擎」的收益不足以支撑 6–10 周的重写。
 library;
 
+import 'dart:io' show stdout;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
@@ -68,9 +70,7 @@ void main() {
       rt.evaluate('local($i)');
     }
     final localUs = sw.elapsedMicroseconds / n2;
-
-    // ignore: avoid_print
-    print('''
+    stdout.writeln('''
 ┌─ 桥接成本基准 ────────────────────────────
 │ evaluate 简单表达式 : ${evalUs.toStringAsFixed(1)} µs/次
 │ 同步桥往返         : ${bridgeUs.toStringAsFixed(1)} µs/次

@@ -30,7 +30,6 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/theme_config.dart';
-import '../../helpers/crash_handler.dart';
 import '../../helpers/update/app_update.dart';
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/zip_utils.dart';
@@ -569,119 +568,6 @@ class _AboutActivityState extends State<AboutActivity> {
     }
   }
 
-  /// 创建堆转储（Android 特定）；入口已按规则移除，保留实现供 Android 内部使用
-  // ignore: unused_element
-  Future<void> _createHeapDump(BuildContext context) async {
-    if (!Platform.isAndroid) {
-      _showToast(context, 'heap_dump_only_android'.getString(context));
-      return;
-    }
-
-    try {
-      // 显示加载对话框
-      unawaited(
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            content: Row(
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(width: 16),
-                Text('creating_heap_dump'.getString(context)),
-              ],
-            ),
-          ),
-        ),
-      );
-
-      // 调用内联的 _createHeapDumpInternal() 方法
-      await _createHeapDumpInternal();
-
-      // 关闭加载对话框
-      if (context.mounted) {
-        Navigator.pop(context);
-        _showToast(context, 'heap_dump_created'.getString(context));
-      }
-    } catch (e) {
-      // 关闭加载对话框
-      if (context.mounted) {
-        Navigator.pop(context);
-        _showToast(
-          context,
-          AppI18n.tFormat('creating_heap_dump_failed_format', [e]),
-        );
-      }
-    }
-  }
-
-  /// 发送邮件
-  // ignore: unused_element
-  Future<void> _sendEmail(BuildContext context) async {
-    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的反馈邮箱
-    const email = '';
-    if (email.isEmpty) {
-      if (context.mounted) {
-        _showToast(context, 'feedback_email_not_configured'.getString(context));
-      }
-      return;
-    }
-    final subject = AppI18n.t('feedback_subject');
-    final body =
-        '''
-${AppI18n.t('device_info_label')}
-- ${AppI18n.t('platform_label')}: ${Platform.operatingSystem}
-- ${AppI18n.t('version')}: $_versionName
-
-${AppI18n.t('problem_description_label')}
-
-''';
-
-    final uri = Uri(
-      scheme: 'mailto',
-      path: email,
-      queryParameters: {'subject': subject, 'body': body},
-    );
-
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        if (context.mounted) {
-          _showToast(context, 'cannot_open_email_client'.getString(context));
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        _showToast(context, AppI18n.tFormat('send_email_failed_format', [e]));
-      }
-    }
-  }
-
-  /// 复制微信号到剪贴板
-  // ignore: unused_element
-  void _copyWeChatId(BuildContext context) {
-    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的微信公众号 ID
-    const wechatId = '';
-
-    if (wechatId.isEmpty) {
-      if (context.mounted) {
-        _showToast(context, 'official_account_not_set'.getString(context));
-      }
-      return;
-    }
-
-    // 使用 Flutter 的 Clipboard API
-    unawaited(Clipboard.setData(const ClipboardData(text: wechatId)));
-
-    if (context.mounted) {
-      _showToast(
-        context,
-        AppI18n.tFormat('wechat_id_copied_format', [wechatId]),
-      );
-    }
-  }
-
   /// 分享应用
   ///
   /// 对应原项目 `AboutActivity` 的 `menu_share_it` →
@@ -762,66 +648,6 @@ ${AppI18n.t('problem_description_label')}
       AppLog().put('日志已保存到备份目录');
     } catch (e) {
       AppLog().put('保存日志出错\n$e', error: e, toast: true);
-    }
-  }
-
-  /// 创建堆转储
-  ///
-  /// 对应原项目: AboutFragment.createHeapDump() L143-165
-  Future<void> _createHeapDumpInternal() async {
-    try {
-      final backupPath = AppConfig.instance.backupPath;
-      if (backupPath == null || backupPath.isEmpty) {
-        AppLog().put('未设置备份目录');
-        return;
-      }
-
-      if (!AppConfig.instance.recordHeapDump) {
-        AppLog().put('未开启堆转储记录，请去其他设置里打开记录堆转储');
-        // 等待 3 秒让用户看到提示
-        await Future.delayed(const Duration(seconds: 3));
-      }
-
-      AppLog().put('开始创建堆转储');
-
-      // 触发 GC（对应原项目 System.gc()）
-      // Dart 中无法直接调用 GC，但可以创建大量对象后释放以提示 GC
-      final dummy = List.filled(1000, 0);
-      dummy.clear();
-
-      // 调用 CrashHandler.doHeapDump
-      await CrashHandler.doHeapDump(manually: true);
-
-      // 判断备份路径是否为 SAF URI（对应原项目 FileDoc.fromUri(Uri.parse(backupPath), true)）
-      if (backupPath.startsWith('content://') ||
-          backupPath.startsWith('file://')) {
-        // Android SAF 支持 - 使用 MethodChannel 调用原生代码
-        if (Platform.isAndroid) {
-          final success = await _copyHeapDumpSaf(backupPath);
-          if (!success) {
-            AppLog().put('未找到堆转储文件');
-          } else {
-            AppLog().put('堆转储已保存到备份目录');
-          }
-        } else {
-          AppLog().put('非 Android 平台不支持 SAF URI: $backupPath');
-        }
-        return;
-      }
-
-      final backupDir = Directory(backupPath);
-      if (!await backupDir.exists()) {
-        await backupDir.create(recursive: true);
-      }
-
-      final success = await _copyHeapDump(backupDir);
-      if (!success) {
-        AppLog().put('未找到堆转储文件');
-      } else {
-        AppLog().put('堆转储已保存到备份目录');
-      }
-    } catch (e) {
-      AppLog().put('保存堆转储失败\n$e', error: e);
     }
   }
 
