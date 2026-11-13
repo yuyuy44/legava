@@ -7,6 +7,9 @@ import 'package:legava/utils/app_i18n.dart';
 /// cURL ↔ 书源 URL 规则转换 - 对应上游 `ui/code/CurlAnalyzeUrlDialog.kt`
 ///
 /// 两种方向由单选框切换；转换结果可复制，也可回插到调用方（代码编辑器）。
+///
+/// 下面 4 处 ignore：material_ui 尚未提供 RadioGroup，SDK 的跨包不生效；
+/// 待依赖跟进后改用 RadioGroup 包裹并删除这些 ignore。
 Future<String?> showCurlAnalyzeUrlDialog(
   BuildContext context, {
   String initialText = '',

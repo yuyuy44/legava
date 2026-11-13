@@ -10,8 +10,12 @@
 /// 这里只映射 `fromTheme` 实际读取的字段（见 flutter_markdown_plus
 /// `src/style_sheet.dart`），`TextStyle` / `Color` 等基础类型两边共用，
 /// 因此无需逐字段转换文字样式。
+///
+/// **勿运行 dart fix**：它会换成 material_ui，而下游 flutter_markdown_plus
+/// 要求旧的 flutter/material ThemeData，换掉会导致类型不匹配。
 library;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart' as material_ui;
 

@@ -38,7 +38,7 @@ dependencies:
   #    app_database_schema.g.dart），导致上千个编译错误。
 
   # ==================== 路由管理 ====================
-  go_router: ^18.1.3 # 声明式路由（支持 deep links）
+  go_router: ^18.1.4 # 声明式路由（支持 deep links）
 
   # ==================== 国际化 ====================
   flutter_localizations:
@@ -48,13 +48,13 @@ dependencies:
 
   # ==================== 数据库 ====================
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
-  drift: ^2.35.3 # 类型安全的数据库层
+  drift: ^2.35.4 # 类型安全的数据库层
   drift_flutter: ^0.3.1
   sqlite3_flutter_libs: ^0.6.0+eol # SQLite 原生库
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
   # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
   # 属于平台能力依赖，必须显式声明。
-  sqlite3: ^3.9.0 # SQLite FFI
+  sqlite3: ^3.9.1 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.3
@@ -65,11 +65,11 @@ dependencies:
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  webview_all: ^1.4.12
+  webview_all: ^1.5.0
   # Android 平台专属设置（MixedContent 等）需要显式依赖，见官方安装文档
-  webview_all_android: ^1.4.12
+  webview_all_android: ^1.5.0
   # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
-  webview_all_windows: ^1.4.12
+  webview_all_windows: ^1.5.0
 
   # ==================== 数据解析 ====================
   # HTML/XML
@@ -86,7 +86,7 @@ dependencies:
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.6 # 路径提供者
   share_plus: ^13.3.1 # 文件分享
-  archive: ^4.6.0 # 压缩/解压
+  archive: ^4.7.0 # 压缩/解压
   brotli:
     path: third_party/brotli # 纯 Dart Brotli 解码器（vendored，见 third_party/brotli/README.md）
   async: ^2.13.1 # 异步工具（CancelableOperation）
@@ -113,10 +113,10 @@ dependencies:
   super_sliver_list: ^0.4.1 # 高性能长列表（可变高度 + 按 index 跳转/动画）
 
   # 图片
-  cached_network_image: ^4.0.6 # 网络图片缓存
+  cached_network_image: ^4.0.7 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
   image: ^4.12.0 # 图片处理
-  flutter_svg: ^2.3.2 # SVG 渲染（对应原项目 com.caverock.androidsvg）
+  flutter_svg: ^2.4.0 # SVG 渲染（对应原项目 com.caverock.androidsvg）
 
   # ==================== 工具类 ====================
   intl: ^0.20.3 # 国际化/日期格式化
@@ -195,7 +195,7 @@ dependencies:
   # framework 不含任何 FFI 桥接符号，**每次 evaluate() 都失败**
   # （"Failed to lookup symbol 'jsNewRuntime'"），即 iOS 端书源 JS 全不可用。
   # ==================== 代码编辑器 ====================
-  code_forge: ^11.7.0
+  code_forge: ^11.7.1
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 音频歌词 ====================
@@ -218,8 +218,9 @@ dependencies:
   zxing2: ^0.2.4
   flutter_qjs_next: 1.5.2
 
-  material_ui: any
-  cupertino_ui: any
+  # 与 Flutter SDK 配套，禁用 any；升级 SDK 时同步改这里与 lock。
+  material_ui: ^1.11.0
+  cupertino_ui: ^1.1.6
 dependency_overrides:
   # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
@@ -243,10 +244,10 @@ dev_dependencies:
   flutter_lints: ^6.0.0 # Lint规则
 
   # ==================== 代码生成 ====================
-  build_runner: ^2.16.1 # 代码生成器
+  build_runner: ^2.17.1 # 代码生成器
   json_serializable: ^6.15.2 # JSON序列化生成
   riverpod_generator: ^4.0.9 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
-  drift_dev: ^2.35.2 # Drift 代码生成器
+  drift_dev: ^2.35.3 # Drift 代码生成器
 
   analyzer: any
 flutter:

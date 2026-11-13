@@ -129,8 +129,11 @@ class _LegavaAppState extends State<LegavaApp> {
                 darkTheme: ThemeAdapter.darkTheme,
                 themeMode: ThemeAdapter.themeMode,
                 // 国际化配置（使用 flutter_localization 提供的配置）
-                localizationsDelegates:
-                    FlutterLocalization.instance.localizationsDelegates,
+                localizationsDelegates: [
+                  ...FlutterLocalization.instance.localizationsDelegates,
+                  // 新包 Global* delegate：不补则非英语系统文案退回英文。
+                  ...AppLocalizationsConfig.materialUiDelegates,
+                ],
                 supportedLocales: FlutterLocalization.instance.supportedLocales,
                 locale: locale,
               ),

@@ -358,8 +358,9 @@ class ThemeConfig {
     // 对应原项目: return bgImage?.stackBlur(bgCfg.second)
     try {
       final image = img.decodeImage(bytes);
-      if (image == null)
+      if (image == null) {
         return ResizeImage(MemoryImage(bytes), width: targetWidth);
+      }
       // image 4.x 无 stackBlur，使用 gaussianBlur 替代
       final blurred = img.gaussianBlur(image, radius: blurring);
       final blurredBytes = Uint8List.fromList(img.encodePng(blurred));

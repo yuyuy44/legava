@@ -11,15 +11,16 @@ library;
 
 import 'dart:ui' show PlatformDispatcher;
 
-// Flutter 3.50 把 Material/Cupertino 拆到独立包后，这两个包也各自导出了
-// Global*Localizations，与 flutter_localizations 同名造成歧义；且它们的
-// delegate 不是 const，会让下面的 const 列表报错。
-// 这里 hide 掉，让 delegate 统一取自 flutter_localizations（其 delegate 是 const）。
+// 同名类会歧义：主导入 hide，用别名取新包 delegate；
+// flutter_localizations 的同名类已弃用且提供旧 flutter/material 类型。
 import 'package:cupertino_ui/cupertino_ui.dart'
     hide GlobalCupertinoLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino_ui
+    show GlobalCupertinoLocalizations;
 import 'package:material_ui/material_ui.dart'
     hide GlobalMaterialLocalizations;
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' as material_ui
+    show GlobalMaterialLocalizations;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:intl/intl.dart';
 
@@ -59,11 +60,11 @@ class AppLocalizationsConfig {
     Locale('es'), // 西班牙语-西班牙（对应 values-es-rES/）
   ];
 
-  /// 本地化代理
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = [
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
+  /// 旧 delegate 提供的是 flutter/material 类型，material_ui 的 MaterialApp
+  /// 只自带英文默认值，不补这两个 delegate 非英语系统文案会退回英文。
+  static const List<LocalizationsDelegate<dynamic>> materialUiDelegates = [
+    material_ui.GlobalMaterialLocalizations.delegate,
+    cupertino_ui.GlobalCupertinoLocalizations.delegate,
   ];
 
   /// 获取默认语言
