@@ -9,16 +9,11 @@
 /// 因此自动适配亮/暗主题，无需手写 isDark 分支。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 单个骨架块（带从左到右循环的扫光动画）
 class SkeletonBox extends StatefulWidget {
-  const SkeletonBox({
-    super.key,
-    this.width,
-    this.height = 16,
-    this.radius = 4,
-  });
+  const SkeletonBox({super.key, this.width, this.height = 16, this.radius = 4});
 
   /// 宽度；为 null 时撑满父容器可用宽度
   final double? width;

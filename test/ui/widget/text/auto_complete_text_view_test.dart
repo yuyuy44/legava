@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/auto_complete_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -22,10 +23,9 @@ void main() {
   group('AppAutoCompleteTextView', () {
     testWidgets('渲染输入框与提示文本', (tester) async {
       await tester.pumpWidget(
-        buildView(const AppAutoCompleteTextView(
-          options: ['a', 'b'],
-          hintText: '输入或选择',
-        )),
+        buildView(
+          const AppAutoCompleteTextView(options: ['a', 'b'], hintText: '输入或选择'),
+        ),
       );
 
       expect(find.byType(TextField), findsOneWidget);
@@ -62,10 +62,12 @@ void main() {
     testWidgets('点击选项触发 onSelected', (tester) async {
       String? selected;
       await tester.pumpWidget(
-        buildView(AppAutoCompleteTextView(
-          options: const ['书源A'],
-          onSelected: (v) => selected = v,
-        )),
+        buildView(
+          AppAutoCompleteTextView(
+            options: const ['书源A'],
+            onSelected: (v) => selected = v,
+          ),
+        ),
       );
 
       await tester.tap(find.byType(TextField));
@@ -95,10 +97,12 @@ void main() {
     testWidgets('传入 delCallBack 时显示删除图标并触发回调', (tester) async {
       String? deleted;
       await tester.pumpWidget(
-        buildView(AppAutoCompleteTextView(
-          options: const ['待删除项'],
-          delCallBack: (v) => deleted = v,
-        )),
+        buildView(
+          AppAutoCompleteTextView(
+            options: const ['待删除项'],
+            delCallBack: (v) => deleted = v,
+          ),
+        ),
       );
 
       await tester.tap(find.byType(TextField));

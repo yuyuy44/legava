@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/ui/book/read/read_aloud_follow_bar.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -20,10 +20,7 @@ void main() {
       ),
     );
 
-    expect(
-      find.text(AppI18n.t('back_to_speaking_position')),
-      findsOneWidget,
-    );
+    expect(find.text(AppI18n.t('back_to_speaking_position')), findsOneWidget);
     expect(find.text(AppI18n.t('read_aloud_from_here')), findsOneWidget);
   });
 

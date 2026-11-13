@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,9 +43,8 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     applyJsonPattern: true,
   );
   // 登录检查JS 字段使用 JS 高亮（对应原项目 tvLoginCheckJs.addJsPattern）
-  final CodeHighlightController _loginCheckJsController = CodeHighlightController(
-    applyJsPattern: true,
-  );
+  final CodeHighlightController _loginCheckJsController =
+      CodeHighlightController(applyJsPattern: true);
   // 请求头字段使用语法高亮（对应原项目 tvHeaders.addLegadoPattern/addJsonPattern/addJsPattern）
   final CodeHighlightController _headerController = CodeHighlightController(
     applyLegadoPattern: true,
@@ -114,7 +114,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     if (name.isEmpty || url.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('name_and_url_required'.getString(context)), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text('name_and_url_required'.getString(context)),
+          duration: const Duration(seconds: 2),
+        ),
       );
       return;
     }
@@ -123,13 +126,14 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     // 走 ViewModel 保存而非直接写库：HttpTtsEditViewModel.save 在入库后还会
     // postEvent(EventBus.aloudState) 刷新朗读引擎。此前直接调 dao 插入，
     // 正在使用的朗读引擎不会被更新，改动要重启后才生效。
-    await ref
-        .read(httpTtsEditViewModelProvider.notifier)
-        .save(httpTTS);
+    await ref.read(httpTtsEditViewModelProvider.notifier).save(httpTTS);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('save_success')), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text(AppI18n.t('save_success')),
+          duration: const Duration(seconds: 1),
+        ),
       );
       Navigator.pop(context, httpTTS);
     }
@@ -141,25 +145,28 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     final httpTts = _dataFromView();
     if (httpTts.loginUrl?.isEmpty ?? true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('login_url_required'.getString(context)), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text('login_url_required'.getString(context)),
+          duration: const Duration(seconds: 2),
+        ),
       );
       return;
     }
 
     // 先保存，再打开登录对话框（对应原项目 viewModel.save(httpTts) { startActivity<SourceLoginActivity> }）
-    await ref
-        .read(httpTtsEditViewModelProvider.notifier)
-        .save(httpTts);
+    await ref.read(httpTtsEditViewModelProvider.notifier).save(httpTts);
 
     if (mounted) {
       // 对应原项目: startActivity<SourceLoginActivity> { putExtra("type", "httpTts"); putExtra("key", httpTts.id.toString()) }
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => SourceLoginV2Dialog(
-          sourceKey: httpTts.id.toString(),
-          sourceType: 'httpTTS',
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => SourceLoginV2Dialog(
+            sourceKey: httpTts.id.toString(),
+            sourceType: 'httpTTS',
+          ),
         ),
-      ));
+      );
     }
   }
 
@@ -167,19 +174,21 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
   void _showLoginHeader() {
     final httpTts = _dataFromView();
     final loginHeader = httpTts.getLoginHeader();
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('login_header_label'.getString(context)),
-        content: Text(loginHeader ?? 'none_value'.getString(context)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('login_header_label'.getString(context)),
+          content: Text(loginHeader ?? 'none_value'.getString(context)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 删除登录Header（对应原项目 R.id.menu_del_login_header）
@@ -189,7 +198,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     final httpTts = _dataFromView();
     httpTts.removeLoginHeader();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('deleted_login_header'.getString(context)), duration: const Duration(seconds: 1)),
+      SnackBar(
+        content: Text('deleted_login_header'.getString(context)),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
@@ -201,7 +213,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     await Clipboard.setData(ClipboardData(text: jsonStr));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('copied_to_clipboard')), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text(AppI18n.t('copied_to_clipboard')),
+          duration: const Duration(seconds: 1),
+        ),
       );
     }
   }
@@ -215,7 +230,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       if (text == null || text.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('clipboard_empty')), duration: const Duration(seconds: 1)),
+            SnackBar(
+              content: Text(AppI18n.t('clipboard_empty')),
+              duration: const Duration(seconds: 1),
+            ),
           );
         }
         return;
@@ -259,13 +277,19 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           _headerController.text = httpTTS.header ?? '';
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('pasted_rule')), duration: const Duration(seconds: 1)),
+          SnackBar(
+            content: Text(AppI18n.t('pasted_rule')),
+            duration: const Duration(seconds: 1),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e])), duration: const Duration(seconds: 2)),
+          SnackBar(
+            content: Text(AppI18n.tFormat('paste_failed', [e])),
+            duration: const Duration(seconds: 2),
+          ),
         );
       }
     }
@@ -273,39 +297,45 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
   /// 显示日志（对应原项目 R.id.menu_log -> `showDialogFragment<AppLogDialog>()`）
   void _showLog() {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => const AppLogDialog(),
-    ));
+    unawaited(
+      showDialog(context: context, builder: (context) => const AppLogDialog()),
+    );
   }
 
   /// 显示帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
   void _showHelp() {
     try {
-      unawaited(rootBundle
-          .loadString('assets/web/help/md/httpTTSHelp.md')
-          .then((mdText) {
-        if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(AppI18n.t('help')),
-            content: SingleChildScrollView(
-              child: Text(mdText, style: const TextStyle(fontSize: 14)),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(AppI18n.t('confirm')),
+      unawaited(
+        rootBundle.loadString('assets/web/help/md/httpTTSHelp.md').then((
+          mdText,
+        ) {
+          if (!mounted) return;
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(AppI18n.t('help')),
+                content: SingleChildScrollView(
+                  child: Text(mdText, style: const TextStyle(fontSize: 14)),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(AppI18n.t('confirm')),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ));
-      }));
+            ),
+          );
+        }),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e])), duration: const Duration(seconds: 2)),
+          SnackBar(
+            content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+            duration: const Duration(seconds: 2),
+          ),
         );
       }
     }
@@ -314,8 +344,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
   /// 显示菜单（对应原项目 initMenu + onMenuItemClick）
   void _showMenu() {
     final RenderBox button = context.findRenderObject() as RenderBox;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final offset = button.localToGlobal(Offset.zero, ancestor: overlay);
     final size = button.size;
     final position = RelativeRect.fromLTRB(
@@ -327,57 +356,80 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
 
     final hasLoginUrl = _loginUrlController.text.trim().isNotEmpty;
 
-    unawaited(showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        // 保存（对应原项目 R.id.menu_save）
-        PopupMenuItem(value: 'save', child: Text('action_save'.getString(context))),
-        // 登录（仅 loginUrl 非空时显示，对应原项目 R.id.menu_login）
-        if (hasLoginUrl)
-          PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
-        // 显示登录Header（对应原项目 R.id.menu_show_login_header）
-        PopupMenuItem(value: 'show_login_header', child: Text('login_header_label'.getString(context))),
-        // 删除登录Header（对应原项目 R.id.menu_del_login_header）
-        PopupMenuItem(value: 'del_login_header', child: Text('del_login_header_label'.getString(context))),
-        // 复制规则（对应原项目 R.id.menu_copy_source）
-        PopupMenuItem(value: 'copy_source', child: Text('copy_rule'.getString(context))),
-        // 粘贴规则（对应原项目 R.id.menu_paste_source）
-        PopupMenuItem(value: 'paste_source', child: Text('paste_rule'.getString(context))),
-        // 日志（对应原项目 R.id.menu_log -> AppLogDialog）
-        PopupMenuItem(value: 'log', child: Text('log_label'.getString(context))),
-        // 帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
-        PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
-      ],
-    ).then((value) {
-      if (value == null || !mounted) return;
-      switch (value) {
-        case 'save':
-          unawaited(_save());
-          break;
-        case 'login':
-          unawaited(_login());
-          break;
-        case 'show_login_header':
-          _showLoginHeader();
-          break;
-        case 'del_login_header':
-          _deleteLoginHeader();
-          break;
-        case 'copy_source':
-          unawaited(_copySource());
-          break;
-        case 'paste_source':
-          unawaited(_pasteSource());
-          break;
-        case 'log':
-          _showLog();
-          break;
-        case 'help':
-          _showHelp();
-          break;
-      }
-    }));
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: position,
+        items: [
+          // 保存（对应原项目 R.id.menu_save）
+          PopupMenuItem(
+            value: 'save',
+            child: Text('action_save'.getString(context)),
+          ),
+          // 登录（仅 loginUrl 非空时显示，对应原项目 R.id.menu_login）
+          if (hasLoginUrl)
+            PopupMenuItem(
+              value: 'login',
+              child: Text('login'.getString(context)),
+            ),
+          // 显示登录Header（对应原项目 R.id.menu_show_login_header）
+          PopupMenuItem(
+            value: 'show_login_header',
+            child: Text('login_header_label'.getString(context)),
+          ),
+          // 删除登录Header（对应原项目 R.id.menu_del_login_header）
+          PopupMenuItem(
+            value: 'del_login_header',
+            child: Text('del_login_header_label'.getString(context)),
+          ),
+          // 复制规则（对应原项目 R.id.menu_copy_source）
+          PopupMenuItem(
+            value: 'copy_source',
+            child: Text('copy_rule'.getString(context)),
+          ),
+          // 粘贴规则（对应原项目 R.id.menu_paste_source）
+          PopupMenuItem(
+            value: 'paste_source',
+            child: Text('paste_rule'.getString(context)),
+          ),
+          // 日志（对应原项目 R.id.menu_log -> AppLogDialog）
+          PopupMenuItem(
+            value: 'log',
+            child: Text('log_label'.getString(context)),
+          ),
+          // 帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
+          PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
+        ],
+      ).then((value) {
+        if (value == null || !mounted) return;
+        switch (value) {
+          case 'save':
+            unawaited(_save());
+            break;
+          case 'login':
+            unawaited(_login());
+            break;
+          case 'show_login_header':
+            _showLoginHeader();
+            break;
+          case 'del_login_header':
+            _deleteLoginHeader();
+            break;
+          case 'copy_source':
+            unawaited(_copySource());
+            break;
+          case 'paste_source':
+            unawaited(_pasteSource());
+            break;
+          case 'log':
+            _showLog();
+            break;
+          case 'help':
+            _showHelp();
+            break;
+        }
+      }),
+    );
   }
 
   @override
@@ -387,7 +439,11 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          Text(widget.httpTTS == null ? 'add_http_tts'.getString(context) : 'edit_http_tts'.getString(context)),
+          Text(
+            widget.httpTTS == null
+                ? 'add_http_tts'.getString(context)
+                : 'edit_http_tts'.getString(context),
+          ),
           const Spacer(),
           // 菜单按钮（对应原项目 toolBar.inflateMenu(R.menu.speak_engine_edit)）
           IconButton(
@@ -406,7 +462,9 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
             children: [
               TextField(
                 controller: _nameController,
-                decoration: InputDecoration(labelText: 'name_required_label'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'name_required_label'.getString(context),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -422,30 +480,40 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _concurrentRateController,
-                decoration: InputDecoration(labelText: 'concurrent_rate'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'concurrent_rate'.getString(context),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginUrlController,
-                decoration: InputDecoration(labelText: 'login_url_label'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'login_url_label'.getString(context),
+                ),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginUiController,
-                decoration: InputDecoration(labelText: 'login_ui_json'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'login_ui_json'.getString(context),
+                ),
                 maxLines: 2,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _loginCheckJsController,
-                decoration: InputDecoration(labelText: 'login_check_js'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'login_check_js'.getString(context),
+                ),
                 maxLines: 2,
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _headerController,
-                decoration: InputDecoration(labelText: 'request_headers_json'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'request_headers_json'.getString(context),
+                ),
                 maxLines: 3,
               ),
             ],
@@ -506,13 +574,14 @@ class CodeHighlightController extends TextEditingController {
   static const Color _jsColor = Color(0xFF039BE5); // md_light_blue_600
 
   // 正则模式（对应原项目 CodeViewExtensions.kt 中的 Pattern 定义）
-  static final RegExp _legadoRegExp =
-      RegExp(r'\|\||&&|%%|@js:|@Json:|@css:|@@|@XPath:');
-  static final RegExp _jsonRegExp =
-      RegExp(r'"[A-Za-z0-9]*?"\:|"|\{|\}|\[|\]');
+  static final RegExp _legadoRegExp = RegExp(
+    r'\|\||&&|%%|@js:|@Json:|@css:|@@|@XPath:',
+  );
+  static final RegExp _jsonRegExp = RegExp(r'"[A-Za-z0-9]*?"\:|"|\{|\}|\[|\]');
   static final RegExp _wrapRegExp = RegExp(r'\\n');
   static final RegExp _operationRegExp = RegExp(
-      r':|==|>|<|!=|>=|<=|->|=|%|-|-=|%=|\+|\-|\-=|\+=|\^|\&|\|::|\?|\*');
+    r':|==|>|<|!=|>=|<=|->|=|%|-|-=|%=|\+|\-|\-=|\+=|\^|\&|\|::|\?|\*',
+  );
   static final RegExp _jsRegExp = RegExp(r'\bvar\b');
 
   @override
@@ -579,15 +648,16 @@ class CodeHighlightController extends TextEditingController {
     int currentPos = 0;
     for (final match in nonOverlapping) {
       if (match.start > currentPos) {
-        children.add(TextSpan(
-          text: text.substring(currentPos, match.start),
-          style: style,
-        ));
+        children.add(
+          TextSpan(text: text.substring(currentPos, match.start), style: style),
+        );
       }
-      children.add(TextSpan(
-        text: text.substring(match.start, match.end),
-        style: style?.copyWith(color: match.color),
-      ));
+      children.add(
+        TextSpan(
+          text: text.substring(match.start, match.end),
+          style: style?.copyWith(color: match.color),
+        ),
+      );
       currentPos = match.end;
     }
     if (currentPos < text.length) {

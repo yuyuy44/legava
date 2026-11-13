@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/models/analyze_rule/rss_js_actions.dart';
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator（showPhoto）
@@ -26,9 +26,7 @@ class RssJsActionsImpl implements RssJsActions {
     if (context == null) return;
     unawaited(
       Navigator.of(context).push<dynamic>(
-        MaterialPageRoute<dynamic>(
-          builder: (_) => SearchScreen(query: key),
-        ),
+        MaterialPageRoute<dynamic>(builder: (_) => SearchScreen(query: key)),
       ),
     );
   }
@@ -87,9 +85,7 @@ class RssJsActionsImpl implements RssJsActions {
     String? currentSourceType,
   }) async {
     // 目标源：origin 优先，否则当前源（对应上游 resolveLoginSource / getByKey）
-    Future<(String, String)?> resolveTarget({
-      bool bookFirst = false,
-    }) async {
+    Future<(String, String)?> resolveTarget({bool bookFirst = false}) async {
       final key = (origin == null || origin.isEmpty)
           ? (currentSourceKey ?? '')
           : origin;

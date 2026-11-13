@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
@@ -40,9 +41,9 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
   /// 监听数据库变化，使用 Stream 替代 .first
   void _listenFavoritesStream() {
     unawaited(_favoritesSubscription?.cancel());
-    _favoritesSubscription = appDb.rssStarDao
-        .flowByGroup(widget.group)
-        .listen((favorites) {
+    _favoritesSubscription = appDb.rssStarDao.flowByGroup(widget.group).listen((
+      favorites,
+    ) {
       if (mounted) {
         setState(() {
           _favorites = favorites;
@@ -71,36 +72,37 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
     //   alert(R.string.draw) { setMessage(R.string.sure_del + "\n<" + title + ">")
     //     noButton(); yesButton() }
     // R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
-    unawaited(showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('draw'.getString(context)),
-        content: Text(
-          'confirm_delete_with_name'.getString(context).replaceAll(
-            '%s',
-            '<${rssStar.title}>',
+    unawaited(
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('draw'.getString(context)),
+          content: Text(
+            'confirm_delete_with_name'
+                .getString(context)
+                .replaceAll('%s', '<${rssStar.title}>'),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text('no'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text('yes'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('no'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('yes'.getString(context)),
-          ),
-        ],
-      ),
-    ).then((confirmed) async {
-      if (confirmed == true && mounted) {
-        await appDb.rssStarDao.deleteRssStar(
-          origin: rssStar.origin,
-          link: rssStar.link,
-        );
-        // Stream 监听会自动更新 UI，无需手动 _loadFavorites
-      }
-    }));
+      ).then((confirmed) async {
+        if (confirmed == true && mounted) {
+          await appDb.rssStarDao.deleteRssStar(
+            origin: rssStar.origin,
+            link: rssStar.link,
+          );
+          // Stream 监听会自动更新 UI，无需手动 _loadFavorites
+        }
+      }),
+    );
   }
 
   @override

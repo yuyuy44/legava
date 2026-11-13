@@ -7,7 +7,8 @@
 library;
 
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -80,10 +81,12 @@ class _BevelLabelViewState extends State<BevelLabelView> {
   @override
   Widget build(BuildContext context) {
     // 对齐原项目: backgroundColor 默认为 accentColor
-    final bgColor = widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
+    final bgColor =
+        widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
     // 对齐原项目 Line 128-134: isColorLight(badgeColor) ? BLACK : WHITE
     // 斜角标签文字颜色需根据背景亮度自动选择，避免亮色主题下白字看不清
-    final txtColor = widget.textColor ??
+    final txtColor =
+        widget.textColor ??
         (ColorUtils.isColorLight(bgColor) ? Colors.black : Colors.white);
 
     return LayoutBuilder(
@@ -135,14 +138,17 @@ class _BevelLabelPainter extends CustomPainter {
     required this.textSize,
     required this.length,
     required this.corner,
-  })  : _bgPaint = Paint()
-          ..color = backgroundColor
-          ..style = PaintingStyle.fill
-          ..isAntiAlias = true,
-        _textPainter = _createAndLayoutTextPainter(label, textSize, textColor);
+  }) : _bgPaint = Paint()
+         ..color = backgroundColor
+         ..style = PaintingStyle.fill
+         ..isAntiAlias = true,
+       _textPainter = _createAndLayoutTextPainter(label, textSize, textColor);
 
   static TextPainter _createAndLayoutTextPainter(
-      String label, double textSize, Color textColor) {
+    String label,
+    double textSize,
+    Color textColor,
+  ) {
     final tp = TextPainter(
       text: TextSpan(
         text: label,
@@ -164,11 +170,7 @@ class _BevelLabelPainter extends CustomPainter {
     _drawBackgroundText(canvas, width, height);
   }
 
-  void _drawBackgroundText(
-    Canvas canvas,
-    double width,
-    double height,
-  ) {
+  void _drawBackgroundText(Canvas canvas, double width, double height) {
     assert(width == height, 'width must equal to height');
 
     final path = Path();
@@ -177,86 +179,94 @@ class _BevelLabelPainter extends CustomPainter {
     double y = 0;
 
     switch (mode) {
-      case BevelLabelMode.leftTop: {
-        _getLeftTop(path, width, height, length, 0);
-        final m = _leftTopMeasure(width, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = -45;
-        break;
-      }
-      case BevelLabelMode.rightTop: {
-        _getRightTop(path, width, height, length, 0);
-        final m = _rightTopMeasure(width, height, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = 45;
-        break;
-      }
-      case BevelLabelMode.leftBottom: {
-        _getLeftBottom(path, width, height, length, 0);
-        final m = _leftBottomMeasure(width, height, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = 45;
-        break;
-      }
-      case BevelLabelMode.rightBottom: {
-        _getRightBottom(path, width, height, length, 0);
-        final m = _rightBottomMeasure(width, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = -45;
-        break;
-      }
-      case BevelLabelMode.leftTopFill: {
-        _getLeftTopFill(path, width, height, corner);
-        if (corner != 0) {
-          canvas.drawPath(path, _bgPaint);
+      case BevelLabelMode.leftTop:
+        {
+          _getLeftTop(path, width, height, length, 0);
+          final m = _leftTopMeasure(width, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = -45;
+          break;
         }
-        _getLeftTop(path, width, height, length, corner.toInt());
-        final m = _leftTopMeasure(width, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = -45;
-        break;
-      }
-      case BevelLabelMode.rightTopFill: {
-        _getRightTopFill(path, width, height, corner);
-        if (corner != 0) {
-          canvas.drawPath(path, _bgPaint);
+      case BevelLabelMode.rightTop:
+        {
+          _getRightTop(path, width, height, length, 0);
+          final m = _rightTopMeasure(width, height, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = 45;
+          break;
         }
-        _getRightTop(path, width, height, length, corner.toInt());
-        final m = _rightTopMeasure(width, height, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = 45;
-        break;
-      }
-      case BevelLabelMode.leftBottomFill: {
-        _getLeftBottomFill(path, width, height, corner);
-        if (corner != 0) {
-          canvas.drawPath(path, _bgPaint);
+      case BevelLabelMode.leftBottom:
+        {
+          _getLeftBottom(path, width, height, length, 0);
+          final m = _leftBottomMeasure(width, height, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = 45;
+          break;
         }
-        _getLeftBottom(path, width, height, length, corner.toInt());
-        final m = _leftBottomMeasure(width, height, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = 45;
-        break;
-      }
-      case BevelLabelMode.rightBottomFill: {
-        _getRightBottomFill(path, width, height, corner);
-        if (corner != 0) {
-          canvas.drawPath(path, _bgPaint);
+      case BevelLabelMode.rightBottom:
+        {
+          _getRightBottom(path, width, height, length, 0);
+          final m = _rightBottomMeasure(width, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = -45;
+          break;
         }
-        _getRightBottom(path, width, height, length, corner.toInt());
-        final m = _rightBottomMeasure(width, length);
-        x = m.dx;
-        y = m.dy;
-        rotate = -45;
-        break;
-      }
+      case BevelLabelMode.leftTopFill:
+        {
+          _getLeftTopFill(path, width, height, corner);
+          if (corner != 0) {
+            canvas.drawPath(path, _bgPaint);
+          }
+          _getLeftTop(path, width, height, length, corner.toInt());
+          final m = _leftTopMeasure(width, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = -45;
+          break;
+        }
+      case BevelLabelMode.rightTopFill:
+        {
+          _getRightTopFill(path, width, height, corner);
+          if (corner != 0) {
+            canvas.drawPath(path, _bgPaint);
+          }
+          _getRightTop(path, width, height, length, corner.toInt());
+          final m = _rightTopMeasure(width, height, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = 45;
+          break;
+        }
+      case BevelLabelMode.leftBottomFill:
+        {
+          _getLeftBottomFill(path, width, height, corner);
+          if (corner != 0) {
+            canvas.drawPath(path, _bgPaint);
+          }
+          _getLeftBottom(path, width, height, length, corner.toInt());
+          final m = _leftBottomMeasure(width, height, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = 45;
+          break;
+        }
+      case BevelLabelMode.rightBottomFill:
+        {
+          _getRightBottomFill(path, width, height, corner);
+          if (corner != 0) {
+            canvas.drawPath(path, _bgPaint);
+          }
+          _getRightBottom(path, width, height, length, corner.toInt());
+          final m = _rightBottomMeasure(width, length);
+          x = m.dx;
+          y = m.dy;
+          rotate = -45;
+          break;
+        }
     }
 
     // 绘制背景

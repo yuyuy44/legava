@@ -6,7 +6,7 @@
 /// - 支持边界检测（第一页/最后一页）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ViewPager2 容器（对齐原项目 Line 11-122）
 class ViewPager2Container extends StatefulWidget {

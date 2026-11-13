@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:legava/data/app_database.dart';
@@ -110,9 +111,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
     setState(() {
       _editing = true;
       _editor.text = _memo?.content ?? '';
-      _editor.selection = TextSelection.collapsed(
-        offset: _editor.text.length,
-      );
+      _editor.selection = TextSelection.collapsed(offset: _editor.text.length);
     });
   }
 
@@ -284,7 +283,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
       child: MarkdownBody(
         data: _memo!.content,
         selectable: true,
-        styleSheet: MarkdownStyleSheet.fromTheme(theme),
+        styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(theme)),
       ),
     );
   }

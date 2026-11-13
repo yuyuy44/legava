@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -97,9 +97,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
             child: MarkdownBody(
               data: storageHelp,
               selectable: true,
-              styleSheet: MarkdownStyleSheet(
-                p: const TextStyle(fontSize: 14),
-              ),
+              styleSheet: MarkdownStyleSheet(p: const TextStyle(fontSize: 14)),
             ),
           ),
         ),

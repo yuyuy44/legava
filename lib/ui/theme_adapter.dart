@@ -8,7 +8,7 @@
 /// - 支持自定义主色调、强调色、背景色、底部背景色
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/config/theme_config.dart'; // ThemeConfig

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
@@ -142,7 +142,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.check_circle,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
@@ -153,7 +156,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.block, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.block,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
@@ -164,7 +170,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.file_upload,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
@@ -173,7 +182,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             ],
             onActionSelected: _onSelectionMenuSelected,
           ),
-
         ],
       ),
     );
@@ -256,10 +264,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   /// 显示编辑对话框
   void _showEditDialog([String? ruleName]) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => DictRuleEditDialog(ruleName: ruleName),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => DictRuleEditDialog(ruleName: ruleName),
+      ),
+    );
   }
 
   /// 导入本地文件（对应原项目 Line 129-132）
@@ -276,10 +286,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (file == null || !mounted) return;
 
       // 显示导入对话框（对应原项目 Line 59）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => ImportDictRuleDialog(source: file.path),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => ImportDictRuleDialog(source: file.path),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -303,10 +315,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
     if (url != null && url.isNotEmpty) {
       // 显示导入对话框（对应原项目 Line 233-235）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => ImportDictRuleDialog(source: url),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => ImportDictRuleDialog(source: url),
+        ),
+      );
     }
   }
 
@@ -319,10 +333,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (result == null || !mounted) return;
 
       // 显示导入对话框（对应原项目 Line 55）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => ImportDictRuleDialog(source: result),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => ImportDictRuleDialog(source: result),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -347,46 +363,50 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 TextDialog）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => TextDialog(
-          title: 'help'.getString(context),
-          content: mdText,
-          mode: TextDialogMode.md,
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: 'help'.getString(context),
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (!mounted) return;
       // 如果帮助文件不存在，显示简单帮助对话框
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('dict_rule_help'.getString(context)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'dict_rule_description'.getString(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text('rule_format_label'.getString(context)),
-                Text('rule_name_format'.getString(context)),
-                Text('url_rule_format'.getString(context)),
-                Text('show_rule_format'.getString(context)),
-              ],
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('dict_rule_help'.getString(context)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'dict_rule_description'.getString(context),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('rule_format_label'.getString(context)),
+                  Text('rule_name_format'.getString(context)),
+                  Text('url_rule_format'.getString(context)),
+                  Text('show_rule_format'.getString(context)),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('close'.getString(context)),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('close'.getString(context)),
-            ),
-          ],
         ),
-      ));
+      );
     }
   }
 
@@ -457,26 +477,32 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   @override
   void delete(DictRule rule) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('draw'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('no'.getString(context)),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('draw'.getString(context)),
+          content: Text(
+            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
           ),
-          TextButton(
-            onPressed: () {
-              unawaited(ref.read(dictRuleViewModelProvider.notifier).delete(rule));
-              Navigator.pop(context);
-            },
-            child: Text('yes'.getString(context)),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('no'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () {
+                unawaited(
+                  ref.read(dictRuleViewModelProvider.notifier).delete(rule),
+                );
+                Navigator.pop(context);
+              },
+              child: Text('yes'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -491,7 +517,9 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
   @override
   void reorder(int oldIndex, int newIndex) {
-    unawaited(ref.read(dictRuleViewModelProvider.notifier).reorder(oldIndex, newIndex));
+    unawaited(
+      ref.read(dictRuleViewModelProvider.notifier).reorder(oldIndex, newIndex),
+    );
   }
 
   @override

@@ -7,7 +7,7 @@
 /// - 支持自定义圆角
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -51,7 +51,9 @@ class _AccentBgTextViewState extends State<AccentBgTextView> {
     final accentColor = Color(ThemeConfig.getAccentColor());
 
     // 对齐原项目 Line 39-43: Selector 默认=accentColor，按下=darkenColor(accentColor)
-    final bgColor = _isPressed ? ColorUtils.darkenColor(accentColor) : accentColor;
+    final bgColor = _isPressed
+        ? ColorUtils.darkenColor(accentColor)
+        : accentColor;
 
     // 对齐原项目 Line 44-50: isColorLight(accentColor) ? BLACK : WHITE
     final textColor = ColorUtils.isColorLight(accentColor)
@@ -73,7 +75,8 @@ class _AccentBgTextViewState extends State<AccentBgTextView> {
         ),
         child: Text(
           widget.text,
-          style: widget.style?.copyWith(color: textColor) ??
+          style:
+              widget.style?.copyWith(color: textColor) ??
               TextStyle(color: textColor),
         ),
       ),

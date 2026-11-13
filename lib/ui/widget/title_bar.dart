@@ -12,7 +12,7 @@
 /// （Material 3 中 titleTextStyle 默认是 onSurface 22sp，需显式覆盖为 20sp 对齐）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// 标题栏（对齐原项目 Line 30-274）

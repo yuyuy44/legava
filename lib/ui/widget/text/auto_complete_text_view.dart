@@ -7,7 +7,7 @@
 /// - setFilterValues 通过 options 参数对应
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 
 /// 自动完成文本视图（对齐原项目 AutoCompleteTextView.kt Line 23-79）

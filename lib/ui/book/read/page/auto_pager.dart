@@ -1,7 +1,10 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
+
 import 'read_view_state_interface.dart'; // ReadViewStateInterface
+
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
@@ -266,11 +269,13 @@ class AutoPager {
     if (_vsync == null) return;
 
     final speed = ReadBookConfig.instance.autoReadSpeed;
-    _progressController = AnimationController(
-      vsync: _vsync!,
-      duration: Duration(seconds: speed),
-    )..addListener(_onProgressTick)
-     ..addStatusListener(_onProgressStatus);
+    _progressController =
+        AnimationController(
+            vsync: _vsync!,
+            duration: Duration(seconds: speed),
+          )
+          ..addListener(_onProgressTick)
+          ..addStatusListener(_onProgressStatus);
 
     _progressController!.forward();
   }
@@ -281,11 +286,13 @@ class AutoPager {
     if (_vsync == null) return;
 
     final speed = ReadBookConfig.instance.autoReadSpeed;
-    _progressController = AnimationController(
-      vsync: _vsync!,
-      duration: Duration(seconds: speed),
-    )..addListener(_onProgressTick)
-     ..addStatusListener(_onProgressStatus);
+    _progressController =
+        AnimationController(
+            vsync: _vsync!,
+            duration: Duration(seconds: speed),
+          )
+          ..addListener(_onProgressTick)
+          ..addStatusListener(_onProgressStatus);
 
     _progressController!.forward();
   }
@@ -343,16 +350,16 @@ class AutoPager {
       nextPage
           .screenshot(canvasRecorder)
           .then((_) {
-          _isRecording = false;
-          // 录制完成后触发重绘
-          if (isRunning && !_isPausing && !_isEInkMode) {
-            readView.invalidate();
-          }
-        })
-            .catchError((e) {
-          _isRecording = false;
-          debugPrint('CanvasRecorder record error: $e');
-        }),
+            _isRecording = false;
+            // 录制完成后触发重绘
+            if (isRunning && !_isPausing && !_isEInkMode) {
+              readView.invalidate();
+            }
+          })
+          .catchError((e) {
+            _isRecording = false;
+            debugPrint('CanvasRecorder record error: $e');
+          }),
     );
   }
 }

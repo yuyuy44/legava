@@ -6,14 +6,16 @@
 /// - 用户确认后执行相应操作
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../constants/source_type.dart';
 import 'open_url_confirm_dialog.dart';
 
 import 'dart:async';
+
 /// 打开 URL 确认 Activity
 class OpenUrlConfirmActivity extends ConsumerStatefulWidget {
   /// URL
@@ -55,17 +57,19 @@ class _OpenUrlConfirmActivityState
     if (widget.uri != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => OpenUrlConfirmDialog(
-            uri: widget.uri!,
-            mimeType: widget.mimeType,
-            sourceOrigin: widget.sourceOrigin ?? '',
-            sourceName: widget.sourceName ?? '',
-            sourceType: widget.sourceType,
+        unawaited(
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => OpenUrlConfirmDialog(
+              uri: widget.uri!,
+              mimeType: widget.mimeType,
+              sourceOrigin: widget.sourceOrigin ?? '',
+              sourceName: widget.sourceName ?? '',
+              sourceType: widget.sourceType,
+            ),
           ),
-        ));
+        );
       });
     }
   }

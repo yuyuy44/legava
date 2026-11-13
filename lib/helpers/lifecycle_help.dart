@@ -17,7 +17,7 @@
 /// - 原项目有 Service 管理，Flutter 无对应概念（已移除）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 生命周期帮助（单例 + NavigatorObserver + WidgetsBindingObserver）
 class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {

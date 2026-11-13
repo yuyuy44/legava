@@ -4,7 +4,7 @@
 /// - 使用主题强调色显示文本（context.accentColor）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 
 /// 强调色文本视图（对齐原项目 Line 10-21）
@@ -23,8 +23,8 @@ class AccentTextView extends StatelessWidget {
     final accentColor = Color(ThemeConfig.getAccentColor());
     return Text(
       text,
-      style: style?.copyWith(color: accentColor) ??
-          TextStyle(color: accentColor),
+      style:
+          style?.copyWith(color: accentColor) ?? TextStyle(color: accentColor),
     );
   }
 }

@@ -11,11 +11,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../helpers/config/theme_config.dart';
 import 'import_theme_view_model.dart';
 
@@ -266,8 +268,14 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
-                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
+                        ? AppI18n.tFormat('unselect_all_short_format', [
+                            selectCount,
+                            totalCount,
+                          ])
+                        : AppI18n.tFormat('select_all_format', [
+                            selectCount,
+                            totalCount,
+                          ]),
                   ),
                 ),
               ),

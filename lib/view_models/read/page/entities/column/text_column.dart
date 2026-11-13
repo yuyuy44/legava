@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart'; // Colors, Canvas, Paint
+import 'package:material_ui/material_ui.dart'; // Colors, Canvas, Paint
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
@@ -84,7 +84,8 @@ class TextColumn extends BaseColumn {
     final fontMetrics = textLine.isTitle
         ? ChapterProvider.titlePaintFontMetrics
         : ChapterProvider.contentPaintFontMetrics;
-    final y = (textLine.lineBase - textLine.lineTop) + (fontMetrics?.ascent ?? 0);
+    final y =
+        (textLine.lineBase - textLine.lineTop) + (fontMetrics?.ascent ?? 0);
 
     // 创建 TextSpan 并绘制
     // letterSpacing 必须与排版测量时一致，否则字符位置会偏移

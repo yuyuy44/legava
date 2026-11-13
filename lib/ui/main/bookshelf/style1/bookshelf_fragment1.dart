@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
@@ -72,8 +72,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 不能写死 #595757：深色主题的弹出菜单背景也是深的，图标会看不见。
   /// 按菜单实际背景算对比色（同 toc_activity 的既有做法），
   /// 只影响本菜单，不动全局主题。
-  Color get _menuIconColor =>
-      ColorUtils.popupMenuForeground(Theme.of(context));
+  Color get _menuIconColor => ColorUtils.popupMenuForeground(Theme.of(context));
 
   /// TabController（对应原项目 TabLayout + ViewPager）
   TabController? _tabController;

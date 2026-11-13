@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   void initState() {
     super.initState();
     // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
-    _changeSourceNotifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+    _changeSourceNotifier = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
     _searchController.text = widget.currentBook.name;
     // 从配置加载选项（对应原项目 initMenu Line 130-142）
     _checkAuthor = AppConfig().changeSourceCheckAuthor;
@@ -99,14 +102,21 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       observeEvent(EventBus.sourceChanged, (_) {
         if (!mounted) return;
         // 刷新列表中的当前源标记（对应原项目 adapter.notifyItemRangeChanged）
-        ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier).refreshCurrentSource();
+        ref
+            .read(
+              changeSourceViewModelProvider(widget.currentBook.bookUrl)
+                  .notifier,
+            )
+            .refreshCurrentSource();
       }),
     );
   }
 
   /// 滚动到当前源（对应原项目 scrollToDurSource）
   void _scrollToCurrentSource() {
-    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
+    final state = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl),
+    );
     final index = state.searchResults.indexWhere(
       (s) => s.origin == widget.currentBook.origin,
     );
@@ -123,14 +133,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     );
     // jumpToItem(alignment: 0) 使项顶部贴齐视口顶部；再上移 60 还原原项目的偏移
     final pos = _scrollController.position;
-    pos.jumpTo((pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    pos.jumpTo(
+      (pos.pixels - 60.0).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+    );
   }
 
   /// 开始搜索（对应原项目 startSearch）
   Future<void> _startSearch() async {
     if (_searchController.text.isEmpty) return;
 
-    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+    final notifier = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
 
     // 设置搜索完成回调（对应原项目 searchFinishCallback）
     notifier.searchFinishCallback = (isEmpty) {
@@ -139,28 +153,32 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       if (isEmpty) {
         final searchGroup = AppConfig.instance.searchGroup;
         if (searchGroup.isNotEmpty) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text('search_result_empty'.getString(context)),
-              content: Text(
-                AppI18n.tFormat('search_empty_switch_all_group', [searchGroup]),
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('search_result_empty'.getString(context)),
+                content: Text(
+                  AppI18n.tFormat('search_empty_switch_all_group', [
+                    searchGroup,
+                  ]),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('cancel'.getString(context)),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      unawaited(notifier.changeToAllGroup());
+                    },
+                    child: Text('confirm'.getString(context)),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text('cancel'.getString(context)),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    unawaited(notifier.changeToAllGroup());
-                  },
-                  child: Text('confirm'.getString(context)),
-                ),
-              ],
             ),
-          ));
+          );
         }
       }
     };
@@ -213,17 +231,21 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     _changeSourceCancelled = false;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final viewModel = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+    final viewModel = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
 
     // 显示 WaitDialog（对应原项目 waitDialog.setText(R.string.load_toc); waitDialog.show()）
-    unawaited(showWaitDialog(
-      context,
-      message: AppI18n.t('loading_toc'),
-      onCancel: () {
-        // 对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }
-        _changeSourceCancelled = true;
-      },
-    ));
+    unawaited(
+      showWaitDialog(
+        context,
+        message: AppI18n.t('loading_toc'),
+        onCancel: () {
+          // 对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }
+          _changeSourceCancelled = true;
+        },
+      ),
+    );
 
     try {
       // 优先使用缓存中的 Book（对应原项目 viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()）
@@ -324,17 +346,22 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(changeSourceViewModelProvider(widget.currentBook.bookUrl));
-    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+    final state = ref.watch(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl),
+    );
+    final notifier = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
 
     // 监听搜索结果变化，自动滚动到顶部
     // （对应原项目 initRecyclerView 中注册 AdapterDataObserver L144-160）
-    ref.listen(changeSourceViewModelProvider(widget.currentBook.bookUrl).select((s) => s.searchResults), (
-      previous,
-      next,
-    ) {
-      _onSearchResultsChanged(previous ?? [], next);
-    });
+    ref.listen(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl)
+          .select((s) => s.searchResults),
+      (previous, next) {
+        _onSearchResultsChanged(previous ?? [], next);
+      },
+    );
 
     return Dialog(
       child: SizedBox(
@@ -783,199 +810,219 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   }
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
-  void _showGroupMenu() {    final state = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl));
-    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+  void _showGroupMenu() {
+    final state = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl),
+    );
+    final notifier = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: RadioGroup<String>(
-          groupValue: state.selectedGroup,
-          onChanged: (value) {
-            Navigator.pop(context);
-            if (value != null) {
-              if (value.isEmpty) {
-                unawaited(notifier.changeToAllGroup());
-              } else {
-                unawaited(notifier.changeGroup(value));
-              }
-            }
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 全部书源（对应原项目 R.string.all_source）
-              ListTile(
-                leading: const Radio<String>(value: ''),
-                title: Text('all_source'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: RadioGroup<String>(
+            groupValue: state.selectedGroup,
+            onChanged: (value) {
+              Navigator.pop(context);
+              if (value != null) {
+                if (value.isEmpty) {
                   unawaited(notifier.changeToAllGroup());
-                },
-              ),
-              // 分组列表（对应原项目 groups.forEach）
-              ...state.groups.map(
-                (group) => ListTile(
-                  leading: Radio<String>(value: group),
-                  title: Text(group),
+                } else {
+                  unawaited(notifier.changeGroup(value));
+                }
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 全部书源（对应原项目 R.string.all_source）
+                ListTile(
+                  leading: const Radio<String>(value: ''),
+                  title: Text('all_source'.getString(context)),
                   onTap: () {
                     Navigator.pop(context);
-                    unawaited(notifier.changeGroup(group));
+                    unawaited(notifier.changeToAllGroup());
                   },
                 ),
-              ),
-            ],
+                // 分组列表（对应原项目 groups.forEach）
+                ...state.groups.map(
+                  (group) => ListTile(
+                    leading: Radio<String>(value: group),
+                    title: Text(group),
+                    onTap: () {
+                      Navigator.pop(context);
+                      unawaited(notifier.changeGroup(group));
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   /// 长按菜单（对应原项目 change_source_item.xml PopupMenu）
   ///
   /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
-    final notifier = ref.read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier);
+    final notifier = ref.read(
+      changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
+    );
 
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 置顶（对应原项目 topSource）
-            ListTile(
-              leading: const Icon(Icons.arrow_upward),
-              title: Text('top'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.topSource(searchBook));
-              },
-            ),
-            // 置底（对应原项目 bottomSource）
-            ListTile(
-              leading: const Icon(Icons.arrow_downward),
-              title: Text('bottom'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.bottomSource(searchBook));
-              },
-            ),
-            // 编辑源（对应原项目 editSource）
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: Text('edit_source'.getString(context)),
-              onTap: () async {
-                Navigator.pop(context);
-                // 对应原项目 editSourceResult 回调
-                final origin = await Navigator.of(this.context).push<String>(
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: searchBook.origin,
-                    ),
-                  ),
-                );
-                // 编辑源后重新搜索该源（对应原项目 viewModel.startSearch(origin)）
-                if (origin != null && mounted) {
-                  unawaited(ref
-                      .read(changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier)
-                      .searchByOrigin(origin));
-                }
-              },
-            ),
-            const Divider(),
-            // 禁用书源（对应原项目 disableSource）
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: Text('disable_book_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(notifier.disableSource(searchBook));
-              },
-            ),
-            // 删除书源（对应原项目 deleteSource / del）
-            ListTile(
-              leading: Icon(
-                Icons.delete,
-                color: Theme.of(this.context).colorScheme.error,
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 置顶（对应原项目 topSource）
+              ListTile(
+                leading: const Icon(Icons.arrow_upward),
+                title: Text('top'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.topSource(searchBook));
+                },
               ),
-              title: Text(
-                'delete_source'.getString(context),
-                style: TextStyle(
-                  color: Theme.of(this.context).colorScheme.error,
-                ),
+              // 置底（对应原项目 bottomSource）
+              ListTile(
+                leading: const Icon(Icons.arrow_downward),
+                title: Text('bottom'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.bottomSource(searchBook));
+                },
               ),
-              onTap: () async {
-                // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
-                final navigator = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                Navigator.pop(context);
-                // 确认删除
-                final confirmed = await showDialog<bool>(
-                  context: this.context,
-                  builder: (context) => AlertDialog(
-                    title: Text('tip'.getString(context)),
-                    content: Text(
-                      AppI18n.tFormat('confirm_delete_arg', [
-                        searchBook.originName,
-                      ]),
+              // 编辑源（对应原项目 editSource）
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: Text('edit_source'.getString(context)),
+                onTap: () async {
+                  Navigator.pop(context);
+                  // 对应原项目 editSourceResult 回调
+                  final origin = await Navigator.of(this.context).push<String>(
+                    MaterialPageRoute(
+                      builder: (context) => BookSourceEditActivity(
+                        bookSourceUrl: searchBook.origin,
+                      ),
                     ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text('no'.getString(context)),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text('yes'.getString(context)),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed != true || !mounted) return;
-                // 对应原项目 ChangeBookSourceDialog.deleteSource Line 346-353:
-                // viewModel.del(searchBook)
-                // if (oldBookUrl == searchBook.bookUrl) {
-                //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
-                //         callBack?.changeTo(source, book, toc)
-                //     }
-                // }
-                await notifier.deleteSource(searchBook);
-                if (!mounted) return;
-                // 删除的是当前正在使用的源时，自动换源
-                if (widget.currentBook.bookUrl == searchBook.bookUrl) {
-                  // 提前捕获本地化字符串，避免 async 后使用 BuildContext
-                  final noSourceMsg = 'no_available_same_type_source'.getString(
-                    this.context,
                   );
-                  final result = await notifier.autoChangeSource(
-                    widget.currentBook.type,
-                  );
-                  if (!mounted) return;
-                  if (result != null &&
-                      result.isSuccess &&
-                      result.data != null) {
-                    final newBook = result.data!.first;
-                    final toc = result.data!.second.first;
-                    final source = result.data!.second.second;
-                    // 对应原项目 callBack?.changeTo(source, book, toc)
-                    final bookInfoNotifier = ref.read(
-                      bookInfoViewModelProvider.notifier,
-                    );
-                    await bookInfoNotifier.changeToSource(source, newBook, toc);
-                    if (!mounted) return;
-                    navigator.pop(true);
-                  } else {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(noSourceMsg)),
+                  // 编辑源后重新搜索该源（对应原项目 viewModel.startSearch(origin)）
+                  if (origin != null && mounted) {
+                    unawaited(
+                      ref
+                          .read(
+                            changeSourceViewModelProvider(
+                              widget.currentBook.bookUrl,
+                            ).notifier,
+                          )
+                          .searchByOrigin(origin),
                     );
                   }
-                }
-              },
-            ),
-          ],
+                },
+              ),
+              const Divider(),
+              // 禁用书源（对应原项目 disableSource）
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text('disable_book_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(notifier.disableSource(searchBook));
+                },
+              ),
+              // 删除书源（对应原项目 deleteSource / del）
+              ListTile(
+                leading: Icon(
+                  Icons.delete,
+                  color: Theme.of(this.context).colorScheme.error,
+                ),
+                title: Text(
+                  'delete_source'.getString(context),
+                  style: TextStyle(
+                    color: Theme.of(this.context).colorScheme.error,
+                  ),
+                ),
+                onTap: () async {
+                  // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
+                  // 确认删除
+                  final confirmed = await showDialog<bool>(
+                    context: this.context,
+                    builder: (context) => AlertDialog(
+                      title: Text('tip'.getString(context)),
+                      content: Text(
+                        AppI18n.tFormat('confirm_delete_arg', [
+                          searchBook.originName,
+                        ]),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: Text('no'.getString(context)),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: Text('yes'.getString(context)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !mounted) return;
+                  // 对应原项目 ChangeBookSourceDialog.deleteSource Line 346-353:
+                  // viewModel.del(searchBook)
+                  // if (oldBookUrl == searchBook.bookUrl) {
+                  //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
+                  //         callBack?.changeTo(source, book, toc)
+                  //     }
+                  // }
+                  await notifier.deleteSource(searchBook);
+                  if (!mounted) return;
+                  // 删除的是当前正在使用的源时，自动换源
+                  if (widget.currentBook.bookUrl == searchBook.bookUrl) {
+                    // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                    final noSourceMsg = 'no_available_same_type_source'
+                        .getString(this.context);
+                    final result = await notifier.autoChangeSource(
+                      widget.currentBook.type,
+                    );
+                    if (!mounted) return;
+                    if (result != null &&
+                        result.isSuccess &&
+                        result.data != null) {
+                      final newBook = result.data!.first;
+                      final toc = result.data!.second.first;
+                      final source = result.data!.second.second;
+                      // 对应原项目 callBack?.changeTo(source, book, toc)
+                      final bookInfoNotifier = ref.read(
+                        bookInfoViewModelProvider.notifier,
+                      );
+                      await bookInfoNotifier.changeToSource(
+                        source,
+                        newBook,
+                        toc,
+                      );
+                      if (!mounted) return;
+                      navigator.pop(true);
+                    } else {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(noSourceMsg)),
+                      );
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }

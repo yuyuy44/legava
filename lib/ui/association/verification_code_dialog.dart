@@ -8,10 +8,12 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../helpers/source/source_verification_help.dart';
 import '../widget/dialog/photo_dialog.dart';
 import 'verification_code_view_model.dart';
@@ -71,7 +73,9 @@ class _VerificationCodeDialogState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(verificationCodeViewModelProvider(widget.imageUrl));
-    final notifier = ref.read(verificationCodeViewModelProvider(widget.imageUrl).notifier);
+    final notifier = ref.read(
+      verificationCodeViewModelProvider(widget.imageUrl).notifier,
+    );
 
     return AlertDialog(
       title: Row(
@@ -79,7 +83,9 @@ class _VerificationCodeDialogState
           Expanded(child: Text('input_verification_code'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(verificationCodeViewModelProvider(widget.imageUrl).notifier);
+              final notifier = ref.read(
+                verificationCodeViewModelProvider(widget.imageUrl).notifier,
+              );
               switch (result) {
                 case 'ok':
                   unawaited(_submitCode(notifier));
@@ -93,9 +99,18 @@ class _VerificationCodeDialogState
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem<String>(value: 'ok', child: Text('confirm'.getString(context))),
-              PopupMenuItem<String>(value: 'disable', child: Text('disable_book_source'.getString(context))),
-              PopupMenuItem<String>(value: 'delete', child: Text('delete_book_source'.getString(context))),
+              PopupMenuItem<String>(
+                value: 'ok',
+                child: Text('confirm'.getString(context)),
+              ),
+              PopupMenuItem<String>(
+                value: 'disable',
+                child: Text('disable_book_source'.getString(context)),
+              ),
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: Text('delete_book_source'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -130,7 +145,10 @@ class _VerificationCodeDialogState
                             size: 48,
                           ),
                           const SizedBox(height: 8),
-                          Text('load_failed'.getString(context), style: const TextStyle(color: Colors.red)),
+                          Text(
+                            'load_failed'.getString(context),
+                            style: const TextStyle(color: Colors.red),
+                          ),
                         ],
                       ),
                     );
@@ -187,9 +205,9 @@ class _VerificationCodeDialogState
     if (code.isEmpty) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('input_verification_code_prompt'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('input_verification_code_prompt'))),
+      );
       return;
     }
 
@@ -199,17 +217,17 @@ class _VerificationCodeDialogState
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('verification_code_submitted'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('verification_code_submitted'))),
+      );
 
       Navigator.of(context).pop(code);
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('submit_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('submit_failed_format', [e]))),
+      );
     }
   }
 
@@ -217,10 +235,12 @@ class _VerificationCodeDialogState
   ///
   /// 对应原项目: VerificationCodeDialog.verificationCodeImageView.setOnClickListener L74-76
   void _showImagePreview(String imageUrl) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => PhotoDialog(src: imageUrl),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => PhotoDialog(src: imageUrl),
+      ),
+    );
   }
 
   /// 禁用书源
@@ -234,9 +254,11 @@ class _VerificationCodeDialogState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('disable_source_failed_format', [e])),
+          ),
+        );
       }
     }
   }
@@ -251,7 +273,9 @@ class _VerificationCodeDialogState
       context: context,
       builder: (context) => AlertDialog(
         title: Text('warning'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_format', [state.sourceName])),
+        content: Text(
+          AppI18n.tFormat('confirm_delete_format', [state.sourceName]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -273,9 +297,13 @@ class _VerificationCodeDialogState
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('delete_source_failed_format', [e]),
+              ),
+            ),
+          );
         }
       }
     }

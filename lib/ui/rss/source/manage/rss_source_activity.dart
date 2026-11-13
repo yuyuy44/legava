@@ -1,12 +1,14 @@
 /// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/repository/rss_source_repository.dart';
 import 'package:legava/helpers/default_data.dart';
@@ -563,9 +565,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       case 'help':
         // 显示帮助（对应原项目 Line 146）
         try {
-          final mdText = await DefaultAssetBundle.of(
-            context,
-          ).loadString('assets/web/help/md/SourceMRssHelp.md');
+          final mdText = await DefaultAssetBundle.of(context)
+              .loadString('assets/web/help/md/SourceMRssHelp.md');
           if (!mounted) return;
           unawaited(
             showDialog(
@@ -1013,9 +1014,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 第一级获取（索引地址）失败 / 内容为空 / 未配置 —— 提示确切原因，
       // 而不是笼统的「暂无默认源」，否则无法判断是没配置还是网络问题。
       if (result.hasError) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t(result.errorKey!))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t(result.errorKey!))));
         return;
       }
 

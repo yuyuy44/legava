@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/check_source.dart';
@@ -165,7 +166,10 @@ class _CheckSourceConfigDialogState
           onPressed: () => Navigator.pop(context),
           child: Text('cancel'.getString(context)),
         ),
-        TextButton(onPressed: _saveConfig, child: Text('confirm'.getString(context))),
+        TextButton(
+          onPressed: _saveConfig,
+          child: Text('confirm'.getString(context)),
+        ),
       ],
     );
   }
@@ -176,17 +180,21 @@ class _CheckSourceConfigDialogState
 
     // 验证超时时间
     if (text.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('timeout_can_not_be_empty'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('timeout_can_not_be_empty'.getString(context))),
+      );
       return;
     }
 
     final timeout = int.tryParse(text);
     if (timeout == null || timeout <= minTimeout) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('timeout_must_greater_than_arg', [minTimeout]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('timeout_must_greater_than_arg', [minTimeout]),
+          ),
+        ),
+      );
       return;
     }
 
@@ -206,10 +214,12 @@ class _CheckSourceConfigDialogState
     unawaited(CheckSource.putConfig());
 
     // 4. 保存到 SharedPreferences（对应原项目 Line 99）
-    unawaited(AppConfig.instance.prefs.setString(
-      PreferKey.checkSource,
-      CheckSource.summary,
-    ));
+    unawaited(
+      AppConfig.instance.prefs.setString(
+        PreferKey.checkSource,
+        CheckSource.summary,
+      ),
+    );
 
     Navigator.pop(context);
   }

@@ -8,11 +8,13 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'open_url_confirm_view_model.dart';
 
 /// URL 确认对话框
@@ -73,7 +75,9 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
           Expanded(child: Text('open_url_confirm'.getString(context))),
           PopupMenuButton<String>(
             onSelected: (result) {
-              final notifier = ref.read(openUrlConfirmViewModelProvider(widget.uri).notifier);
+              final notifier = ref.read(
+                openUrlConfirmViewModelProvider(widget.uri).notifier,
+              );
               switch (result) {
                 case 'disable':
                   unawaited(_disableSource(notifier));
@@ -84,8 +88,14 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem<String>(value: 'disable', child: Text('disable_book_source'.getString(context))),
-              PopupMenuItem<String>(value: 'delete', child: Text('delete_book_source'.getString(context))),
+              PopupMenuItem<String>(
+                value: 'disable',
+                child: Text('disable_book_source'.getString(context)),
+              ),
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: Text('delete_book_source'.getString(context)),
+              ),
             ],
           ),
         ],
@@ -94,7 +104,11 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppI18n.tFormat('open_url_confirm_prompt_format', [state.sourceName])),
+          Text(
+            AppI18n.tFormat('open_url_confirm_prompt_format', [
+              state.sourceName,
+            ]),
+          ),
           if (state.uri.isNotEmpty) ...[
             const SizedBox(height: 8),
             SelectableText(state.uri, style: const TextStyle(fontSize: 12)),
@@ -136,22 +150,25 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
         if (!mounted) return;
 
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('link_opened'))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('link_opened'))));
       } else {
         if (!mounted) return;
 
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('cannot_open_link_format', [uri]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('cannot_open_link_format', [uri])),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_link_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('open_link_failed_format', [e])),
+        ),
+      );
     }
   }
 
@@ -166,9 +183,11 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('disable_source_failed_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('disable_source_failed_format', [e])),
+          ),
+        );
       }
     }
   }
@@ -183,7 +202,9 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('warning'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_format', [state.sourceName])),
+        content: Text(
+          AppI18n.tFormat('confirm_delete_format', [state.sourceName]),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -205,9 +226,13 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_source_failed_format', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('delete_source_failed_format', [e]),
+              ),
+            ),
+          );
         }
       }
     }

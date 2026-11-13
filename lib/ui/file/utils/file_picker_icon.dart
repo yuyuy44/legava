@@ -6,7 +6,7 @@
 /// 如需完全对齐，需修改所有调用处使用 Image.memory() 而非 Icon()。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 文件选择器图标工具类
 class FilePickerIcon {

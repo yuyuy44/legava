@@ -6,7 +6,7 @@
 /// - 垂直滑动时禁止父容器拦截
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ViewPager2 中的列表视图（对齐原项目 Line 9-47）
 class RecyclerViewInPageView extends StatefulWidget {

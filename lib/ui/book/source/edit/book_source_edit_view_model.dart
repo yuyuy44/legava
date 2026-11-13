@@ -2,8 +2,9 @@
 library;
 
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -42,8 +43,16 @@ class EditFieldDef {
 
 /// 基础 Tab 字段定义（对应原项目 sourceEntities）
 final List<EditFieldDef> sourceFieldDefs = [
-  EditFieldDef(key: 'bookSourceUrl', label: AppI18n.t('book_source_url'), hint: AppI18n.t('required_field')),
-  EditFieldDef(key: 'bookSourceName', label: AppI18n.t('book_source_name'), hint: AppI18n.t('required_field')),
+  EditFieldDef(
+    key: 'bookSourceUrl',
+    label: AppI18n.t('book_source_url'),
+    hint: AppI18n.t('required_field'),
+  ),
+  EditFieldDef(
+    key: 'bookSourceName',
+    label: AppI18n.t('book_source_name'),
+    hint: AppI18n.t('required_field'),
+  ),
   EditFieldDef(key: 'bookSourceGroup', label: AppI18n.t('book_source_group')),
   EditFieldDef(key: 'bookSourceComment', label: AppI18n.t('remark_label')),
   EditFieldDef(key: 'loginUrl', label: AppI18n.t('login_url_address')),
@@ -64,7 +73,11 @@ final List<EditFieldDef> sourceFieldDefs = [
 final List<EditFieldDef> searchFieldDefs = [
   EditFieldDef(key: 'searchUrl', label: AppI18n.t('search_url'), maxLines: 3),
   EditFieldDef(key: 'checkKeyWord', label: AppI18n.t('check_keyword')),
-  EditFieldDef(key: 'bookList', label: AppI18n.t('book_list_rule'), maxLines: 2),
+  EditFieldDef(
+    key: 'bookList',
+    label: AppI18n.t('book_list_rule'),
+    maxLines: 2,
+  ),
   EditFieldDef(key: 'name', label: AppI18n.t('book_name_rule')),
   EditFieldDef(key: 'author', label: AppI18n.t('author_rule')),
   EditFieldDef(key: 'kind', label: AppI18n.t('category_rule')),
@@ -78,7 +91,11 @@ final List<EditFieldDef> searchFieldDefs = [
 /// 发现 Tab 字段定义（对应原项目 exploreEntities）
 final List<EditFieldDef> exploreFieldDefs = [
   EditFieldDef(key: 'exploreUrl', label: AppI18n.t('explore_url'), maxLines: 3),
-  EditFieldDef(key: 'bookList', label: AppI18n.t('book_list_rule'), maxLines: 2),
+  EditFieldDef(
+    key: 'bookList',
+    label: AppI18n.t('book_list_rule'),
+    maxLines: 2,
+  ),
   EditFieldDef(key: 'name', label: AppI18n.t('book_name_rule')),
   EditFieldDef(key: 'author', label: AppI18n.t('author_rule')),
   EditFieldDef(key: 'kind', label: AppI18n.t('category_rule')),
@@ -106,8 +123,16 @@ final List<EditFieldDef> infoFieldDefs = [
 
 /// 目录 Tab 字段定义（对应原项目 tocEntities）
 final List<EditFieldDef> tocFieldDefs = [
-  EditFieldDef(key: 'preUpdateJs', label: AppI18n.t('preprocess_js'), maxLines: 2),
-  EditFieldDef(key: 'chapterList', label: AppI18n.t('chapter_list_rule'), maxLines: 2),
+  EditFieldDef(
+    key: 'preUpdateJs',
+    label: AppI18n.t('preprocess_js'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'chapterList',
+    label: AppI18n.t('chapter_list_rule'),
+    maxLines: 2,
+  ),
   EditFieldDef(key: 'chapterName', label: AppI18n.t('chapter_name_rule')),
   EditFieldDef(key: 'chapterUrl', label: AppI18n.t('chapter_url_rule')),
   EditFieldDef(key: 'formatJs', label: AppI18n.t('format_js'), maxLines: 2),
@@ -125,7 +150,11 @@ final List<EditFieldDef> contentFieldDefs = [
   EditFieldDef(key: 'nextContentUrl', label: AppI18n.t('next_page_url_rule')),
   const EditFieldDef(key: 'webJs', label: 'WebView JS', maxLines: 2),
   EditFieldDef(key: 'sourceRegex', label: AppI18n.t('source_regex')),
-  EditFieldDef(key: 'replaceRegex', label: AppI18n.t('replace_rule'), maxLines: 3),
+  EditFieldDef(
+    key: 'replaceRegex',
+    label: AppI18n.t('replace_rule'),
+    maxLines: 3,
+  ),
   EditFieldDef(key: 'imageStyle', label: AppI18n.t('image_style')),
   EditFieldDef(key: 'imageDecode', label: AppI18n.t('image_decrypt')),
   EditFieldDef(key: 'payAction', label: AppI18n.t('pay_action'), maxLines: 2),
@@ -133,35 +162,146 @@ final List<EditFieldDef> contentFieldDefs = [
 
 /// 段评 Tab 字段定义（对应上游 2026/07-09 段评规则全字段）
 final List<EditFieldDef> reviewFieldDefs = [
-  EditFieldDef(key: 'reviewUrl', label: AppI18n.t('review_field_reviewUrl'), maxLines: 2),
+  EditFieldDef(
+    key: 'reviewUrl',
+    label: AppI18n.t('review_field_reviewUrl'),
+    maxLines: 2,
+  ),
   EditFieldDef(key: 'avatarRule', label: AppI18n.t('review_field_avatarRule')),
-  EditFieldDef(key: 'contentRule', label: AppI18n.t('review_field_contentRule'), maxLines: 2),
-  EditFieldDef(key: 'postTimeRule', label: AppI18n.t('review_field_postTimeRule')),
-  EditFieldDef(key: 'reviewQuoteUrl', label: AppI18n.t('review_field_reviewQuoteUrl'), maxLines: 2),
-  EditFieldDef(key: 'voteUpUrl', label: AppI18n.t('review_vote_up'), maxLines: 2),
-  EditFieldDef(key: 'voteDownUrl', label: AppI18n.t('review_vote_down'), maxLines: 2),
-  EditFieldDef(key: 'postReviewUrl', label: AppI18n.t('post_review_url'), maxLines: 2),
-  EditFieldDef(key: 'postQuoteUrl', label: AppI18n.t('review_field_postQuoteUrl'), maxLines: 2),
-  EditFieldDef(key: 'deleteUrl', label: AppI18n.t('delete_review_url'), maxLines: 2),
-  EditFieldDef(key: 'reviewSummaryUrl', label: AppI18n.t('review_field_reviewSummaryUrl'), maxLines: 2),
-  EditFieldDef(key: 'summaryListRule', label: AppI18n.t('review_field_summaryListRule'), maxLines: 3),
-  EditFieldDef(key: 'summaryParagraphIndexRule', label: AppI18n.t('review_field_summaryParagraphIndexRule'), maxLines: 2),
-  EditFieldDef(key: 'summaryParagraphDataRule', label: AppI18n.t('review_field_summaryParagraphDataRule'), maxLines: 2),
-  EditFieldDef(key: 'summaryCountRule', label: AppI18n.t('review_field_summaryCountRule'), maxLines: 2),
-  EditFieldDef(key: 'reviewDetailUrl', label: AppI18n.t('review_field_reviewDetailUrl'), maxLines: 2),
-  EditFieldDef(key: 'reviewDetailNextPageUrl', label: AppI18n.t('review_field_reviewDetailNextPageUrl'), maxLines: 2),
-  EditFieldDef(key: 'detailListRule', label: AppI18n.t('review_field_detailListRule'), maxLines: 3),
-  EditFieldDef(key: 'detailIdRule', label: AppI18n.t('review_field_detailIdRule'), maxLines: 2),
-  EditFieldDef(key: 'detailAvatarRule', label: AppI18n.t('review_field_detailAvatarRule'), maxLines: 2),
-  EditFieldDef(key: 'detailNameRule', label: AppI18n.t('review_field_detailNameRule'), maxLines: 2),
-  EditFieldDef(key: 'detailBadgeRule', label: AppI18n.t('review_field_detailBadgeRule'), maxLines: 2),
-  EditFieldDef(key: 'detailContentRule', label: AppI18n.t('review_field_detailContentRule'), maxLines: 3),
-  EditFieldDef(key: 'replyListRule', label: AppI18n.t('review_field_replyListRule'), maxLines: 3),
-  EditFieldDef(key: 'replyIdRule', label: AppI18n.t('review_field_replyIdRule'), maxLines: 2),
-  EditFieldDef(key: 'replyAvatarRule', label: AppI18n.t('review_field_replyAvatarRule'), maxLines: 2),
-  EditFieldDef(key: 'replyNameRule', label: AppI18n.t('review_field_replyNameRule'), maxLines: 2),
-  EditFieldDef(key: 'replyBadgeRule', label: AppI18n.t('review_field_replyBadgeRule'), maxLines: 2),
-  EditFieldDef(key: 'replyContentRule', label: AppI18n.t('review_field_replyContentRule'), maxLines: 3),
+  EditFieldDef(
+    key: 'contentRule',
+    label: AppI18n.t('review_field_contentRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'postTimeRule',
+    label: AppI18n.t('review_field_postTimeRule'),
+  ),
+  EditFieldDef(
+    key: 'reviewQuoteUrl',
+    label: AppI18n.t('review_field_reviewQuoteUrl'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'voteUpUrl',
+    label: AppI18n.t('review_vote_up'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'voteDownUrl',
+    label: AppI18n.t('review_vote_down'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'postReviewUrl',
+    label: AppI18n.t('post_review_url'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'postQuoteUrl',
+    label: AppI18n.t('review_field_postQuoteUrl'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'deleteUrl',
+    label: AppI18n.t('delete_review_url'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'reviewSummaryUrl',
+    label: AppI18n.t('review_field_reviewSummaryUrl'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'summaryListRule',
+    label: AppI18n.t('review_field_summaryListRule'),
+    maxLines: 3,
+  ),
+  EditFieldDef(
+    key: 'summaryParagraphIndexRule',
+    label: AppI18n.t('review_field_summaryParagraphIndexRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'summaryParagraphDataRule',
+    label: AppI18n.t('review_field_summaryParagraphDataRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'summaryCountRule',
+    label: AppI18n.t('review_field_summaryCountRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'reviewDetailUrl',
+    label: AppI18n.t('review_field_reviewDetailUrl'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'reviewDetailNextPageUrl',
+    label: AppI18n.t('review_field_reviewDetailNextPageUrl'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'detailListRule',
+    label: AppI18n.t('review_field_detailListRule'),
+    maxLines: 3,
+  ),
+  EditFieldDef(
+    key: 'detailIdRule',
+    label: AppI18n.t('review_field_detailIdRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'detailAvatarRule',
+    label: AppI18n.t('review_field_detailAvatarRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'detailNameRule',
+    label: AppI18n.t('review_field_detailNameRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'detailBadgeRule',
+    label: AppI18n.t('review_field_detailBadgeRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'detailContentRule',
+    label: AppI18n.t('review_field_detailContentRule'),
+    maxLines: 3,
+  ),
+  EditFieldDef(
+    key: 'replyListRule',
+    label: AppI18n.t('review_field_replyListRule'),
+    maxLines: 3,
+  ),
+  EditFieldDef(
+    key: 'replyIdRule',
+    label: AppI18n.t('review_field_replyIdRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'replyAvatarRule',
+    label: AppI18n.t('review_field_replyAvatarRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'replyNameRule',
+    label: AppI18n.t('review_field_replyNameRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'replyBadgeRule',
+    label: AppI18n.t('review_field_replyBadgeRule'),
+    maxLines: 2,
+  ),
+  EditFieldDef(
+    key: 'replyContentRule',
+    label: AppI18n.t('review_field_replyContentRule'),
+    maxLines: 3,
+  ),
 ];
 
 /// 书源编辑状态
@@ -215,11 +355,11 @@ class BookSourceEditState {
 
   /// 从字段映射构建 BookSource（对应原项目 getSource()）
   BookSource buildSource() {
-  final source = BookSource();
-  source.enabled = enabled;
-  source.enabledExplore = enabledExplore;
-  source.enabledCookieJar = enabledCookieJar;
-  source.bookSourceType = bookSourceType;
+    final source = BookSource();
+    source.enabled = enabled;
+    source.enabledExplore = enabledExplore;
+    source.enabledCookieJar = enabledCookieJar;
+    source.bookSourceType = bookSourceType;
 
     final searchRule = SearchRule();
     final exploreRule = ExploreRule();
@@ -278,16 +418,13 @@ class BookSourceEditState {
         case 'wordCount':
           searchRule.wordCount = _ruleComplete(value, searchRule.bookList);
         case 'lastChapter':
-          searchRule.lastChapter =
-              _ruleComplete(value, searchRule.bookList);
+          searchRule.lastChapter = _ruleComplete(value, searchRule.bookList);
         case 'intro':
           searchRule.intro = _ruleComplete(value, searchRule.bookList);
         case 'coverUrl':
-          searchRule.coverUrl =
-              _ruleComplete(value, searchRule.bookList, 3);
+          searchRule.coverUrl = _ruleComplete(value, searchRule.bookList, 3);
         case 'bookUrl':
-          searchRule.bookUrl =
-              _ruleComplete(value, searchRule.bookList, 2);
+          searchRule.bookUrl = _ruleComplete(value, searchRule.bookList, 2);
       }
     }
 
@@ -308,16 +445,13 @@ class BookSourceEditState {
         case 'wordCount':
           exploreRule.wordCount = _ruleComplete(value, exploreRule.bookList);
         case 'lastChapter':
-          exploreRule.lastChapter =
-              _ruleComplete(value, exploreRule.bookList);
+          exploreRule.lastChapter = _ruleComplete(value, exploreRule.bookList);
         case 'intro':
           exploreRule.intro = _ruleComplete(value, exploreRule.bookList);
         case 'coverUrl':
-          exploreRule.coverUrl =
-              _ruleComplete(value, exploreRule.bookList, 3);
+          exploreRule.coverUrl = _ruleComplete(value, exploreRule.bookList, 3);
         case 'bookUrl':
-          exploreRule.bookUrl =
-              _ruleComplete(value, exploreRule.bookList, 2);
+          exploreRule.bookUrl = _ruleComplete(value, exploreRule.bookList, 2);
       }
     }
 
@@ -336,21 +470,17 @@ class BookSourceEditState {
         case 'wordCount':
           bookInfoRule.wordCount = _ruleComplete(value, bookInfoRule.init);
         case 'lastChapter':
-          bookInfoRule.lastChapter =
-              _ruleComplete(value, bookInfoRule.init);
+          bookInfoRule.lastChapter = _ruleComplete(value, bookInfoRule.init);
         case 'intro':
           bookInfoRule.intro = _ruleComplete(value, bookInfoRule.init);
         case 'coverUrl':
-          bookInfoRule.coverUrl =
-              _ruleComplete(value, bookInfoRule.init, 3);
+          bookInfoRule.coverUrl = _ruleComplete(value, bookInfoRule.init, 3);
         case 'tocUrl':
-          bookInfoRule.tocUrl =
-              _ruleComplete(value, bookInfoRule.init, 2);
+          bookInfoRule.tocUrl = _ruleComplete(value, bookInfoRule.init, 2);
         case 'canReName':
           bookInfoRule.canReName = value;
         case 'downloadUrls':
-          bookInfoRule.downloadUrls =
-              _ruleComplete(value, bookInfoRule.init);
+          bookInfoRule.downloadUrls = _ruleComplete(value, bookInfoRule.init);
       }
     }
 
@@ -562,7 +692,9 @@ class BookSourceEditState {
       infoFields: infoFields ?? this.infoFields,
       tocFields: tocFields ?? this.tocFields,
       contentFields: contentFields ?? this.contentFields,
-      sourceVariable: clearSourceVariable ? null : (sourceVariable ?? this.sourceVariable),
+      sourceVariable: clearSourceVariable
+          ? null
+          : (sourceVariable ?? this.sourceVariable),
     );
   }
 }
@@ -573,7 +705,6 @@ class BookSourceEditState {
 /// 编辑 B 书源不会先渲染出 A 书源的字段。autoDispose 使页面关闭即释放。
 @Riverpod()
 class BookSourceEditViewModel extends _$BookSourceEditViewModel {
-
   /// family 参数：被编辑的书源地址
   late final String? _sourceUrl;
 
@@ -617,7 +748,9 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
         loadSource(source);
       }
     } catch (e) {
-      CrashHandler().talker.warning(AppI18n.tFormat('load_book_source_failed_arg', [e]));
+      CrashHandler().talker.warning(
+        AppI18n.tFormat('load_book_source_failed_arg', [e]),
+      );
     }
   }
 
@@ -877,10 +1010,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     if (context != null) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
     }
   }
@@ -931,13 +1061,17 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       await _appDb.bookSourceDao.insertBookSource(bookSource: source);
 
       // 更新原始书源为当前保存的书源（深拷贝）
-      state = state.copyWith(originalSource: BookSource.fromJson(source.toJson()));
+      state = state.copyWith(
+        originalSource: BookSource.fromJson(source.toJson()),
+      );
 
       return source;
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage)
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.error(AppI18n.tFormat('save_book_source_failed_arg', [e]));
+      CrashHandler().talker.error(
+        AppI18n.tFormat('save_book_source_failed_arg', [e]),
+      );
       return null;
     }
   }
@@ -961,7 +1095,9 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.warning(AppI18n.tFormat('paste_book_source_failed_arg', [e]));
+      CrashHandler().talker.warning(
+        AppI18n.tFormat('paste_book_source_failed_arg', [e]),
+      );
       return null;
     }
   }
@@ -1020,7 +1156,9 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     } catch (e) {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
-      CrashHandler().talker.warning(AppI18n.tFormat('import_book_source_parse_failed_arg', [e]));
+      CrashHandler().talker.warning(
+        AppI18n.tFormat('import_book_source_parse_failed_arg', [e]),
+      );
     }
     return null;
   }
@@ -1040,7 +1178,9 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       );
       return response.data;
     } catch (e) {
-      CrashHandler().talker.warning(AppI18n.tFormat('url_import_download_failed_arg', [e]));
+      CrashHandler().talker.warning(
+        AppI18n.tFormat('url_import_download_failed_arg', [e]),
+      );
       return null;
     }
   }
@@ -1069,5 +1209,3 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
     );
   }
 }
-
-

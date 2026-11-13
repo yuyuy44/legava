@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
@@ -8,12 +8,8 @@ import 'package:legava/utils/app_i18n.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  BookHighlight hl() => BookHighlight(
-        time: 1,
-        chapterName: '第一章',
-        bookText: '划中的字',
-        note: '备注',
-      );
+  BookHighlight hl() =>
+      BookHighlight(time: 1, chapterName: '第一章', bookText: '划中的字', note: '备注');
 
   Future<_Recorder> open(WidgetTester tester, BookHighlight h) async {
     final rec = _Recorder();

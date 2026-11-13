@@ -1,7 +1,7 @@
 /// RSS 收藏适配器 - 对应原项目的 RssFavoritesAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/rss_star.dart';
 
@@ -36,7 +36,10 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
           children: [
             const Icon(Icons.star_border, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('no_favorites'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            Text(
+              'no_favorites'.getString(context),
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
+            ),
           ],
         ),
       );
@@ -45,7 +48,8 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
     return ListView.separated(
       itemCount: widget.favorites.length,
       // 对应原项目 recyclerView.addItemDecoration(VerticalDivider(requireContext()))
-      separatorBuilder: (context, index) => const Divider(height: 0.5, thickness: 0.5),
+      separatorBuilder: (context, index) =>
+          const Divider(height: 0.5, thickness: 0.5),
       itemBuilder: (context, index) {
         return RepaintBoundary(child: _buildItem(widget.favorites[index]));
       },

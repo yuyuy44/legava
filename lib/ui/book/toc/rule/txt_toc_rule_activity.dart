@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
@@ -283,9 +283,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               Text(
                 'no_valid_txt_toc_rule'.getString(context),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
               ),
             ],
           ),
@@ -308,9 +307,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           child: Text(
             'no_valid_txt_toc_rule'.getString(context),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
         );
       }

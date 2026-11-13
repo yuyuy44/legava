@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 
 import 'package:legava/data/entities/book.dart';
@@ -31,13 +31,13 @@ class ReviewDetailDialog extends StatefulWidget {
   final int totalCount;
 
   const ReviewDetailDialog({
-  super.key,
-  required this.book,
-  required this.source,
-  required this.chapter,
-  required this.paragraphNum,
-  required this.totalCount,
-});
+    super.key,
+    required this.book,
+    required this.source,
+    required this.chapter,
+    required this.paragraphNum,
+    required this.totalCount,
+  });
 
   @override
   State<ReviewDetailDialog> createState() => _ReviewDetailDialogState();
@@ -186,9 +186,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                 ),
               ],
             ),
-            Flexible(
-              child: _buildBody(theme),
-            ),
+            Flexible(child: _buildBody(theme)),
             if (_nextPageUrl != null && !_loading)
               Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -240,8 +238,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: _items.length,
-      itemBuilder: (context, index) =>
-          _buildItem(theme, index, _items[index]),
+      itemBuilder: (context, index) => _buildItem(theme, index, _items[index]),
     );
   }
 
@@ -288,10 +285,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (item.time != null && item.time!.isNotEmpty)
-                        Text(
-                          item.time!,
-                          style: theme.textTheme.bodySmall,
-                        ),
+                        Text(item.time!, style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -345,8 +339,10 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                         children: [
                           const Icon(Icons.thumb_up_alt_outlined, size: 14),
                           const SizedBox(width: 4),
-                          Text('${item.likeCount}',
-                              style: theme.textTheme.bodySmall),
+                          Text(
+                            '${item.likeCount}',
+                            style: theme.textTheme.bodySmall,
+                          ),
                         ],
                       ),
                     ),
@@ -359,8 +355,9 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                       label: Text(
                         _loadingReplies.contains(index)
                             ? AppI18n.t('loading')
-                            : AppI18n.tFormat('review_reply_count_arg',
-                                ['${item.replyCount}']),
+                            : AppI18n.tFormat('review_reply_count_arg', [
+                                '${item.replyCount}',
+                              ]),
                       ),
                     ),
                 ],
@@ -377,10 +374,12 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${reply.name ?? ''}: ',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                )),
+                            Text(
+                              '${reply.name ?? ''}: ',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             Expanded(
                               child: Text(
                                 reply.content ?? '',

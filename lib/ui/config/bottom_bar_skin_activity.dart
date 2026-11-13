@@ -10,12 +10,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../helpers/bottom_bar_skin_format.dart';
 import '../../helpers/bottom_bar_skin_manager.dart';
 import '../../utils/app_i18n.dart';
+
 import 'package:path/path.dart' as p;
 
 class BottomBarSkinActivity extends StatefulWidget {
@@ -40,8 +41,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _import() async {
@@ -81,8 +81,8 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
     try {
       final images = <String, Uint8List>{};
       for (final file in _manager.canonicalSkinFiles(name)) {
-        images[file.path.split(Platform.pathSeparator).last] =
-            await file.readAsBytes();
+        images[file.path.split(Platform.pathSeparator).last] = await file
+            .readAsBytes();
       }
       if (images.isEmpty) {
         _snack(AppI18n.t('bottom_bar_skin_no_images'));
@@ -129,10 +129,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
     try {
       final file = await _manager.cacheShareZip(name);
       await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path)],
-          subject: name,
-        ),
+        ShareParams(files: <XFile>[XFile(file.path)], subject: name),
       );
     } catch (e) {
       _snack(AppI18n.tFormat('export_failed_arg', [e]));
@@ -215,18 +212,12 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
                   if (value == 3) unawaited(_confirmDelete(name));
                 },
                 itemBuilder: (context) => <PopupMenuEntry<int>>[
-                  PopupMenuItem<int>(
-                    value: 0,
-                    child: Text(AppI18n.t('edit')),
-                  ),
+                  PopupMenuItem<int>(value: 0, child: Text(AppI18n.t('edit'))),
                   PopupMenuItem<int>(
                     value: 1,
                     child: Text(AppI18n.t('export')),
                   ),
-                  PopupMenuItem<int>(
-                    value: 2,
-                    child: Text(AppI18n.t('share')),
-                  ),
+                  PopupMenuItem<int>(value: 2, child: Text(AppI18n.t('share'))),
                   PopupMenuItem<int>(
                     value: 3,
                     child: Text(AppI18n.t('delete')),
@@ -302,10 +293,7 @@ class _AssignDialogState extends State<_AssignDialog> {
     super.dispose();
   }
 
-  Widget _dropdown({
-    required String slot,
-    required bool selected,
-  }) {
+  Widget _dropdown({required String slot, required bool selected}) {
     final names = widget.images.keys.toList();
     final value = (selected ? _selected : _normal)[slot]!;
     final noneLabel = selected
@@ -315,9 +303,11 @@ class _AssignDialogState extends State<_AssignDialog> {
       child: DropdownButton<String>(
         isExpanded: true,
         value: value,
-        hint: Text(selected
-            ? AppI18n.t('bottom_bar_skin_selected')
-            : AppI18n.t('bottom_bar_skin_normal')),
+        hint: Text(
+          selected
+              ? AppI18n.t('bottom_bar_skin_selected')
+              : AppI18n.t('bottom_bar_skin_normal'),
+        ),
         items: [
           DropdownMenuItem<String>(value: '', child: Text(noneLabel)),
           ...names.map(
@@ -394,7 +384,9 @@ class _AssignDialogState extends State<_AssignDialog> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     _error!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
             ],
@@ -406,10 +398,7 @@ class _AssignDialogState extends State<_AssignDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(AppI18n.t('cancel')),
         ),
-        TextButton(
-          onPressed: _confirm,
-          child: Text(AppI18n.t('confirm')),
-        ),
+        TextButton(onPressed: _confirm, child: Text(AppI18n.t('confirm'))),
       ],
     );
   }

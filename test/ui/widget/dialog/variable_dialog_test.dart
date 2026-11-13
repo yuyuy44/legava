@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -22,11 +23,13 @@ void main() {
   group('VariableDialog', () {
     testWidgets('渲染标题与注释', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const VariableDialog(
-          title: '编辑变量',
-          variableKey: 'k',
-          comment: '这是注释说明',
-        )),
+        buildDialog(
+          const VariableDialog(
+            title: '编辑变量',
+            variableKey: 'k',
+            comment: '这是注释说明',
+          ),
+        ),
       );
 
       expect(find.text('编辑变量'), findsOneWidget);
@@ -35,12 +38,14 @@ void main() {
 
     testWidgets('输入框预填已有变量值', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const VariableDialog(
-          title: '编辑变量',
-          variableKey: 'k',
-          variable: '原值',
-          comment: 'c',
-        )),
+        buildDialog(
+          const VariableDialog(
+            title: '编辑变量',
+            variableKey: 'k',
+            variable: '原值',
+            comment: 'c',
+          ),
+        ),
       );
 
       final textField = tester.widget<TextField>(find.byType(TextField));
@@ -49,11 +54,9 @@ void main() {
 
     testWidgets('未传变量值时输入框为空', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const VariableDialog(
-          title: '编辑变量',
-          variableKey: 'k',
-          comment: 'c',
-        )),
+        buildDialog(
+          const VariableDialog(title: '编辑变量', variableKey: 'k', comment: 'c'),
+        ),
       );
 
       final textField = tester.widget<TextField>(find.byType(TextField));
@@ -63,13 +66,15 @@ void main() {
     testWidgets('点击保存回调键名与当前值', (tester) async {
       final recorder = _Recorder();
       await tester.pumpWidget(
-        buildDialog(VariableDialog(
-          title: '编辑变量',
-          variableKey: 'bookSourceName',
-          variable: '旧',
-          comment: 'c',
-          callback: recorder,
-        )),
+        buildDialog(
+          VariableDialog(
+            title: '编辑变量',
+            variableKey: 'bookSourceName',
+            variable: '旧',
+            comment: 'c',
+            callback: recorder,
+          ),
+        ),
       );
 
       await tester.enterText(find.byType(TextField), '新值');
@@ -85,11 +90,9 @@ void main() {
 
     testWidgets('未传回调时点击保存不崩溃', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const VariableDialog(
-          title: '编辑变量',
-          variableKey: 'k',
-          comment: 'c',
-        )),
+        buildDialog(
+          const VariableDialog(title: '编辑变量', variableKey: 'k', comment: 'c'),
+        ),
       );
 
       await tester.tap(find.byIcon(Icons.save));

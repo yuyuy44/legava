@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -1706,8 +1706,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       for (final actionValue in item.values) {
         final entry = byValue[actionValue];
         if (entry is! PopupMenuItem<String>) continue;
-        final checked = entry is AccentCheckedPopupMenuItem<String> &&
-            entry.checked;
+        final checked =
+            entry is AccentCheckedPopupMenuItem<String> && entry.checked;
         tiles.add(
           ListTile(
             title: Text(_labelOfEntry(entry, item, actionValue)),
@@ -1720,9 +1720,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     if (tiles.isEmpty) return;
     final value = await showModalBottomSheet<String>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(shrinkWrap: true, children: tiles),
-      ),
+      builder: (sheetContext) =>
+          SafeArea(child: ListView(shrinkWrap: true, children: tiles)),
     );
     if (value != null && mounted) _handleOptionMenuSelected(value);
   }

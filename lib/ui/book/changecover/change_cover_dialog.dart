@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'change_cover_view_model.dart';
 
 /// 封面更换对话框 - 对应原 Android 项目的 ChangeCoverDialog

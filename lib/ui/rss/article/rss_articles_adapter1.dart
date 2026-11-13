@@ -4,7 +4,7 @@
 /// 在 Flutter 中通过参数控制布局，此处保留以对齐原项目结构
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/rss_article.dart';
 import 'package:legava/ui/rss/article/base_rss_articles_adapter.dart';
@@ -98,9 +98,9 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
                     return Container(
                       width: double.infinity,
                       height: 220,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                       child: Icon(
                         Icons.broken_image,
                         color: Theme.of(context).colorScheme.outline,
@@ -133,9 +133,8 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
                 article.pubDate!,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
+                  color: Theme.of(context).textTheme.bodySmall?.color
+                      ?.withValues(alpha: 0.6),
                 ),
                 maxLines: 1,
               ),

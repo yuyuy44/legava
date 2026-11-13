@@ -1,7 +1,7 @@
 /// 样式1列表书籍适配器 - 对应原 Android 项目的 style1/books/BooksAdapterList.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';

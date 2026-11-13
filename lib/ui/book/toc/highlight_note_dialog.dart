@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'package:legava/data/entities/book_highlight.dart';
@@ -22,15 +22,14 @@ Future<bool?> showHighlightNoteDialog(
   BookHighlight highlight, {
   required Future<void> Function(BookHighlight highlight) onSave,
   required Future<void> Function(BookHighlight highlight) onDelete,
-}) =>
-    showDialog<bool>(
-      context: context,
-      builder: (_) => _HighlightNoteDialog(
-        highlight: highlight,
-        onSave: onSave,
-        onDelete: onDelete,
-      ),
-    );
+}) => showDialog<bool>(
+  context: context,
+  builder: (_) => _HighlightNoteDialog(
+    highlight: highlight,
+    onSave: onSave,
+    onDelete: onDelete,
+  ),
+);
 
 class _HighlightNoteDialog extends StatefulWidget {
   const _HighlightNoteDialog({

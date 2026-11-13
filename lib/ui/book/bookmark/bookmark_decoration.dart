@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/book/bookmark/bookmark_adapter.dart';
 
 /// 书签列表装饰器 - 对应原项目 BookmarkDecoration

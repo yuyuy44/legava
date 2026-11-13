@@ -13,18 +13,18 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/qrcode_utils.dart';
+
 import 'qr_image_picker.dart';
 import 'scan_result_callback.dart';
 
 /// 当前平台是否支持摄像头扫码（mobile_scanner 仅 Android / iOS）
-bool get isQrScanSupported =>
-    !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get isQrScanSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// 二维码扫码 Fragment
 ///
@@ -130,9 +130,9 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
       if (result != null && result.isNotEmpty) {
         widget.callback?.onScanResultCallback(result);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('qr_not_recognized'))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('qr_not_recognized'))));
       }
     } catch (e) {
       if (!mounted) return;

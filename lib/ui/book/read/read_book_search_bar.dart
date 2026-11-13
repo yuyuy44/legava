@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 阅读页全文搜索底栏（对应原项目 SearchMenu 底部导航）
@@ -66,11 +66,17 @@ class ReadBookSearchBar extends StatelessWidget {
               ),
               TextButton(
                 onPressed: onOpenSearch,
-                child: Text('action_search'.getString(context), style: const TextStyle(color: Colors.white)),
+                child: Text(
+                  'action_search'.getString(context),
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
               TextButton(
                 onPressed: onExit,
-                child: Text('exit'.getString(context), style: const TextStyle(color: Colors.white)),
+                child: Text(
+                  'exit'.getString(context),
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ],
           ),

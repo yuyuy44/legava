@@ -22,7 +22,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'localization_config.dart';
@@ -184,7 +184,8 @@ class AppI18n {
       // 确定参数索引
       int argIndex;
       if (positionStr != null) {
-        argIndex = int.parse(positionStr.substring(0, positionStr.length - 1)) - 1;
+        argIndex =
+            int.parse(positionStr.substring(0, positionStr.length - 1)) - 1;
       } else {
         argIndex = sequentialIndex;
         sequentialIndex++;

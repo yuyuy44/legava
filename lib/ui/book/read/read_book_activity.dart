@@ -1,13 +1,15 @@
 library;
 
 import 'dart:async';
+
 import '../../../helpers/http/unified_http.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,6 +209,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _readStateSnapshot = state;
     return state;
   }
+
   late final ReadBookNotifier _readNotifier;
 
   /// 段评统计已应用的键（对应上游 reviewSummaryAppliedKey）
@@ -342,9 +345,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 生命周期中修改 provider 状态(releaseAndCancel 内 state=... 会触发通知),
     // 官方推荐用 Future(() {...}) 延迟修改。
     unawaited(
-      Future(
-        () => _readNotifier.releaseAndCancel(forBookUrl: widget.bookUrl),
-      ),
+      Future(() => _readNotifier.releaseAndCancel(forBookUrl: widget.bookUrl)),
     );
     // 对应原项目 onDestroy Line 1619: popupAction.dismiss()
     _popupAction?.dismiss();
@@ -550,9 +551,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (aloud.isSpeaking) {
       await ref.read(readAloudProvider.notifier).pause();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('reading_paused'))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('reading_paused'))));
       }
       return;
     }
@@ -992,10 +992,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showReadAloudDialog() {
     // 对应原项目: showDialogFragment<ReadAloudDialog>()
     setState(() => _showMenu = false);
-    ReadAloudDialog.show(
-      context,
-      callBack: _readAloudCallBack,
-    );
+    ReadAloudDialog.show(context, callBack: _readAloudCallBack);
   }
 
   Future<void> _onClickReadAloud() async {
@@ -1111,9 +1108,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     bookSource.enabled = false;
     await appDb.bookSourceDao.updateBookSource(bookSource);
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('source_disabled'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('source_disabled'))));
     }
   }
 
@@ -1171,9 +1167,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 一条路，想微调某条规则得先记住它叫什么。
   @override
   void onHighlightRuleTap(int ruleId) {
-    unawaited(
-      _showHighlightRuleActionImpl(state: this, ruleId: ruleId),
-    );
+    unawaited(_showHighlightRuleActionImpl(state: this, ruleId: ruleId));
   }
 
   void _dismissTextActionMenu() {
@@ -1427,7 +1421,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         chapterPos: chapterStart,
         success: () {
           final current = ref.read(readAloudProvider);
-          if (current.isRun && current.speechChapterIndex == speakingChapterIndex) {
+          if (current.isRun &&
+              current.speechChapterIndex == speakingChapterIndex) {
             ref.read(readAloudProvider.notifier).restoreReadAloudFollow();
           }
         },
@@ -1442,7 +1437,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final curTextChapter = _readState.curTextChapter;
     if (curTextChapter != null) {
       final pageIndex = _readState.durPageIndex;
-      final aloudSpanStart = chapterStart - curTextChapter.getReadLength(pageIndex);
+      final aloudSpanStart =
+          chapterStart - curTextChapter.getReadLength(pageIndex);
       final page = curTextChapter.getPage(pageIndex);
       if (page != null) {
         page.upPageAloudSpan(aloudSpanStart);
@@ -1500,7 +1496,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 累计滚动量（每页=100，对应上游 ReadAloudControls.movement）
   double _aloudControlsMovement = 0;
 
-
   /// 累计滚动并判断是否要隐藏（对应上游 onMovement）
   ///
   /// 单位与上游一致：翻一页 = 100。滚动阅读模式下按字符位置变化换算，
@@ -1509,7 +1504,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (!AppConfig.instance.readAloudControlsAutoHide) return;
     if (_showMenu || _aloudControlsHidden || percent <= 0) return;
     _aloudControlsMovement += percent;
-    if (_aloudControlsMovement >= AppConfig.instance.readAloudControlsThreshold) {
+    if (_aloudControlsMovement >=
+        AppConfig.instance.readAloudControlsThreshold) {
       setState(() => _aloudControlsHidden = true);
     }
   }
@@ -1579,7 +1575,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _aloudControlsY = AppConfig.instance.readAloudControlsY;
       } else {
         _aloudControlsX = screen.width - width - ReadAloudControls.margin;
-        _aloudControlsY = screen.height -
+        _aloudControlsY =
+            screen.height -
             height -
             DisplaySafety.insetsOf(context).bottom -
             ReadAloudControls.margin;

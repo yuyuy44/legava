@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/bookmark.dart';
 
 /// 书签列表项 - 对应原 Android 项目的 item_bookmark.xml

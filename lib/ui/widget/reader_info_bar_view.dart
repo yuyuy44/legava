@@ -9,8 +9,9 @@
 /// - 阴影效果
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+
 import 'dart:async';
 
 /// 对齐方式常量（对齐原项目 Line 32-34）
@@ -71,12 +72,10 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
         label: _label, // 使用可变状态 _label，而非 widget.label
         timeText: _timeText,
         alignment: widget.textInfoAlignment,
-        colorText: Theme.of(
-          context,
-        ).colorScheme.onSurface.withValues(alpha: 0.78),
-        colorOutline: Theme.of(
-          context,
-        ).colorScheme.surface.withValues(alpha: 0.78),
+        colorText: Theme.of(context).colorScheme.onSurface
+            .withValues(alpha: 0.78),
+        colorOutline: Theme.of(context).colorScheme.surface
+            .withValues(alpha: 0.78),
       ),
       child: Container(
         height: 40, // 固定高度

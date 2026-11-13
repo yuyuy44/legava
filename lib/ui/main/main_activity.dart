@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/services.dart';
@@ -43,9 +44,12 @@ import 'package:legava/ui/association/import_theme_dialog.dart';
 import 'package:legava/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legava/ui/association/on_line_import_view_model.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
+
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
+
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 拖放导入
+
 import 'explore/explore_page.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
@@ -335,10 +339,14 @@ class _MainActivityState extends ConsumerState<MainActivity>
           if (!mounted) return;
           _showReadingLoadingDialogImpl(context);
           try {
-            final importType = _passphraseTypeToImportType(passphraseResult.type);
+            final importType = _passphraseTypeToImportType(
+              passphraseResult.type,
+            );
             if (importType == null) {
               Navigator.of(context).pop();
-              _showClipboardImportMessage(AppI18n.t('url_not_valid_import_address'));
+              _showClipboardImportMessage(
+                AppI18n.t('url_not_valid_import_address'),
+              );
               return;
             }
             await _showImportDialogByType(importType, passphraseResult.url);
@@ -349,10 +357,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
         } else if (passphraseResult is PassphraseExpired) {
           _lastCheckedClipboard = text;
           if (!mounted) return;
-          _showClipboardImportMessage(AppI18n.tFormat(
-            'share_passphrase_expired',
-            [passphraseResult.expiresAt],
-          ));
+          _showClipboardImportMessage(
+            AppI18n.tFormat('share_passphrase_expired', [
+              passphraseResult.expiresAt,
+            ]),
+          );
           return;
         } else if (passphraseResult is PassphraseInvalid) {
           _lastCheckedClipboard = text;
@@ -1091,8 +1100,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                 // 图集模式：用自定义图片替换内置图标。
                 // 上游 getStateDrawable 在图片模式下不套 tint，这里同样
                 // 不给图片染色；未选图缺失时用选中图 + 40% 透明度。
-                final skinIcon = BottomBarSkinManager.instance
-                    .resolveIconSync(
+                final skinIcon = BottomBarSkinManager.instance.resolveIconSync(
                   bottomBarSkinSlotForTab(tab.name),
                   isSelected,
                 );

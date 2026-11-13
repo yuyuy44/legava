@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_highlight.dart'; // BookHighlight
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
+
 import 'page_view.dart' as legado_page;
+
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 
 /// ReadView State 接口 - 供 PageDelegate 访问

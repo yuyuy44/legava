@@ -8,7 +8,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
@@ -36,8 +36,7 @@ class BookFileDropTarget extends ConsumerStatefulWidget {
   final bool enabled;
 
   @override
-  ConsumerState<BookFileDropTarget> createState() =>
-      _BookFileDropTargetState();
+  ConsumerState<BookFileDropTarget> createState() => _BookFileDropTargetState();
 }
 
 class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
@@ -119,15 +118,11 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       // 关键：getValue 的回调是**异步**触发的，并非同步返回。
       // 必须在回调内部启动导入——若在回调外先收集列表再判断，
       // 此刻列表仍为空，会表现为「拖入有特效但没有任何文件被导入」。
-      reader.getValue<Uri>(
-        Formats.fileUri,
-        (uri) {
-          final filePath = uri?.toFilePath();
-          if (filePath == null) return;
-          unawaited(_enqueueImport(filePath));
-        },
-        onError: (_) {},
-      );
+      reader.getValue<Uri>(Formats.fileUri, (uri) {
+        final filePath = uri?.toFilePath();
+        if (filePath == null) return;
+        unawaited(_enqueueImport(filePath));
+      }, onError: (_) {});
     }
   }
 
@@ -209,10 +204,10 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat(
-              'import_complete_arg',
-              ['${imported.length}', '$failCount'],
-            ),
+            AppI18n.tFormat('import_complete_arg', [
+              '${imported.length}',
+              '$failCount',
+            ]),
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -222,9 +217,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       final ext = unsupported.first.split('.').last.toLowerCase();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            AppI18n.tFormat('unsupported_file_type_format', [ext]),
-          ),
+          content: Text(AppI18n.tFormat('unsupported_file_type_format', [ext])),
           duration: const Duration(seconds: 2),
         ),
       );

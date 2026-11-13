@@ -9,13 +9,14 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../helpers/config/app_config.dart';
 
 /// 崩溃日志文件信息
@@ -222,15 +223,15 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       await _loadCrashLogs();
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('crash_logs_cleared'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('crash_logs_cleared'))),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))),
+        );
       }
     }
   }
@@ -303,29 +304,31 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       final content = await file.readAsString();
 
       if (mounted) {
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(logFile.name),
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 400,
-              child: SingleChildScrollView(child: SelectableText(content)),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text('close'.getString(context)),
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(logFile.name),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 400,
+                child: SingleChildScrollView(child: SelectableText(content)),
               ),
-            ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('close'.getString(context)),
+                ),
+              ],
+            ),
           ),
-        ));
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('read_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('read_failed_arg', [e]))),
+        );
       }
     }
   }

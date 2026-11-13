@@ -7,7 +7,7 @@
 /// - 支持高亮显示
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -62,9 +62,11 @@ class _BadgeViewState extends State<BadgeView> {
     }
 
     // 对齐原项目 Line 97: setBackground(radius, context.accentColor)
-    final bgColor = widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
+    final bgColor =
+        widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
     // 对齐原项目 Line 128-134: isColorLight(badgeColor) ? BLACK : WHITE
-    final txtColor = widget.textColor ??
+    final txtColor =
+        widget.textColor ??
         (ColorUtils.isColorLight(bgColor) ? Colors.black : Colors.white);
 
     return Container(

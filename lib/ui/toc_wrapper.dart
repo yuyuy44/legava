@@ -9,11 +9,13 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
+
 import '../view_models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
 import 'book/toc/toc_activity.dart'; // TocScreen
@@ -52,7 +54,9 @@ class _TocWrapperState extends ConsumerState<TocWrapper> {
           _book = book;
           _isLoading = false;
           if (book == null) {
-            _error = AppI18n.tFormat('book_not_exist_with_url', [widget.bookUrl]);
+            _error = AppI18n.tFormat('book_not_exist_with_url', [
+              widget.bookUrl,
+            ]);
           }
         });
       }
@@ -85,7 +89,10 @@ class _TocWrapperState extends ConsumerState<TocWrapper> {
               const SizedBox(height: 16),
               Text(_error!),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _loadBook, child: Text('retry'.getString(context))),
+              ElevatedButton(
+                onPressed: _loadBook,
+                child: Text('retry'.getString(context)),
+              ),
             ],
           ),
         ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/search_book.dart';
 
 /// 封面列表项 - 对应原 Android 项目的 item_cover.xml
@@ -72,9 +72,8 @@ class CoverAdapter extends StatelessWidget {
                 children: [
                   Text(
                     searchBook.originName,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

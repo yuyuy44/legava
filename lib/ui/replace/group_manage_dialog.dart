@@ -2,9 +2,11 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'replace_rule_view_model.dart';
 
 /// 分组管理对话框
@@ -80,7 +82,10 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text('close'.getString(context)),
         ),
-        ElevatedButton(onPressed: _addGroup, child: Text('add_group'.getString(context))),
+        ElevatedButton(
+          onPressed: _addGroup,
+          child: Text('add_group'.getString(context)),
+        ),
       ],
     );
   }
@@ -96,7 +101,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           title: Text('add_group'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: InputDecoration(hintText: 'group_name'.getString(context)),
+            decoration: InputDecoration(
+              hintText: 'group_name'.getString(context),
+            ),
           ),
           actions: [
             TextButton(
@@ -130,7 +137,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           title: Text('group_edit'.getString(context)),
           content: TextField(
             controller: controller,
-            decoration: InputDecoration(hintText: 'group_name'.getString(context)),
+            decoration: InputDecoration(
+              hintText: 'group_name'.getString(context),
+            ),
           ),
           actions: [
             TextButton(

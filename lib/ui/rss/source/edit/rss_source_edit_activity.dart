@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -561,7 +561,13 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                               rssSourceEditViewModelProvider(widget.sourceUrl),
                             )
                             .autoComplete)
-                          Icon(Icons.check, size: 18, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                          Icon(
+                            Icons.check,
+                            size: 18,
+                            color: ColorUtils.popupMenuForeground(
+                              Theme.of(context),
+                            ),
+                          ),
                       ],
                     ),
                   ),

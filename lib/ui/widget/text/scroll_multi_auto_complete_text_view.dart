@@ -6,7 +6,7 @@
 /// - 支持惯性滚动（Flutter TextField 自带）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 滚动多行自动完成文本视图（对齐原项目 Line 20-300）
 class ScrollMultiAutoCompleteTextView extends StatelessWidget {

@@ -7,8 +7,10 @@
 library;
 
 import 'dart:async';
+
 import 'package:app_links/app_links.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../constants/app_log.dart'; // AppLog
 import '../constants/app_pattern.dart'; // AppPattern
 import '../constants/event_bus.dart';
@@ -135,9 +137,7 @@ class SharedReceiverActivity {
       _pendingImportTimer?.cancel();
       _pendingImportTimer = null;
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => OnLineImportActivity(url: url),
-        ),
+        MaterialPageRoute(builder: (context) => OnLineImportActivity(url: url)),
       );
       return;
     }
@@ -184,6 +184,8 @@ class SharedReceiverActivity {
       return;
     }
 
-    unawaited(appRouter.push('/search?keyword=${Uri.encodeComponent(keyword)}'));
+    unawaited(
+      appRouter.push('/search?keyword=${Uri.encodeComponent(keyword)}'),
+    );
   }
 }

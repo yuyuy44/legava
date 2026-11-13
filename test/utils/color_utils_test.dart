@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/utils/color_utils.dart';
@@ -83,10 +83,14 @@ void main() {
 
     test('lerpColors 将插值系数钳制在 0~1', () {
       // t 越界时不应抛异常，且等价于端点
-      expect(ColorUtils.lerpColors(Colors.black, Colors.white, -1.0),
-          ColorUtils.lerpColors(Colors.black, Colors.white, 0.0));
-      expect(ColorUtils.lerpColors(Colors.black, Colors.white, 2.0),
-          ColorUtils.lerpColors(Colors.black, Colors.white, 1.0));
+      expect(
+        ColorUtils.lerpColors(Colors.black, Colors.white, -1.0),
+        ColorUtils.lerpColors(Colors.black, Colors.white, 0.0),
+      );
+      expect(
+        ColorUtils.lerpColors(Colors.black, Colors.white, 2.0),
+        ColorUtils.lerpColors(Colors.black, Colors.white, 1.0),
+      );
     });
   });
 

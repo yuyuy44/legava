@@ -6,7 +6,7 @@
 /// - 支持保存回调
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -89,7 +89,10 @@ class _VariableDialogState extends State<VariableDialog> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
+                    icon: Icon(
+                      Icons.save,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
                     onPressed: _saveVariable,
                     tooltip: 'action_save'.getString(context),
                   ),

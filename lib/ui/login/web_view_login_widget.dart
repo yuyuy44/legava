@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +57,6 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   /// `_webViewReady` 停在 false，body 就剩一个空 Stack —— 用户看到的是
   /// 一片黑色内容区，只有标题栏还能点。现在把失败原因显示出来并给「重试」。
   String? _initError;
-
 
   /// 浏览历史（webview_all 不提供历史列表，页面侧自建）
   final _history = WebViewHistoryTracker();

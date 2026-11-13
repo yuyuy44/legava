@@ -6,11 +6,12 @@
 /// - 支持自定义颜色和文本
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
 import 'package:legava/helpers/config/theme_config.dart';
 
 import 'dart:async';
+
 /// 加载更多状态枚举
 enum LoadMoreState {
   /// 空闲：还有下一页，但当前**未在加载** —— 不显示任何内容
@@ -124,7 +125,8 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.error:
         // 错误（对齐原项目 Line 75-82）
         return Text(
-          widget.errorText ?? '${'error_load_msg'.getString(context)}${'click_to_view_details'.getString(context)}',
+          widget.errorText ??
+              '${'error_load_msg'.getString(context)}${'click_to_view_details'.getString(context)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -136,21 +138,23 @@ class _LoadMoreViewState extends State<LoadMoreView> {
   }
 
   void _showErrorDialog(BuildContext context) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('error'.getString(context)),
-        content: Text(widget.errorMsg ?? ''),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              widget.onTap?.call(); // 重试
-            },
-            child: Text('retry'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('error'.getString(context)),
+          content: Text(widget.errorMsg ?? ''),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                widget.onTap?.call(); // 重试
+              },
+              child: Text('retry'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }

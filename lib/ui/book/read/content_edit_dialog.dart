@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -309,9 +310,8 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       await readNotifier.loadContent(false, () {});
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
       }
     } catch (e) {
       debugPrint('ContentEditDialog - 保存失败: $e');
@@ -461,7 +461,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                         value: 'reset',
                         child: Row(
                           children: [
-                            Icon(Icons.refresh, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                            Icon(
+                              Icons.refresh,
+                              color: ColorUtils.popupMenuForeground(
+                                Theme.of(context),
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Text('reset'.getString(context)),
                           ],
@@ -471,7 +476,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                         value: 'copy',
                         child: Row(
                           children: [
-                            Icon(Icons.copy, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                            Icon(
+                              Icons.copy,
+                              color: ColorUtils.popupMenuForeground(
+                                Theme.of(context),
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Text('copy_all'.getString(context)),
                           ],
@@ -543,9 +553,8 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                         icon: const Icon(Icons.code, size: 20),
                         isSelected: _searchRegex,
                         tooltip: 'regex'.getString(context),
-                        onPressed: () => setState(
-                          () => _searchRegex = !_searchRegex,
-                        ),
+                        onPressed: () =>
+                            setState(() => _searchRegex = !_searchRegex),
                       ),
                       // 上一个
                       IconButton(

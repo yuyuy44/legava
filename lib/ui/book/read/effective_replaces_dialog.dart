@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,7 +85,9 @@ class _EffectiveReplacesDialogState
 
         // 如果启用了中文转换器，添加"繁简转换"规则（对应原项目 Line 59-63）
         if (AppConfig.instance.chineseConverterType > 0) {
-          _effectiveRules.add(ReplaceRule(id: 0, name: AppI18n.t('chinese_converter')));
+          _effectiveRules.add(
+            ReplaceRule(id: 0, name: AppI18n.t('chinese_converter')),
+          );
         }
       }
     } catch (e) {
@@ -245,7 +248,9 @@ class _EffectiveReplacesDialogState
             else if (_effectiveRules.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: EmptyView(text: 'no_effective_replace_rules'.getString(context)),
+                child: EmptyView(
+                  text: 'no_effective_replace_rules'.getString(context),
+                ),
               )
             else
               ConstrainedBox(

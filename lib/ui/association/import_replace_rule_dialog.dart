@@ -11,11 +11,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../helpers/config/app_config.dart';
@@ -106,7 +108,10 @@ class _ImportReplaceRuleDialogState
           ),
           // 菜单按钮
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: Theme.of(context).appBarTheme.foregroundColor),
+            icon: Icon(
+              Icons.more_vert,
+              color: Theme.of(context).appBarTheme.foregroundColor,
+            ),
             onSelected: (value) => _handleMenuSelect(value),
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(
@@ -222,9 +227,8 @@ class _ImportReplaceRuleDialogState
           ),
           TextButton(
             onPressed: () {
-              Navigator.of(
-                context,
-              ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
+              Navigator.of(context)
+                  .pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
             },
             child: Text('confirm'.getString(context)),
           ),
@@ -402,9 +406,11 @@ class _ImportReplaceRuleDialogState
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+              ),
+            );
           }
         }
       }
@@ -444,8 +450,14 @@ class _ImportReplaceRuleDialogState
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
-                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
+                        ? AppI18n.tFormat('unselect_all_short_format', [
+                            selectCount,
+                            totalCount,
+                          ])
+                        : AppI18n.tFormat('select_all_format', [
+                            selectCount,
+                            totalCount,
+                          ]),
                   ),
                 ),
               ),

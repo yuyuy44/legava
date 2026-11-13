@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/image/arc_view.dart';
@@ -19,20 +19,13 @@ void main() {
     });
 
     testWidgets('底部弧形方向渲染不报错', (tester) async {
-      await tester.pumpWidget(
-        buildArc(const ArcView(
-          arcHeight: 20,
-        )),
-      );
+      await tester.pumpWidget(buildArc(const ArcView(arcHeight: 20)));
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('顶部弧形方向渲染不报错', (tester) async {
       await tester.pumpWidget(
-        buildArc(const ArcView(
-          arcHeight: 20,
-          direction: ArcDirection.top,
-        )),
+        buildArc(const ArcView(arcHeight: 20, direction: ArcDirection.top)),
       );
       expect(tester.takeException(), isNull);
     });

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/auto_task_rule.dart';
@@ -46,8 +46,7 @@ class _AutoTaskDebugPageState extends State<AutoTaskDebugPage> {
     if (!mounted) return;
     setState(() {
       _tasks = tasks;
-      _taskId = widget.initialTaskId ??
-          (tasks.isEmpty ? null : tasks.first.id);
+      _taskId = widget.initialTaskId ?? (tasks.isEmpty ? null : tasks.first.id);
       _loaded = true;
     });
   }
@@ -79,7 +78,9 @@ class _AutoTaskDebugPageState extends State<AutoTaskDebugPage> {
         onLog: _append,
       );
       if (!mounted) return;
-      _append(result.success ? '✔ ${result.result ?? ''}' : '✘ ${result.error}');
+      _append(
+        result.success ? '✔ ${result.result ?? ''}' : '✘ ${result.error}',
+      );
     } finally {
       if (mounted) setState(() => _running = false);
     }

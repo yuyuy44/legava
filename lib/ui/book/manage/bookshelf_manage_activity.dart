@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart' as fs;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart';
@@ -243,13 +243,14 @@ class _BookshelfManageActivityState
               // 该搜索框在 AppBar.bottom 上（背景 = primaryColor）；
               // 文字必须按 primaryColor 取色，用默认的 bodyLarge
               // （按页面背景取色）会得到深色文字，压在深色 AppBar 上看不清。
-              style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor),
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
+              ),
               decoration: InputDecoration(
                 hintText: 'search_book'.getString(context),
                 hintStyle: TextStyle(
-                  color: Theme.of(
-                    context,
-                  ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                  color: Theme.of(context).appBarTheme.foregroundColor
+                      ?.withValues(alpha: 0.7),
                 ),
                 prefixIcon: Icon(
                   Icons.search,
@@ -590,9 +591,7 @@ class _BookshelfManageActivityState
   /// 批量保存选中书籍的网络封面（对应 D12「批量保存网络封面」）
   Future<void> _saveSelectedCovers(List<Book> selection) async {
     // 下载期间给个等待提示，书多时耗时明显
-    unawaited(
-      showWaitDialog(context, message: AppI18n.t('save_cover')),
-    );
+    unawaited(showWaitDialog(context, message: AppI18n.t('save_cover')));
     final result = await _vm.saveBookCovers(selection);
     if (!mounted) return;
     hideWaitDialog(context);

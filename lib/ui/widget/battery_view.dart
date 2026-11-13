@@ -6,7 +6,7 @@
 /// - 绘制电池外框和电极
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 电池视图（对齐原项目 Line 19-122）
 class BatteryView extends StatefulWidget {
@@ -94,9 +94,8 @@ class _BatteryViewState extends State<BatteryView> {
         ? '$_text  $_battery'
         : '$_battery';
 
-    final effectiveColor = _color ??
-        Theme.of(context).textTheme.bodyLarge?.color ??
-        Colors.black;
+    final effectiveColor =
+        _color ?? Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
 
     // 添加 padding（对齐原项目 setPadding(4,3,6,3)dp Line 41）
     // Android: setPadding(left=4dp, top=3dp, right=6dp, bottom=3dp)
@@ -109,10 +108,7 @@ class _BatteryViewState extends State<BatteryView> {
   Widget _buildContent(BuildContext context, String displayText, Color color) {
     if (!widget.isBattery) {
       // 非电池模式，直接显示文本
-      return Text(
-        displayText,
-        style: TextStyle(color: color),
-      );
+      return Text(displayText, style: TextStyle(color: color));
     }
 
     // 电池模式，使用 CustomPaint 绘制电池图标
@@ -158,15 +154,14 @@ class _BatteryPainter extends CustomPainter {
     required this.battery,
     required this.textColor,
     required this.strokeWidth,
-  })  : _paint = Paint()
-          ..color = textColor
-          ..strokeWidth = strokeWidth
-          ..isAntiAlias = true,
-        _beforeBatteryPainter = _createAndLayoutTextPainter(
-          text.substring(0, text.length - battery.toString().length),
-        ),
-        _batteryNumberPainter =
-            _createAndLayoutTextPainter(battery.toString());
+  }) : _paint = Paint()
+         ..color = textColor
+         ..strokeWidth = strokeWidth
+         ..isAntiAlias = true,
+       _beforeBatteryPainter = _createAndLayoutTextPainter(
+         text.substring(0, text.length - battery.toString().length),
+       ),
+       _batteryNumberPainter = _createAndLayoutTextPainter(battery.toString());
 
   static TextPainter _createAndLayoutTextPainter(String text) {
     final tp = TextPainter(

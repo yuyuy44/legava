@@ -1,7 +1,7 @@
 /// 订阅源编辑适配器 - 对应原项目的 RssSourceEditAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 订阅源编辑字段类型
 enum EditFieldType { text, multiline, toggle }

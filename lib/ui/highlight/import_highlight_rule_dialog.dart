@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -141,8 +141,7 @@ class _ImportHighlightRuleDialogState
                     label: Text('import'.getString(context)),
                   ),
                   const SizedBox(width: 8),
-                  if (_items.isNotEmpty)
-                    Text('共 ${_items.length} 条'),
+                  if (_items.isNotEmpty) Text('共 ${_items.length} 条'),
                 ],
               ),
             ),
@@ -163,8 +162,9 @@ class _ImportHighlightRuleDialogState
                       itemBuilder: (context, index) {
                         final item = _items[index];
                         return CheckboxListTile(
-                          value:
-                              index < _selected.length ? _selected[index] : false,
+                          value: index < _selected.length
+                              ? _selected[index]
+                              : false,
                           onChanged: (v) =>
                               setState(() => _selected[index] = v ?? false),
                           title: Text(item.rule.displayName),
@@ -180,16 +180,12 @@ class _ImportHighlightRuleDialogState
   }
 
   String _statusLabel(HighlightRuleImportStatus status) => switch (status) {
-        HighlightRuleImportStatus.newRule =>
-          AppI18n.t('import_status_new'),
-        HighlightRuleImportStatus.existing =>
-          AppI18n.t('import_status_exist'),
-        HighlightRuleImportStatus.update =>
-          AppI18n.t('import_status_update'),
-      };
+    HighlightRuleImportStatus.newRule => AppI18n.t('import_status_new'),
+    HighlightRuleImportStatus.existing => AppI18n.t('import_status_exist'),
+    HighlightRuleImportStatus.update => AppI18n.t('import_status_update'),
+  };
 }
 
 /// 把规则导出成可导入的 JSON（与 [parseHighlightRuleFile] 配套）
-String encodeRulesForExport(List<HighlightRule> rules) => jsonEncode(
-      HighlightRuleFile(rules: rules).toJson(),
-    );
+String encodeRulesForExport(List<HighlightRule> rules) =>
+    jsonEncode(HighlightRuleFile(rules: rules).toJson());

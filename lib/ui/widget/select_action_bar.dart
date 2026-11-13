@@ -9,7 +9,7 @@
 /// - 底部应用导航栏 padding（applyNavigationBarPadding）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -69,9 +69,11 @@ class SelectActionBar extends StatelessWidget {
     //   bgIsLight = isColorLight(context.bottomBackground)
     //   primaryTextColor = getPrimaryTextColor(bgIsLight)
     //   disabledColor = getSecondaryDisabledTextColor(bgIsLight)
-    final bottomBg = Color(AppConfig.instance.isNightTheme
-        ? AppConfig.instance.colorBottomBackgroundNight
-        : AppConfig.instance.colorBottomBackground);
+    final bottomBg = Color(
+      AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorBottomBackgroundNight
+          : AppConfig.instance.colorBottomBackground,
+    );
     final bgIsLight = ColorUtils.isColorLight(bottomBg);
     final primaryTextColor = ColorUtils.getPrimaryTextColor(bgIsLight);
     final disabledColor = ColorUtils.getSecondaryDisabledTextColor(bgIsLight);
@@ -98,12 +100,7 @@ class SelectActionBar extends StatelessWidget {
     final elevation = AppConfig.instance.elevation.toDouble();
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        8 + mediaQuery.padding.bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + mediaQuery.padding.bottom),
       // 对齐原项目 Line 42: setBackgroundColor(context.bottomBackground)
       // 对齐原项目 Line 43: elevation = context.elevation (默认 4dp)
       decoration: BoxDecoration(
@@ -160,10 +157,11 @@ class SelectActionBar extends StatelessWidget {
                   ? Colors.black
                   : Colors.white,
               disabledBackgroundColor: accentColor.withValues(alpha: 0.38),
-              disabledForegroundColor: (ColorUtils.isColorLight(accentColor)
-                      ? Colors.black
-                      : Colors.white)
-                  .withValues(alpha: 0.38),
+              disabledForegroundColor:
+                  (ColorUtils.isColorLight(accentColor)
+                          ? Colors.black
+                          : Colors.white)
+                      .withValues(alpha: 0.38),
             ),
             child: Text(mainActionText),
           ),

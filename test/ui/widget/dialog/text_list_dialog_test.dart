@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/dialog/text_list_dialog.dart';
@@ -18,10 +18,9 @@ void main() {
 
     testWidgets('渲染全部列表项', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const TextListDialog(
-          title: '列表',
-          items: ['第一条', '第二条', '第三条'],
-        )),
+        buildDialog(
+          const TextListDialog(title: '列表', items: ['第一条', '第二条', '第三条']),
+        ),
       );
 
       expect(find.text('第一条'), findsOneWidget);

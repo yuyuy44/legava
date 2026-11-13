@@ -10,7 +10,7 @@
 /// 5. 长按倍速 `longPressSpeed`（5..60，单位 0.1x，默认 30，带「默认」按钮）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import '../../helpers/config/video_play_config.dart';
@@ -119,9 +119,7 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
               IconButton(
                 icon: const Icon(Icons.remove),
                 onPressed: value > VideoPlayConfig.minLongPressSpeed
-                    ? () => setDialogState(
-                        () => value--,
-                      )
+                    ? () => setDialogState(() => value--)
                     : null,
               ),
               Container(
@@ -135,9 +133,7 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
               IconButton(
                 icon: const Icon(Icons.add),
                 onPressed: value < VideoPlayConfig.maxLongPressSpeed
-                    ? () => setDialogState(
-                        () => value++,
-                      )
+                    ? () => setDialogState(() => value++)
                     : null,
               ),
             ],

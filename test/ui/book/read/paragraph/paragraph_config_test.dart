@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/data/entities/book.dart';
@@ -111,9 +111,8 @@ void main() {
     // 弹窗含大量 ListTile，直接整棵渲染会触发既有「trailing 占满宽度」
     // 的测试环境布局断言（与本次改动无关）。这里按项目既有的护栏测试做法，
     // 检查源码接线 + 直接验证开关状态与 dependency 生效条件。
-    final source = File(
-      'lib/ui/book/read/config/more_config_dialog.dart',
-    ).readAsStringSync();
+    final source = File('lib/ui/book/read/config/more_config_dialog.dart')
+        .readAsStringSync();
 
     test('三个开关都按上游顺序注册，且带 dependency 置灰接线', () {
       final mode = source.indexOf("'paragraph_read_mode'.getString");

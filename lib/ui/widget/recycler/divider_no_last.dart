@@ -20,7 +20,7 @@
 /// ```
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 分割线方向枚举（对齐原项目 Line 22-25）
 enum DividerOrientation {
@@ -84,9 +84,9 @@ class _DividerNoLastPainter extends BoxPainter {
   final Paint _paint;
 
   _DividerNoLastPainter(this.decoration)
-      : _paint = Paint()
-          ..color = decoration.color
-          ..strokeWidth = decoration.thickness;
+    : _paint = Paint()
+        ..color = decoration.color
+        ..strokeWidth = decoration.thickness;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {

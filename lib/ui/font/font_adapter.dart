@@ -2,7 +2,8 @@
 library;
 
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 import 'package:legava/utils/url_encoder.dart'; // UrlEncoder（java.net.URLDecoder 语义）

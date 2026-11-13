@@ -12,7 +12,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
@@ -77,17 +78,13 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   : MarkdownBody(
                       data: body,
                       selectable: true,
-                      styleSheet:
-                          MarkdownStyleSheet.fromTheme(Theme.of(context)),
+                      styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(Theme.of(context))),
                     ),
             ),
             if (_downloading && _progress != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
-                child: LinearProgressIndicator(
-                  value: _progress,
-                  minHeight: 6,
-                ),
+                child: LinearProgressIndicator(value: _progress, minHeight: 6),
               ),
           ],
         ),
@@ -177,8 +174,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
   /// 显示 SnackBar（封装避免重复代码，使用 State.context 避免异步 gap）
   void _showSnackBar(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

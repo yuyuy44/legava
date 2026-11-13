@@ -2,7 +2,8 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
@@ -14,18 +15,24 @@ import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // Dra
 import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/source_share_passphrase.dart'; // 源分享口令编解码
+
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
 import '../edit/js_source_edit_page.dart'; // JS 单文件书源编辑页
+
 import 'package:legava/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/models/js_source/js_source_upsert.dart'; // JsSourceUpsert
+
 import 'group_manage_dialog.dart'; // 分组管理对话框
+
 import 'package:legava/models/check_source.dart'; // CheckSource
 import 'package:legava/services/check_source_service.dart'; // checkSourceService
+
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'book_source_adapter.dart'; // BookSourceItem
+
 import 'package:legava/ui/login/source_login_activity.dart'; // 书源登录
 import 'package:legava/ui/book/search/search_scope.dart'; // SearchScope
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
@@ -138,11 +145,7 @@ class _BookSourceManageScreenState
         // 必须限制内容行数：书源名 + URL 很长时，Text 会横向撑满，
         // 把右侧的 action（关闭按钮）挤出屏幕——看起来就是「没有关闭按钮」。
         SnackBar(
-          content: Text(
-            message,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          content: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis),
           // 1 分钟 + 关闭按钮：
           // - 正常续期靠下一条进度替换（书源间隔通常远小于 1 分钟）
           // - 单源最长 60s（CheckSource.timeout 默认 180s，但常见失败很快），
@@ -756,9 +759,8 @@ class _BookSourceManageScreenState
               Text(
                 'no_book_source_msg'.getString(context),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline),
               ),
             ],
           ),
@@ -1160,9 +1162,8 @@ class _BookSourceManageScreenState
       final text = await File(path).readAsString();
       final source = await JsSourceUpsert.save(text);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('import_success'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
       // 导入后进入 JS 编辑页（对应上游导入后直接编辑）
       await Navigator.push(
         context,
@@ -1172,9 +1173,8 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -1440,9 +1440,8 @@ class _BookSourceManageScreenState
     final message = hasUnsafe
         ? AppI18n.t('share_passphrase_partial_copied')
         : AppI18n.t('share_passphrase_copied');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// 显示校验书源对话框（对应原项目 checkSource Line 499-528）
@@ -1506,10 +1505,7 @@ class _BookSourceManageScreenState
   ///
   /// 原项目完成后只给一条 toast，看不出「哪个源失败、失败原因是什么」。
   /// 这里按书源列出状态与错误，完整的错误文本可长按复制。
-  void _showCheckResultDialog(
-    BuildContext context, {
-    String? missingReport,
-  }) {
+  void _showCheckResultDialog(BuildContext context, {String? missingReport}) {
     final results = checkSourceService.results;
     final theme = Theme.of(context);
     unawaited(
@@ -1819,10 +1815,7 @@ class _BookSourceManageScreenState
             ),
           ),
           Expanded(
-            child: SelectableText(
-              value,
-              style: theme.textTheme.bodySmall,
-            ),
+            child: SelectableText(value, style: theme.textTheme.bodySmall),
           ),
         ],
       ),

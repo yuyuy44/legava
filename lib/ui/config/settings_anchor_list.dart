@@ -9,7 +9,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 一次性的定位请求（搜索页 → 设置页）。
 ///
@@ -167,7 +167,10 @@ class _SettingsAnchorListState extends State<SettingsAnchorList> {
   @override
   void initState() {
     super.initState();
-    _itemKeys = List<GlobalKey>.generate(widget.children.length, (_) => GlobalKey());
+    _itemKeys = List<GlobalKey>.generate(
+      widget.children.length,
+      (_) => GlobalKey(),
+    );
     _targetTitle = SettingsScrollTarget.consume(widget.configTag);
     if (_targetTitle != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());

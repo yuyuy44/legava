@@ -6,7 +6,8 @@
 /// - 支持自定义颜色和可见性
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'fast_scroll_state_change_listener.dart';
 
 /// 快速滚动列表视图（对齐原项目 Line 15-175）

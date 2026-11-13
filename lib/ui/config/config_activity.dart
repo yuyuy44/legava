@@ -2,18 +2,19 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/helpers/config/theme_config.dart'
-    as theme_config_helper;
+import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
 import 'theme_config_fragment.dart';
@@ -41,14 +42,11 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
   void initState() {
     super.initState();
     // 监听 RECREATE 事件（对应原项目 ConfigActivity.observeLiveBus 中的 RECREATE 监听）
-    _recreateSubscription = observeEvent(
-      EventBus.recreate,
-      (_) {
-        if (mounted) {
-          setState(() {});
-        }
-      },
-    );
+    _recreateSubscription = observeEvent(EventBus.recreate, (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -69,9 +67,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
             tooltip: 'search'.getString(context),
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SettingsSearchPage(),
-                ),
+                MaterialPageRoute(builder: (_) => const SettingsSearchPage()),
               );
             },
           ),
@@ -159,14 +155,19 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
             tooltip: 'more_options'.getString(context),
             itemBuilder: (context) => [
               // 日志（对应原项目 menu_log）
-              PopupMenuItem(value: 'log', child: Text('log'.getString(context))),
+              PopupMenuItem(
+                value: 'log',
+                child: Text('log'.getString(context)),
+              ),
             ],
             onSelected: (value) {
               if (value == 'log') {
-                unawaited(showDialog(
-                  context: context,
-                  builder: (context) => const AppLogDialog(),
-                ));
+                unawaited(
+                  showDialog(
+                    context: context,
+                    builder: (context) => const AppLogDialog(),
+                  ),
+                );
               }
             },
           ),
@@ -183,16 +184,21 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         'assets/web/help/md/webDavHelp.md',
       );
       if (!mounted) return;
-      unawaited(showDialog(
-        context: context,
-        builder: (context) =>
-            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: 'help'.getString(context),
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        );
       }
     }
   }

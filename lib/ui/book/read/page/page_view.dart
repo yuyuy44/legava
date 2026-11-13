@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/utils/app_navigator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
@@ -661,7 +661,11 @@ class PageViewState extends ConsumerState<PageView> {
                     maintainState: true,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: _buildTipWidget(leftType, tipColor, template: leftTemplate),
+                      child: _buildTipWidget(
+                        leftType,
+                        tipColor,
+                        template: leftTemplate,
+                      ),
                     ),
                   ),
                 )
@@ -669,7 +673,11 @@ class PageViewState extends ConsumerState<PageView> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _buildTipWidget(leftType, tipColor, template: leftTemplate),
+                    child: _buildTipWidget(
+                      leftType,
+                      tipColor,
+                      template: leftTemplate,
+                    ),
                   ),
                 )
               else
@@ -679,14 +687,24 @@ class PageViewState extends ConsumerState<PageView> {
               if (rightVisible)
                 Padding(
                   padding: const EdgeInsets.only(left: 3),
-                  child: _buildTipWidget(rightType, tipColor, template: rightTemplate),
+                  child: _buildTipWidget(
+                    rightType,
+                    tipColor,
+                    template: rightTemplate,
+                  ),
                 ),
             ],
           ),
 
           // 中间提示（对应原项目 tvHeaderMiddle/tvFooterMiddle，居中）
           if (middleVisible)
-            Center(child: _buildTipWidget(middleType, tipColor, template: middleTemplate)),
+            Center(
+              child: _buildTipWidget(
+                middleType,
+                tipColor,
+                template: middleTemplate,
+              ),
+            ),
         ],
       ),
     );

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/ui/config/settings_anchor_list.dart';
 
@@ -15,12 +15,12 @@ void main() {
 
   group('定位请求', () {
     test('按分类一次性消费，取完即清空', () {
-      SettingsScrollTarget.request(
-        configTag: 'backupConfig',
-        title: '备份内容',
+      SettingsScrollTarget.request(configTag: 'backupConfig', title: '备份内容');
+      expect(
+        SettingsScrollTarget.consume('themeConfig'),
+        isNull,
+        reason: '分类不符不能误消费',
       );
-      expect(SettingsScrollTarget.consume('themeConfig'), isNull,
-          reason: '分类不符不能误消费');
       expect(SettingsScrollTarget.consume('backupConfig'), '备份内容');
       expect(SettingsScrollTarget.consume('backupConfig'), isNull);
     });
@@ -65,10 +65,9 @@ void main() {
       expect(findSettingsAnchorIndex(children, '没有的项'), -1);
       expect(findSettingsAnchorIndex(children, ''), -1);
       expect(
-        findSettingsAnchorIndex(
-          const [ListTile(title: Text('前缀-启动页显示时间-后缀'))],
-          '启动页显示时间',
-        ),
+        findSettingsAnchorIndex(const [
+          ListTile(title: Text('前缀-启动页显示时间-后缀')),
+        ], '启动页显示时间'),
         0,
       );
     });
@@ -81,10 +80,7 @@ void main() {
       30,
       (i) => ListTile(title: Text('设置项 $i')),
     );
-    SettingsScrollTarget.request(
-      configTag: 'unitTestTag',
-      title: '设置项 25',
-    );
+    SettingsScrollTarget.request(configTag: 'unitTestTag', title: '设置项 25');
 
     await tester.pumpWidget(
       MaterialApp(
@@ -103,8 +99,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(controller.offset, greaterThan(0), reason: '应该滚动到靠后的目标项');
-    final containers =
-        tester.widgetList<AnimatedContainer>(find.byType(AnimatedContainer));
+    final containers = tester.widgetList<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    );
     expect(
       containers.any((c) {
         final d = c.decoration;

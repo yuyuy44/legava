@@ -6,7 +6,7 @@
 /// - ellipsize=end 默认行为
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 多行文本视图（对齐原项目 Line 8-28）
 class MultilineTextView extends StatelessWidget {
@@ -42,7 +42,10 @@ class MultilineTextView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // 对齐原项目 calculateLines: lines = measuredHeight / lineHeight
-        final lineHeight = _measureLineHeight(mergedStyle, constraints.maxWidth);
+        final lineHeight = _measureLineHeight(
+          mergedStyle,
+          constraints.maxWidth,
+        );
         if (lineHeight <= 0) {
           return Text(
             text,

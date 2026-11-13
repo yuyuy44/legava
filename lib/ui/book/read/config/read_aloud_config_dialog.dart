@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus / postEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+
 import 'dart:async';
+
 import 'package:legava/utils/app_i18n.dart'; // IntentHelp
+
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
@@ -93,15 +96,17 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
 
   /// 打开朗读引擎选择对话框（对应原项目 PreferKey.ttsEngine -> SpeakEngineDialog）
   void _openSpeakEngineDialog() {
-    unawaited(showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const SpeakEngineDialog(),
-    ).then((_) {
-      // 返回后刷新摘要
-      if (mounted) setState(() {});
-    }));
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => const SpeakEngineDialog(),
+      ).then((_) {
+        // 返回后刷新摘要
+        if (mounted) setState(() {});
+      }),
+    );
   }
 
   /// 阈值选择（10..500，每页=100）
@@ -124,8 +129,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 max: 500,
                 divisions: 49,
                 label: '$value',
-                onChanged: (next) =>
-                    setDialogState(() => value = next.round()),
+                onChanged: (next) => setDialogState(() => value = next.round()),
               ),
             ],
           ),
@@ -193,14 +197,17 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 value: _systemMediaControlCompatibilityChange,
                 onChanged: (value) {
                   setState(
-                      () => _systemMediaControlCompatibilityChange = value);
+                    () => _systemMediaControlCompatibilityChange = value,
+                  );
                   AppConfig.instance.systemMediaControlCompatibilityChange =
                       value;
                 },
               ),
               SwitchListTile(
                 title: Text('media_button_prev_next_title'.getString(context)),
-                subtitle: Text('media_button_prev_next_summary'.getString(context)),
+                subtitle: Text(
+                  'media_button_prev_next_summary'.getString(context),
+                ),
                 value: _mediaButtonPerNext,
                 onChanged: (value) {
                   setState(() => _mediaButtonPerNext = value);
@@ -209,7 +216,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ),
               SwitchListTile(
                 title: Text('read_aloud_by_page'.getString(context)),
-                subtitle: Text('read_aloud_by_page_summary_alt'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_by_page_summary_alt'.getString(context),
+                ),
                 value: _readAloudByPage,
                 onChanged: (value) {
                   setState(() => _readAloudByPage = value);
@@ -274,8 +283,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                                   value: true,
                                   contentPadding: EdgeInsets.zero,
                                   title: Text(
-                                    'read_aloud_start_sentence'
-                                        .getString(dialogContext),
+                                    'read_aloud_start_sentence'.getString(
+                                      dialogContext,
+                                    ),
                                   ),
                                 ),
                                 RadioListTile<bool>(
@@ -283,8 +293,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                                   value: false,
                                   contentPadding: EdgeInsets.zero,
                                   title: Text(
-                                    'read_aloud_start_page'
-                                        .getString(dialogContext),
+                                    'read_aloud_start_page'.getString(
+                                      dialogContext,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -309,19 +320,18 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_paragraph_interval'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat(
-                    'read_aloud_paragraph_interval_value',
-                    [
-                      AppConfig.instance.readAloudParagraphInterval,
-                    ],
-                  ),
+                  AppI18n.tFormat('read_aloud_paragraph_interval_value', [
+                    AppConfig.instance.readAloudParagraphInterval,
+                  ]),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
                     context: context,
                     builder: (dialogContext) => AlertDialog(
                       title: Text(
-                        'read_aloud_paragraph_interval'.getString(dialogContext),
+                        'read_aloud_paragraph_interval'.getString(
+                          dialogContext,
+                        ),
                       ),
                       content: SizedBox(
                         width: double.maxFinite,
@@ -329,10 +339,10 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Slider(
-                              value:
-                                  AppConfig.instance
-                                      .readAloudParagraphInterval
-                                      .toDouble(),
+                              value: AppConfig
+                                  .instance
+                                  .readAloudParagraphInterval
+                                  .toDouble(),
                               min: 0,
                               max: 5000,
                               divisions: 100,
@@ -340,8 +350,10 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                                   '${AppConfig.instance.readAloudParagraphInterval} ms',
                               onChanged: (v) {
                                 setState(() {
-                                  AppConfig.instance
-                                      .readAloudParagraphInterval = v.round();
+                                  AppConfig
+                                      .instance
+                                      .readAloudParagraphInterval = v
+                                      .round();
                                 });
                               },
                             ),
@@ -377,7 +389,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ),
               SwitchListTile(
                 title: Text('read_aloud_controls_drag'.getString(context)),
-                subtitle: Text('read_aloud_controls_drag_summary'.getString(context)),
+                subtitle: Text(
+                  'read_aloud_controls_drag_summary'.getString(context),
+                ),
                 value: _controlsDrag,
                 onChanged: (value) {
                   setState(() => _controlsDrag = value);
@@ -406,9 +420,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ),
               // 自动隐藏阈值（对应上游 readAloudControlsThreshold，10..500，默认 100）
               ListTile(
-                title: Text(
-                  'read_aloud_controls_threshold'.getString(context),
-                ),
+                title: Text('read_aloud_controls_threshold'.getString(context)),
                 subtitle: Text(
                   AppI18n.tFormat('read_aloud_controls_threshold_value', [
                     AppConfig.instance.readAloudControlsThreshold,
@@ -480,10 +492,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_opacity'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat(
-                    'read_aloud_controls_opacity_value',
-                    [_controlsOpacity],
-                  ),
+                  AppI18n.tFormat('read_aloud_controls_opacity_value', [
+                    _controlsOpacity,
+                  ]),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -538,10 +549,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_size'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat(
-                    'read_aloud_controls_size_value',
-                    [_controlsSize],
-                  ),
+                  AppI18n.tFormat('read_aloud_controls_size_value', [
+                    _controlsSize,
+                  ]),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -596,10 +606,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_width'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat(
-                    'read_aloud_controls_width_value',
-                    [_controlsWidth],
-                  ),
+                  AppI18n.tFormat('read_aloud_controls_width_value', [
+                    _controlsWidth,
+                  ]),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(

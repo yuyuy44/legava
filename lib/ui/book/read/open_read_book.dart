@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/book/audio/audio_play_activity.dart';
@@ -46,10 +46,7 @@ Future<void> openReadBook(
   return Navigator.push(
     context,
     MaterialPageRoute(
-      builder: (_) => ReadBookActivity(
-        book: book,
-        inBookshelf: inBookshelf,
-      ),
+      builder: (_) => ReadBookActivity(book: book, inBookshelf: inBookshelf),
     ),
   );
 }

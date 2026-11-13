@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -167,13 +167,9 @@ class _HighlightGroupManageDialogState
               automaticallyImplyLeading: false,
             ),
             if (_loading)
-              const Expanded(
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const Expanded(child: Center(child: CircularProgressIndicator()))
             else if (_groups.isEmpty)
-              Expanded(
-                child: EmptyView(text: AppI18n.t('no_group')),
-              )
+              Expanded(child: EmptyView(text: AppI18n.t('no_group')))
             else
               Expanded(
                 child: ListView.builder(

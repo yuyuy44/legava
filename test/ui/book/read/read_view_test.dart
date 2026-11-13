@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
@@ -31,96 +31,84 @@ void main() {
 
   tearDown(tearDownTestEnv);
 
-  testWidgets(
-    '阅读页：未初始化时显示加载指示（ReadView 加载分支可构建）',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('阅读页：未初始化时显示加载指示（ReadView 加载分支可构建）', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
 
-      final container = makeReadBookContainer();
+    final container = makeReadBookContainer();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: ReadView(callBack: _FakeCallBack())),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ReadView(callBack: _FakeCallBack())),
+      ),
+    );
 
-      // 未初始化：ReadView 应渲染加载指示且不应抛错
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // 未初始化：ReadView 应渲染加载指示且不应抛错
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      // 释放排版期间的墨迹测量超时定时器（ChapterProvider 600ms 上限）。
-      // 测试环境没有真实光栅化，测量不会完成，只剩该超时兜底；不推进时间
-      // 就会留下 pending Timer，被框架判为「树已销毁仍有定时器」。
-      // 生产环境超时到点即走 TimeoutException 分支释放，无泄漏。
-      await tester.pump(const Duration(milliseconds: 700));
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    // 释放排版期间的墨迹测量超时定时器（ChapterProvider 600ms 上限）。
+    // 测试环境没有真实光栅化，测量不会完成，只剩该超时兜底；不推进时间
+    // 就会留下 pending Timer，被框架判为「树已销毁仍有定时器」。
+    // 生产环境超时到点即走 TimeoutException 分支释放，无泄漏。
+    await tester.pump(const Duration(milliseconds: 700));
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
-  testWidgets(
-    '阅读页契约：watch(readBookProvider) 在内容就绪时驱动 UI 重建',
-    (tester) async {
-      // 复刻 ReadView 的订阅契约：ref.watch(readBookProvider.select(isInitFinish))。
-      // 若改为 ref.read，状态变更不会触发重建，加载指示将一直停留 —— 正是此前回归。
-      final container = makeReadBookContainer();
+  testWidgets('阅读页契约：watch(readBookProvider) 在内容就绪时驱动 UI 重建', (tester) async {
+    // 复刻 ReadView 的订阅契约：ref.watch(readBookProvider.select(isInitFinish))。
+    // 若改为 ref.read，状态变更不会触发重建，加载指示将一直停留 —— 正是此前回归。
+    final container = makeReadBookContainer();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(home: _ReadinessWidget()),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(home: _ReadinessWidget()),
+      ),
+    );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      container.read(readBookProvider.notifier).state = ReadBookState(
-        isInitFinish: true,
-        book: Book(bookUrl: 'test-url'),
-        curTextChapter: TextChapter.emptyTextChapter,
-      );
-      await tester.pump();
+    container.read(readBookProvider.notifier).state = ReadBookState(
+      isInitFinish: true,
+      book: Book(bookUrl: 'test-url'),
+      curTextChapter: TextChapter.emptyTextChapter,
+    );
+    await tester.pump();
 
-      // 加载指示消失且内容文本出现：说明 watch 驱动了重建
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('CONTENT_READY'), findsOneWidget);
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    // 加载指示消失且内容文本出现：说明 watch 驱动了重建
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('CONTENT_READY'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
-  testWidgets(
-    '阅读页：内容就绪后渲染内容页（加载指示消失，防「数据加载中」回归）',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('阅读页：内容就绪后渲染内容页（加载指示消失，防「数据加载中」回归）', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
 
-      final container = makeReadBookContainer();
+    final container = makeReadBookContainer();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(home: ReadView(callBack: _FakeCallBack())),
-        ),
-      );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ReadView(callBack: _FakeCallBack())),
+      ),
+    );
 
-      // 送入「内容就绪」状态：此前回归正是卡在“数据加载中”，因为订阅用了 ref.read
-      container.read(readBookProvider.notifier).state = ReadBookState(
-        isInitFinish: true,
-        book: Book(bookUrl: 'test-url'),
-        curTextChapter: TextChapter.emptyTextChapter,
-      );
-      // 单帧 pump：不等待动画/排版 settle，避免测试卡死
-      await tester.pump();
+    // 送入「内容就绪」状态：此前回归正是卡在“数据加载中”，因为订阅用了 ref.read
+    container.read(readBookProvider.notifier).state = ReadBookState(
+      isInitFinish: true,
+      book: Book(bookUrl: 'test-url'),
+      curTextChapter: TextChapter.emptyTextChapter,
+    );
+    // 单帧 pump：不等待动画/排版 settle，避免测试卡死
+    await tester.pump();
 
-      // 加载指示已消失 —— 证明 watch 驱动了重建，UI 不再停留在「数据加载中」
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      // 阅读页主体（内容页）已渲染
-      expect(find.byType(ContentTextView), findsWidgets);
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    // 加载指示已消失 —— 证明 watch 驱动了重建，UI 不再停留在「数据加载中」
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // 阅读页主体（内容页）已渲染
+    expect(find.byType(ContentTextView), findsWidgets);
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }
 
 /// 复刻「阅读页加载门控」的最小 Consumer 契约。

@@ -8,11 +8,12 @@
 /// - 支持自定义按钮
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dart:async';
+
 /// 数字选择器对话框
 class NumberPickerDialog {
   final BuildContext context;
@@ -74,49 +75,51 @@ class NumberPickerDialog {
     // 会导致点击「确定」时 callBack 不被调用。
     final pickerKey = GlobalKey<_NumberPickerWidgetState>();
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: _title != null ? Text(_title!) : null,
-        content: SizedBox(
-          height: 200,
-          child: _NumberPickerWidget(
-            key: pickerKey,
-            minValue: minValue,
-            maxValue: maxValue,
-            initialValue: clampedValue,
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: _title != null ? Text(_title!) : null,
+          content: SizedBox(
+            height: 200,
+            child: _NumberPickerWidget(
+              key: pickerKey,
+              minValue: minValue,
+              maxValue: maxValue,
+              initialValue: clampedValue,
+            ),
           ),
-        ),
-        actions: [
-          // 自定义按钮（对齐原项目 Line 43-49）
-          if (_customButtonText != null)
+          actions: [
+            // 自定义按钮（对齐原项目 Line 43-49）
+            if (_customButtonText != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _customButtonAction?.call();
+                },
+                child: Text(_customButtonText!),
+              ),
+
+            // 取消按钮（对齐原项目 Line 61）
             TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _customButtonAction?.call();
-              },
-              child: Text(_customButtonText!),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('cancel'.getString(context)),
             ),
 
-          // 取消按钮（对齐原项目 Line 61）
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-
-          // 确定按钮（对齐原项目 Line 54-60）
-          TextButton(
-            onPressed: () {
-              // 通过 GlobalKey 读取选择器的当前值；若尚未挂载则退回钳制后的初始值
-              final pickerState = pickerKey.currentState;
-              callBack?.call(pickerState?.currentValue ?? clampedValue);
-              Navigator.of(context).pop();
-            },
-            child: Text('sure'.getString(context)),
-          ),
-        ],
+            // 确定按钮（对齐原项目 Line 54-60）
+            TextButton(
+              onPressed: () {
+                // 通过 GlobalKey 读取选择器的当前值；若尚未挂载则退回钳制后的初始值
+                final pickerState = pickerKey.currentState;
+                callBack?.call(pickerState?.currentValue ?? clampedValue);
+                Navigator.of(context).pop();
+              },
+              child: Text('sure'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 

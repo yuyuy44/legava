@@ -1,4 +1,3 @@
-
 /// 阅读页 Paint 对象缓存 - 对应原 Android 项目的 PaintPool.kt
 ///
 /// 原项目使用对象池（BaseSafeObjectPool，容量 8）借还模式复用 Paint 对象。
@@ -14,7 +13,7 @@
 /// 需要修改属性的场景应创建新实例或使用实例字段。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 阅读页常用 Paint 缓存（对应原项目 PaintPool）
 ///
@@ -102,6 +101,5 @@ class PaintPool {
   /// 图片绘制 Paint（高质量过滤）
   ///
   /// 用于 _ContentTextViewPainter._drawImageColumn 的图片绘制。
-  static final Paint imagePaint = Paint()
-    ..filterQuality = FilterQuality.high;
+  static final Paint imagePaint = Paint()..filterQuality = FilterQuality.high;
 }

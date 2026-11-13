@@ -2,11 +2,13 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
+
 import 'rss_source_debug_view_model.dart';
 
 /// 订阅源调试主页面
@@ -38,9 +40,8 @@ class _RssSourceDebugActivityState
         unawaited(
           ref
               .read(
-                rssSourceDebugViewModelProvider(
-                  widget.sourceUrl ?? '',
-                ).notifier,
+                rssSourceDebugViewModelProvider(widget.sourceUrl ?? '')
+                    .notifier,
               )
               .startDebug(),
         );
@@ -83,9 +84,7 @@ class _RssSourceDebugActivityState
     if (trimmed.isEmpty) return;
     if (!mounted) return;
     await ref
-        .read(
-          rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier,
-        )
+        .read(rssSourceDebugViewModelProvider(widget.sourceUrl ?? '').notifier)
         .startDebug(key: trimmed);
   }
 
@@ -110,9 +109,8 @@ class _RssSourceDebugActivityState
                 unawaited(
                   ref
                       .read(
-                        rssSourceDebugViewModelProvider(
-                          widget.sourceUrl ?? '',
-                        ).notifier,
+                        rssSourceDebugViewModelProvider(widget.sourceUrl ?? '')
+                            .notifier,
                       )
                       .selectSort(index),
                 );

@@ -3,12 +3,14 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
+
 // AppStrings
 import 'handle_file_contract.dart';
 import 'file_picker_dialog.dart';
@@ -46,9 +48,8 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.watch(handleFileViewModelProvider);
       if (state.error != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(state.error!)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(state.error!)));
         Navigator.pop(context);
       }
     });
@@ -353,9 +354,8 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   /// 上传文件
   Future<void> _uploadFile() async {
     if (widget.fileData == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_file_data'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('no_file_data'))));
       return;
     }
 

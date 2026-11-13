@@ -5,7 +5,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -63,9 +64,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     if (s.isEmpty || s.contains(' ')) return false;
     if (s.startsWith('http://') || s.startsWith('https://')) return true;
     // 域名：至少含一个点，各级由字母/数字/连字符组成，可带端口与路径
-    return RegExp(
-      r'^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:\d+)?(/.*)?$',
-    ).hasMatch(s);
+    return RegExp(r'^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:\d+)?(/.*)?$')
+        .hasMatch(s);
   }
 
   /// 地址栏跳转：域名直接访问，否则用搜索引擎搜索
@@ -188,9 +188,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               url,
               style: TextStyle(
                 fontSize: 12,
-                color: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                color: Theme.of(context).textTheme.bodySmall?.color
+                    ?.withValues(alpha: 0.7),
               ),
             ),
           ],

@@ -9,7 +9,7 @@
 /// - 支持文字粗体（textBold）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 圆形图片视图组件
 class CircleImageView extends StatelessWidget {
@@ -70,11 +70,7 @@ class CircleImageView extends StatelessWidget {
 
     if (isDisableCircularTransformation) {
       // 对齐原项目 Line 164-167: 禁用圆形变换时直接绘制原图
-      return SizedBox(
-        width: size,
-        height: size,
-        child: content,
-      );
+      return SizedBox(width: size, height: size, child: content);
     }
 
     return Container(
@@ -138,11 +134,11 @@ class _CircleTextPainter extends CustomPainter {
     required this.width,
     required this.height,
   }) : _textPainter = _createAndLayoutTextPainter(
-          text,
-          textColor,
-          textSize,
-          textBold,
-        );
+         text,
+         textColor,
+         textSize,
+         textBold,
+       );
 
   static TextPainter _createAndLayoutTextPainter(
     String text,
@@ -169,7 +165,10 @@ class _CircleTextPainter extends CustomPainter {
   }
 
   static Offset _computeOffset(
-      double width, double height, TextPainter textPainter) {
+    double width,
+    double height,
+    TextPainter textPainter,
+  ) {
     // 计算居中位置（对齐原项目 Line 203-208）
     // 原项目使用 (height * 0.5 + (fm.bottom - fm.top) * 0.5 - fm.bottom) 作为 y
     // 等价于：垂直居中基线偏移 = height/2 + (textHeight/2 - descent)

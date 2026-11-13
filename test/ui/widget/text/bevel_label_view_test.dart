@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/bevel_label_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -44,14 +45,16 @@ void main() {
 
     testWidgets('自定义颜色与字号不报错', (tester) async {
       await tester.pumpWidget(
-        buildView(const BevelLabelView(
-          label: 'X',
-          mode: BevelLabelMode.leftTopFill,
-          backgroundColor: Colors.red,
-          textColor: Colors.white,
-          textSize: 14,
-          corner: 4,
-        )),
+        buildView(
+          const BevelLabelView(
+            label: 'X',
+            mode: BevelLabelMode.leftTopFill,
+            backgroundColor: Colors.red,
+            textColor: Colors.white,
+            textSize: 14,
+            corner: 4,
+          ),
+        ),
       );
       expect(tester.takeException(), isNull);
     });

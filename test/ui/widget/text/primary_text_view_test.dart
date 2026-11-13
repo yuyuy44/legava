@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/primary_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -21,18 +22,15 @@ void main() {
 
   group('PrimaryTextView', () {
     testWidgets('渲染文本内容', (tester) async {
-      await tester.pumpWidget(
-        buildText(const PrimaryTextView(text: '主要文本')),
-      );
+      await tester.pumpWidget(buildText(const PrimaryTextView(text: '主要文本')));
       expect(find.text('主要文本'), findsOneWidget);
     });
 
     testWidgets('保留自定义 style 的字号', (tester) async {
       await tester.pumpWidget(
-        buildText(const PrimaryTextView(
-          text: 'X',
-          style: TextStyle(fontSize: 20),
-        )),
+        buildText(
+          const PrimaryTextView(text: 'X', style: TextStyle(fontSize: 20)),
+        ),
       );
 
       final text = tester.widget<Text>(find.text('X'));

@@ -3,7 +3,8 @@
 /// 功能：显示粒子爆炸效果
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'explosion_animator.dart';
 import 'on_animator_listener.dart';
 

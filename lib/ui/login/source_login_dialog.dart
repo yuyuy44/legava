@@ -4,7 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert'; // jsonEncode
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -19,6 +19,7 @@ import 'package:legava/utils/string_extensions.dart'; // isAbsUrl
 import 'package:legava/data/entities/rule/flex_child_style.dart';
 import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
+
 import 'source_login_view_model.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
@@ -55,9 +56,16 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     // 对应原项目 SourceLoginActivity 中 initData(intent)
     if (widget.sourceKey != null && widget.sourceType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(ref
-            .read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? '').notifier)
-            .initData());
+        unawaited(
+          ref
+              .read(
+                sourceLoginViewModelProvider(
+                  widget.sourceKey ?? '',
+                  widget.sourceType ?? '',
+                ).notifier,
+              )
+              .initData(),
+        );
       });
     }
   }
@@ -72,7 +80,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
+    final state = ref.watch(
+      sourceLoginViewModelProvider(
+        widget.sourceKey ?? '',
+        widget.sourceType ?? '',
+      ),
+    );
     final source = state.source;
 
     if (source == null) {
@@ -226,7 +239,8 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 child: SwitchListTile(
                   title: Text(_labelFor(rowUi, loginUi, source)),
                   value: selected,
-                  onChanged: (v) => setState(() => _toggleValues[rowUi.name] = v),
+                  onChanged: (v) =>
+                      setState(() => _toggleValues[rowUi.name] = v),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -253,7 +267,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                     border: const UnderlineInputBorder(),
                   ),
                   items: opts
-                      .map((o) => DropdownMenuItem<String>(value: o, child: Text(o)))
+                      .map(
+                        (o) =>
+                            DropdownMenuItem<String>(value: o, child: Text(o)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -354,10 +371,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         default:
           alignment = Alignment.center;
       }
-      result = Align(
-        alignment: alignment,
-        child: result,
-      );
+      result = Align(alignment: alignment, child: result);
     }
 
     // ⚠️ 这里**不能**包 Flexible。
@@ -399,7 +413,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// 处理按钮点击（对应原项目 Line 131-151）
   Future<void> _handleButtonClick(RowUi rowUi, List<RowUi> loginUi) async {
-    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
+    final state = ref.read(
+      sourceLoginViewModelProvider(
+        widget.sourceKey ?? '',
+        widget.sourceType ?? '',
+      ),
+    );
     final source = state.source;
 
     if (source == null) return;
@@ -414,9 +433,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('open_url_failed_format', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppI18n.tFormat('open_url_failed_format', [e])),
+            ),
+          );
         }
       }
     } else if (rowUi.action != null) {
@@ -437,9 +458,8 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
       if (loginJS == null || loginJS.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_login_js'))));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(AppI18n.t('no_login_js'))));
         }
         return;
       }
@@ -461,15 +481,23 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('button_execute_success_format', [rowUi.name]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('button_execute_success_format', [rowUi.name]),
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('button_execute_failed_format', [rowUi.name, e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('button_execute_failed_format', [rowUi.name, e]),
+            ),
+          ),
+        );
       }
       AppLog().put(
         'LoginUI Button ${rowUi.name} JavaScript error\n$e',
@@ -663,7 +691,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// 处理登录（对应原项目 Line 168-191）
   Future<void> _onLogin(List<RowUi>? loginUi) async {
-    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
+    final state = ref.read(
+      sourceLoginViewModelProvider(
+        widget.sourceKey ?? '',
+        widget.sourceType ?? '',
+      ),
+    );
     final source = state.source;
 
     if (source == null) return;
@@ -688,9 +721,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     final loginDataJson = _mapToJsonString(loginData);
     if (!source.putLoginInfo(loginDataJson)) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('save_login_info_failed'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('save_login_info_failed'))),
+        );
       }
       return;
     }
@@ -718,9 +751,9 @@ if(typeof login=='function'){
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('login_error_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('login_error_format', [e]))),
+        );
       }
       AppLog().put('登录出错\n$e', error: e);
     }
@@ -737,47 +770,63 @@ if(typeof login=='function'){
         break;
       case 'log':
         // 显示日志对话框（对应原项目 Line 125）
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => const AppLogDialog(),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          ),
+        );
         break;
     }
   }
 
   /// 显示登录 Header（对应原项目 Line 114-122）
   void _showLoginHeader() {
-    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
+    final state = ref.read(
+      sourceLoginViewModelProvider(
+        widget.sourceKey ?? '',
+        widget.sourceType ?? '',
+      ),
+    );
     final source = state.source;
 
     if (source == null) return;
 
     final loginHeader = source.getLoginHeader();
 
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('login_header'.getString(context)),
-        content: SelectableText(loginHeader ?? AppI18n.t('none_value')),
-        actions: [
-          TextButton(
-            onPressed: () {
-              // 复制到剪贴板（对应原项目 Line 119）
-              if (loginHeader != null) {
-                unawaited(Clipboard.setData(ClipboardData(text: loginHeader)));
-              }
-              Navigator.pop(context);
-            },
-            child: Text('copy_text'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('login_header'.getString(context)),
+          content: SelectableText(loginHeader ?? AppI18n.t('none_value')),
+          actions: [
+            TextButton(
+              onPressed: () {
+                // 复制到剪贴板（对应原项目 Line 119）
+                if (loginHeader != null) {
+                  unawaited(
+                    Clipboard.setData(ClipboardData(text: loginHeader)),
+                  );
+                }
+                Navigator.pop(context);
+              },
+              child: Text('copy_text'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 删除登录 Header（对应原项目 Line 124）
   void _deleteLoginHeader() {
-    final state = ref.read(sourceLoginViewModelProvider(widget.sourceKey ?? '', widget.sourceType ?? ''));
+    final state = ref.read(
+      sourceLoginViewModelProvider(
+        widget.sourceKey ?? '',
+        widget.sourceType ?? '',
+      ),
+    );
     final source = state.source;
 
     if (source == null) return;
@@ -786,9 +835,9 @@ if(typeof login=='function'){
     source.removeLoginHeader();
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('login_header_deleted'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.t('login_header_deleted'))),
+      );
     }
   }
 }

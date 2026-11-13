@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/utils/app_i18n.dart';
+
 import '../entities/base_manga_page.dart';
 
 /// 页面类型枚举

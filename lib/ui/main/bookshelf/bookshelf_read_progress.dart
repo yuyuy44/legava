@@ -4,7 +4,7 @@
 /// 0=隐藏 1=标准(2dp) 2=增强(4dp，列表布局附加百分比文本）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -56,10 +56,7 @@ class BookshelfReadProgress extends StatelessWidget {
       children: [
         Expanded(child: bar),
         const SizedBox(width: 6),
-        Text(
-          '$percent%',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        Text('$percent%', style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }

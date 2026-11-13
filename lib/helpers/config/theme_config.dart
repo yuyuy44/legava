@@ -8,7 +8,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
@@ -19,6 +20,7 @@ import 'package:legava/constants/theme.dart' as theme_const;
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_paths.dart'; // AppPaths
+
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）
@@ -89,25 +91,29 @@ class ThemeConfig {
       } else {
         // 使用默认配置（对应原项目 themeConfig.json 中的"默认"主题）
         configList.clear();
-        configList.add(Config(
+        configList.add(
+          Config(
+            themeName: '默认',
+            isNightTheme: false,
+            primaryColor: '#795548',
+            accentColor: '#E53935',
+            backgroundColor: '#F5F5F5',
+            bottomBackground: '#EEEEEE',
+          ),
+        );
+      }
+    } catch (_) {
+      configList.clear();
+      configList.add(
+        Config(
           themeName: '默认',
           isNightTheme: false,
           primaryColor: '#795548',
           accentColor: '#E53935',
           backgroundColor: '#F5F5F5',
           bottomBackground: '#EEEEEE',
-        ));
-      }
-    } catch (_) {
-      configList.clear();
-      configList.add(Config(
-        themeName: '默认',
-        isNightTheme: false,
-        primaryColor: '#795548',
-        accentColor: '#E53935',
-        backgroundColor: '#F5F5F5',
-        bottomBackground: '#EEEEEE',
-      ));
+        ),
+      );
     }
   }
 
@@ -246,10 +252,10 @@ class ThemeConfig {
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            isNight ? Brightness.light : Brightness.dark,
-        systemNavigationBarIconBrightness:
-            isNight ? Brightness.light : Brightness.dark,
+        statusBarIconBrightness: isNight ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isNight
+            ? Brightness.light
+            : Brightness.dark,
       ),
     );
   }
@@ -352,7 +358,8 @@ class ThemeConfig {
     // 对应原项目: return bgImage?.stackBlur(bgCfg.second)
     try {
       final image = img.decodeImage(bytes);
-      if (image == null) return ResizeImage(MemoryImage(bytes), width: targetWidth);
+      if (image == null)
+        return ResizeImage(MemoryImage(bytes), width: targetWidth);
       // image 4.x 无 stackBlur，使用 gaussianBlur 替代
       final blurred = img.gaussianBlur(image, radius: blurring);
       final blurredBytes = Uint8List.fromList(img.encodePng(blurred));

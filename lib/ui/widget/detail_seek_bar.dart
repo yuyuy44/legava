@@ -7,7 +7,7 @@
 /// - isBottomBackground 模式下使用 getPrimaryTextColor(isLight(bottomBackground))
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:flutter_localization/flutter_localization.dart';

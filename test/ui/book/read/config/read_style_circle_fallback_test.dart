@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
@@ -26,15 +26,12 @@ void main() {
 
   /// 收集 48x48 的圆形样式圆圈
   List<Container> circles(WidgetTester tester) {
-    return tester
-        .widgetList<Container>(find.byType(Container))
-        .where((c) {
-          final d = c.decoration;
-          return d is BoxDecoration &&
-              d.shape == BoxShape.circle &&
-              c.constraints?.maxWidth == 48;
-        })
-        .toList();
+    return tester.widgetList<Container>(find.byType(Container)).where((c) {
+      final d = c.decoration;
+      return d is BoxDecoration &&
+          d.shape == BoxShape.circle &&
+          c.constraints?.maxWidth == 48;
+    }).toList();
   }
 
   testWidgets('背景图丢失时圆圈仍有底色（不会空白）', (tester) async {
@@ -65,11 +62,7 @@ void main() {
 
     final decoration = items.first.decoration as BoxDecoration;
     expect(decoration.color, isNotNull, reason: '必须有纯色兜底');
-    expect(
-      decoration.image,
-      isNull,
-      reason: '图片解析不出来时不能挂一个非法 ImageProvider',
-    );
+    expect(decoration.image, isNull, reason: '图片解析不出来时不能挂一个非法 ImageProvider');
   });
 
   test('curBgDrawable：图片文件缺失时回退纯色', () {
@@ -83,10 +76,7 @@ void main() {
 
   test('resolveBgFilePath：纯文件名的拼接规则', () {
     // 含分隔符（用户手填的完整路径）原样返回
-    expect(
-      ReadBookConfig.resolveBgFilePath('/tmp/bg.png'),
-      '/tmp/bg.png',
-    );
+    expect(ReadBookConfig.resolveBgFilePath('/tmp/bg.png'), '/tmp/bg.png');
     // 纯文件名：目录可用时拼到 bg 目录下；测试环境无目录时原样返回
     final resolved = ReadBookConfig.resolveBgFilePath('bg.png');
     expect(resolved.endsWith('bg.png'), isTrue);

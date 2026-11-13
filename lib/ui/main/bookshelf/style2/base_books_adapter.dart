@@ -1,7 +1,8 @@
 /// 样式2基础书籍适配器 - 对应原 Android 项目的 style2/BaseBooksAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../style1/books/base_books_adapter.dart'
     show BookItem, BaseBooksAdapterCallback;
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -35,9 +35,7 @@ void main() {
     );
   }
 
-  testWidgets('没有 loginUi（WebView 形态）：页面必须有可操作的 AppBar 与关闭按钮', (
-    tester,
-  ) async {
+  testWidgets('没有 loginUi（WebView 形态）：页面必须有可操作的 AppBar 与关闭按钮', (tester) async {
     final source = BookSource(bookSourceUrl: key, bookSourceName: '测试源')
       ..loginUrl = 'https://example.com/login';
 

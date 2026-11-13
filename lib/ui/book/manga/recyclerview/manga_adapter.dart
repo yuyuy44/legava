@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/image_loader.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../entities/base_manga_page.dart';
 import '../entities/reader_loading.dart';
 import '../entities/epaper_transformation.dart';
@@ -193,19 +195,39 @@ class MangaAdapter extends ChangeNotifier {
 
     // 校验 ARGB 值范围（对应原项目 require 块 Line 113-119）
     assert(
-      config.r >= 0 && config.r <= 255 &&
-          config.g >= 0 && config.g <= 255 &&
-          config.b >= 0 && config.b <= 255 &&
-          config.a >= 0 && config.a <= 255,
+      config.r >= 0 &&
+          config.r <= 255 &&
+          config.g >= 0 &&
+          config.g <= 255 &&
+          config.b >= 0 &&
+          config.b <= 255 &&
+          config.a >= 0 &&
+          config.a <= 255,
       'ARGB values must be between 0-255',
     );
 
     // 构建颜色矩阵（对应原项目 Line 121-126）
     final matrix = <double>[
-      (255 - config.r) / 255.0, 0, 0, 0, 0,
-      0, (255 - config.g) / 255.0, 0, 0, 0,
-      0, 0, (255 - config.b) / 255.0, 0, 0,
-      0, 0, 0, (255 - config.a) / 255.0, 0,
+      (255 - config.r) / 255.0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      (255 - config.g) / 255.0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      (255 - config.b) / 255.0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      (255 - config.a) / 255.0,
+      0,
     ];
 
     return ColorFilter.matrix(matrix);
@@ -233,9 +255,8 @@ class MangaAdapter extends ChangeNotifier {
   void updateThreshold(int mangaEInkThreshold) {
     if (_currentMangaEInkThreshold != mangaEInkThreshold) {
       _currentMangaEInkThreshold = mangaEInkThreshold;
-      _mTransformation = EpaperTransformation(
-        threshold: mangaEInkThreshold,
-      ).colorFilter;
+      _mTransformation = EpaperTransformation(threshold: mangaEInkThreshold)
+          .colorFilter;
       notifyListeners();
     }
   }
@@ -358,7 +379,8 @@ class _RetryableMangaImageState extends State<_RetryableMangaImage> {
         if (_retryCount < MangaAdapter.maxRetryCount && !_isRetrying) {
           _retry();
         }
-        if (widget.errorWidget != null && _retryCount >= MangaAdapter.maxRetryCount) {
+        if (widget.errorWidget != null &&
+            _retryCount >= MangaAdapter.maxRetryCount) {
           return widget.errorWidget!(context);
         }
         return Center(

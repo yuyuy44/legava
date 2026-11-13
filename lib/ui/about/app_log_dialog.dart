@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path_provider/path_provider.dart';
@@ -130,9 +130,9 @@ class _AppLogDialogState extends State<AppLogDialog> {
     final text = AppLog.exportText(_logs);
     if (text.trim().isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_app_log'.getString(context))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('no_app_log'.getString(context))));
       return;
     }
 
@@ -205,23 +205,23 @@ class _AppLogDialogState extends State<AppLogDialog> {
 
   /// 显示纯文本详情（上游用 TextDialog(title, content)）
   void _showTextDetail(BuildContext context, String title, String content) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: SelectableText(content),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(child: SelectableText(content)),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('close'.getString(dialogContext)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('close'.getString(dialogContext)),
-          ),
-        ],
       ),
-    ));
+    );
   }
 }

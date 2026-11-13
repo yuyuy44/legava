@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+
 import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_chapter_toc_adapter.dart';

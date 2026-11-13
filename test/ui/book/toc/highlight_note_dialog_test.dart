@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/ui/book/toc/highlight_note_dialog.dart';
@@ -18,13 +18,12 @@ void main() {
     String chapterName = '第一章',
     String bookText = '划中的字',
     String note = '原备注',
-  }) =>
-      BookHighlight(
-        time: time,
-        chapterName: chapterName,
-        bookText: bookText,
-        note: note,
-      );
+  }) => BookHighlight(
+    time: time,
+    chapterName: chapterName,
+    bookText: bookText,
+    note: note,
+  );
 
   /// 打开对话框。[saved] / [deleted] 由调用方持有，用来验证是否触发持久化。
   Future<void> open(

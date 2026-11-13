@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/read_tip_config.dart';
 import 'package:legava/view_models/read/page/entities/page_direction.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
+
 import 'page_delegate.dart';
 
 /// 水平翻页代理基类 - 对应原 Android 项目的 HorizontalPageDelegate.kt
@@ -356,10 +357,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         : batteryStr;
 
     final tp = TextPainter(
-      text: TextSpan(
-        text: displayText,
-        style: _tipBatteryTextStyle,
-      ),
+      text: TextSpan(text: displayText, style: _tipBatteryTextStyle),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
@@ -408,10 +406,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
     // 布局前缀文本（用于计算电池框起始位置）
     final beforeStr = beforeText ?? '';
     final beforeTp = TextPainter(
-      text: TextSpan(
-        text: beforeStr,
-        style: _tipBatteryTextStyle,
-      ),
+      text: TextSpan(text: beforeStr, style: _tipBatteryTextStyle),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,
@@ -423,10 +418,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
     // 布局数字文本（用于计算电池框宽度）
     final numberTp = TextPainter(
-      text: TextSpan(
-        text: batteryStr,
-        style: _tipBatteryTextStyle,
-      ),
+      text: TextSpan(text: batteryStr, style: _tipBatteryTextStyle),
       textDirection: TextDirection.ltr,
       // 与真实 Widget 使用同一 TextScaler（系统字体大小），否则翻页时文字会抖
       textScaler: readView.textScaler,

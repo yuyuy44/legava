@@ -3,7 +3,8 @@
 /// 功能：控制粒子爆炸动画
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'on_animator_listener.dart';
 import 'utils.dart';
 

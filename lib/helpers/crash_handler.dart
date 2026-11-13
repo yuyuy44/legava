@@ -18,8 +18,9 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart'
+import 'package:material_ui/material_ui.dart'
     show
         BuildContext,
         Navigator,
@@ -32,11 +33,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:talker_flutter/talker_flutter.dart'; // Talker 日志系统
 import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
+
 import 'webview/webview_utils.dart'; // webViewDefaultUserAgent
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
 import '../view_models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
+
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
+
 import 'config/app_config.dart';
 import 'config/local_config.dart';
 
@@ -384,8 +388,7 @@ class CrashHandler {
         map['RELEASE'] = androidInfo.version.release; // Android 版本
         // WebView User Agent（使用 webview_all）
         try {
-          map['WebViewUserAgent'] =
-              await webViewDefaultUserAgent() ?? 'N/A';
+          map['WebViewUserAgent'] = await webViewDefaultUserAgent() ?? 'N/A';
         } catch (e) {
           map['WebViewUserAgent'] = '获取失败: $e';
         }
@@ -399,8 +402,7 @@ class CrashHandler {
         map['RELEASE'] = iosInfo.systemName; // 系统名称
         // WebView User Agent（使用 webview_all）
         try {
-          map['WebViewUserAgent'] =
-              await webViewDefaultUserAgent() ?? 'N/A';
+          map['WebViewUserAgent'] = await webViewDefaultUserAgent() ?? 'N/A';
         } catch (e) {
           map['WebViewUserAgent'] = '获取失败: $e';
         }
@@ -599,8 +601,7 @@ class CrashHandler {
   ///
   /// 可在设置页面调用
   Future<void> showTalkerScreen(BuildContext context) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => TalkerScreen(talker: talker)));
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => TalkerScreen(talker: talker)));
   }
 }

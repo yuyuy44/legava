@@ -11,7 +11,7 @@
 /// 使用 extended_image: ^10.0.1 实现（替代老旧的 photo_view）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:legava/utils/app_i18n.dart';
 

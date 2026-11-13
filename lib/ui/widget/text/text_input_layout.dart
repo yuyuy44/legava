@@ -5,7 +5,7 @@
 /// - 使用主题强调色作为提示文本颜色
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 
 /// 文本输入布局（对齐原项目 Line 9-18）

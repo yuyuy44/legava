@@ -13,8 +13,10 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle, Uint8List;
+
 import '../helpers/config/app_config.dart';
 import '../utils/string_extensions.dart';
 import '../data/entities/book.dart'; // Book

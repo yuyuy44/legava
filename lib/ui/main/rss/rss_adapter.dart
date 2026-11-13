@@ -1,7 +1,7 @@
 /// RSS 适配器 - 对应原 Android 项目的 RssAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 订阅源项数据模型
 class RssSourceItem {

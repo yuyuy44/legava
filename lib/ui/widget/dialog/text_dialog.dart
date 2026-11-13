@@ -8,7 +8,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -340,7 +341,7 @@ class _TextDialogState extends State<TextDialog> {
         return MarkdownBody(
           data: content,
           selectable: true,
-          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+          styleSheet: MarkdownStyleSheet.fromTheme(markdownThemeData(Theme.of(context)))
               .copyWith(p: const TextStyle(fontFamily: 'monospace')),
         );
 

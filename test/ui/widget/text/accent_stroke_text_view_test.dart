@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/text/accent_stroke_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -21,12 +22,14 @@ void main() {
   }
 
   Container containerOf(WidgetTester tester) {
-    return tester.widgetList<Container>(
-      find.descendant(
-        of: find.byType(AccentStrokeTextView),
-        matching: find.byType(Container),
-      ),
-    ).first;
+    return tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(AccentStrokeTextView),
+            matching: find.byType(Container),
+          ),
+        )
+        .first;
   }
 
   BoxDecoration decorationOf(WidgetTester tester) =>
@@ -60,11 +63,13 @@ void main() {
 
     testWidgets('禁用且底部背景时按亮度取禁用色', (tester) async {
       await tester.pumpWidget(
-        buildView(const AccentStrokeTextView(
-          text: 'X',
-          enabled: false,
-          isBottomBackground: true,
-        )),
+        buildView(
+          const AccentStrokeTextView(
+            text: 'X',
+            enabled: false,
+            isBottomBackground: true,
+          ),
+        ),
       );
 
       final color = borderColorOf(tester);

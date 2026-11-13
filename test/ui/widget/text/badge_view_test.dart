@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/badge_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -21,9 +22,7 @@ void main() {
 
   group('BadgeView', () {
     testWidgets('count 为 0 且 hideOnZero 时隐藏', (tester) async {
-      await tester.pumpWidget(
-        buildBadge(const BadgeView(count: 0)),
-      );
+      await tester.pumpWidget(buildBadge(const BadgeView(count: 0)));
       expect(find.text('0'), findsNothing);
     });
 

@@ -9,7 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,7 +37,6 @@ class JsSourceEditPage extends ConsumerStatefulWidget {
 
 class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
   final GlobalKey<CodeViewState> _codeViewKey = GlobalKey<CodeViewState>();
-
 
   final CodeForgeController _controller = CodeForgeController();
 
@@ -73,7 +72,9 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
       _initialText = widget.initialText!;
     }
     if (_initialText.isEmpty) {
-      _initialText = await rootBundle.loadString('assets/js_source_template.js');
+      _initialText = await rootBundle.loadString(
+        'assets/js_source_template.js',
+      );
     }
     if (!mounted) return;
     setState(() => _loaded = true);
@@ -109,7 +110,9 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
           IconButton(
             icon: const Icon(Icons.check),
             tooltip: AppI18n.t('save'),
-            onPressed: _saving ? null : () => unawaited(_save(finishAfter: true)),
+            onPressed: _saving
+                ? null
+                : () => unawaited(_save(finishAfter: true)),
           ),
           PopupMenuButton<String>(
             tooltip: AppI18n.t('more_options'),
@@ -126,10 +129,7 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
                 value: 'debug',
                 child: Text(AppI18n.t('debug_source')),
               ),
-              PopupMenuItem(
-                value: 'login',
-                child: Text(AppI18n.t('login')),
-              ),
+              PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
             ],
           ),
         ],
@@ -166,7 +166,8 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
       if (!mounted) return;
       _showSnack(AppI18n.t('success'));
       if (thenLogin) {
-        final hasLogin = (source.loginUrl ?? '').trim().isNotEmpty ||
+        final hasLogin =
+            (source.loginUrl ?? '').trim().isNotEmpty ||
             (source.loginUi ?? '').trim().isNotEmpty;
         if (!hasLogin) {
           _showSnack(AppI18n.t('source_no_login'));
@@ -206,8 +207,7 @@ class _JsSourceEditPageState extends ConsumerState<JsSourceEditPage> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }

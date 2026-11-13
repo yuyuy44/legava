@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/helpers/config/app_config.dart';

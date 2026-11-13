@@ -5,7 +5,7 @@ library;
 
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 圆角图片视图组件
 class FilletImageView extends StatelessWidget {

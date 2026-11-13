@@ -1,5 +1,6 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 
 /// 颜色工具类 - 对应原 Android 项目的 ColorUtils.kt
 class ColorUtils {
@@ -20,20 +21,20 @@ class ColorUtils {
   static Color randomSoftColor() {
     final hue = _random.nextDouble() * 360;
     final saturation = 0.3 + _random.nextDouble() * 0.4; // 30-70%
-    final lightness = 0.5 + _random.nextDouble() * 0.3;  // 50-80%
-    
+    final lightness = 0.5 + _random.nextDouble() * 0.3; // 50-80%
+
     return HSLColor.fromAHSL(1.0, hue, saturation, lightness).toColor();
   }
 
   /// 根据字符串生成固定颜色（用于头像等）
   static Color stringToColor(String str) {
     if (str.isEmpty) return Colors.grey;
-    
+
     int hash = 0;
     for (int i = 0; i < str.length; i++) {
       hash = str.codeUnitAt(i) + ((hash << 5) - hash);
     }
-    
+
     final hue = (hash % 360).toDouble();
     return HSLColor.fromAHSL(1.0, hue, 0.5, 0.6).toColor();
   }
@@ -67,9 +68,11 @@ class ColorUtils {
   /// 判断颜色是否适合白色文字
   static bool isDarkColor(Color color) {
     // 计算亮度（使用新的 .r, .g, .b API）
-    final luminance = (0.299 * (color.r * 255.0).round() +
-                      0.587 * (color.g * 255.0).round() +
-                      0.114 * (color.b * 255.0).round()) / 255;
+    final luminance =
+        (0.299 * (color.r * 255.0).round() +
+            0.587 * (color.g * 255.0).round() +
+            0.114 * (color.b * 255.0).round()) /
+        255;
     return luminance < 0.5;
   }
 
@@ -129,7 +132,9 @@ class ColorUtils {
   static Color getSecondaryTextColor(bool isBackgroundLight) {
     return isBackgroundLight
         ? const Color(0x8A000000) // md_light_secondary
-        : const Color(0xFFFFFFFF); // md_dark_primary_text (注意: 非 md_dark_secondary)
+        : const Color(
+            0xFFFFFFFF,
+          ); // md_dark_primary_text (注意: 非 md_dark_secondary)
   }
 
   /// 获取次要文字禁用色（对应原项目 getSecondaryDisabledTextColor）
@@ -145,13 +150,13 @@ class ColorUtils {
   static Color? hexToColor(String hexString) {
     try {
       String hex = hexString.replaceAll('#', '');
-      
+
       if (hex.length == 6) {
         hex = 'FF$hex';
       } else if (hex.length != 8) {
         return null;
       }
-      
+
       return Color(int.parse(hex, radix: 16));
     } catch (e) {
       return null;
@@ -172,7 +177,12 @@ class ColorUtils {
 
   /// RGB 转颜色
   static Color rgb(int r, int g, int b) {
-    return Color.fromARGB(255, r.clamp(0, 255), g.clamp(0, 255), b.clamp(0, 255));
+    return Color.fromARGB(
+      255,
+      r.clamp(0, 255),
+      g.clamp(0, 255),
+      b.clamp(0, 255),
+    );
   }
 
   /// ARGB 转颜色
@@ -189,7 +199,7 @@ class ColorUtils {
   static Color getMaterialShade(Color baseColor, int shade) {
     // shade: 50, 100, 200, ..., 900
     final factor = (shade / 500.0).clamp(0.1, 1.8);
-    
+
     if (factor < 1.0) {
       return lighten(baseColor, (1.0 - factor) * 0.5);
     } else {
@@ -222,7 +232,7 @@ class ColorUtils {
     final r2 = (c2.r * 255.0).round();
     final g2 = (c2.g * 255.0).round();
     final b2 = (c2.b * 255.0).round();
-    
+
     final dr = r1 - r2;
     final dg = g1 - g2;
     final db = b1 - b2;

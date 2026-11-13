@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/book_cover.dart';
@@ -106,12 +107,18 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _deleteCoverRule, child: Text('delete'.getString(context))),
+        TextButton(
+          onPressed: _deleteCoverRule,
+          child: Text('delete'.getString(context)),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text('cancel'.getString(context)),
         ),
-        TextButton(onPressed: _saveCoverRule, child: Text('confirm'.getString(context))),
+        TextButton(
+          onPressed: _saveCoverRule,
+          child: Text('confirm'.getString(context)),
+        ),
       ],
     );
   }
@@ -123,9 +130,11 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
 
     // 验证输入（对应原项目 Line 41-43）
     if (searchUrl.isEmpty || coverRule.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('search_url_and_cover_rule_empty'.getString(context))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('search_url_and_cover_rule_empty'.getString(context)),
+        ),
+      );
       return;
     }
 

@@ -23,7 +23,7 @@ library;
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:re_highlight/re_highlight.dart' show Mode; // Mode（纯文本降级）
@@ -569,7 +569,8 @@ class CodeViewState extends State<CodeView> {
     // 上游默认 `editTemeAuto = false`，即编辑器固定用亮色主题（`editTheme`），
     // 只有用户开启「主题跟随日夜」后才在夜间切到 `editThemeDark`。
     // 此前本端无条件跟随 `Theme.brightness`，与上游默认行为不一致。
-    final isDark = AppConfig.instance.editTemeAuto &&
+    final isDark =
+        AppConfig.instance.editTemeAuto &&
         Theme.of(context).brightness == Brightness.dark;
     // 主题与字号走设置项（对应上游 editTheme / editThemeDark / editFontScale）
     final themeOptions = isDark ? kEditorDarkThemes : kEditorLightThemes;

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/multiline_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -17,9 +18,9 @@ void main() {
 
   /// 精确定位 MultilineTextView 内部的 Text
   Finder innerTextFinder() => find.descendant(
-        of: find.byType(MultilineTextView),
-        matching: find.byType(Text),
-      );
+    of: find.byType(MultilineTextView),
+    matching: find.byType(Text),
+  );
 
   group('MultilineTextView', () {
     testWidgets('渲染文本内容', (tester) async {
@@ -49,11 +50,7 @@ void main() {
       );
 
       final text = tester.widget<Text>(innerTextFinder());
-      expect(
-        text.maxLines,
-        isNotNull,
-        reason: '高度有限时应计算出 maxLines',
-      );
+      expect(text.maxLines, isNotNull, reason: '高度有限时应计算出 maxLines');
       expect(text.maxLines, greaterThan(0));
       // 高度 40、单行约 14~20px，合理行数应在 1~4 之间
       expect(text.maxLines, lessThanOrEqualTo(4));
@@ -64,19 +61,13 @@ void main() {
         const MaterialApp(
           home: Scaffold(
             // 垂直滚动容器给子级无界高度
-            body: SingleChildScrollView(
-              child: MultilineTextView(text: '文本内容'),
-            ),
+            body: SingleChildScrollView(child: MultilineTextView(text: '文本内容')),
           ),
         ),
       );
 
       final text = tester.widget<Text>(innerTextFinder());
-      expect(
-        text.maxLines,
-        isNull,
-        reason: '高度无界（unbounded）时不应限制行数',
-      );
+      expect(text.maxLines, isNull, reason: '高度无界（unbounded）时不应限制行数');
     });
   });
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 页眉/页脚提示文字：真实 Widget 与翻页动画手绘必须度量一致。
@@ -29,9 +29,7 @@ void main() {
               widgetStyle = base.merge(
                 const TextStyle(fontSize: 12, color: Colors.black),
               );
-              return Center(
-                child: Text(text, style: widgetStyle),
-              );
+              return Center(child: Text(text, style: widgetStyle));
             },
           ),
         ),

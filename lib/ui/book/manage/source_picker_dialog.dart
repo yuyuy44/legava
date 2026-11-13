@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,15 +186,16 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                   Expanded(
                     child: Text(
                       'select_book_source'.getString(context),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).appBarTheme.foregroundColor,
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.settings, color: Theme.of(context).appBarTheme.foregroundColor),
+                    icon: Icon(
+                      Icons.settings,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
                     tooltip: 'change_source_delay_setting'.getString(context),
                     onPressed: _showChangeSourceDelayDialog,
                   ),

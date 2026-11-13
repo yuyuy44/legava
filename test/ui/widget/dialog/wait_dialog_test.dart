@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/dialog/wait_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -29,11 +30,7 @@ void main() {
       await tester.pumpWidget(buildDialog(const WaitDialog()));
 
       final text = tester.widget<Text>(find.byType(Text));
-      expect(
-        text.data,
-        isNotEmpty,
-        reason: '空 message 应回退到默认加载文案而非空字符串',
-      );
+      expect(text.data, isNotEmpty, reason: '空 message 应回退到默认加载文案而非空字符串');
     });
 
     testWidgets('显示进度指示器', (tester) async {

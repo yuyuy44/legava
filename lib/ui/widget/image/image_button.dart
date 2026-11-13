@@ -3,7 +3,7 @@
 /// 功能：禁用时降低透明度
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 图片按钮组件
 class ImageButton extends StatelessWidget {

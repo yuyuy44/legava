@@ -7,10 +7,12 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'add_to_bookshelf_dialog.dart';
 import 'import_dict_rule_dialog.dart';
 import 'import_http_tts_dialog.dart';
@@ -150,7 +152,10 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
       if (!mounted) return;
 
       if (importType == null) {
-        _showErrorDialog(AppI18n.t('error'), AppI18n.t('unrecognized_import_type'));
+        _showErrorDialog(
+          AppI18n.t('error'),
+          AppI18n.t('unrecognized_import_type'),
+        );
         return;
       }
 
@@ -181,7 +186,10 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
           await _importReadConfig(url);
           break;
         default:
-          _showErrorDialog(AppI18n.t('error'), AppI18n.tFormat('unsupported_import_type_format', [importType]));
+          _showErrorDialog(
+            AppI18n.t('error'),
+            AppI18n.tFormat('unsupported_import_type_format', [importType]),
+          );
           break;
       }
     } catch (e) {
@@ -199,7 +207,10 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
 
       if (bytes != null && mounted) {
         await notifier.importReadConfig(bytes);
-        _showSuccessDialog(AppI18n.t('success'), AppI18n.t('import_layout_success'));
+        _showSuccessDialog(
+          AppI18n.t('success'),
+          AppI18n.t('import_layout_success'),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -220,41 +231,45 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
 
   /// 显示成功对话框
   void _showSuccessDialog(String title, String message) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示错误对话框
   void _showErrorDialog(String title, String message) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 }

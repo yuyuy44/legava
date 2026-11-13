@@ -6,7 +6,7 @@
 /// - 支持选中/禁用状态的颜色变化
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -125,9 +125,11 @@ class _StrokeTextViewState extends State<StrokeTextView> {
     // 默认状态
     if (widget.isBottomBackground) {
       // 对齐原项目 Line 52-61: getPrimaryTextColor(isColorLight(bottomBackground))
-      final bottomBg = Color(AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorBottomBackgroundNight
-          : AppConfig.instance.colorBottomBackground);
+      final bottomBg = Color(
+        AppConfig.instance.isNightTheme
+            ? AppConfig.instance.colorBottomBackgroundNight
+            : AppConfig.instance.colorBottomBackground,
+      );
       return widget.strokeColor ??
           ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
     }
@@ -152,9 +154,11 @@ class _StrokeTextViewState extends State<StrokeTextView> {
     // 默认状态
     if (widget.isBottomBackground) {
       // 对齐原项目 Line 62-68: getPrimaryTextColor(isColorLight(bottomBackground))
-      final bottomBg = Color(AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorBottomBackgroundNight
-          : AppConfig.instance.colorBottomBackground);
+      final bottomBg = Color(
+        AppConfig.instance.isNightTheme
+            ? AppConfig.instance.colorBottomBackgroundNight
+            : AppConfig.instance.colorBottomBackground,
+      );
       return widget.textColor ??
           ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
     }

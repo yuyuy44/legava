@@ -4,13 +4,13 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.13.5
+  sdk: ^3.14.0
   # Flutter SDK 精确版本：CI 通过 `flutter-version-file: pubspec.yaml` 读它，
   # 本地 `flutter pub get` 也会校验——版本不一致时直接报错，避免「本地能跑、
   # CI 用的是旧版本」这类问题。
   #
   # 升级 Flutter 后执行：dart tool/sync_flutter_version.dart
-  flutter: 3.47.9
+  flutter: 3.50.0
 
 dependencies:
   # ==================== Flutter SDK ====================
@@ -218,6 +218,8 @@ dependencies:
   zxing2: ^0.2.4
   flutter_qjs_next: 1.5.2
 
+  material_ui: any
+  cupertino_ui: any
 dependency_overrides:
   # 必需：epub_plus 5.1.0 的约束是 xml ">=6.4.0 <7.0.0"（明确排除 7.x，且该包已
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
@@ -246,6 +248,7 @@ dev_dependencies:
   riverpod_generator: ^4.0.9 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
   drift_dev: ^2.35.2 # Drift 代码生成器
 
+  analyzer: any
 flutter:
   # 关闭 Swift Package Manager，iOS 继续用 CocoaPods。
   #

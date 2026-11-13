@@ -3,18 +3,18 @@ library;
 
 import 'settings_anchor_list.dart';
 import 'bottom_bar_skin_activity.dart';
+
 import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/helpers/config/theme_config.dart'
-    as theme_config_helper;
+import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/helpers/launcher_icon_help.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -94,9 +94,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const BottomBarSkinActivity(),
-            ),
+            MaterialPageRoute(builder: (_) => const BottomBarSkinActivity()),
           ),
         ),
 
@@ -157,10 +155,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           subtitle: Text('theme_list_summary'.getString(context)),
           trailing: const Icon(Icons.palette),
           onTap: () {
-            unawaited(showDialog(
-              context: context,
-              builder: (context) => const ThemeListDialog(),
-            ));
+            unawaited(
+              showDialog(
+                context: context,
+                builder: (context) => const ThemeListDialog(),
+              ),
+            );
           },
         ),
 
@@ -171,9 +171,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'day_label'.getString(context),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
 
@@ -268,9 +267,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'night_label'.getString(context),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
 
@@ -287,7 +285,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(ThemeColorTarget.primary, isNight: true),
+          onTap: () =>
+              _showColorPicker(ThemeColorTarget.primary, isNight: true),
         ),
 
         // 强调色（对应原项目 XML Line 134-140）
@@ -319,7 +318,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(ThemeColorTarget.background, isNight: true),
+          onTap: () =>
+              _showColorPicker(ThemeColorTarget.background, isNight: true),
         ),
 
         // 底部操作栏颜色（对应原项目 XML Line 150-156）
@@ -335,7 +335,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPicker(ThemeColorTarget.bottomBar, isNight: true),
+          onTap: () =>
+              _showColorPicker(ThemeColorTarget.bottomBar, isNight: true),
         ),
 
         // 夜间背景图片（对应原项目 XML Line 158-160）

@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/models/replace/replace_preview.dart'; // 生效范围
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
@@ -120,9 +121,8 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
   Widget _buildRuleItem(ReplaceRule rule, bool isSelected) {
     return Container(
       // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-      color: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest
+          .withValues(alpha: 0.5),
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: Row(
         children: [

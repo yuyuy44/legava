@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/models/curl_analyze_url_converter.dart';
@@ -36,7 +36,8 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
     super.initState();
     _input = TextEditingController(text: widget.initialText);
     // 上游：输入不像 curl 时默认切到「地址 → curl」
-    _curlToAnalyze = widget.initialText.trim().isEmpty ||
+    _curlToAnalyze =
+        widget.initialText.trim().isEmpty ||
         CurlAnalyzeUrlConverter.looksLikeCurl(widget.initialText);
   }
 
@@ -149,10 +150,11 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
                 textAlignVertical: TextAlignVertical.top,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 decoration: InputDecoration(
-                  hintText: (_curlToAnalyze
-                          ? 'curl_input_hint'
-                          : 'analyze_url_input_hint')
-                      .getString(context),
+                  hintText:
+                      (_curlToAnalyze
+                              ? 'curl_input_hint'
+                              : 'analyze_url_input_hint')
+                          .getString(context),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -167,10 +169,11 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
                 textAlignVertical: TextAlignVertical.top,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 decoration: InputDecoration(
-                  hintText: (_curlToAnalyze
-                          ? 'analyze_url_output_hint'
-                          : 'curl_output_hint')
-                      .getString(context),
+                  hintText:
+                      (_curlToAnalyze
+                              ? 'analyze_url_output_hint'
+                              : 'curl_output_hint')
+                          .getString(context),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -179,10 +182,7 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _copy,
-          child: Text('copy'.getString(context)),
-        ),
+        TextButton(onPressed: _copy, child: Text('copy'.getString(context))),
         TextButton(
           onPressed: _convert,
           child: Text('convert'.getString(context)),

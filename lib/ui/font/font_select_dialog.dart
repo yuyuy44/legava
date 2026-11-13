@@ -3,7 +3,8 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/string_extensions.dart';
+
 // AppStrings
 import 'font_adapter.dart';
 
@@ -69,9 +71,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
       AppLog().put('加载字体失败\n$e', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_font_failed_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('load_font_failed_format', [e])),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -120,9 +124,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
       AppLog().put('加载字体文件失败\n$e', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_font_file_failed_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('load_font_file_failed_format', [e])),
+          ),
+        );
       }
     }
   }
@@ -202,9 +208,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_folder_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_folder_failed_format', [e])),
+        ),
+      );
     }
   }
 

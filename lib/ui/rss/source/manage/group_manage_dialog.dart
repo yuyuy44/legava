@@ -8,7 +8,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -230,9 +231,8 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             width: 32,
             height: 4,
             decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.color?.withValues(alpha: 0.4),
+              color: Theme.of(context).textTheme.bodyMedium?.color
+                  ?.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
             ),
           ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,8 +50,10 @@ void main() {
   test('夜间/日间两套颜色互不干扰', () {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     saveThemeColor(ThemeColorTarget.accent, isNight: false, value: marker);
-    expect(readThemeColor(ThemeColorTarget.accent, isNight: true),
-        isNot(marker));
+    expect(
+      readThemeColor(ThemeColorTarget.accent, isNight: true),
+      isNot(marker),
+    );
   });
 
   test('标题 key 覆盖 4 个目标 × 日/夜', () {
@@ -61,15 +63,20 @@ void main() {
       expect(day, isNot(night));
       expect(day, isNotEmpty);
     }
-    expect(themeColorTitleKey(ThemeColorTarget.accent, isNight: false),
-        'day_accent_color');
-    expect(themeColorTitleKey(ThemeColorTarget.accent, isNight: true),
-        'night_accent_color');
+    expect(
+      themeColorTitleKey(ThemeColorTarget.accent, isNight: false),
+      'day_accent_color',
+    );
+    expect(
+      themeColorTitleKey(ThemeColorTarget.accent, isNight: true),
+      'night_accent_color',
+    );
   });
 
   for (final isNight in [false, true]) {
-    testWidgets('点击${isNight ? '夜间' : '日间'}强调色，写入 colorAccent 而非主色调',
-        (tester) async {
+    testWidgets('点击${isNight ? '夜间' : '日间'}强调色，写入 colorAccent 而非主色调', (
+      tester,
+    ) async {
       final primaryBefore = isNight
           ? AppConfig.instance.colorPrimaryNight
           : AppConfig.instance.colorPrimary;
@@ -90,9 +97,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final item = find.byKey(ValueKey(
-        isNight ? 'theme_color_accent_night' : 'theme_color_accent_day',
-      ));
+      final item = find.byKey(
+        ValueKey(
+          isNight ? 'theme_color_accent_night' : 'theme_color_accent_day',
+        ),
+      );
       expect(item, findsOneWidget);
       await tester.tap(item);
       await tester.pumpAndSettle();

@@ -392,8 +392,9 @@ class McpToolServer {
   /// save_source（对应上游 save_source 工具）
   static Future<String> _saveSource(Map<String, Object?> args) async {
     final text = (args['source'] as String?) ?? '';
-    if (text.trim().isEmpty)
+    if (text.trim().isEmpty) {
       throw const NoStackTraceException('参数 source 不能为空');
+    }
     final format =
         (args['format'] as String?)?.trim().toLowerCase() ?? detectFormat(text);
     if (format != 'js' && format != 'json') {
@@ -402,8 +403,9 @@ class McpToolServer {
     if (format == 'js') {
       // JS 单文件书源：载荷校验 + 保存链路
       final issue = JsSourceUpsert.validatePayload(text);
-      if (issue == PayloadIssue.empty)
+      if (issue == PayloadIssue.empty) {
         throw const NoStackTraceException('数据不能为空');
+      }
       if (issue == PayloadIssue.tooLarge) {
         throw const NoStackTraceException('JS源脚本不能超过 1 MiB');
       }

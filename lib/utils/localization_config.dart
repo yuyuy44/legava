@@ -11,7 +11,14 @@ library;
 
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/material.dart';
+// Flutter 3.50 把 Material/Cupertino 拆到独立包后，这两个包也各自导出了
+// Global*Localizations，与 flutter_localizations 同名造成歧义；且它们的
+// delegate 不是 const，会让下面的 const 列表报错。
+// 这里 hide 掉，让 delegate 统一取自 flutter_localizations（其 delegate 是 const）。
+import 'package:cupertino_ui/cupertino_ui.dart'
+    hide GlobalCupertinoLocalizations;
+import 'package:material_ui/material_ui.dart'
+    hide GlobalMaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:intl/intl.dart';
@@ -104,10 +111,9 @@ class AppLocalizationsConfig {
     // 注意原先拼成 '${languageCode}_${countryCode ?? ''}'，当 countryCode
     // 为 null 会得到 'zh_' 这类尾部带下划线的非法值，故仅在有地区时才拼接。
     final cc = defaultLocale.countryCode;
-    Intl.defaultLocale =
-        (cc != null && cc.isNotEmpty)
-            ? '${defaultLocale.languageCode}_$cc'
-            : defaultLocale.languageCode;
+    Intl.defaultLocale = (cc != null && cc.isNotEmpty)
+        ? '${defaultLocale.languageCode}_$cc'
+        : defaultLocale.languageCode;
   }
 
   /// 已注册给 flutter_localization 的语言代码（与 [init] 中的 jsonLocales 一致）

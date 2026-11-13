@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/ui/file/file_manage_activity.dart';
@@ -19,21 +19,26 @@ class _FakeFileManageViewModel extends FileManageViewModel {
   _FakeFileManageViewModel(this.root);
 
   @override
-  FileManageState build() => FileManageState(rootDoc: root, files: _readDir(root));
+  FileManageState build() =>
+      FileManageState(rootDoc: root, files: _readDir(root));
 
   List<FileSystemEntity> _readDir(Directory dir) {
-    final entities = dir.listSync()..sort((a, b) {
-      final aDir = a is Directory;
-      final bDir = b is Directory;
-      if (aDir && !bDir) return -1;
-      if (!aDir && bDir) return 1;
-      return a.path.compareTo(b.path);
-    });
+    final entities = dir.listSync()
+      ..sort((a, b) {
+        final aDir = a is Directory;
+        final bDir = b is Directory;
+        if (aDir && !bDir) return -1;
+        if (!aDir && bDir) return 1;
+        return a.path.compareTo(b.path);
+      });
     return entities;
   }
 
   @override
-  Future<void> upFiles(Directory? parentFile, {bool withUpEntry = false}) async {
+  Future<void> upFiles(
+    Directory? parentFile, {
+    bool withUpEntry = false,
+  }) async {
     if (parentFile == null) return;
     final entities = _readDir(parentFile);
     if (withUpEntry) entities.insert(0, parentFile);
@@ -53,7 +58,9 @@ class _FakeFileManageViewModel extends FileManageViewModel {
   Future<String?> createFolder(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return 'invalid';
-    final target = Directory('${lastDir!.path}${Platform.pathSeparator}$trimmed');
+    final target = Directory(
+      '${lastDir!.path}${Platform.pathSeparator}$trimmed',
+    );
     if (target.existsSync()) return 'exists';
     target.createSync();
     await upLastDir();
@@ -80,8 +87,7 @@ void main() {
     if (root.existsSync()) root.deleteSync(recursive: true);
   });
 
-  Finder item(int index) =>
-      find.byKey(ValueKey('file_${files[index].path}'));
+  Finder item(int index) => find.byKey(ValueKey('file_${files[index].path}'));
 
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(

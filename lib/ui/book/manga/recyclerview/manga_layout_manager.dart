@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 
 /// 漫画布局管理器 - 对应原 Android 项目的 MangaLayoutManager.kt

@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/ui/widget/html_view.dart';
 
@@ -64,9 +64,7 @@ void main() {
     testWidgets('段落与行内加粗渲染为文本', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: HtmlView(data: '<p>第一段<b>加粗</b></p><p>第二段</p>'),
-          ),
+          home: Scaffold(body: HtmlView(data: '<p>第一段<b>加粗</b></p><p>第二段</p>')),
         ),
       );
       expect(find.textContaining('第一段'), findsOneWidget);
@@ -83,8 +81,8 @@ void main() {
       final heading = tester.widget<Text>(
         find.byWidgetPredicate(
           (w) =>
-            w is Text &&
-            (w.data ?? w.textSpan?.toPlainText() ?? '').contains('大标题'),
+              w is Text &&
+              (w.data ?? w.textSpan?.toPlainText() ?? '').contains('大标题'),
         ),
       );
       expect(heading.style?.fontWeight, FontWeight.bold);
@@ -94,9 +92,7 @@ void main() {
     testWidgets('无序列表逐项渲染带符号', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: HtmlView(data: '<ul><li>甲</li><li>乙</li></ul>'),
-          ),
+          home: Scaffold(body: HtmlView(data: '<ul><li>甲</li><li>乙</li></ul>')),
         ),
       );
       expect(find.textContaining('甲'), findsOneWidget);
@@ -107,9 +103,7 @@ void main() {
     testWidgets('有序列表带序号', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(
-            body: HtmlView(data: '<ol><li>一</li><li>二</li></ol>'),
-          ),
+          home: Scaffold(body: HtmlView(data: '<ol><li>一</li><li>二</li></ol>')),
         ),
       );
       expect(find.textContaining('1.'), findsOneWidget);
@@ -131,7 +125,9 @@ void main() {
 
     testWidgets('空内容不产生 Widget', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: HtmlView(data: '   '))),
+        const MaterialApp(
+          home: Scaffold(body: HtmlView(data: '   ')),
+        ),
       );
       expect(find.byType(Text), findsNothing);
     });
@@ -165,9 +161,7 @@ void main() {
       // 链接识别器挂在 span 上：直接取出并触发，避免依赖点击命中位置
       final text = tester.widget<Text>(
         find.byWidgetPredicate(
-          (w) =>
-              w is Text &&
-              (w.textSpan?.toPlainText() ?? '').contains('这里'),
+          (w) => w is Text && (w.textSpan?.toPlainText() ?? '').contains('这里'),
         ),
       );
       final linkSpan = _findSpanWithRecognizer(text.textSpan!);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart'; // TextPainter, TextSpan, TextStyle, TextDirection, TextAlign
+import 'package:material_ui/material_ui.dart'; // TextPainter, TextSpan, TextStyle, TextDirection, TextAlign
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 import 'package:legava/view_models/read/page/entities/text_paragraph.dart';
 import 'package:legava/view_models/read/page/entities/text_chapter.dart';
@@ -147,7 +147,8 @@ class TextPage {
     // 间距，最后一行正好顶到 visibleBottom。若不扣，排版阶段为下划线预留的
     // 空间会被这里吃光，末行下划线必然被 clipRect 裁掉——单双页都如此，
     // 因为单页也走 _adjustLinesPosition(0, leftLineSize)。
-    final surplus = ChapterProvider.visibleBottom.toDouble() -
+    final surplus =
+        ChapterProvider.visibleBottom.toDouble() -
         lastLine.lineBottom -
         ChapterProvider.underlineReserve;
 
@@ -208,8 +209,8 @@ class TextPage {
       // 逐行处理（对应原项目 for (lineIndex in 0 until layout.lineCount)）
       final lineMetricsList = textPainter.computeLineMetrics();
       // 对应原项目 paint.letterSpacing * paint.textSize，用于 API 35+ 字符宽度修正
-      final letterSpacing = (textStyle.letterSpacing ?? 0.0) *
-          (textStyle.fontSize ?? 16.0);
+      final letterSpacing =
+          (textStyle.letterSpacing ?? 0.0) * (textStyle.fontSize ?? 16.0);
       int charOffset = 0; // 跟踪当前行在全文中的起始字符偏移
 
       for (int lineIndex = 0; lineIndex < lineMetricsList.length; lineIndex++) {

@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'group_view_model.dart';
 import 'group_edit_dialog.dart';
 
@@ -108,22 +110,24 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
 
   /// 显示添加分组对话框
   void _showAddDialog(BuildContext context, GroupViewModel notifier) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => GroupEditDialog(
-        onSave: (groupName, bookSort, enableRefresh, cover) async {
-          await notifier.addGroup(
-            groupName: groupName,
-            bookSort: bookSort,
-            enableRefresh: enableRefresh,
-            cover: cover,
-          );
-          if (!context.mounted) return;
-          final navigator = Navigator.of(context);
-          navigator.pop();
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => GroupEditDialog(
+          onSave: (groupName, bookSort, enableRefresh, cover) async {
+            await notifier.addGroup(
+              groupName: groupName,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              cover: cover,
+            );
+            if (!context.mounted) return;
+            final navigator = Navigator.of(context);
+            navigator.pop();
+          },
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示编辑分组对话框
@@ -132,29 +136,31 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
     BookGroup group,
     GroupViewModel notifier,
   ) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => GroupEditDialog(
-        group: group,
-        onSave: (groupName, bookSort, enableRefresh, cover) async {
-          final updatedGroup = group.copyWith(
-            groupName: groupName,
-            bookSort: bookSort,
-            enableRefresh: enableRefresh,
-            cover: cover,
-          );
-          final navigator = Navigator.of(context);
-          await notifier.updateGroups([updatedGroup]);
-          if (!context.mounted) return;
-          navigator.pop();
-        },
-        onDelete: () async {
-          final navigator = Navigator.of(context);
-          await notifier.deleteGroup(group);
-          if (!context.mounted) return;
-          navigator.pop();
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => GroupEditDialog(
+          group: group,
+          onSave: (groupName, bookSort, enableRefresh, cover) async {
+            final updatedGroup = group.copyWith(
+              groupName: groupName,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              cover: cover,
+            );
+            final navigator = Navigator.of(context);
+            await notifier.updateGroups([updatedGroup]);
+            if (!context.mounted) return;
+            navigator.pop();
+          },
+          onDelete: () async {
+            final navigator = Navigator.of(context);
+            await notifier.deleteGroup(group);
+            if (!context.mounted) return;
+            navigator.pop();
+          },
+        ),
       ),
-    ));
+    );
   }
 }

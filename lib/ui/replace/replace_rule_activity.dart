@@ -4,7 +4,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
@@ -18,6 +19,7 @@ import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'group_manage_dialog.dart';
 import 'replace_rule_adapter.dart';
 import 'replace_rule_view_model.dart';
@@ -38,7 +40,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   String _searchKeyword = '';
   bool _isSelectionMode = false;
   List<String> _groups = []; // 分组列表（对应原项目 groups）
-  StreamSubscription<List<String>>? _groupsSubscription; // 分组数据流订阅（对应原项目 observeGroupData）
+  StreamSubscription<List<String>>?
+  _groupsSubscription; // 分组数据流订阅（对应原项目 observeGroupData）
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -64,14 +67,16 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   /// 实时监听分组数据变化（对应原项目 observeGroupData）
   void _listenGroupsStream() {
     unawaited(_groupsSubscription?.cancel());
-    _groupsSubscription =
-        ref.read(replaceRuleViewModelProvider.notifier).flowGroups().listen((groups) {
-      if (mounted) {
-        setState(() {
-          _groups = groups;
+    _groupsSubscription = ref
+        .read(replaceRuleViewModelProvider.notifier)
+        .flowGroups()
+        .listen((groups) {
+          if (mounted) {
+            setState(() {
+              _groups = groups;
+            });
+          }
         });
-      }
-    });
   }
 
   @override
@@ -88,12 +93,14 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             hintText: 'replace_purify_search'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
-              color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+              color: Theme.of(context).appBarTheme.foregroundColor
+                  ?.withValues(alpha: 0.7),
             ),
           ),
           // 保留 fallback：自定义主题没设 foregroundColor 时仍可读
           style: TextStyle(
-            color: Theme.of(context).appBarTheme.foregroundColor ??
+            color:
+                Theme.of(context).appBarTheme.foregroundColor ??
                 Theme.of(context).colorScheme.onSurface,
           ),
           onChanged: (value) {
@@ -103,17 +110,27 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
               ref.read(replaceRuleViewModelProvider.notifier).loadRules();
             } else if (_searchKeyword == 'enabled'.getString(context)) {
               // 对应原项目搜索关键字"已启用"过滤
-              ref.read(replaceRuleViewModelProvider.notifier).loadEnabledRules();
+              ref
+                  .read(replaceRuleViewModelProvider.notifier)
+                  .loadEnabledRules();
             } else if (_searchKeyword == 'disabled'.getString(context)) {
               // 对应原项目搜索关键字"已禁用"过滤
-              ref.read(replaceRuleViewModelProvider.notifier).loadDisabledRules();
+              ref
+                  .read(replaceRuleViewModelProvider.notifier)
+                  .loadDisabledRules();
             } else if (_searchKeyword == 'no_group'.getString(context)) {
-              ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
+              ref
+                  .read(replaceRuleViewModelProvider.notifier)
+                  .loadNoGroupRules();
             } else if (_searchKeyword.startsWith('group:')) {
               final group = _searchKeyword.substring(6);
-              ref.read(replaceRuleViewModelProvider.notifier).searchByGroup(group);
+              ref
+                  .read(replaceRuleViewModelProvider.notifier)
+                  .searchByGroup(group);
             } else {
-              ref.read(replaceRuleViewModelProvider.notifier).searchRules(_searchKeyword);
+              ref
+                  .read(replaceRuleViewModelProvider.notifier)
+                  .searchRules(_searchKeyword);
             }
           },
         ),
@@ -139,7 +156,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    Icon(Icons.settings, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.settings,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('group_manage'.getString(context)),
                   ],
@@ -150,7 +170,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'group_null',
                 child: Row(
                   children: [
-                    Icon(Icons.folder_off, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.folder_off,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('no_group'.getString(context)),
                   ],
@@ -158,16 +181,23 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
               ),
               const PopupMenuDivider(),
               // 动态分组列表（对应原项目 replace_group）
-              ..._groups.map((group) => PopupMenuItem(
-                    value: 'group:$group',
-                    child: Row(
-                      children: [
-                        Icon(Icons.folder, color: ColorUtils.popupMenuForeground(Theme.of(context))),
-                        const SizedBox(width: 8),
-                        Text(group),
-                      ],
-                    ),
-                  )),
+              ..._groups.map(
+                (group) => PopupMenuItem(
+                  value: 'group:$group',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.folder,
+                        color: ColorUtils.popupMenuForeground(
+                          Theme.of(context),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(group),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           // 更多菜单（对应原项目 replace_rule.xml）
@@ -229,7 +259,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       child: Row(
         children: [
           Text(
-            AppI18n.tFormat('selected_count_total', [_selected.length, ref.read(replaceRuleViewModelProvider).rules.length]),
+            AppI18n.tFormat('selected_count_total', [
+              _selected.length,
+              ref.read(replaceRuleViewModelProvider).rules.length,
+            ]),
           ),
           const Spacer(),
           IconButton(icon: const Icon(Icons.select_all), onPressed: _selectAll),
@@ -248,7 +281,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'enable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.check_circle,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('enable_selected'.getString(context)),
                   ],
@@ -259,7 +295,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'disable_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.block, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.block,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('disable_selected'.getString(context)),
                   ],
@@ -270,7 +309,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'add_group',
                 child: Row(
                   children: [
-                    Icon(Icons.drive_file_move_outline, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.drive_file_move_outline,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('add_group'.getString(context)),
                   ],
@@ -281,7 +323,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'remove_group',
                 child: Row(
                   children: [
-                    Icon(Icons.folder_off_outlined, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.folder_off_outlined,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('remove_group'.getString(context)),
                   ],
@@ -292,7 +337,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'top_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.vertical_align_top, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.vertical_align_top,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('top_selected'.getString(context)),
                   ],
@@ -303,7 +351,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'bottom_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.vertical_align_bottom, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.vertical_align_bottom,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('bottom_selected'.getString(context)),
                   ],
@@ -314,7 +365,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'export_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.file_upload, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.file_upload,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('export_selected'.getString(context)),
                   ],
@@ -325,7 +379,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'del_selection',
                 child: Row(
                   children: [
-                    Icon(Icons.delete, color: ColorUtils.popupMenuForeground(Theme.of(context))),
+                    Icon(
+                      Icons.delete,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
                     const SizedBox(width: 8),
                     Text('delete_selected'.getString(context)),
                   ],
@@ -377,10 +434,12 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         if (!mounted) return;
 
         if (result != null && result.isNotEmpty) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => ImportReplaceRuleDialog(source: result),
-          ));
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => ImportReplaceRuleDialog(source: result),
+            ),
+          );
         }
         break;
 
@@ -589,10 +648,12 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
     if (url != null && url.isNotEmpty) {
       // 显示导入对话框
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => ImportReplaceRuleDialog(source: url),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => ImportReplaceRuleDialog(source: url),
+        ),
+      );
     }
   }
 
@@ -613,16 +674,18 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (file != null) {
         // 获取文件路径并显示导入对话框
         final uri = file.path;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => ImportReplaceRuleDialog(source: uri),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => ImportReplaceRuleDialog(source: uri),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+      );
     }
   }
 
@@ -637,16 +700,21 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (!mounted) return;
 
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
-      unawaited(showDialog(
-        context: context,
-        builder: (context) =>
-            TextDialog(title: 'help'.getString(context), content: mdText, mode: TextDialogMode.md),
-      ));
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: 'help'.getString(context),
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+      );
     }
   }
 
@@ -739,13 +807,19 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_success_path_copied_arg', [outputLocation.path]))),
+        SnackBar(
+          content: Text(
+            AppI18n.tFormat('export_success_path_copied_arg', [
+              outputLocation.path,
+            ]),
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+      );
     }
   }
 
@@ -810,7 +884,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
   @override
   void reorder(int oldIndex, int newIndex) {
-    unawaited(ref.read(replaceRuleViewModelProvider.notifier).reorder(oldIndex, newIndex));
+    unawaited(
+      ref
+          .read(replaceRuleViewModelProvider.notifier)
+          .reorder(oldIndex, newIndex),
+    );
   }
 
   @override

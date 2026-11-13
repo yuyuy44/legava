@@ -1,7 +1,7 @@
 /// 词典规则适配器 - 对应原 Android 项目的 DictRuleAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
@@ -149,9 +149,8 @@ class _DictRuleItem extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          color: Theme.of(
-            context,
-          ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.5),
           // 对应原项目 LinearLayout padding=8dp
           padding: const EdgeInsets.all(8.0),
           child: Row(

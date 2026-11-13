@@ -3,7 +3,7 @@
 /// 功能：绘制顶部或底部弧形背景
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 弧形方向枚举
 enum ArcDirection {
@@ -83,17 +83,21 @@ class _ArcPainter extends CustomPainter {
     required this.direction,
     required this.width,
     required this.height,
-  })  : _paint = Paint()
-          ..style = PaintingStyle.fill
-          ..color = bgColor
-          ..isAntiAlias = true,
-        _rect = direction == ArcDirection.top
-            ? Rect.fromLTWH(0, arcHeight, width, height - arcHeight)
-            : Rect.fromLTWH(0, 0, width, height - arcHeight),
-        _arcPath = _buildArcPath(direction, width, height, arcHeight);
+  }) : _paint = Paint()
+         ..style = PaintingStyle.fill
+         ..color = bgColor
+         ..isAntiAlias = true,
+       _rect = direction == ArcDirection.top
+           ? Rect.fromLTWH(0, arcHeight, width, height - arcHeight)
+           : Rect.fromLTWH(0, 0, width, height - arcHeight),
+       _arcPath = _buildArcPath(direction, width, height, arcHeight);
 
   static Path _buildArcPath(
-      ArcDirection direction, double width, double height, double arcHeight) {
+    ArcDirection direction,
+    double width,
+    double height,
+    double arcHeight,
+  ) {
     final path = Path();
     if (direction == ArcDirection.top) {
       path.moveTo(0, arcHeight);

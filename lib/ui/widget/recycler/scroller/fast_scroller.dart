@@ -11,9 +11,10 @@
 /// Flutter 中使用原生 Scrollbar 组件即可实现大部分功能
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
+
 import 'fast_scroll_state_change_listener.dart';
 
 /// Section 索引器接口（对齐原项目 Line 540-546）
@@ -212,9 +213,11 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     // 对齐原项目 Line 506-513:
     //   bubbleColor = adjustAlpha(accentColor, 0.8f)
     //   textColor = isColorLight(bubbleColor) ? BLACK : WHITE
-    final bubbleColor = widget.config.bubbleColor ??
+    final bubbleColor =
+        widget.config.bubbleColor ??
         Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.8);
-    final bubbleTextColor = widget.config.bubbleTextColor ??
+    final bubbleTextColor =
+        widget.config.bubbleTextColor ??
         ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bubbleColor));
     _bubbleOverlay = OverlayEntry(
       builder: (context) => Positioned(

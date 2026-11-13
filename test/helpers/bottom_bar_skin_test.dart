@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive_io.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/bottom_bar_skin_format.dart';
 import 'package:legava/helpers/bottom_bar_skin_manager.dart';
@@ -62,14 +62,8 @@ void main() {
     });
 
     test('解析 selected / normal 条目名', () {
-      expect(
-        parseBottomBarSkinEntry('zip/home_normal.jpg')?.slot,
-        'home',
-      );
-      expect(
-        parseBottomBarSkinEntry('zip/home_normal.jpg')?.selected,
-        isFalse,
-      );
+      expect(parseBottomBarSkinEntry('zip/home_normal.jpg')?.slot, 'home');
+      expect(parseBottomBarSkinEntry('zip/home_normal.jpg')?.selected, isFalse);
       expect(
         parseBottomBarSkinEntry('bookshelf_selected.png')?.selected,
         isTrue,
@@ -81,17 +75,11 @@ void main() {
     test('图集名清洗与重名去重', () {
       expect(sanitizeBottomBarSkinName(' a/b:c '), 'a_b_c');
       expect(sanitizeBottomBarSkinName('  '), 'skin');
-      expect(
-        uniqueBottomBarSkinName('skin', ['skin', 'skin (2)']),
-        'skin (3)',
-      );
+      expect(uniqueBottomBarSkinName('skin', ['skin', 'skin (2)']), 'skin (3)');
     });
 
     test('防 Zip Slip：只取 basename，拒绝 .. 与控制字符', () {
-      expect(
-        bottomBarSkinImageBaseName('../../evil.png'),
-        'evil.png',
-      );
+      expect(bottomBarSkinImageBaseName('../../evil.png'), 'evil.png');
       expect(bottomBarSkinImageBaseName('..'), isNull);
       expect(bottomBarSkinImageBaseName('dir\\a.jpg'), 'a.jpg');
       expect(bottomBarSkinImageBaseName('a\x00.png'), isNull);
@@ -109,8 +97,7 @@ void main() {
     test('默认不启用时 resolveIconSync 返回 null（外观不变）', () {
       expect(AppConfig.instance.bottomBarSkin, isEmpty);
       expect(
-        BottomBarSkinManager.instance
-            .resolveIconSync('bookshelf', true),
+        BottomBarSkinManager.instance.resolveIconSync('bookshelf', true),
         isNull,
       );
     });
@@ -119,10 +106,7 @@ void main() {
       final manager = BottomBarSkinManager.instance;
       final name = await manager.importSkin(
         desiredName: '我的图集',
-        selected: {
-          'bookshelf': pngBytes,
-          'home': pngBytes,
-        },
+        selected: {'bookshelf': pngBytes, 'home': pngBytes},
         normal: {'bookshelf': pngBytes},
       );
       expect(manager.listSync(), contains(name));
@@ -194,14 +178,13 @@ void main() {
         ..addFile(ArchiveFile('bookshelf_selected.png', 7, pngBytes))
         ..addFile(ArchiveFile('home_normal.png', 7, pngBytes))
         ..addFile(ArchiveFile('readme.txt', 4, [1, 2, 3, 4]));
-      final zip = File(
-        '${tempRoot.path}${Platform.pathSeparator}skin.zip',
-      )..writeAsBytesSync(ZipEncoder().encode(archive));
+      final zip = File('${tempRoot.path}${Platform.pathSeparator}skin.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
       final images = await BottomBarSkinManager.readZipImages(zip.path);
-      expect(images.keys, containsAll(<String>[
-        'bookshelf_selected.png',
-        'home_normal.png',
-      ]));
+      expect(
+        images.keys,
+        containsAll(<String>['bookshelf_selected.png', 'home_normal.png']),
+      );
       expect(images.containsKey('readme.txt'), isFalse);
       final assigned = BottomBarSkinManager.autoAssign(images);
       expect(assigned.selected.keys, contains('bookshelf'));
@@ -209,19 +192,17 @@ void main() {
     });
 
     test('zip 内的 SVG 渲染成 PNG 并以标准名进入预填', () async {
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" '
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="8" '
           'height="8" viewBox="0 0 8 8">'
           '<rect width="8" height="8" fill="#ff0000"/></svg>';
       final svgBytes = Uint8List.fromList(utf8.encode(svg));
       final archive = Archive()
-        ..addFile(ArchiveFile(
-          'bookshelf_selected.svg',
-          svgBytes.length,
-          svgBytes,
-        ));
-      final zip = File(
-        '${tempRoot.path}${Platform.pathSeparator}svg-skin.zip',
-      )..writeAsBytesSync(ZipEncoder().encode(archive));
+        ..addFile(
+          ArchiveFile('bookshelf_selected.svg', svgBytes.length, svgBytes),
+        );
+      final zip = File('${tempRoot.path}${Platform.pathSeparator}svg-skin.zip')
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
       final images = await BottomBarSkinManager.readZipImages(zip.path);
       expect(images.keys, contains('bookshelf_selected.png'));
       final png = images['bookshelf_selected.png']!;
@@ -241,8 +222,10 @@ void main() {
       final picture = recorder.endRecording();
       final image = await picture.toImage(600, 300);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      final big =
-          data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      final big = data!.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
       picture.dispose();
       image.dispose();
 
@@ -267,8 +250,7 @@ void main() {
     });
 
     test('无法解码的字节原样保留，不阻断导入', () async {
-      final fallback =
-          await BottomBarSkinManager.normalizeIconBytes(pngBytes);
+      final fallback = await BottomBarSkinManager.normalizeIconBytes(pngBytes);
       expect(fallback, same(pngBytes));
     });
 
@@ -335,8 +317,11 @@ void main() {
     test('管理页提供编辑 / 导出 / 分享 / 删除四项菜单', () {
       final page = read('lib/ui/config/bottom_bar_skin_activity.dart');
       for (final key in ['edit', 'export', 'share', 'delete']) {
-        expect(page.contains("AppI18n.t('$key')"), isTrue,
-            reason: '菜单项应复用上游同名通用文案 $key');
+        expect(
+          page.contains("AppI18n.t('$key')"),
+          isTrue,
+          reason: '菜单项应复用上游同名通用文案 $key',
+        );
       }
       expect(page.contains('buildZipBytes('), isTrue);
       expect(page.contains('cacheShareZip('), isTrue);
@@ -348,8 +333,11 @@ void main() {
       expect(theme.contains("'bottom_bar_skin'"), isTrue);
       expect(theme.contains('BottomBarSkinActivity()'), isTrue);
       final main = read('lib/ui/main/main_activity.dart');
-      expect(main.contains('bottomBarSkinSlotForTab(tab.name)'), isTrue,
-          reason: '必须按 tab 身份映射，不能靠下标');
+      expect(
+        main.contains('bottomBarSkinSlotForTab(tab.name)'),
+        isTrue,
+        reason: '必须按 tab 身份映射，不能靠下标',
+      );
       expect(main.contains('resolveIconSync('), isTrue);
       expect(main.contains('EventBus.bottomBarSkin'), isTrue);
       expect(main.contains('BottomBarSkinManager.instance.init()'), isTrue);
@@ -385,9 +373,7 @@ void main() {
 
   group('管理页', () {
     testWidgets('可打开且显示默认图标与导入入口', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: BottomBarSkinActivity()),
-      );
+      await tester.pumpWidget(const MaterialApp(home: BottomBarSkinActivity()));
       await tester.pumpAndSettle();
       expect(find.byType(ListTile), findsWidgets);
       expect(find.byIcon(Icons.add), findsOneWidget);

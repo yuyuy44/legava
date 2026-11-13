@@ -20,7 +20,7 @@
 /// （浮在其它 App 之上）留作后续原生增强。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 小窗位置/尺寸计算（纯函数，便于单测）
 class MiniWindowGeometry {

@@ -6,7 +6,7 @@
 ///   其中 isDarkTheme = isColorLight(primaryColor)
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/color_utils.dart';
 
@@ -25,16 +25,17 @@ class SecondaryTextView extends StatelessWidget {
     // 对齐原项目: setTextColor(context.secondaryTextColor)
     // secondaryTextColor = getSecondaryTextColor(isDarkTheme)
     // isDarkTheme = isColorLight(primaryColor)
-    final primaryColor = Color(AppConfig.instance.isNightTheme
-        ? AppConfig.instance.colorPrimaryNight
-        : AppConfig.instance.colorPrimary);
+    final primaryColor = Color(
+      AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorPrimaryNight
+          : AppConfig.instance.colorPrimary,
+    );
     final isBackgroundLight = ColorUtils.isColorLight(primaryColor);
     final textColor = ColorUtils.getSecondaryTextColor(isBackgroundLight);
 
     return Text(
       text,
-      style: style?.copyWith(color: textColor) ??
-          TextStyle(color: textColor),
+      style: style?.copyWith(color: textColor) ?? TextStyle(color: textColor),
     );
   }
 }

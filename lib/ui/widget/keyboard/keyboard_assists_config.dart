@@ -9,7 +9,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/repository/keyboard_assists_repository.dart';
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legava/constants/app_log.dart';

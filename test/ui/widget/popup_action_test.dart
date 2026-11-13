@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/popup_action.dart';
+
 import '../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -37,8 +38,7 @@ void main() {
         ),
       ),
     );
-    final popup =
-        PopupAction(context: ctx, items: items, onActionClick: onTap);
+    final popup = PopupAction(context: ctx, items: items, onActionClick: onTap);
     popup.show(position: Offset.zero);
     await tester.pump();
     return popup;

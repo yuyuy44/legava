@@ -1,11 +1,12 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/dialog/url_option_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -32,8 +33,9 @@ void main() {
     testWidgets('useWebView 默认为关闭', (tester) async {
       await tester.pumpWidget(buildDialog(const UrlOptionDialog()));
 
-      final checkbox =
-          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile));
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.byType(CheckboxListTile),
+      );
       expect(checkbox.value, isFalse);
     });
 

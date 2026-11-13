@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/import_url_cache.dart';
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -31,14 +32,14 @@ void main() {
             builder: (ctx) => TextButton(
               onPressed: () async {
                 holder.value = await Navigator.of(ctx).push<String>(
-                      MaterialPageRoute(
-                        builder: (_) => const ImportUrlDialog(
-                          title: '导入书源',
-                          hintText: '请输入 URL',
-                          cacheKey: cacheKey,
-                        ),
-                      ),
-                    );
+                  MaterialPageRoute(
+                    builder: (_) => const ImportUrlDialog(
+                      title: '导入书源',
+                      hintText: '请输入 URL',
+                      cacheKey: cacheKey,
+                    ),
+                  ),
+                );
               },
               child: const Text('open'),
             ),

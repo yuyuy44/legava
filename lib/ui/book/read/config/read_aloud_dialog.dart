@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,9 +10,11 @@ import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+
 import 'read_aloud_config_dialog.dart';
 import 'sleep_timer_dialog.dart';
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog / speakEngineSummary
+
 import 'package:legava/ui/login/source_login_v2_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
@@ -53,10 +56,8 @@ class ReadAloudDialog extends ConsumerStatefulWidget {
     final overlayState = Overlay.of(context);
     OverlayEntry? entry;
     entry = OverlayEntry(
-      builder: (context) => ReadAloudDialog(
-        callBack: callBack,
-        onDismiss: () => entry?.remove(),
-      ),
+      builder: (context) =>
+          ReadAloudDialog(callBack: callBack, onDismiss: () => entry?.remove()),
     );
     overlayState.insert(entry);
   }
@@ -232,9 +233,15 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     // A#24: 读 aloud 浮动控件尺寸设置
     final controlsSize = AppConfig.instance.readAloudControlsSize.toDouble();
     final controlsWidth = AppConfig.instance.readAloudControlsWidth.toDouble();
-    final barHeight = (controlsSize / 6).roundToDouble().clamp(8.0, double.infinity);
+    final barHeight = (controlsSize / 6).roundToDouble().clamp(
+      8.0,
+      double.infinity,
+    );
     final barRadius = barHeight / 2;
-    final mediaIconSize = (controlsSize * 0.625).clamp(24.0, 45.0); // 30@48 ~ 45@72
+    final mediaIconSize = (controlsSize * 0.625).clamp(
+      24.0,
+      45.0,
+    ); // 30@48 ~ 45@72
 
     return Material(
       type: MaterialType.transparency,
@@ -272,8 +279,17 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                         );
                         final next = _position + details.delta;
                         _position = Offset(
-                          next.dx.clamp(0.0, (size.width - barSize.width).clamp(0.0, size.width)),
-                          next.dy.clamp(0.0, (size.height - barSize.height).clamp(0.0, size.height)),
+                          next.dx.clamp(
+                            0.0,
+                            (size.width - barSize.width).clamp(0.0, size.width),
+                          ),
+                          next.dy.clamp(
+                            0.0,
+                            (size.height - barSize.height).clamp(
+                              0.0,
+                              size.height,
+                            ),
+                          ),
                         );
                       });
                     }
@@ -290,8 +306,14 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                         if (size.width > 0 && size.height > 0) {
                           // 保存前再次钳制比例到 [0,1]，防止异常值把控件
                           // 永久放到屏幕外
-                          final ratioX = (_position.dx / size.width).clamp(0.0, 1.0);
-                          final ratioY = (_position.dy / size.height).clamp(0.0, 1.0);
+                          final ratioX = (_position.dx / size.width).clamp(
+                            0.0,
+                            1.0,
+                          );
+                          final ratioY = (_position.dy / size.height).clamp(
+                            0.0,
+                            1.0,
+                          );
                           AppConfig.instance.readAloudControlsX = ratioX;
                           AppConfig.instance.readAloudControlsY = ratioY;
                         }
@@ -433,92 +455,94 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-        // 上一章（对应 tv_pre，14sp，padding 10/10，margin 10/10）
-        TextButton(
-          onPressed: () async {
-            await ref
-                .read(readBookProvider.notifier)
-                .moveToPrevChapter(true, toLast: false);
-          },
-          style: TextButton.styleFrom(
-            foregroundColor: textColor,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-            minimumSize: const Size(0, 0),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          // 上一章（对应 tv_pre，14sp，padding 10/10，margin 10/10）
+          TextButton(
+            onPressed: () async {
+              await ref
+                  .read(readBookProvider.notifier)
+                  .moveToPrevChapter(true, toLast: false);
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: textColor,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+              minimumSize: const Size(0, 0),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'previous_chapter'.getString(context),
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
-          child: Text(
-            'previous_chapter'.getString(context),
-            style: const TextStyle(fontSize: 14),
+          // spacer weight=1（对应 View weight=1）
+          const Expanded(child: SizedBox(height: 1)),
+          // 上一句（对应 iv_play_prev 30x30）
+          _buildMediaIconButton(
+            icon: Icons.skip_previous,
+            tooltip: 'prev_sentence'.getString(context),
+            textColor: textColor,
+            iconSize: mediaIconSize,
+            onPressed: () =>
+                ref.read(readAloudProvider.notifier).prevParagraph(),
           ),
-        ),
-        // spacer weight=1（对应 View weight=1）
-        const Expanded(child: SizedBox(height: 1)),
-        // 上一句（对应 iv_play_prev 30x30）
-        _buildMediaIconButton(
-          icon: Icons.skip_previous,
-          tooltip: 'prev_sentence'.getString(context),
-          textColor: textColor,
-          iconSize: mediaIconSize,
-          onPressed: () => ref.read(readAloudProvider.notifier).prevParagraph(),
-        ),
-        // 播放/暂停（对应 iv_play_pause 30x30）
-        _buildMediaIconButton(
-          icon: isPlaying ? Icons.pause : Icons.play_arrow,
-          tooltip: isPlaying
-              ? 'pause'.getString(context)
-              : 'audio_play'.getString(context),
-          textColor: textColor,
-          iconSize: mediaIconSize,
-          onPressed: () {
-            final cb = widget.callBack?.onClickReadAloud;
-            if (cb != null) {
-              cb();
-              if (mounted) setState(() {});
-            } else if (isPlaying) {
-              unawaited(ref.read(readAloudProvider.notifier).pause());
-            } else {
-              unawaited(ref.read(readAloudProvider.notifier).resume());
-            }
-          },
-        ),
-        // 停止（对应 iv_stop 30x30）
-        _buildMediaIconButton(
-          icon: Icons.stop,
-          tooltip: 'stop'.getString(context),
-          textColor: textColor,
-          iconSize: mediaIconSize,
-          onPressed: () async {
-            final navigator = Navigator.of(context);
-            await ref.read(readAloudProvider.notifier).stop();
-            navigator.pop();
-          },
-        ),
-        // 下一句（对应 iv_play_next 30x30）
-        _buildMediaIconButton(
-          icon: Icons.skip_next,
-          tooltip: 'next_sentence'.getString(context),
-          textColor: textColor,
-          iconSize: mediaIconSize,
-          onPressed: () => ref.read(readAloudProvider.notifier).nextParagraph(),
-        ),
-        // spacer weight=1
-        const Expanded(child: SizedBox(height: 1)),
-        // 下一章（对应 tv_next）
-        TextButton(
-          onPressed: () async {
-            await ref.read(readBookProvider.notifier).moveToNextChapter(true);
-          },
-          style: TextButton.styleFrom(
-            foregroundColor: textColor,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-            minimumSize: const Size(0, 0),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          // 播放/暂停（对应 iv_play_pause 30x30）
+          _buildMediaIconButton(
+            icon: isPlaying ? Icons.pause : Icons.play_arrow,
+            tooltip: isPlaying
+                ? 'pause'.getString(context)
+                : 'audio_play'.getString(context),
+            textColor: textColor,
+            iconSize: mediaIconSize,
+            onPressed: () {
+              final cb = widget.callBack?.onClickReadAloud;
+              if (cb != null) {
+                cb();
+                if (mounted) setState(() {});
+              } else if (isPlaying) {
+                unawaited(ref.read(readAloudProvider.notifier).pause());
+              } else {
+                unawaited(ref.read(readAloudProvider.notifier).resume());
+              }
+            },
           ),
-          child: Text(
-            'next_chapter'.getString(context),
-            style: const TextStyle(fontSize: 14),
+          // 停止（对应 iv_stop 30x30）
+          _buildMediaIconButton(
+            icon: Icons.stop,
+            tooltip: 'stop'.getString(context),
+            textColor: textColor,
+            iconSize: mediaIconSize,
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              await ref.read(readAloudProvider.notifier).stop();
+              navigator.pop();
+            },
           ),
-        ),
+          // 下一句（对应 iv_play_next 30x30）
+          _buildMediaIconButton(
+            icon: Icons.skip_next,
+            tooltip: 'next_sentence'.getString(context),
+            textColor: textColor,
+            iconSize: mediaIconSize,
+            onPressed: () =>
+                ref.read(readAloudProvider.notifier).nextParagraph(),
+          ),
+          // spacer weight=1
+          const Expanded(child: SizedBox(height: 1)),
+          // 下一章（对应 tv_next）
+          TextButton(
+            onPressed: () async {
+              await ref.read(readBookProvider.notifier).moveToNextChapter(true);
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: textColor,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+              minimumSize: const Size(0, 0),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'next_chapter'.getString(context),
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
         ],
       ),
     );
@@ -538,10 +562,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         icon: Icon(icon, color: textColor),
         iconSize: iconSize,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        constraints: BoxConstraints(
-          minWidth: iconSize,
-          minHeight: iconSize,
-        ),
+        constraints: BoxConstraints(minWidth: iconSize, minHeight: iconSize),
         onPressed: onPressed,
       ),
     );
@@ -604,10 +625,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           // tv_timer "X 分钟" / "还剩 N 章" - 点击弹出定时选择器
           GestureDetector(
             onTap: _showTimerSelector,
-            child: Text(
-              _timerText(),
-              style: TextStyle(color: textColor),
-            ),
+            child: Text(_timerText(), style: TextStyle(color: textColor)),
           ),
         ],
       ),
@@ -737,8 +755,11 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   /// Row 4: 底部按钮行
   /// 对应原项目 LinearLayout(horizontal, marginTop=8dp)
   /// - 目录(60dp) | spacer(weight=2) | 主菜单(60dp) | spacer(weight=2) | 后台(60dp) | spacer(weight=2) | 设置(60dp)
-  Widget _buildBottomButtons(Color iconColor, Color textColor,
-      {required double buttonWidth}) {
+  Widget _buildBottomButtons(
+    Color iconColor,
+    Color textColor, {
+    required double buttonWidth,
+  }) {
     return Padding(
       // 对应原项目 marginTop=8dp
       padding: const EdgeInsets.only(top: 8),

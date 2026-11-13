@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/accent_bg_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -32,9 +33,7 @@ void main() {
 
   group('AccentBgTextView', () {
     testWidgets('渲染文本内容', (tester) async {
-      await tester.pumpWidget(
-        buildView(const AccentBgTextView(text: '标签')),
-      );
+      await tester.pumpWidget(buildView(const AccentBgTextView(text: '标签')));
       expect(find.text('标签'), findsOneWidget);
     });
 

@@ -10,13 +10,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter/foundation.dart' show mapEquals, SynchronousFuture;
 import 'package:http/http.dart' as http;
 
 import 'http/http_stack_config.dart';
 import 'http/sync_http_worker.dart';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/svg_utils.dart';
 import 'package:legava/utils/http_header_utils.dart';
@@ -416,7 +418,8 @@ Map<String, String> coverHeaders(
       ua = AppConfig.instance.userAgent;
     } catch (_) {
       // 配置还没初始化（测试/冷启动早期）时用固定的浏览器 UA
-      ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+      ua =
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
           'Chrome/120.0.0.0 Safari/537.36';
     }
@@ -524,8 +527,9 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
   final bool wantProgress;
 
   @override
-  Future<RustNetworkImageProvider> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture<RustNetworkImageProvider>(this);
+  Future<RustNetworkImageProvider> obtainKey(
+    ImageConfiguration configuration,
+  ) => SynchronousFuture<RustNetworkImageProvider>(this);
 
   @override
   ImageStreamCompleter loadImage(
@@ -595,8 +599,7 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
           ),
         );
         if (r == null || r.code < 200 || r.code >= 300) {
-          final reason =
-              SyncHttpWorker.instance.lastError ?? 'HTTP ${r?.code}';
+          final reason = SyncHttpWorker.instance.lastError ?? 'HTTP ${r?.code}';
           throw StateError('图片加载失败: ${key.url} ($reason)');
         }
         if (r.bodyBytes.isEmpty) {
@@ -624,14 +627,12 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
 
   @override
   int get hashCode => Object.hash(
-        url,
-        sourceOrigin,
-        headers == null
-            ? null
-            : Object.hashAll(
-                headers!.entries.map((e) => '${e.key}=${e.value}'),
-              ),
-      );
+    url,
+    sourceOrigin,
+    headers == null
+        ? null
+        : Object.hashAll(headers!.entries.map((e) => '${e.key}=${e.value}')),
+  );
 
   @override
   String toString() => 'RustNetworkImageProvider("$url")';
@@ -685,7 +686,7 @@ class RustNetworkImage extends StatefulWidget {
   /// `CachedNetworkImage` 的 `DownloadProgress` 是本端无法复用的私有类型，
   /// 这里换成 [RustImageProgress]，字段语义一致（`progress` 可为 null）。
   final Widget Function(BuildContext, String, RustImageProgress)?
-      progressIndicatorBuilder;
+  progressIndicatorBuilder;
 
   final bool gaplessPlayback;
 
@@ -717,12 +718,12 @@ class _RustNetworkImageState extends State<RustNetworkImage> {
 
   /// 未包装的 provider：引用计数按它算（值相等即同一张图）
   RustNetworkImageProvider _baseProvider() => RustNetworkImageProvider(
-        widget.imageUrl,
-        headers: widget.httpHeaders,
-        wantProgress: widget.progressIndicatorBuilder != null,
-        sourceOrigin: widget.sourceOrigin,
-        cancelId: _cancelId,
-      );
+    widget.imageUrl,
+    headers: widget.httpHeaders,
+    wantProgress: widget.progressIndicatorBuilder != null,
+    sourceOrigin: widget.sourceOrigin,
+    cancelId: _cancelId,
+  );
 
   ImageProvider _provider() {
     final provider = _baseProvider();
@@ -749,7 +750,8 @@ class _RustNetworkImageState extends State<RustNetworkImage> {
   @override
   void didUpdateWidget(covariant RustNetworkImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final changed = oldWidget.imageUrl != widget.imageUrl ||
+    final changed =
+        oldWidget.imageUrl != widget.imageUrl ||
         oldWidget.sourceOrigin != widget.sourceOrigin ||
         !mapEquals(oldWidget.httpHeaders, widget.httpHeaders) ||
         oldWidget.cacheWidth != widget.cacheWidth ||

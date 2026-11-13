@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
@@ -79,12 +79,7 @@ class HtmlRenderer {
       document = html_parser.parse(data);
     } catch (_) {
       // 解析失败：退化为纯文本（不抛给 UI）
-      return [
-        Text(
-          data,
-          style: style,
-        ),
-      ];
+      return [Text(data, style: style)];
     }
     final body = document.body;
     if (body == null) return const [];
@@ -115,12 +110,7 @@ class HtmlRenderer {
       if (buffer.isEmpty) return;
       final spans = List<InlineSpan>.from(buffer);
       buffer.clear();
-      blocks.add(
-        Text.rich(
-          TextSpan(children: spans),
-          style: baseStyle,
-        ),
-      );
+      blocks.add(Text.rich(TextSpan(children: spans), style: baseStyle));
     }
 
     for (final node in nodes) {
@@ -136,11 +126,7 @@ class HtmlRenderer {
       final tag = node.localName ?? '';
       if (_inlineTags.contains(tag)) {
         buffer.add(
-          _inlineSpan(
-            node,
-            baseStyle: baseStyle,
-            onTapLink: onTapLink,
-          ),
+          _inlineSpan(node, baseStyle: baseStyle, onTapLink: onTapLink),
         );
         continue;
       }
@@ -212,9 +198,7 @@ class HtmlRenderer {
         case 'ul':
         case 'ol':
           var index = 0;
-          for (final item in node.children.where(
-            (e) => e.localName == 'li',
-          )) {
+          for (final item in node.children.where((e) => e.localName == 'li')) {
             index++;
             final marker = tag == 'ol' ? '$index. ' : '• ';
             blocks.add(
@@ -399,9 +383,7 @@ class HtmlRenderer {
       case 'code':
         return base.copyWith(fontFamily: 'monospace');
       case 'small':
-        return base.copyWith(
-          fontSize: (base.fontSize ?? 14) * 0.85,
-        );
+        return base.copyWith(fontSize: (base.fontSize ?? 14) * 0.85);
       case 'big':
         return base.copyWith(fontSize: (base.fontSize ?? 14) * 1.15);
       case 'a':

@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
@@ -81,35 +81,30 @@ HighlightStyle buildHighlightStyleFromForm({
   required String fontPath,
   double? fontSize,
   double? letterSpacing,
-}) =>
-    HighlightStyle(
-      fill: fill,
-      fillShape: fillShape,
-      textColor: textColor,
-      bold: bold,
-      italic: italic,
-      underline: underlineKind == null
-          ? null
-          : HighlightUnderline(
-              kind: underlineKind,
-              width: underlineWidth,
-              distance: underlineDistance,
-            ),
-      strike: strike ? const HighlightDeco() : null,
-      box: box ? const HighlightDeco() : null,
-      emphasis: emphasis ? const HighlightDeco() : null,
-      shadow: shadow
-          ? HighlightShadow(
-              radius: shadowRadius,
-              dx: shadowDx,
-              dy: shadowDy,
-            )
-          : null,
-      fontPath: fontPath,
-      pillPaddingScale: pillPaddingScale,
-      fontSize: fontSize,
-      letterSpacing: letterSpacing,
-    );
+}) => HighlightStyle(
+  fill: fill,
+  fillShape: fillShape,
+  textColor: textColor,
+  bold: bold,
+  italic: italic,
+  underline: underlineKind == null
+      ? null
+      : HighlightUnderline(
+          kind: underlineKind,
+          width: underlineWidth,
+          distance: underlineDistance,
+        ),
+  strike: strike ? const HighlightDeco() : null,
+  box: box ? const HighlightDeco() : null,
+  emphasis: emphasis ? const HighlightDeco() : null,
+  shadow: shadow
+      ? HighlightShadow(radius: shadowRadius, dx: shadowDx, dy: shadowDy)
+      : null,
+  fontPath: fontPath,
+  pillPaddingScale: pillPaddingScale,
+  fontSize: fontSize,
+  letterSpacing: letterSpacing,
+);
 
 class _HighlightRuleEditDialogState
     extends ConsumerState<_HighlightRuleEditDialog> {
@@ -287,7 +282,8 @@ class _HighlightRuleEditDialogState
             TextField(
               controller: _pattern,
               decoration: InputDecoration(
-                  labelText: AppI18n.t('highlight_rule_pattern')),
+                labelText: AppI18n.t('highlight_rule_pattern'),
+              ),
               maxLines: 2,
             ),
             SwitchListTile(
@@ -476,10 +472,7 @@ class _HighlightRuleEditDialogState
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(AppI18n.t('cancel')),
         ),
-        TextButton(
-          onPressed: _save,
-          child: Text(AppI18n.t('ok')),
-        ),
+        TextButton(onPressed: _save, child: Text(AppI18n.t('ok'))),
       ],
     );
   }
@@ -500,8 +493,7 @@ class _HighlightRuleEditDialogState
         Wrap(
           spacing: 8,
           children: [
-            if (allowNone)
-              _swatch(0, selected, onPick, dashed: true),
+            if (allowNone) _swatch(0, selected, onPick, dashed: true),
             for (final c in colors) _swatch(c, selected, onPick),
           ],
         ),
@@ -598,14 +590,13 @@ class _HighlightRuleEditDialogState
   }
 
   String _fillShapeLabel(HighlightFillShape shape) => switch (shape) {
-        HighlightFillShape.rectangle =>
-          AppI18n.t('highlight_fill_rectangle'),
-        HighlightFillShape.rounded => AppI18n.t('highlight_fill_rounded'),
-        HighlightFillShape.marker => AppI18n.t('highlight_fill_marker'),
-        HighlightFillShape.half => AppI18n.t('highlight_fill_half'),
-        HighlightFillShape.baseline => AppI18n.t('highlight_fill_baseline'),
-        HighlightFillShape.pill => AppI18n.t('highlight_fill_pill'),
-      };
+    HighlightFillShape.rectangle => AppI18n.t('highlight_fill_rectangle'),
+    HighlightFillShape.rounded => AppI18n.t('highlight_fill_rounded'),
+    HighlightFillShape.marker => AppI18n.t('highlight_fill_marker'),
+    HighlightFillShape.half => AppI18n.t('highlight_fill_half'),
+    HighlightFillShape.baseline => AppI18n.t('highlight_fill_baseline'),
+    HighlightFillShape.pill => AppI18n.t('highlight_fill_pill'),
+  };
 
   /// 胶囊弧度边距（对应原项目 pillPaddingScale）
   ///
@@ -693,21 +684,20 @@ class _HighlightRuleEditDialogState
       double min,
       double max,
       ValueChanged<double> onChanged,
-    ) =>
-        Row(
-          children: [
-            SizedBox(width: 48, child: Text(label)),
-            Expanded(
-              child: Slider(
-                value: value,
-                min: min,
-                max: max,
-                divisions: (max - min).round(),
-                onChanged: onChanged,
-              ),
-            ),
-          ],
-        );
+    ) => Row(
+      children: [
+        SizedBox(width: 48, child: Text(label)),
+        Expanded(
+          child: Slider(
+            value: value,
+            min: min,
+            max: max,
+            divisions: (max - min).round(),
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -814,11 +804,7 @@ class _HighlightRuleEditDialogState
       box: _box ? const HighlightDeco() : null,
       emphasis: _emphasis ? const HighlightDeco() : null,
       shadow: _shadow
-          ? HighlightShadow(
-              radius: _shadowRadius,
-              dx: _shadowDx,
-              dy: _shadowDy,
-            )
+          ? HighlightShadow(radius: _shadowRadius, dx: _shadowDx, dy: _shadowDy)
           : null,
       fontPath: _fontPath,
       fontSize: _fontSize,
@@ -856,12 +842,7 @@ class _HighlightRuleEditDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppI18n.tFormat(
-            'highlight_pill_padding_value',
-            [percent],
-          ),
-        ),
+        Text(AppI18n.tFormat('highlight_pill_padding_value', [percent])),
         Slider(
           value: _pillPaddingScale,
           min: 0.25,
@@ -874,18 +855,15 @@ class _HighlightRuleEditDialogState
   }
 
   String _underlineLabel(HighlightUnderlineKind kind) => switch (kind) {
-        HighlightUnderlineKind.solid =>
-          AppI18n.t('highlight_underline_solid'),
-        HighlightUnderlineKind.wavy => AppI18n.t('highlight_underline_wavy'),
-        HighlightUnderlineKind.dashed =>
-          AppI18n.t('highlight_underline_dashed'),
-        HighlightUnderlineKind.dotted =>
-          AppI18n.t('highlight_underline_dotted'),
-        HighlightUnderlineKind.double =>
-          AppI18n.t('highlight_underline_double'),
-        HighlightUnderlineKind.doubleDashed =>
-          AppI18n.t('highlight_underline_double_dashed'),
-      };
+    HighlightUnderlineKind.solid => AppI18n.t('highlight_underline_solid'),
+    HighlightUnderlineKind.wavy => AppI18n.t('highlight_underline_wavy'),
+    HighlightUnderlineKind.dashed => AppI18n.t('highlight_underline_dashed'),
+    HighlightUnderlineKind.dotted => AppI18n.t('highlight_underline_dotted'),
+    HighlightUnderlineKind.double => AppI18n.t('highlight_underline_double'),
+    HighlightUnderlineKind.doubleDashed => AppI18n.t(
+      'highlight_underline_double_dashed',
+    ),
+  };
 }
 
 /// 高亮字体选择回调（对应原项目 HighlightStyleDialog 实现
@@ -910,28 +888,28 @@ class _FontSelectCallback implements FontSelectDialogCallback {
 /// 字距换算与正文 [_mergeStyle] 一致（比例 × 字号 = 逻辑像素），否则预览里
 /// 的字距和书里一样看不出来。
 TextStyle previewTextStyleOf(HighlightStyle style) => TextStyle(
-      fontSize: style.resolvedFontSize ?? 16,
-      color: style.textColor != 0 ? Color(style.textColor) : null,
-      fontWeight: style.bold ? FontWeight.bold : null,
-      fontStyle: style.italic ? FontStyle.italic : null,
-      letterSpacing: style.resolvedLetterSpacing == null
-          ? null
-          : style.resolvedLetterSpacing! * (style.resolvedFontSize ?? 16),
-      fontFamily: style.fontPath.isEmpty
-          ? null
-          : FontLoaderService().getFontFamily(style.fontPath),
-      // 删除线：与正文渲染一致，走 Flutter 的 lineThrough
-      decoration: style.strike != null ? TextDecoration.lineThrough : null,
-      shadows: style.shadow == null
-          ? null
-          : [
-              Shadow(
-                color: Color(style.shadow!.color),
-                blurRadius: style.shadow!.radius,
-                offset: Offset(style.shadow!.dx, style.shadow!.dy),
-              ),
-            ],
-    );
+  fontSize: style.resolvedFontSize ?? 16,
+  color: style.textColor != 0 ? Color(style.textColor) : null,
+  fontWeight: style.bold ? FontWeight.bold : null,
+  fontStyle: style.italic ? FontStyle.italic : null,
+  letterSpacing: style.resolvedLetterSpacing == null
+      ? null
+      : style.resolvedLetterSpacing! * (style.resolvedFontSize ?? 16),
+  fontFamily: style.fontPath.isEmpty
+      ? null
+      : FontLoaderService().getFontFamily(style.fontPath),
+  // 删除线：与正文渲染一致，走 Flutter 的 lineThrough
+  decoration: style.strike != null ? TextDecoration.lineThrough : null,
+  shadows: style.shadow == null
+      ? null
+      : [
+          Shadow(
+            color: Color(style.shadow!.color),
+            blurRadius: style.shadow!.radius,
+            offset: Offset(style.shadow!.dx, style.shadow!.dy),
+          ),
+        ],
+);
 
 /// 填充预览的绘制（对应原项目 HighlightFillPreviewDrawable）
 ///

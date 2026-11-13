@@ -11,10 +11,11 @@ library;
 
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
+
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -134,11 +135,7 @@ class _CoverFontConfigFragmentState
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             _previewItem(revision, '开源阅读', '开源阅读LegadoTeam'),
-            _previewItem(
-              revision,
-              '开源阅读可以看小说、看漫画、听书',
-              '开源阅读',
-            ),
+            _previewItem(revision, '开源阅读可以看小说、看漫画、听书', '开源阅读'),
           ],
         ),
       ),
@@ -192,9 +189,11 @@ class _CoverFontConfigFragmentState
     if (fontPath.isNotEmpty) {
       // 先把字体装进 Flutter 引擎缓存，再通知封面重绘，
       // 这样 CoverImageView 同步 getFontFamily 就能拿到 family。
-      unawaited(FontLoaderService().loadFont(fontPath).then((_) {
-        if (mounted) CoverTextStyle.notifyChanged();
-      }));
+      unawaited(
+        FontLoaderService().loadFont(fontPath).then((_) {
+          if (mounted) CoverTextStyle.notifyChanged();
+        }),
+      );
     }
   }
 }

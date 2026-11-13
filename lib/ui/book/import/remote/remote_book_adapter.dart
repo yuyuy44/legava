@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/models/remote/remote_book.dart';
 import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
@@ -48,9 +48,8 @@ class RemoteBookAdapter extends StatelessWidget {
                   // 文件名
                   Text(
                     remoteBook.filename,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -76,9 +75,8 @@ class RemoteBookAdapter extends StatelessWidget {
                             ),
                             child: Text(
                               remoteBook.contentType,
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(fontSize: 10),
                             ),
                           ),
 

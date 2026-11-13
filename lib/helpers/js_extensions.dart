@@ -18,19 +18,24 @@ import 'package:legava/utils/app_charset.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:legava/constants/app_log.dart';
+
 import 'crypto/symmetric_crypto.dart'; // AES/DES 对称加密
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
+
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp（queryTTF 的 URL 分支）
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
+
 import '../ui/video/video_url_player_activity.dart'; // 直链播放页（java.openVideoPlayer）
+
 import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
+
 import '../utils/archive_utils.dart';
 import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
@@ -51,6 +56,7 @@ import 'http/str_response.dart';
 import 'source/source_verification_help.dart';
 
 import 'dart:async';
+
 /// JS扩展 Mixin
 mixin JsExtensions {
   /// 获取当前书源（由调用者设置）
@@ -115,9 +121,7 @@ mixin JsExtensions {
   /// 上游返回的是 StrResponse，书源普遍写
   /// `java.ajaxAll(urls)[0].body` / `.code()`；此前只返回 body 字符串，
   /// 这类写法全部取到 undefined。
-  Future<List<Map<String, dynamic>>> ajaxAllAsync(
-    List<String> urlList,
-  ) async {
+  Future<List<Map<String, dynamic>>> ajaxAllAsync(List<String> urlList) async {
     final futures = urlList.map((url) => connectAsync(url)).toList();
     final results = await Future.wait(futures);
     return results.whereType<Map<String, dynamic>>().toList();
@@ -494,8 +498,11 @@ mixin JsExtensions {
     String iv,
   ) {
     try {
-      return _symmetricCrypto(transformation, key, iv)
-          .decryptBytes(_cipherBytes(str));
+      return _symmetricCrypto(
+        transformation,
+        key,
+        iv,
+      ).decryptBytes(_cipherBytes(str));
     } catch (_) {
       return null;
     }
@@ -518,8 +525,11 @@ mixin JsExtensions {
     String iv,
   ) {
     try {
-      return _symmetricCrypto(transformation, key, iv)
-          .decryptBytes(Uint8List.fromList(base64.decode(str)));
+      return _symmetricCrypto(
+        transformation,
+        key,
+        iv,
+      ).decryptBytes(Uint8List.fromList(base64.decode(str)));
     } catch (_) {
       return null;
     }
@@ -554,8 +564,7 @@ mixin JsExtensions {
     String key,
     String transformation,
     String iv,
-  ) =>
-      aesDecodeToString(data, key, transformation, iv);
+  ) => aesDecodeToString(data, key, transformation, iv);
 
   Uint8List? aesEncodeToBase64ByteArray(
     String data,
@@ -594,9 +603,9 @@ mixin JsExtensions {
         Uint8List.fromList(base64.decode(key)),
         iv.isEmpty ? null : Uint8List.fromList(base64.decode(iv)),
       );
-      return utf8.decode(crypto0.decryptBytes(Uint8List.fromList(
-        base64.decode(data),
-      )));
+      return utf8.decode(
+        crypto0.decryptBytes(Uint8List.fromList(base64.decode(data))),
+      );
     } catch (_) {
       return null;
     }
@@ -612,16 +621,14 @@ mixin JsExtensions {
     String key,
     String transformation,
     String iv,
-  ) =>
-      aesDecodeToString(data, key, transformation, iv);
+  ) => aesDecodeToString(data, key, transformation, iv);
 
   String? desBase64DecodeToString(
     String data,
     String key,
     String transformation,
     String iv,
-  ) =>
-      aesBase64DecodeToString(data, key, transformation, iv);
+  ) => aesBase64DecodeToString(data, key, transformation, iv);
 
   /// 原项目为 `String(encrypt(data))`，即把密文字节直接按字符还原
   String? desEncodeToString(
@@ -631,8 +638,7 @@ mixin JsExtensions {
     String iv,
   ) {
     try {
-      final bytes =
-          _symmetricCrypto(transformation, key, iv).encrypt(data);
+      final bytes = _symmetricCrypto(transformation, key, iv).encrypt(data);
       return String.fromCharCodes(bytes);
     } catch (_) {
       return null;
@@ -644,8 +650,7 @@ mixin JsExtensions {
     String key,
     String transformation,
     String iv,
-  ) =>
-      aesEncodeToBase64String(data, key, transformation, iv);
+  ) => aesEncodeToBase64String(data, key, transformation, iv);
 
   String? tripleDESDecodeStr(
     String data,
@@ -653,8 +658,7 @@ mixin JsExtensions {
     String mode,
     String padding,
     String iv,
-  ) =>
-      aesDecodeToString(data, key, 'DESede/$mode/$padding', iv);
+  ) => aesDecodeToString(data, key, 'DESede/$mode/$padding', iv);
 
   String? tripleDESDecodeArgsBase64Str(
     String data,
@@ -669,7 +673,9 @@ mixin JsExtensions {
         Uint8List.fromList(base64.decode(key)),
         Uint8List.fromList(utf8.encode(iv)),
       );
-      return utf8.decode(c.decryptBytes(Uint8List.fromList(base64.decode(data))));
+      return utf8.decode(
+        c.decryptBytes(Uint8List.fromList(base64.decode(data))),
+      );
     } catch (_) {
       return null;
     }
@@ -681,8 +687,7 @@ mixin JsExtensions {
     String mode,
     String padding,
     String iv,
-  ) =>
-      aesEncodeToBase64String(data, key, 'DESede/$mode/$padding', iv);
+  ) => aesEncodeToBase64String(data, key, 'DESede/$mode/$padding', iv);
 
   String? tripleDESEncodeArgsBase64Str(
     String data,
@@ -709,8 +714,7 @@ mixin JsExtensions {
     String mode,
     String padding,
     String iv,
-  ) =>
-      aesEncodeToBase64String(data, key, 'AES/$mode/$padding', iv);
+  ) => aesEncodeToBase64String(data, key, 'AES/$mode/$padding', iv);
 
   // ==================== 摘要 / HMAC ====================
 
@@ -2168,12 +2172,14 @@ mixin JsExtensions {
     String title = '',
     bool useSystemReader = false,
   }) {
-    unawaited(SourceVerificationHelp.startBrowser(
-      sourceKey: _getSourceKey(),
-      sourceName: _getSourceTag(),
-      url: url,
-      title: title,
-    ));
+    unawaited(
+      SourceVerificationHelp.startBrowser(
+        sourceKey: _getSourceKey(),
+        sourceName: _getSourceTag(),
+        url: url,
+        title: title,
+      ),
+    );
   }
 
   /// 启动浏览器并等待结果（对应原项目 JsExtensions.kt L241-251）
@@ -2701,5 +2707,4 @@ mixin JsExtensions {
       );
     });
   }
-
 }

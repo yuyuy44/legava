@@ -3,8 +3,10 @@ library;
 
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
+
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/storage/backup.dart';
@@ -17,6 +19,7 @@ import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
+
 import 'dart:io';
 
 part 'backup_config_fragment_parts.dart';
@@ -366,15 +369,14 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     required String hint,
     bool obscureText = false,
     required ValueChanged<String> onSave,
-  }) =>
-      _editWebDavFieldImpl(
-        state: this,
-        title: title,
-        currentValue: currentValue,
-        hint: hint,
-        obscureText: obscureText,
-        onSave: onSave,
-      );
+  }) => _editWebDavFieldImpl(
+    state: this,
+    title: title,
+    currentValue: currentValue,
+    hint: hint,
+    obscureText: obscureText,
+    onSave: onSave,
+  );
 
   /// 备份忽略设置（对应原项目 Line 246-258）
   Future<void> _showBackupIgnoreDialog() =>
@@ -503,7 +505,8 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                     if (count == null) return;
                     AppConfig.instance.webDavBackupKeepCount = count;
                     setState(() {
-                      _backupKeepCount = AppConfig.instance.webDavBackupKeepCount;
+                      _backupKeepCount =
+                          AppConfig.instance.webDavBackupKeepCount;
                     });
                   },
                 ),
@@ -749,8 +752,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 trailing: const Icon(Icons.trip_origin),
                 onTap: () {
                   setState(() {
-                    _backupScope =
-                        _backupScope == 'local_webdav' ? 'local' : 'local_webdav';
+                    _backupScope = _backupScope == 'local_webdav'
+                        ? 'local'
+                        : 'local_webdav';
                     AppConfig.instance.backupScope = _backupScope;
                   });
                 },

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,9 +72,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppI18n.tFormat('init_failed_arg', [e]))),
       );
     }
@@ -90,16 +88,18 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     _buildPath();
 
     // 加载远程书籍列表
-    unawaited(ref
-        .read(remoteBookProvider.notifier)
-        .loadRemoteBookList(_dirList.isNotEmpty ? _dirList.last.path : null)
-        .then((_) {
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-            });
-          }
-        }));
+    unawaited(
+      ref
+          .read(remoteBookProvider.notifier)
+          .loadRemoteBookList(_dirList.isNotEmpty ? _dirList.last.path : null)
+          .then((_) {
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+              });
+            }
+          }),
+    );
   }
 
   /// 构建路径字符串（对应原项目 Line 173-180）
@@ -148,9 +148,8 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                   border: InputBorder.none,
                   // AppBar 背景是 primaryColor，提示文字按 primaryColor 取色
                   hintStyle: TextStyle(
-                    color: Theme.of(
-                      context,
-                    ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                    color: Theme.of(context).appBarTheme.foregroundColor
+                        ?.withValues(alpha: 0.7),
                   ),
                 ),
                 // 不能用 textTheme.bodyLarge：那是按「页面背景」取色的，
@@ -219,9 +218,8 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                     child: Text(
                       'no_books'.getString(context),
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).disabledColor,
-                      ),
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(color: Theme.of(context).disabledColor),
                     ),
                   )
                 // 原项目 RemoteBookActivity 用 refreshProgressBar 表达加载，
@@ -233,8 +231,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
                       itemCount: state.books.length,
                       itemBuilder: (context, index) {
                         final book = state.books[index];
-                        final isSelected =
-                            state.selectedBooks.contains(book);
+                        final isSelected = state.selectedBooks.contains(book);
 
                         return RemoteBookAdapter(
                           remoteBook: book,
@@ -298,10 +295,12 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         break;
       case 'log':
         // 对应原项目 menu_log -> showDialogFragment<AppLogDialog>()
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => const AppLogDialog(),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          ),
+        );
         break;
     }
   }
@@ -314,19 +313,19 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       );
       if (!mounted) return;
       final helpTitle = 'help'.getString(context);
-      unawaited(showDialog(
-        context: context,
-        builder: (context) => TextDialog(
-          title: helpTitle,
-          content: mdText,
-          mode: TextDialogMode.md,
+      unawaited(
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: helpTitle,
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
       );
     }
@@ -443,7 +442,9 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('sure'.getString(dialogContext)),
-        content: Text('add_to_bookshelf_again_confirm'.getString(dialogContext)),
+        content: Text(
+          'add_to_bookshelf_again_confirm'.getString(dialogContext),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -514,9 +515,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           );
         } else {
           // 书籍不存在，显示提示
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 AppI18n.tFormat('book_not_found_arg', [downloadFileName]),
@@ -558,31 +557,33 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
   /// 显示远程书籍下载提示（对应原项目 showRemoteBookDownloadAlert Line 210-225）
   void _showRemoteBookDownloadAlert(RemoteBook remoteBook) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('draw'.getString(dialogContext)),
-        content: Text('archive_not_found'.getString(dialogContext)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('cancel'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              // 重新加入书架（对应原项目 Line 219-221）
-              await ref.read(remoteBookProvider.notifier).addToBookshelf({
-                remoteBook,
-              });
-              // 下载完成后递归调用 startRead
-              unawaited(_startRead(remoteBook));
-            },
-            child: Text('confirm'.getString(dialogContext)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('draw'.getString(dialogContext)),
+          content: Text('archive_not_found'.getString(dialogContext)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                // 重新加入书架（对应原项目 Line 219-221）
+                await ref.read(remoteBookProvider.notifier).addToBookshelf({
+                  remoteBook,
+                });
+                // 下载完成后递归调用 startRead
+                unawaited(_startRead(remoteBook));
+              },
+              child: Text('confirm'.getString(dialogContext)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 处理压缩文件点击（对应原项目 onArchiveFileClick）
@@ -591,9 +592,8 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       if (!mounted) return;
 
       // 显示加载提示
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('extracting'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('extracting'))));
 
       // 创建临时解压目录（对应原项目 ArchiveUtils.TEMP_PATH）
       final tempDir = Directory.systemTemp;

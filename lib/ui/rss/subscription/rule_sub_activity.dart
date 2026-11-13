@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rule_sub.dart';
@@ -67,11 +68,22 @@ class _RuleSubActivityState extends State<RuleSubActivity>
               // 类型选择
               DropdownButtonFormField<int>(
                 initialValue: selectedType,
-                decoration: InputDecoration(labelText: 'type'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'type'.getString(context),
+                ),
                 items: [
-                  DropdownMenuItem(value: 0, child: Text('book_source'.getString(context))),
-                  DropdownMenuItem(value: 1, child: Text('rss_source'.getString(context))),
-                  DropdownMenuItem(value: 2, child: Text('replace_rule'.getString(context))),
+                  DropdownMenuItem(
+                    value: 0,
+                    child: Text('book_source'.getString(context)),
+                  ),
+                  DropdownMenuItem(
+                    value: 1,
+                    child: Text('rss_source'.getString(context)),
+                  ),
+                  DropdownMenuItem(
+                    value: 2,
+                    child: Text('replace_rule'.getString(context)),
+                  ),
                 ],
                 onChanged: (value) {
                   if (value != null) {
@@ -83,7 +95,9 @@ class _RuleSubActivityState extends State<RuleSubActivity>
               // 名称输入
               TextField(
                 controller: nameController,
-                decoration: InputDecoration(labelText: 'name'.getString(context)),
+                decoration: InputDecoration(
+                  labelText: 'name'.getString(context),
+                ),
               ),
               const SizedBox(height: 8),
               // URL输入
@@ -126,9 +140,15 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         // 对齐原项目 RuleSubActivity.kt:114:
         //   "${getString(R.string.url_already)}(${rs.name})"
         // R.string.url_already = "此 URL 已订阅"
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('url_already_subscribed_arg'.getString(context).replaceAll('%s', existing.name))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'url_already_subscribed_arg'
+                  .getString(context)
+                  .replaceAll('%s', existing.name),
+            ),
+          ),
+        );
         return;
       }
 
@@ -152,24 +172,30 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     switch (ruleSub.type) {
       case 0:
         // 导入书源（对应原项目 Line 82-84）
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => ImportBookSourceDialog(source: ruleSub.url),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => ImportBookSourceDialog(source: ruleSub.url),
+          ),
+        );
         break;
       case 1:
         // 导入订阅源（对应原项目 Line 85-87）
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => ImportRssSourceDialog(source: ruleSub.url),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => ImportRssSourceDialog(source: ruleSub.url),
+          ),
+        );
         break;
       case 2:
         // 导入替换规则（对应原项目 Line 88-90）
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => ImportReplaceRuleDialog(source: ruleSub.url),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => ImportReplaceRuleDialog(source: ruleSub.url),
+          ),
+        );
         break;
     }
   }

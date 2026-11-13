@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'bookmark_view_model.dart';
 import 'bookmark_dialog.dart';
 
@@ -19,7 +21,11 @@ class BookmarkActivity extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppI18n.tFormat('all_bookmark_count_arg', [bookmarkState.bookmarkList.length])),
+        title: Text(
+          AppI18n.tFormat('all_bookmark_count_arg', [
+            bookmarkState.bookmarkList.length,
+          ]),
+        ),
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) {
@@ -90,7 +96,10 @@ class BookmarkActivity extends ConsumerWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
-                        AppI18n.tFormat('bookmark_chapter_pos_arg', [bookmark.chapterIndex + 1, bookmark.chapterPos]),
+                        AppI18n.tFormat('bookmark_chapter_pos_arg', [
+                          bookmark.chapterIndex + 1,
+                          bookmark.chapterPos,
+                        ]),
                         style: const TextStyle(fontSize: 12),
                       ),
                       if (bookmark.content.isNotEmpty)
@@ -123,22 +132,24 @@ class BookmarkActivity extends ConsumerWidget {
     BookmarkViewModel notifier,
     int position,
   ) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => BookmarkDialog(
-        bookmark: bookmark,
-        position: position,
-        onDelete: () async {
-          await notifier.deleteBookmark(bookmark);
-          if (!context.mounted) return;
-          Navigator.pop(context);
-        },
-        onUpdate: (updatedBookmark) async {
-          await notifier.updateBookmark(updatedBookmark);
-          if (!context.mounted) return;
-          Navigator.pop(context);
-        },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => BookmarkDialog(
+          bookmark: bookmark,
+          position: position,
+          onDelete: () async {
+            await notifier.deleteBookmark(bookmark);
+            if (!context.mounted) return;
+            Navigator.pop(context);
+          },
+          onUpdate: (updatedBookmark) async {
+            await notifier.updateBookmark(updatedBookmark);
+            if (!context.mounted) return;
+            Navigator.pop(context);
+          },
+        ),
       ),
-    ));
+    );
   }
 }

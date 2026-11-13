@@ -3,11 +3,14 @@ library;
 
 import 'dart:async';
 import 'dart:collection';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'rss_view_model.dart';
+
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_activity.dart';
@@ -256,8 +259,7 @@ class _RssPageState extends ConsumerState<RssPage> {
             16 -
             24; // sliver padding(8*2) + cross spacing(8*3)
         final cellWidth = availableWidth / 4;
-        const itemHeight =
-            142.0; // padding(32) + icon(50) + spacing(16) + text(34) + buffer(10)
+        const itemHeight = 142.0; // padding(32) + icon(50) + spacing(16) + text(34) + buffer(10)
         final childAspectRatio = cellWidth / itemHeight;
 
         return CustomScrollView(
@@ -274,9 +276,8 @@ class _RssPageState extends ConsumerState<RssPage> {
                       'rss_source_empty'.getString(context),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Theme.of(
-                          context,
-                        ).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                        color: Theme.of(context).textTheme.bodyMedium?.color
+                            ?.withValues(alpha: 0.54),
                       ),
                     ),
                   ),
@@ -356,9 +357,8 @@ class _RssPageState extends ConsumerState<RssPage> {
                 style: TextStyle(
                   fontSize: 13,
                   // 对齐 @color/secondaryText = #8a000000 (54% black)
-                  color: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                  color: Theme.of(context).textTheme.bodyMedium?.color
+                      ?.withValues(alpha: 0.54),
                 ),
               ),
             ],
@@ -374,9 +374,8 @@ class _RssPageState extends ConsumerState<RssPage> {
   Widget _buildRuleSubEntry() {
     return InkWell(
       onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -416,9 +415,8 @@ class _RssPageState extends ConsumerState<RssPage> {
   Widget _buildBrowserEntry() {
     return InkWell(
       onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const BrowserHomePage()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const BrowserHomePage()));
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

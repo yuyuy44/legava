@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legava/constants/event_bus.dart' as event_bus; // EventBus, postEvent
+import 'package:legava/constants/event_bus.dart'
+    as event_bus; // EventBus, postEvent
 import 'package:legava/utils/color_utils.dart'; // ColorUtils
+
 import 'dart:convert'; // jsonDecode, jsonEncode
+
 import '../../read/config/draggable_sheet.dart'; // DraggableSheet
 import 'manga_footer_config.dart';
 
@@ -106,11 +109,16 @@ class _MangaFooterSettingDialogState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 章节和文案（对应原项目 manga_header_chapter）
-                          _buildSectionLabel('manga_header_chapter'.getString(context), textColor),
+                          _buildSectionLabel(
+                            'manga_header_chapter'.getString(context),
+                            textColor,
+                          ),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: 'manga_check_chapter_label'.getString(context),
+                                label: 'manga_check_chapter_label'.getString(
+                                  context,
+                                ),
                                 value: config.hideChapterLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -130,7 +138,9 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: 'manga_check_chapter_name'.getString(context),
+                                label: 'manga_check_chapter_name'.getString(
+                                  context,
+                                ),
                                 value: config.hideChapterName,
                                 onChanged: (value) {
                                   setState(() {
@@ -144,11 +154,16 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 页数和文案（对应原项目 manga_header_page）
-                          _buildSectionLabel('manga_header_page'.getString(context), textColor),
+                          _buildSectionLabel(
+                            'manga_header_page'.getString(context),
+                            textColor,
+                          ),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: 'manga_check_page_label'.getString(context),
+                                label: 'manga_check_page_label'.getString(
+                                  context,
+                                ),
                                 value: config.hidePageNumberLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -158,7 +173,9 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: 'manga_check_page_number'.getString(context),
+                                label: 'manga_check_page_number'.getString(
+                                  context,
+                                ),
                                 value: config.hidePageNumber,
                                 onChanged: (value) {
                                   setState(() {
@@ -172,11 +189,16 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 总进度和文案（对应原项目 manga_header_progress）
-                          _buildSectionLabel('manga_header_progress'.getString(context), textColor),
+                          _buildSectionLabel(
+                            'manga_header_progress'.getString(context),
+                            textColor,
+                          ),
                           _buildCheckboxRow(
                             [
                               _CheckboxItem(
-                                label: 'manga_check_progress_label'.getString(context),
+                                label: 'manga_check_progress_label'.getString(
+                                  context,
+                                ),
                                 value: config.hideProgressRatioLabel,
                                 onChanged: (value) {
                                   setState(() {
@@ -186,7 +208,9 @@ class _MangaFooterSettingDialogState
                                 },
                               ),
                               _CheckboxItem(
-                                label: 'manga_check_progress'.getString(context),
+                                label: 'manga_check_progress'.getString(
+                                  context,
+                                ),
                                 value: config.hideProgressRatio,
                                 onChanged: (value) {
                                   setState(() {
@@ -200,7 +224,10 @@ class _MangaFooterSettingDialogState
                             accentColor,
                           ),
                           // 页脚（对应原项目 manga_header_footer）
-                          _buildSectionLabel('manga_header_footer'.getString(context), textColor),
+                          _buildSectionLabel(
+                            'manga_header_footer'.getString(context),
+                            textColor,
+                          ),
                           _buildRadioRow<bool>(
                             groupValue: config.hideFooter,
                             textColor: textColor,
@@ -212,8 +239,14 @@ class _MangaFooterSettingDialogState
                               _updateConfig();
                             },
                             items: [
-                              _RadioItem(label: 'show'.getString(context), value: false),
-                              _RadioItem(label: 'hide'.getString(context), value: true),
+                              _RadioItem(
+                                label: 'show'.getString(context),
+                                value: false,
+                              ),
+                              _RadioItem(
+                                label: 'hide'.getString(context),
+                                value: true,
+                              ),
                             ],
                           ),
                           // 对齐方式（对应原项目 rg_footer_orientation）
@@ -228,8 +261,14 @@ class _MangaFooterSettingDialogState
                               _updateConfig();
                             },
                             items: [
-                              _RadioItem(label: 'manga_radio_left'.getString(context), value: 0), // ALIGN_LEFT
-                              _RadioItem(label: 'manga_radio_center'.getString(context), value: 1), // ALIGN_CENTER
+                              _RadioItem(
+                                label: 'manga_radio_left'.getString(context),
+                                value: 0,
+                              ), // ALIGN_LEFT
+                              _RadioItem(
+                                label: 'manga_radio_center'.getString(context),
+                                value: 1,
+                              ), // ALIGN_CENTER
                             ],
                           ),
                         ],
@@ -276,10 +315,7 @@ class _MangaFooterSettingDialogState
   Widget _buildSectionLabel(String label, Color textColor) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(
-        label,
-        style: TextStyle(color: textColor, fontSize: 14),
-      ),
+      child: Text(label, style: TextStyle(color: textColor, fontSize: 14)),
     );
   }
 

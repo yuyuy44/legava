@@ -6,7 +6,7 @@
 /// - 自动处理 SwipeRefreshLayout 禁用
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Item 触摸回调接口（对齐原项目 Line 118-147）
 abstract class ItemTouchCallback {

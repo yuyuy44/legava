@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -28,12 +28,11 @@ class HighlightPresetResult {
 Future<HighlightPresetResult?> showHighlightPresetSheet(
   BuildContext context, {
   required HighlightStyle current,
-}) =>
-    showModalBottomSheet<HighlightPresetResult>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _HighlightPresetSheet(current: current),
-    );
+}) => showModalBottomSheet<HighlightPresetResult>(
+  context: context,
+  showDragHandle: true,
+  builder: (_) => _HighlightPresetSheet(current: current),
+);
 
 class _HighlightPresetSheet extends StatelessWidget {
   const _HighlightPresetSheet({required this.current});
@@ -110,16 +109,16 @@ class _HighlightPresetSheet extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.format_color_reset),
             title: Text(AppI18n.t('highlight_clear_style_keep_note')),
-            onTap: () => Navigator.of(context).pop(
-              const HighlightPresetResult(cleared: true),
-            ),
+            onTap: () =>
+                Navigator.of(context)
+                    .pop(const HighlightPresetResult(cleared: true)),
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline),
             title: Text(AppI18n.t('delete')),
-            onTap: () => Navigator.of(context).pop(
-              const HighlightPresetResult(deleted: true),
-            ),
+            onTap: () =>
+                Navigator.of(context)
+                    .pop(const HighlightPresetResult(deleted: true)),
           ),
         ],
       ),
@@ -138,7 +137,8 @@ class _PresetPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).textTheme.bodyMedium?.color ??
+    final color =
+        Theme.of(context).textTheme.bodyMedium?.color ??
         const Color(0xFF424242);
     return SizedBox(
       width: 40,
@@ -214,9 +214,9 @@ class _PresetPainter extends CustomPainter {
         Offset(size.width - 2, 6 + painter.height / 2),
         Paint()
           ..strokeWidth = 1.5
-          ..color = Color(style.strike!.color == 0
-              ? 0xFF9E9E9E
-              : style.strike!.color),
+          ..color = Color(
+            style.strike!.color == 0 ? 0xFF9E9E9E : style.strike!.color,
+          ),
       );
     }
 

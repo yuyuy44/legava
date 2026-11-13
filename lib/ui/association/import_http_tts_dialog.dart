@@ -9,11 +9,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/entities/http_tts.dart';
 import 'import_http_tts_view_model.dart';
 
@@ -259,9 +261,11 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+              ),
+            );
           }
         }
       }
@@ -303,8 +307,14 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [selectCount, totalCount])
-                        : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
+                        ? AppI18n.tFormat('unselect_all_short_format', [
+                            selectCount,
+                            totalCount,
+                          ])
+                        : AppI18n.tFormat('select_all_format', [
+                            selectCount,
+                            totalCount,
+                          ]),
                   ),
                 ),
               ),
@@ -326,7 +336,9 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                         await notifier.importSelected();
                         if (mounted) {
                           messenger.showSnackBar(
-                            SnackBar(content: Text(AppI18n.t('import_success'))),
+                            SnackBar(
+                              content: Text(AppI18n.t('import_success')),
+                            ),
                           );
                           navigator.pop();
                         }

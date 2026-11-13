@@ -1,7 +1,7 @@
 /// 订阅源调试适配器 - 对应原项目的 RssSourceDebugAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 订阅源调试适配器
@@ -19,7 +19,10 @@ class RssSourceDebugAdapter extends StatelessWidget {
           children: [
             const Icon(Icons.bug_report, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
-            Text('no_debug_logs'.getString(context), style: const TextStyle(fontSize: 18, color: Colors.grey)),
+            Text(
+              'no_debug_logs'.getString(context),
+              style: const TextStyle(fontSize: 18, color: Colors.grey),
+            ),
           ],
         ),
       );

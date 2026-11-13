@@ -12,11 +12,13 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/config/app_config.dart';
@@ -143,7 +145,9 @@ class _ImportBookSourceDialogState
                     : state.sources.isEmpty
                     ? EmptyView(text: 'format_error'.getString(context))
                     : state.visibleSources.isEmpty
-                    ? EmptyView(text: 'settings_search_empty'.getString(context))
+                    ? EmptyView(
+                        text: 'settings_search_empty'.getString(context),
+                      )
                     : _buildSourceList(state),
               ),
 
@@ -172,9 +176,7 @@ class _ImportBookSourceDialogState
           suffixText: state.searchKey.trim().isEmpty
               ? null
               : '(${state.visibleSources.length}/${state.sources.length})',
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
         ),
         onChanged: (value) => notifier.setSearchKey(value),
       ),
@@ -202,7 +204,10 @@ class _ImportBookSourceDialogState
 
           // 菜单按钮
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: Theme.of(context).appBarTheme.foregroundColor),
+            icon: Icon(
+              Icons.more_vert,
+              color: Theme.of(context).appBarTheme.foregroundColor,
+            ),
             onSelected: (value) => _handleMenuSelect(value),
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(
@@ -554,7 +559,9 @@ class _ImportBookSourceDialogState
           const SizedBox(width: 8),
 
           // 替换状态：已应用规则 / 替换失败（点击看明细）
-          if (ref.read(importBookSourceViewModelProvider).useSourceReplacement &&
+          if (ref
+                  .read(importBookSourceViewModelProvider)
+                  .useSourceReplacement &&
               (item.effectiveRuleIds.isNotEmpty ||
                   item.replacementError != null)) ...[
             IconButton(
@@ -595,95 +602,99 @@ class _ImportBookSourceDialogState
     final error = item.replacementError;
     var showReplaced = true;
 
-    unawaited(showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(item.source.bookSourceName, maxLines: 2),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 420,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '替换失败：$error',
-                      style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                    ),
-                  ),
-                Text(
-                  item.effectiveRuleIds.isEmpty
-                      ? '没有规则产生改动'
-                      : '已应用 ${item.effectiveRuleIds.length} 条替换规则',
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('原始'),
-                      selected: !showReplaced,
-                      onSelected: (_) => setDialogState(() {
-                        showReplaced = false;
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('替换后'),
-                      selected: showReplaced,
-                      onSelected: (_) => setDialogState(() {
-                        showReplaced = true;
-                      }),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(ctx).colorScheme.outlineVariant,
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(item.source.bookSourceName, maxLines: 2),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 420,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '替换失败：$error',
+                        style: TextStyle(
+                          color: Theme.of(ctx).colorScheme.error,
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(4),
                     ),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        showReplaced
-                            ? (item.replacedJson ?? item.originalJson)
-                            : item.originalJson,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                          height: 1.4,
+                  Text(
+                    item.effectiveRuleIds.isEmpty
+                        ? '没有规则产生改动'
+                        : '已应用 ${item.effectiveRuleIds.length} 条替换规则',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('原始'),
+                        selected: !showReplaced,
+                        onSelected: (_) => setDialogState(() {
+                          showReplaced = false;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('替换后'),
+                        selected: showReplaced,
+                        onSelected: (_) => setDialogState(() {
+                          showReplaced = true;
+                        }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(ctx).colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          showReplaced
+                              ? (item.replacedJson ?? item.originalJson)
+                              : item.originalJson,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  unawaited(_showRulePicker(item, index));
+                },
+                child: const Text('选择规则'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('close'.getString(context)),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                unawaited(_showRulePicker(item, index));
-              },
-              child: const Text('选择规则'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('close'.getString(context)),
-            ),
-          ],
         ),
       ),
-    ));
+    );
   }
 
   /// 手动选择某个源要应用的替换规则
@@ -779,7 +790,11 @@ class _ImportBookSourceDialogState
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(AppI18n.tFormat('edit_book_source_name_format', [source.bookSourceName])),
+          title: Text(
+            AppI18n.tFormat('edit_book_source_name_format', [
+              source.bookSourceName,
+            ]),
+          ),
           content: SizedBox(
             width: double.maxFinite,
             height: 400,
@@ -823,9 +838,11 @@ class _ImportBookSourceDialogState
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('json_parse_failed_format', [e]))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+              ),
+            );
           }
         }
       }
@@ -850,8 +867,14 @@ class _ImportBookSourceDialogState
               onPressed: () => notifier.toggleSelectAll(),
               child: Text(
                 selectAll
-                    ? AppI18n.tFormat('unselect_all_format', [selectCount, totalCount])
-                    : AppI18n.tFormat('select_all_format', [selectCount, totalCount]),
+                    ? AppI18n.tFormat('unselect_all_format', [
+                        selectCount,
+                        totalCount,
+                      ])
+                    : AppI18n.tFormat('select_all_format', [
+                        selectCount,
+                        totalCount,
+                      ]),
               ),
             ),
           ),
@@ -875,11 +898,13 @@ class _ImportBookSourceDialogState
   /// 确认导入
   Future<void> _confirmImport() async {
     // 显示加载对话框
-    unawaited(showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
-    ));
+    unawaited(
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      ),
+    );
 
     try {
       await notifier.importSelected();
@@ -888,10 +913,16 @@ class _ImportBookSourceDialogState
         Navigator.of(context).pop(); // 关闭加载对话框
 
         // 显示成功提示
-        final successCount = ref.read(importBookSourceViewModelProvider).successCount;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_success_count_format', [successCount]))));
+        final successCount = ref
+            .read(importBookSourceViewModelProvider)
+            .successCount;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppI18n.tFormat('import_success_count_format', [successCount]),
+            ),
+          ),
+        );
 
         // 关闭对话框
         Navigator.of(context).pop();
@@ -906,9 +937,9 @@ class _ImportBookSourceDialogState
     } catch (e) {
       if (mounted) {
         Navigator.of(context).pop(); // 关闭加载对话框
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_format', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('import_failed_format', [e]))),
+        );
       }
     }
   }

@@ -1,8 +1,9 @@
 /// 二维码扫码结果契约 - 对应原 Android 项目的 QrCodeResult.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/app_router.dart'; // navigatorKey
+
 import 'qrcode_activity.dart'; // QrCodeActivity
 
 /// 二维码扫码结果契约

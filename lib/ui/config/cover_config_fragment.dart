@@ -2,18 +2,23 @@
 library;
 
 import 'settings_anchor_list.dart';
+
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:file_selector/file_selector.dart';
+
 import 'dart:io';
+
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/md5_utils.dart';
+
 import 'cover_rule_config_dialog.dart';
 import 'config_activity.dart';
 import 'config_tag.dart';
@@ -31,198 +36,203 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
   @override
   Widget build(BuildContext context) {
     return SettingsAnchorList(
-        configTag: ConfigTag.coverConfig,
-        children: [
-          // 默认书名样式子页（对应原项目 pref_config_cover_font.xml 独立页面）
-          ListTile(
-            title: Text('cover_font_config'.getString(context)),
-            subtitle: Text('cover_font_select'.getString(context)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ConfigActivity(
-                  configTag: ConfigTag.coverFontConfig,
-                ),
-              ),
+      configTag: ConfigTag.coverConfig,
+      children: [
+        // 默认书名样式子页（对应原项目 pref_config_cover_font.xml 独立页面）
+        ListTile(
+          title: Text('cover_font_config'.getString(context)),
+          subtitle: Text('cover_font_select'.getString(context)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  const ConfigActivity(configTag: ConfigTag.coverFontConfig),
             ),
           ),
-          const Divider(),
+        ),
+        const Divider(),
 
-          // 阅读记录封面（对应上游 pref_config_cover.xml readRecordCoverCategory）
-          ListTile(
-            key: const ValueKey('read_record_cover_day'),
-            title: Text('read_record_cover_day'.getString(context)),
-            subtitle: Text('read_record_cover_summary'.getString(context)),
-            trailing: const Icon(Icons.image),
-            onTap: () => unawaited(_pickAndSaveCover('readRecordCover')),
-            onLongPress: () => setState(() {
-              AppConfig.instance.readRecordCover = '';
-            }),
-          ),
-          ListTile(
-            key: const ValueKey('read_record_cover_night'),
-            title: Text('read_record_cover_night'.getString(context)),
-            subtitle: Text('read_record_cover_summary'.getString(context)),
-            trailing: const Icon(Icons.image),
-            onTap: () => unawaited(_pickAndSaveCover('readRecordCoverDark')),
-            onLongPress: () => setState(() {
-              AppConfig.instance.readRecordCoverDark = '';
-            }),
-          ),
-          const Divider(),
+        // 阅读记录封面（对应上游 pref_config_cover.xml readRecordCoverCategory）
+        ListTile(
+          key: const ValueKey('read_record_cover_day'),
+          title: Text('read_record_cover_day'.getString(context)),
+          subtitle: Text('read_record_cover_summary'.getString(context)),
+          trailing: const Icon(Icons.image),
+          onTap: () => unawaited(_pickAndSaveCover('readRecordCover')),
+          onLongPress: () => setState(() {
+            AppConfig.instance.readRecordCover = '';
+          }),
+        ),
+        ListTile(
+          key: const ValueKey('read_record_cover_night'),
+          title: Text('read_record_cover_night'.getString(context)),
+          subtitle: Text('read_record_cover_summary'.getString(context)),
+          trailing: const Icon(Icons.image),
+          onTap: () => unawaited(_pickAndSaveCover('readRecordCoverDark')),
+          onLongPress: () => setState(() {
+            AppConfig.instance.readRecordCoverDark = '';
+          }),
+        ),
+        const Divider(),
 
-          // ==================== 基本设置（对应原项目 XML Line 5-26）====================
+        // ==================== 基本设置（对应原项目 XML Line 5-26）====================
 
-          // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）
-          SwitchListTile(
-            title: Text('wifi_only'.getString(context)),
-            subtitle: Text('wifi_only_summary'.getString(context)),
-            value: AppConfig.instance.loadCoverOnlyWifi,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.loadCoverOnlyWifi = value;
-              });
-            },
-          ),
+        // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）
+        SwitchListTile(
+          title: Text('wifi_only'.getString(context)),
+          subtitle: Text('wifi_only_summary'.getString(context)),
+          value: AppConfig.instance.loadCoverOnlyWifi,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.loadCoverOnlyWifi = value;
+            });
+          },
+        ),
 
-          // 封面规则配置（对应原项目 XML Line 11-17）
-          ListTile(
-            title: Text('cover_rule'.getString(context)),
-            subtitle: Text('cover_rule_summary'.getString(context)),
-            trailing: const Icon(Icons.rule),
-            onTap: () {
-              unawaited(showDialog(
+        // 封面规则配置（对应原项目 XML Line 11-17）
+        ListTile(
+          title: Text('cover_rule'.getString(context)),
+          subtitle: Text('cover_rule_summary'.getString(context)),
+          trailing: const Icon(Icons.rule),
+          onTap: () {
+            unawaited(
+              showDialog(
                 context: context,
                 builder: (context) => const CoverRuleConfigDialog(),
-              ));
-            },
+              ),
+            );
+          },
+        ),
+
+        // 总是使用默认封面（对应原项目 XML Line 19-26，标题为"总是使用默认封面"）
+        SwitchListTile(
+          title: Text('use_default_cover'.getString(context)),
+          subtitle: Text('use_default_cover_s'.getString(context)),
+          value: AppConfig.instance.useDefaultCover,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.useDefaultCover = value;
+            });
+          },
+        ),
+
+        const Divider(),
+
+        // ==================== 白天（对应原项目 XML Line 28-61，标题为"白天"）====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'day'.getString(context),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
+        ),
 
-          // 总是使用默认封面（对应原项目 XML Line 19-26，标题为"总是使用默认封面"）
-          SwitchListTile(
-            title: Text('use_default_cover'.getString(context)),
-            subtitle: Text('use_default_cover_s'.getString(context)),
-            value: AppConfig.instance.useDefaultCover,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.useDefaultCover = value;
-              });
-            },
+        // 日间默认封面（对应原项目 XML Line 36-41，空值时summary为"选择图片"）
+        ListTile(
+          title: Text('default_cover'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.defaultCover ??
+                'select_image'.getString(context),
           ),
+          trailing: const Icon(Icons.image),
+          onTap: () => _selectCoverImage(true),
+        ),
 
-          const Divider(),
+        // 日间显示书名（对应原项目 XML Line 43-50）
+        SwitchListTile(
+          title: Text('cover_show_name'.getString(context)),
+          subtitle: Text('cover_show_name_summary'.getString(context)),
+          value: AppConfig.instance.coverShowName,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.coverShowName = value;
+              unawaited(BookCover.updateDefaultCover(null));
+            });
+          },
+        ),
 
-          // ==================== 白天（对应原项目 XML Line 28-61，标题为"白天"）====================
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              'day'.getString(context),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
+        // 日间显示作者（对应原项目 XML Line 52-59）
+        // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 50-51）
+        SwitchListTile(
+          title: Text('cover_show_author'.getString(context)),
+          subtitle: Text('cover_show_author_summary'.getString(context)),
+          value: AppConfig.instance.coverShowAuthor,
+          onChanged: AppConfig.instance.coverShowName
+              ? (value) {
+                  setState(() {
+                    AppConfig.instance.coverShowAuthor = value;
+                    unawaited(BookCover.updateDefaultCover(null));
+                  });
+                }
+              : null,
+        ),
+
+        // 保留书名和作者标点（对应上游 pref_config_cover_font.xml）
+        SwitchListTile(
+          title: Text('cover_keep_punctuation'.getString(context)),
+          subtitle: Text('cover_keep_punctuation_summary'.getString(context)),
+          value: AppConfig.instance.coverKeepPunctuation,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.coverKeepPunctuation = value;
+              unawaited(BookCover.updateDefaultCover(null));
+            });
+          },
+        ),
+
+        const Divider(),
+
+        // ==================== 夜间（对应原项目 XML Line 63-96，标题为"夜间"）====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'night'.getString(context),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
+        ),
 
-          // 日间默认封面（对应原项目 XML Line 36-41，空值时summary为"选择图片"）
-          ListTile(
-            title: Text('default_cover'.getString(context)),
-            subtitle: Text(AppConfig.instance.defaultCover ?? 'select_image'.getString(context)),
-            trailing: const Icon(Icons.image),
-            onTap: () => _selectCoverImage(true),
+        // 夜间默认封面（对应原项目 XML Line 71-76，空值时summary为"选择图片"）
+        ListTile(
+          title: Text('default_cover'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.defaultCoverDark ??
+                'select_image'.getString(context),
           ),
+          trailing: const Icon(Icons.image),
+          onTap: () => _selectCoverImage(false),
+        ),
 
-          // 日间显示书名（对应原项目 XML Line 43-50）
-          SwitchListTile(
-            title: Text('cover_show_name'.getString(context)),
-            subtitle: Text('cover_show_name_summary'.getString(context)),
-            value: AppConfig.instance.coverShowName,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.coverShowName = value;
-                unawaited(BookCover.updateDefaultCover(null));
-              });
-            },
-          ),
+        // 夜间显示书名（对应原项目 XML Line 78-85）
+        SwitchListTile(
+          title: Text('cover_show_name'.getString(context)),
+          subtitle: Text('cover_show_name_summary'.getString(context)),
+          value: AppConfig.instance.coverShowNameN,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.coverShowNameN = value;
+              unawaited(BookCover.updateDefaultCover(null));
+            });
+          },
+        ),
 
-          // 日间显示作者（对应原项目 XML Line 52-59）
-          // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 50-51）
-          SwitchListTile(
-            title: Text('cover_show_author'.getString(context)),
-            subtitle: Text('cover_show_author_summary'.getString(context)),
-            value: AppConfig.instance.coverShowAuthor,
-            onChanged: AppConfig.instance.coverShowName
-                ? (value) {
-                      setState(() {
-                        AppConfig.instance.coverShowAuthor = value;
-                        unawaited(BookCover.updateDefaultCover(null));
-                      });
-                    }
-                : null,
-          ),
-
-          // 保留书名和作者标点（对应上游 pref_config_cover_font.xml）
-          SwitchListTile(
-            title: Text('cover_keep_punctuation'.getString(context)),
-            subtitle: Text('cover_keep_punctuation_summary'.getString(context)),
-            value: AppConfig.instance.coverKeepPunctuation,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.coverKeepPunctuation = value;
-                unawaited(BookCover.updateDefaultCover(null));
-              });
-            },
-          ),
-
-          const Divider(),
-
-          // ==================== 夜间（对应原项目 XML Line 63-96，标题为"夜间"）====================
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              'night'.getString(context),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-
-          // 夜间默认封面（对应原项目 XML Line 71-76，空值时summary为"选择图片"）
-          ListTile(
-            title: Text('default_cover'.getString(context)),
-            subtitle: Text(AppConfig.instance.defaultCoverDark ?? 'select_image'.getString(context)),
-            trailing: const Icon(Icons.image),
-            onTap: () => _selectCoverImage(false),
-          ),
-
-          // 夜间显示书名（对应原项目 XML Line 78-85）
-          SwitchListTile(
-            title: Text('cover_show_name'.getString(context)),
-            subtitle: Text('cover_show_name_summary'.getString(context)),
-            value: AppConfig.instance.coverShowNameN,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.coverShowNameN = value;
-                unawaited(BookCover.updateDefaultCover(null));
-              });
-            },
-          ),
-
-          // 夜间显示作者（对应原项目 XML Line 87-94）
-          // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 52-53）
-          SwitchListTile(
-            title: Text('cover_show_author'.getString(context)),
-            subtitle: Text('cover_show_author_summary'.getString(context)),
-            value: AppConfig.instance.coverShowAuthorN,
-            onChanged: AppConfig.instance.coverShowNameN
-                ? (value) {
-                      setState(() {
-                        AppConfig.instance.coverShowAuthorN = value;
-                        unawaited(BookCover.updateDefaultCover(null));
-                      });
-                    }
-                : null,
-          ),
-        ],
+        // 夜间显示作者（对应原项目 XML Line 87-94）
+        // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 52-53）
+        SwitchListTile(
+          title: Text('cover_show_author'.getString(context)),
+          subtitle: Text('cover_show_author_summary'.getString(context)),
+          value: AppConfig.instance.coverShowAuthorN,
+          onChanged: AppConfig.instance.coverShowNameN
+              ? (value) {
+                  setState(() {
+                    AppConfig.instance.coverShowAuthorN = value;
+                    unawaited(BookCover.updateDefaultCover(null));
+                  });
+                }
+              : null,
+        ),
+      ],
     );
   }
 
@@ -330,9 +340,9 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('set_cover_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('set_cover_failed_arg', [e]))),
+        );
       }
     }
   }

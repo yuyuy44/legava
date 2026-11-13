@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book.dart';
@@ -10,6 +11,7 @@ import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+
 import 'bookmark_fragment.dart';
 import 'highlight_fragment.dart';
 import 'chapter_list_fragment.dart';
@@ -77,9 +79,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   hintText: 'search'.getString(context),
                   border: InputBorder.none,
                   hintStyle: TextStyle(
-                    color: Theme.of(
-                      context,
-                    ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                    color: Theme.of(context).appBarTheme.foregroundColor
+                        ?.withValues(alpha: 0.7),
                   ),
                   // 上游 2026/07/15：目录搜索时显示匹配数量
                   suffixText: _searchMatchCount(context, tocState),
@@ -444,10 +445,12 @@ class _TocScreenState extends ConsumerState<TocScreen>
       // 日志（对应原项目 Line 168: showDialogFragment<AppLogDialog>()）
       case 'log':
         if (mounted) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => const AppLogDialog(),
-          ));
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => const AppLogDialog(),
+            ),
+          );
         }
         break;
     }
@@ -458,26 +461,28 @@ class _TocScreenState extends ConsumerState<TocScreen>
   /// 显示等待对话框，调用 upBookAndToc，完成后隐藏对话框并通知 ReadBook
   Future<void> _upBookAndToc(Book book, TocNotifier notifier) async {
     // 显示等待对话框（对应原项目 waitDialog.show()）
-    unawaited(showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: Dialog(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(width: 20),
-                Text('updating_toc'.getString(context)),
-              ],
+    unawaited(
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: Dialog(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(width: 20),
+                  Text('updating_toc'.getString(context)),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
 
     try {
       // 调用 upBookAndToc（对应原项目 viewModel.upBookTocRule(book) { ... }）

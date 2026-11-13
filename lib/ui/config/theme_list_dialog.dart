@@ -2,14 +2,16 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'dart:convert';
+
 import 'package:share_plus/share_plus.dart';
-import 'package:legava/helpers/config/theme_config.dart'
-    as theme_config_helper;
+import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/utils/app_i18n.dart';
 
 /// 主题列表对话框
@@ -61,54 +63,56 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
         // 3. 刷新列表
         await _loadThemes();
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('theme_import_success'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('theme_import_success'))),
+        );
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('format_invalid_add_failed'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('format_invalid_add_failed'))),
+        );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+      );
     }
   }
 
   /// 删除主题（对应原项目 Line 73-81）
   // alert(R.string.delete, R.string.sure_del) { yesButton { ... }; noButton() }
   void _deleteTheme(int index) {
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('delete'.getString(dialogContext)),
-        content: Text('confirm_delete'.getString(dialogContext)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('no'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () async {
-              // 在 async 操作前捕获 Navigator
-              final navigator = Navigator.of(dialogContext);
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('delete'.getString(dialogContext)),
+          content: Text('confirm_delete'.getString(dialogContext)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('no'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () async {
+                // 在 async 操作前捕获 Navigator
+                final navigator = Navigator.of(dialogContext);
 
-              // 删除主题配置
-              theme_config_helper.ThemeConfig.delConfig(index);
+                // 删除主题配置
+                theme_config_helper.ThemeConfig.delConfig(index);
 
-              // 刷新列表
-              await _loadThemes();
+                // 刷新列表
+                await _loadThemes();
 
-              if (!mounted) return;
-              navigator.pop();
-            },
-            child: Text('yes'.getString(dialogContext)),
-          ),
-        ],
+                if (!mounted) return;
+                navigator.pop();
+              },
+              child: Text('yes'.getString(dialogContext)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 分享主题（对应原项目 Line 83-86）
@@ -153,7 +157,10 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
+                  icon: Icon(
+                    Icons.add,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
+                  ),
                   tooltip: 'import_theme'.getString(context),
                   onPressed: _importTheme,
                 ),

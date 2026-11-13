@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
@@ -59,7 +59,9 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
         if (event == null || !mounted) return;
         _spokenItem = event;
         final view = viewKey.currentState;
-        view?.updateReadAloudHighlight(_highlightFrom(event, event.chapterPosition));
+        view?.updateReadAloudHighlight(
+          _highlightFrom(event, event.chapterPosition),
+        );
         // 上游仅在「正在播放且跟随朗读」时 followSpeech
         final aloud = ref.read(readAloudProvider);
         if (aloud.isSpeaking && aloud.followReadAloudPosition) {
@@ -163,9 +165,7 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
     return ParagraphReadView(
       key: viewKey,
       chapter: chapter,
-      message: (msg != null && msg.isNotEmpty)
-          ? msg
-          : AppI18n.t('loading'),
+      message: (msg != null && msg.isNotEmpty) ? msg : AppI18n.t('loading'),
       initialPosition: position,
       initialItemId: initialItemId,
       chapterIndex: chapterIndex,
@@ -240,8 +240,7 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
 
     // 对应上游 saveParagraphTop Line 443-457：位置与锚点任一变化都要落库。
     final currentBook = book;
-    final anchor =
-        currentBook != null && currentChapter != null
+    final anchor = currentBook != null && currentChapter != null
         ? ParagraphAnchor(
             chapterUrl: currentChapter.url,
             itemId: item.id,
@@ -249,8 +248,7 @@ class ParagraphReadPageState extends ConsumerState<ParagraphReadPage> {
           )
         : null;
     final anchorChanged =
-        anchor != null &&
-        currentBook!.readConfig?.paragraphAnchor != anchor;
+        anchor != null && currentBook!.readConfig?.paragraphAnchor != anchor;
     final positionChanged = state.durChapterPos != item.chapterPosition;
     if (anchor != null) currentBook!.config.paragraphAnchor = anchor;
     if (positionChanged) notifier.updateDurChapterPos(item.chapterPosition);

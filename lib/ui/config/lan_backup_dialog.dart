@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
@@ -73,8 +73,7 @@ class LanBackupFlow {
       final savedName = AppConfig.instance.webDavDeviceName;
       session = await LanBackupTransfer.prepare(
         backupFilePath: zip,
-        deviceName:
-            savedName.isNotEmpty ? savedName : SystemUtils.platformName,
+        deviceName: savedName.isNotEmpty ? savedName : SystemUtils.platformName,
         freeSpaceOf: LanBackupTransfer.freeSpaceOf,
       );
     } catch (e) {
@@ -112,10 +111,10 @@ class LanBackupFlow {
     final confirmed = await _confirm(
       context,
       title: AppI18n.t('lan_backup_receive'),
-      message: AppI18n.tFormat(
-        'lan_backup_receive_confirm',
-        [ConvertUtils.formatFileSize(descriptor.size), device],
-      ),
+      message: AppI18n.tFormat('lan_backup_receive_confirm', [
+        ConvertUtils.formatFileSize(descriptor.size),
+        device,
+      ]),
     );
     if (confirmed != true) return;
 
@@ -200,15 +199,13 @@ class _LanBackupSendDialogState extends State<LanBackupSendDialog> {
   @override
   void initState() {
     super.initState();
-    final remain = widget.session.descriptor.expiresAt -
+    final remain =
+        widget.session.descriptor.expiresAt -
         DateTime.now().millisecondsSinceEpoch;
     // 到期即关闭：过期会话留着也没用，且描述里的时间戳已失效
-    _expireTimer = Timer(
-      Duration(milliseconds: remain < 0 ? 0 : remain),
-      () {
-        if (mounted) Navigator.of(context).pop();
-      },
-    );
+    _expireTimer = Timer(Duration(milliseconds: remain < 0 ? 0 : remain), () {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   @override

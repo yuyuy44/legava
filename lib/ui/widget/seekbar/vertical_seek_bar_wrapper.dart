@@ -8,7 +8,8 @@
 /// Flutter 中直接使用 VerticalSeekBar，无需额外包装器
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'vertical_seek_bar.dart';
 
 /// 垂直 SeekBar 包装器（对齐原项目 Line 14-184）

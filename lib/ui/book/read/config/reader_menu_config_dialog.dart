@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/reader_menu_config.dart';
@@ -11,8 +11,7 @@ class ReaderMenuConfigDialog extends StatefulWidget {
   const ReaderMenuConfigDialog({super.key});
 
   @override
-  State<ReaderMenuConfigDialog> createState() =>
-      _ReaderMenuConfigDialogState();
+  State<ReaderMenuConfigDialog> createState() => _ReaderMenuConfigDialogState();
 }
 
 class _ReaderMenuConfigDialogState extends State<ReaderMenuConfigDialog> {
@@ -29,11 +28,10 @@ class _ReaderMenuConfigDialogState extends State<ReaderMenuConfigDialog> {
   }
 
   void _save() {
-    AppConfig.instance.readerMenuConfig =
-        ReaderMenuConfig.fromOrdered(
-          orderedKeys: _orderedKeys,
-          primaryKeys: _primaryKeys,
-        );
+    AppConfig.instance.readerMenuConfig = ReaderMenuConfig.fromOrdered(
+      orderedKeys: _orderedKeys,
+      primaryKeys: _primaryKeys,
+    );
     Navigator.pop(context);
   }
 
@@ -92,10 +90,7 @@ class _ReaderMenuConfigDialogState extends State<ReaderMenuConfigDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text('cancel'.getString(context)),
         ),
-        TextButton(
-          onPressed: _save,
-          child: Text('ok'.getString(context)),
-        ),
+        TextButton(onPressed: _save, child: Text('ok'.getString(context))),
       ],
     );
   }

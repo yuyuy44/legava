@@ -18,7 +18,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -54,10 +54,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
   String? _dialogError;
 
   SourceLoginViewModel get _notifier => ref.read(
-    sourceLoginViewModelProvider(
-      widget.sourceKey,
-      widget.sourceType,
-    ).notifier,
+    sourceLoginViewModelProvider(widget.sourceKey, widget.sourceType).notifier,
   );
 
   SourceLoginState get _state => ref.read(

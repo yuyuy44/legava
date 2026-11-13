@@ -10,8 +10,9 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readA
 import 'package:legava/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
 import 'package:legava/ui/login/source_login_v2_dialog.dart'; // SourceLoginV2Dialog
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// HttpTTS 管理列表对话框
@@ -102,11 +104,13 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     if ((httpTTS.loginUrl?.isNotEmpty ?? false) &&
         (httpTTS.getLoginInfo()?.isEmpty ?? true)) {
       if (mounted) {
-        unawaited(showDialog(
-          context: context,
-          builder: (context) =>
-              SourceLoginV2Dialog(sourceKey: id, sourceType: 'httpTTS'),
-        ));
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) =>
+                SourceLoginV2Dialog(sourceKey: id, sourceType: 'httpTTS'),
+          ),
+        );
       }
     }
   }
@@ -172,32 +176,37 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
       offset.dy + size.height + 1,
     );
 
-    unawaited(showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        PopupMenuItem(value: 'add', child: Text('add_tts'.getString(context))),
-        PopupMenuItem(
-          value: 'default',
-          child: Text('import_default'.getString(context)),
-        ),
-        PopupMenuItem(
-          value: 'import_local',
-          child: Text('import_local'.getString(context)),
-        ),
-        PopupMenuItem(
-          value: 'import_online',
-          child: Text('import_on_line'.getString(context)),
-        ),
-        PopupMenuItem(
-          value: 'export',
-          child: Text('export_all'.getString(context)),
-        ),
-      ],
-    ).then((value) {
-      if (value == null || !mounted) return;
-      _onMenuItemClick(value);
-    }));
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: position,
+        items: [
+          PopupMenuItem(
+            value: 'add',
+            child: Text('add_tts'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'default',
+            child: Text('import_default'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'import_local',
+            child: Text('import_local'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'import_online',
+            child: Text('import_on_line'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'export',
+            child: Text('export_all'.getString(context)),
+          ),
+        ],
+      ).then((value) {
+        if (value == null || !mounted) return;
+        _onMenuItemClick(value);
+      }),
+    );
   }
 
   /// 菜单项点击处理
@@ -256,19 +265,23 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
         final jsonList = jsonDecode(trimmed) as List<dynamic>;
         final source = jsonEncode(jsonList);
         if (mounted) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => ImportHttpTtsDialog(source: source),
-          ));
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => ImportHttpTtsDialog(source: source),
+            ),
+          );
         }
       } else if (trimmed.startsWith('{')) {
         final jsonMap = jsonDecode(trimmed) as Map<String, dynamic>;
         final source = jsonEncode([jsonMap]);
         if (mounted) {
-          unawaited(showDialog(
-            context: context,
-            builder: (context) => ImportHttpTtsDialog(source: source),
-          ));
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => ImportHttpTtsDialog(source: source),
+            ),
+          );
         }
       } else {
         if (mounted) {
@@ -292,90 +305,93 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     final prefs = AppConfig.instance.prefs;
     final cachedUrls = prefs.getStringList(_ttsUrlKey) ?? <String>[];
 
-    unawaited(showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('import_on_line'.getString(context)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                hintText: 'url',
-                prefixIcon: Icon(Icons.link),
-              ),
-            ),
-            if (cachedUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Divider(height: 1),
-              const SizedBox(height: 4),
-              Text(
-                'history_record'.getString(context),
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              ...cachedUrls.map(
-                (url) => ListTile(
-                  dense: true,
-                  title: Text(
-                    url,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: () {
-                      cachedUrls.remove(url);
-                      unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
-                      Navigator.of(dialogContext).pop();
-                      _importOnline();
-                    },
-                  ),
-                  onTap: () {
-                    controller.text = url;
-                  },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('import_on_line'.getString(context)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  hintText: 'url',
+                  prefixIcon: Icon(Icons.link),
                 ),
               ),
+              if (cachedUrls.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Divider(height: 1),
+                const SizedBox(height: 4),
+                Text(
+                  'history_record'.getString(context),
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                ...cachedUrls.map(
+                  (url) => ListTile(
+                    dense: true,
+                    title: Text(
+                      url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () {
+                        cachedUrls.remove(url);
+                        unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
+                        Navigator.of(dialogContext).pop();
+                        _importOnline();
+                      },
+                    ),
+                    onTap: () {
+                      controller.text = url;
+                    },
+                  ),
+                ),
+              ],
             ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text('cancel'.getString(context)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final url = controller.text.trim();
+                Navigator.of(dialogContext).pop();
+                if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
+                  if (!cachedUrls.contains(url)) {
+                    cachedUrls.insert(0, url);
+                    unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
+                  }
+                  if (mounted) {
+                    unawaited(
+                      showDialog(
+                        context: context,
+                        builder: (context) => ImportHttpTtsDialog(source: url),
+                      ),
+                    );
+                  }
+                }
+              },
+              child: Text('sure'.getString(context)),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('cancel'.getString(context)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final url = controller.text.trim();
-              Navigator.of(dialogContext).pop();
-              if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
-                if (!cachedUrls.contains(url)) {
-                  cachedUrls.insert(0, url);
-                  unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
-                }
-                if (mounted) {
-                  unawaited(showDialog(
-                    context: context,
-                    builder: (context) => ImportHttpTtsDialog(source: url),
-                  ));
-                }
-              }
-            },
-            child: Text('sure'.getString(context)),
-          ),
-        ],
       ),
-    ));
+    );
   }
 
   /// 导出全部
   Future<void> _exportAll() async {
     try {
       final allTts = await appDb.httpTTSDao.all;
-      final jsonStr = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(allTts.map((e) => e.toJson()).toList());
+      final jsonStr = const JsonEncoder.withIndent('  ')
+          .convert(allTts.map((e) => e.toJson()).toList());
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -394,9 +410,8 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   /// 导出单个 TTS 源（对应上游 01/13：支持导出单个 tts 源）
   Future<void> _exportSingle(HttpTTS httpTTS) async {
     try {
-      final jsonStr = const JsonEncoder.withIndent(
-        '  ',
-      ).convert(httpTTS.toJson());
+      final jsonStr = const JsonEncoder.withIndent('  ')
+          .convert(httpTTS.toJson());
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 书源调试日志项 - 对应原 Android 项目的 BookSourceDebugAdapter.kt
 ///

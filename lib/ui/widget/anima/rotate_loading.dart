@@ -4,7 +4,8 @@
 library;
 
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 
 /// 旋转加载动画

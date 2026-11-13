@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,12 +7,14 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'search_content_view_model.dart';
 import 'content_search_anchor.dart';
 import 'content_search_scope.dart';
 import 'search_content_adapter.dart'; // SearchContentItem
 
 import 'dart:async';
+
 /// 全文搜索界面 - 对应原 Android 项目的 SearchContentActivity
 class SearchContentScreen extends ConsumerStatefulWidget {
   final String bookUrl;
@@ -22,11 +24,7 @@ class SearchContentScreen extends ConsumerStatefulWidget {
   /// 仅「向下 / 向上」搜索使用；为空时退化为只按章节裁剪（旧行为）。
   final ContentSearchAnchor? anchor;
 
-  const SearchContentScreen({
-    super.key,
-    required this.bookUrl,
-    this.anchor,
-  });
+  const SearchContentScreen({super.key, required this.bookUrl, this.anchor});
 
   @override
   ConsumerState<SearchContentScreen> createState() =>
@@ -46,34 +44,33 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(searchContentProvider(widget.bookUrl).notifier)
-          .initBook(anchor: widget.anchor));
+      unawaited(
+        ref
+            .read(searchContentProvider(widget.bookUrl).notifier)
+            .initBook(anchor: widget.anchor),
+      );
     });
 
     // 监听 SAVE_CONTENT 事件（对应原项目 observeLiveBus: observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT)）
     // 当章节内容保存后，更新缓存章节名并刷新对应项
-    _saveContentSub = observeEvent(
-      EventBus.saveContent,
-      (data) {
-        // 事件数据格式：{'book': Book, 'chapter': BookChapter}
-        if (data is! Map) return;
-        final eventBook = data['book'];
-        final chapter = data['chapter'];
-        if (eventBook is! Book || chapter is! BookChapter) return;
+    _saveContentSub = observeEvent(EventBus.saveContent, (data) {
+      // 事件数据格式：{'book': Book, 'chapter': BookChapter}
+      if (data is! Map) return;
+      final eventBook = data['book'];
+      final chapter = data['chapter'];
+      if (eventBook is! Book || chapter is! BookChapter) return;
 
-        // 检查是否是当前书籍（对应原项目 viewModel.book?.bookUrl?.let { bookUrl -> if (book.bookUrl == bookUrl) ... }）
-        final currentBook = ref.read(searchContentProvider(widget.bookUrl)).book;
-        if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
-          return;
-        }
+      // 检查是否是当前书籍（对应原项目 viewModel.book?.bookUrl?.let { bookUrl -> if (book.bookUrl == bookUrl) ... }）
+      final currentBook = ref.read(searchContentProvider(widget.bookUrl)).book;
+      if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
+        return;
+      }
 
-        // 添加缓存文件名并刷新（对应原项目 viewModel.cacheChapterNames.add(chapter.getFileName()); adapter.notifyItemChanged(chapter.index, true)）
-        ref
-            .read(searchContentProvider(widget.bookUrl).notifier)
-            .addCacheFileName(chapter.getFileName());
-      },
-    );
+      // 添加缓存文件名并刷新（对应原项目 viewModel.cacheChapterNames.add(chapter.getFileName()); adapter.notifyItemChanged(chapter.index, true)）
+      ref
+          .read(searchContentProvider(widget.bookUrl).notifier)
+          .addCacheFileName(chapter.getFileName());
+    });
   }
 
   @override
@@ -109,8 +106,9 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           // 搜索选项菜单（对应原项目 content_search.xml）
           PopupMenuButton<String>(
             onSelected: (value) {
-              final notifier =
-                  ref.read(searchContentProvider(widget.bookUrl).notifier);
+              final notifier = ref.read(
+                searchContentProvider(widget.bookUrl).notifier,
+              );
               switch (value) {
                 case 'enable_replace':
                   notifier.toggleReplaceEnabled();
@@ -179,7 +177,9 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                         tooltip: 'stop_search'.getString(context),
                         onPressed: () {
                           ref
-                              .read(searchContentProvider(widget.bookUrl).notifier)
+                              .read(
+                                searchContentProvider(widget.bookUrl).notifier,
+                              )
                               .cancelSearch();
                         },
                       ),
@@ -195,9 +195,11 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               ),
               onSubmitted: (value) {
                 if (value.isNotEmpty) {
-                  unawaited(ref
-                      .read(searchContentProvider(widget.bookUrl).notifier)
-                      .searchContent(value));
+                  unawaited(
+                    ref
+                        .read(searchContentProvider(widget.bookUrl).notifier)
+                        .searchContent(value),
+                  );
                 }
               },
             ),
@@ -205,122 +207,145 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
           // 搜索进度和结果统计（对应原项目 tvCurrentSearchInfo）
           // Consumer 隔离高频字段 searchedChapters，避免每章更新触发整页重建
-          Consumer(builder: (context, ref, _) {
-            final progress = ref.watch(searchContentProvider(widget.bookUrl).select((s) => (
-                  s.isLoading,
-                  s.searchCancelled,
-                  s.searchedChapters,
-                  s.totalChapters,
-                  s.searchResultCounts,
-                )));
-            final pIsLoading = progress.$1;
-            final searchCancelled = progress.$2;
-            final searchedChapters = progress.$3;
-            final totalChapters = progress.$4;
-            final searchResultCounts = progress.$5;
+          Consumer(
+            builder: (context, ref, _) {
+              final progress = ref.watch(
+                searchContentProvider(widget.bookUrl).select(
+                  (s) => (
+                    s.isLoading,
+                    s.searchCancelled,
+                    s.searchedChapters,
+                    s.totalChapters,
+                    s.searchResultCounts,
+                  ),
+                ),
+              );
+              final pIsLoading = progress.$1;
+              final searchCancelled = progress.$2;
+              final searchedChapters = progress.$3;
+              final totalChapters = progress.$4;
+              final searchResultCounts = progress.$5;
 
-            if (!pIsLoading && searchResultCounts == 0 && !searchCancelled) {
-              return const SizedBox.shrink();
-            }
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  if (pIsLoading)
-                    Expanded(
-                      child: Text(
-                        AppI18n.tFormat('searching_chapters_arg', [searchedChapters, totalChapters]),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                  if (searchCancelled)
-                    Expanded(
-                      child: Text(
-                        'search_cancelled'.getString(context),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Colors.orange,
+              if (!pIsLoading && searchResultCounts == 0 && !searchCancelled) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    if (pIsLoading)
+                      Expanded(
+                        child: Text(
+                          AppI18n.tFormat('searching_chapters_arg', [
+                            searchedChapters,
+                            totalChapters,
+                          ]),
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
-                    ),
-                  if (!pIsLoading && !searchCancelled && searchResultCounts > 0)
-                    Expanded(
-                      child: Text(
-                        AppI18n.tFormat('found_result_count_arg', [searchResultCounts]),
-                        style: Theme.of(context).textTheme.titleSmall,
+                    if (searchCancelled)
+                      Expanded(
+                        child: Text(
+                          'search_cancelled'.getString(context),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(color: Colors.orange),
+                        ),
                       ),
-                    ),
-                  if (pIsLoading && totalChapters > 0)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                ],
-              ),
-            );
-          }),
+                    if (!pIsLoading &&
+                        !searchCancelled &&
+                        searchResultCounts > 0)
+                      Expanded(
+                        child: Text(
+                          AppI18n.tFormat('found_result_count_arg', [
+                            searchResultCounts,
+                          ]),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                    if (pIsLoading && totalChapters > 0)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
 
           const SizedBox(height: 8),
 
           // 搜索结果列表
           // Consumer 隔离结果列表，避免进度高频更新触发列表重建
           Expanded(
-            child: Consumer(builder: (context, ref, _) {
-              final results = ref.watch(searchContentProvider(widget.bookUrl).select((s) => (
-                    s.searchResults,
-                    s.isLoading,
-                    s.error,
-                    s.searchCancelled,
-                    s.durChapterIndex,
-                  )));
-              final searchResults = results.$1;
-              final rIsLoading = results.$2;
-              final error = results.$3;
-              final searchCancelled = results.$4;
-              final durChapterIndex = results.$5;
-
-              if (rIsLoading && searchResults.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (error != null) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(AppI18n.tFormat('error_arg', [error])),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          unawaited(ref
-                              .read(searchContentProvider(widget.bookUrl).notifier)
-                              .initBook(anchor: widget.anchor));
-                        },
-                        child: Text('retry'.getString(context)),
-                      ),
-                    ],
+            child: Consumer(
+              builder: (context, ref, _) {
+                final results = ref.watch(
+                  searchContentProvider(widget.bookUrl).select(
+                    (s) => (
+                      s.searchResults,
+                      s.isLoading,
+                      s.error,
+                      s.searchCancelled,
+                      s.durChapterIndex,
+                    ),
                   ),
                 );
-              }
-              if (searchResults.isEmpty) {
-                return EmptyView(
-                  text: searchCancelled
-                      ? 'search_cancelled'.getString(context)
-                      : 'no_search_results'.getString(context),
-                );
-              }
-              return ListView.builder(
-                controller: _scrollController,
-                itemCount: searchResults.length,
-                itemBuilder: (context, index) {
-                  final result = searchResults[index];
-                  return SearchContentItem(
-                    result: result,
-                    isCurrentChapter: durChapterIndex == result.chapterIndex,
-                    onTap: () => Navigator.pop(context, result),
+                final searchResults = results.$1;
+                final rIsLoading = results.$2;
+                final error = results.$3;
+                final searchCancelled = results.$4;
+                final durChapterIndex = results.$5;
+
+                if (rIsLoading && searchResults.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (error != null) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(AppI18n.tFormat('error_arg', [error])),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () {
+                            unawaited(
+                              ref
+                                  .read(
+                                    searchContentProvider(widget.bookUrl)
+                                        .notifier,
+                                  )
+                                  .initBook(anchor: widget.anchor),
+                            );
+                          },
+                          child: Text('retry'.getString(context)),
+                        ),
+                      ],
+                    ),
                   );
-                },
-              );
-            }),
+                }
+                if (searchResults.isEmpty) {
+                  return EmptyView(
+                    text: searchCancelled
+                        ? 'search_cancelled'.getString(context)
+                        : 'no_search_results'.getString(context),
+                  );
+                }
+                return ListView.builder(
+                  controller: _scrollController,
+                  itemCount: searchResults.length,
+                  itemBuilder: (context, index) {
+                    final result = searchResults[index];
+                    return SearchContentItem(
+                      result: result,
+                      isCurrentChapter: durChapterIndex == result.chapterIndex,
+                      onTap: () => Navigator.pop(context, result),
+                    );
+                  },
+                );
+              },
+            ),
           ),
 
           // 底部操作栏（对应原项目 llSearchBaseInfo：tvCurrentSearchInfo + ivTop + ivBottom）
@@ -340,19 +365,24 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             child: Row(
               children: [
                 // 搜索信息文字（对应原项目 tvCurrentSearchInfo）
-                Consumer(builder: (context, ref, _) {
-                  final searchResultCounts = ref.watch(
-                    searchContentProvider(widget.bookUrl).select((s) => s.searchResultCounts),
-                  );
-                  return Expanded(
-                    child: Text(
-                      AppI18n.tFormat('search_result_count_arg', [searchResultCounts]),
-                      style: const TextStyle(fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                }),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final searchResultCounts = ref.watch(
+                      searchContentProvider(widget.bookUrl)
+                          .select((s) => s.searchResultCounts),
+                    );
+                    return Expanded(
+                      child: Text(
+                        AppI18n.tFormat('search_result_count_arg', [
+                          searchResultCounts,
+                        ]),
+                        style: const TextStyle(fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(width: 20),
                 // 跳到顶部按钮（对应原项目 ivSearchContentTop）
                 SizedBox(

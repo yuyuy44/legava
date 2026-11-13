@@ -3,7 +3,7 @@
 /// 显示下载列表和进度，支持取消下载、打开文件等操作
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -53,9 +53,8 @@ class _DownloadActivityState extends ConsumerState<DownloadActivity> {
                   const SizedBox(height: 16),
                   Text(
                     'no_download_task'.getString(context),
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Theme.of(context).disabledColor,
-                        ),
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(color: Theme.of(context).disabledColor),
                   ),
                 ],
               ),
@@ -145,8 +144,9 @@ class _DownloadTaskItem extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: LinearProgressIndicator(
                   value: isWaiting ? null : (task.progress / 100),
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
                 ),
               ),
           ],
@@ -189,7 +189,9 @@ class _DownloadTaskItem extends StatelessWidget {
       case DownloadStatus.downloading:
         return '${task.progressText}  ${task.formattedDownloadedSize} / ${task.formattedTotalSize}';
       case DownloadStatus.completed:
-        return AppI18n.tFormat('download_completed_format', [task.formattedTotalSize]);
+        return AppI18n.tFormat('download_completed_format', [
+          task.formattedTotalSize,
+        ]);
       case DownloadStatus.failed:
         return '${AppI18n.t('download_failed')}${task.error != null ? ': ${task.error}' : ''}';
       case DownloadStatus.paused:

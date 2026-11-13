@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 可拖拽调整高度的底部对话框容器
 ///
@@ -106,8 +105,8 @@ class _DraggableSheetState extends State<DraggableSheet> {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: widget.handleColor?.withValues(alpha: 0.4) ??
-                Colors.grey[400],
+            color:
+                widget.handleColor?.withValues(alpha: 0.4) ?? Colors.grey[400],
             borderRadius: BorderRadius.circular(2),
           ),
         ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/shadow_layout.dart';
@@ -42,11 +42,13 @@ void main() {
 
     testWidgets('shadowSide 仅 left 时只左边有内边距', (tester) async {
       await tester.pumpWidget(
-        buildLayout(const ShadowLayout(
-          shadowRadius: 5,
-          shadowSide: ShadowSide.left,
-          child: Text('X'),
-        )),
+        buildLayout(
+          const ShadowLayout(
+            shadowRadius: 5,
+            shadowSide: ShadowSide.left,
+            child: Text('X'),
+          ),
+        ),
       );
 
       final padding = paddingOf(tester);
@@ -58,11 +60,13 @@ void main() {
 
     testWidgets('shadowDy 会累加到底部内边距', (tester) async {
       await tester.pumpWidget(
-        buildLayout(const ShadowLayout(
-          shadowSide: ShadowSide.bottom,
-          shadowDy: 3,
-          child: Text('X'),
-        )),
+        buildLayout(
+          const ShadowLayout(
+            shadowSide: ShadowSide.bottom,
+            shadowDy: 3,
+            child: Text('X'),
+          ),
+        ),
       );
 
       final padding = paddingOf(tester);
@@ -73,10 +77,9 @@ void main() {
 
     testWidgets('oval 形状渲染不报错', (tester) async {
       await tester.pumpWidget(
-        buildLayout(const ShadowLayout(
-          shadowShape: ShadowShape.oval,
-          child: Text('X'),
-        )),
+        buildLayout(
+          const ShadowLayout(shadowShape: ShadowShape.oval, child: Text('X')),
+        ),
       );
       expect(tester.takeException(), isNull);
     });

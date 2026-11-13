@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
@@ -61,7 +61,10 @@ void main() {
     );
     expect(insets.left, 44);
     expect(insets.right, 44);
-    expect(DisplaySafety.hasCutout(tester.element(find.byType(SizedBox))), isTrue);
+    expect(
+      DisplaySafety.hasCutout(tester.element(find.byType(SizedBox))),
+      isTrue,
+    );
   });
 
   testWidgets('无挖孔时 hasCutout 为 false', (tester) async {
@@ -71,7 +74,10 @@ void main() {
       viewPadding: const EdgeInsets.only(top: 20),
     );
     expect(insets.top, 20);
-    expect(DisplaySafety.hasCutout(tester.element(find.byType(SizedBox))), isFalse);
+    expect(
+      DisplaySafety.hasCutout(tester.element(find.byType(SizedBox))),
+      isFalse,
+    );
   });
 
   testWidgets('contentInsetsOf：扩展到刘海时顶部不避让', (tester) async {
@@ -82,7 +88,12 @@ void main() {
         data: const MediaQueryData(
           size: Size(375, 812),
           padding: EdgeInsets.only(top: 47, bottom: 34, left: 10, right: 10),
-          viewPadding: EdgeInsets.only(top: 47, bottom: 34, left: 10, right: 10),
+          viewPadding: EdgeInsets.only(
+            top: 47,
+            bottom: 34,
+            left: 10,
+            right: 10,
+          ),
         ),
         child: Builder(
           builder: (context) {
@@ -156,8 +167,7 @@ void main() {
       expect(value, 44);
     });
 
-    testWidgets('隐藏状态栏且未扩展到刘海：仍让出剪裁区（否则正文遮住底部信息栏）',
-        (tester) async {
+    testWidgets('隐藏状态栏且未扩展到刘海：仍让出剪裁区（否则正文遮住底部信息栏）', (tester) async {
       ReadBookConfig.instance.hideStatusBar = true;
       ReadBookConfig.instance.readBodyToLh = false;
       final value = await valueOf(

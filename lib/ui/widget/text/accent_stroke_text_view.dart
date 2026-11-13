@@ -7,7 +7,7 @@
 /// - 支持底部背景模式（根据 bottomBackground 亮度选择禁用色）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';

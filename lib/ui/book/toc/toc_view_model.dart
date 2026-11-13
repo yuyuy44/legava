@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -12,8 +13,10 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:file_selector/file_selector.dart';
+
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
@@ -596,9 +599,8 @@ class TocNotifier extends _$TocNotifier {
       await file.writeAsString(content);
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('export_success'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('export_success'))));
 
       AppLog().put('Toc: 导出书签成功 - $fileName');
     } catch (e) {

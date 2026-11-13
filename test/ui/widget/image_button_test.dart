@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/image/image_button.dart';
@@ -12,11 +12,7 @@ void main() {
   }) {
     return MaterialApp(
       home: Scaffold(
-        body: ImageButton(
-          enabled: enabled,
-          onPressed: onPressed,
-          child: child,
-        ),
+        body: ImageButton(enabled: enabled, onPressed: onPressed, child: child),
       ),
     );
   }

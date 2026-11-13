@@ -2,13 +2,15 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/main/main_view_model.dart';
+
 import 'base_books_adapter.dart';
 import 'books_adapter_grid.dart';
 import 'books_adapter_list.dart';

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'manga_adapter.dart';
 import 'manga_vh.dart';
 

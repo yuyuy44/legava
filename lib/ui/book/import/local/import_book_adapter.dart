@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/utils/convert_extensions.dart'; // ConvertUtils.formatFileSize
+
 import 'import_book.dart';
 
 /// 导入书籍列表项 - 对应原 Android 项目的 item_import_book.xml
@@ -45,9 +46,8 @@ class ImportBookAdapter extends StatelessWidget {
                   // 文件名
                   Text(
                     importBook.name,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -73,9 +73,8 @@ class ImportBookAdapter extends StatelessWidget {
                             ),
                             child: Text(
                               _getFileExtension(importBook.name),
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(fontSize: 10),
                             ),
                           ),
 

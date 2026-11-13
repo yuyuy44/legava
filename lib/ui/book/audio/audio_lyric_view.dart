@@ -6,7 +6,7 @@
 /// 逐行高亮并跟随播放进度滚动，点某一行可跳转。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
 class AudioLyricView extends StatefulWidget {

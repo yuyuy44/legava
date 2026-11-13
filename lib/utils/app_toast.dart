@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 统一的轻量消息提示入口
 ///
@@ -80,15 +80,8 @@ class AppToast {
         content: Text(message),
         duration: duration,
         behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.only(
-          left: 12,
-          right: 12,
-          bottom: bottomMargin,
-        ),
-        action: SnackBarAction(
-          label: actionLabel,
-          onPressed: onAction,
-        ),
+        margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),
+        action: SnackBarAction(label: actionLabel, onPressed: onAction),
       ),
     );
   }

@@ -1,10 +1,11 @@
 /// 二维码扫码 Activity - 对应原 Android 项目的 QrCodeActivity.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/qrcode_utils.dart'; // QRCodeUtils
+
 import 'qr_image_picker.dart';
 import 'qrcode_fragment.dart';
 import 'scan_result_callback.dart';
@@ -68,9 +69,11 @@ class _QrCodeActivityState extends State<QrCodeActivity>
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_image_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_image_failed_format', [e])),
+        ),
+      );
     }
   }
 

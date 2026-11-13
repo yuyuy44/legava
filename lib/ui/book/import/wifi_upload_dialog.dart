@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:io'; // Platform
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -31,10 +31,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
   if (enabled && !WebService().isRunning) {
     try {
       await WebService().start(
-        WebServiceConfig(
-          httpPort: AppConfig.instance.webPort,
-          enabled: true,
-        ),
+        WebServiceConfig(httpPort: AppConfig.instance.webPort, enabled: true),
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -70,15 +67,14 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
     try {
       AppConfig.instance.webServiceEnable = true;
       await WebService().start(
-        WebServiceConfig(
-          httpPort: AppConfig.instance.webPort,
-          enabled: true,
-        ),
+        WebServiceConfig(httpPort: AppConfig.instance.webPort, enabled: true),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('wifi_upload_start_failed_arg', [e]))),
+        SnackBar(
+          content: Text(AppI18n.tFormat('wifi_upload_start_failed_arg', [e])),
+        ),
       );
       return;
     }
@@ -121,9 +117,8 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
             const SizedBox(height: 8),
             Text(
               AppI18n.t('wifi_upload_loopback_only'),
-              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                color: Theme.of(dialogContext).colorScheme.error,
-              ),
+              style: Theme.of(dialogContext).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(dialogContext).colorScheme.error),
             ),
           ],
           const SizedBox(height: 12),

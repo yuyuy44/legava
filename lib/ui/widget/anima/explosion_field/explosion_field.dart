@@ -3,7 +3,8 @@
 /// 功能：全局爆炸效果管理器
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'explosion_view.dart';
 
 /// 爆炸字段管理器

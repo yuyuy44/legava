@@ -8,7 +8,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_const.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -119,14 +119,11 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
                     ),
 
                     // method（AutoCompleteTextView，对齐原项目 XML Line 64-76）
-                    _buildAutocompleteField(
-                      'method',
-                      _method,
-                      _methodFilters,
-                      (value) {
-                        _method = value;
-                      },
-                    ),
+                    _buildAutocompleteField('method', _method, _methodFilters, (
+                      value,
+                    ) {
+                      _method = value;
+                    }),
 
                     // charset（AutoCompleteTextView，对齐原项目 XML Line 78-90）
                     _buildAutocompleteField(
@@ -204,23 +201,21 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
         optionsBuilder: (textEditingValue) {
           final text = textEditingValue.text.toLowerCase();
           if (text.isEmpty) return options;
-          return options
-              .where((o) => o.toLowerCase().contains(text))
-              .toList();
+          return options.where((o) => o.toLowerCase().contains(text)).toList();
         },
         fieldViewBuilder:
             (context, fieldController, focusNode, onFieldSubmitted) {
-          return TextField(
-            controller: fieldController,
-            focusNode: focusNode,
-            decoration: InputDecoration(
-              hintText: hint,
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: onChanged,
-            onSubmitted: (_) => onFieldSubmitted(),
-          );
-        },
+              return TextField(
+                controller: fieldController,
+                focusNode: focusNode,
+                decoration: InputDecoration(
+                  hintText: hint,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: onChanged,
+                onSubmitted: (_) => onFieldSubmitted(),
+              );
+            },
         onSelected: onChanged,
       ),
     );

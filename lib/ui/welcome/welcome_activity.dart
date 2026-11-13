@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter/services.dart';
@@ -239,9 +239,8 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                             text: 'follow_official_account'.getString(context),
                             style: TextStyle(
                               fontSize: 14,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: Theme.of(context).colorScheme.onSurface
+                                  .withValues(alpha: 0.6),
                             ),
                           ),
                           TextSpan(
@@ -273,9 +272,8 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                       AppI18n.t('ad_support_author'),
                       style: TextStyle(
                         fontSize: 14,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: Theme.of(context).colorScheme.onSurface
+                            .withValues(alpha: 0.6),
                       ),
                       textAlign: TextAlign.center,
                     ),

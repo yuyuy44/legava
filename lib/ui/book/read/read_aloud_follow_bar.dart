@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 /// 朗读位置脱离后的快捷操作条

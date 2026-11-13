@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io' show File;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
@@ -183,8 +183,9 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
   ) => _highlightedSpan(item, highlight, base);
 
   /// 顶部可见段落（对应上游 ParagraphReadView.topItem）
-  ParagraphItem? get topItem =>
-      _items.isEmpty ? null : _items[_topIndex.value.clamp(0, _items.length - 1)];
+  ParagraphItem? get topItem => _items.isEmpty
+      ? null
+      : _items[_topIndex.value.clamp(0, _items.length - 1)];
 
   /// 滚动到指定章节位置对应的段落（对应上游 scrollToPosition）
   ///
@@ -202,7 +203,8 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
   /// 只接受属于当前显示章节的高亮；相同值不触发重建。
   void updateReadAloudHighlight(ParagraphAloudHighlight? highlight) {
     final shown = _shownChapter?.chapter;
-    final current = highlight != null &&
+    final current =
+        highlight != null &&
             highlight.matchesChapter(
               shown == null ? null : shown.bookUrl as String?,
               shown == null ? null : shown.url as String?,
@@ -236,8 +238,10 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
     final distance = (_viewportHeight - MediaQuery.viewPaddingOf(context).top)
         .clamp(1.0, double.infinity);
     _controller.animateTo(
-      (_controller.offset + (forward ? distance : -distance))
-          .clamp(0.0, _controller.position.maxScrollExtent),
+      (_controller.offset + (forward ? distance : -distance)).clamp(
+        0.0,
+        _controller.position.maxScrollExtent,
+      ),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
     );
@@ -251,8 +255,7 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
   }
 
   /// 捕获当前视口（对应上游 ParagraphReadView.captureViewport）
-  double captureViewport() =>
-      _controller.hasClients ? _controller.offset : 0.0;
+  double captureViewport() => _controller.hasClients ? _controller.offset : 0.0;
 
   /// 恢复暂停前的视口（对应上游 restoreViewport）
   ///
@@ -397,10 +400,7 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
       style: base,
       children: <InlineSpan>[
         TextSpan(text: item.text.substring(0, start)),
-        TextSpan(
-          text: item.text.substring(start),
-          style: aloudStyle,
-        ),
+        TextSpan(text: item.text.substring(start), style: aloudStyle),
       ],
     );
   }
@@ -430,9 +430,7 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
   BoxDecoration _backgroundDecoration(double screenWidth) {
     final bg = ReadBookConfig.instance.config.curBgDrawable();
     final baseColor = Color(
-      ReadBookConfig.bgMeanColor != 0
-          ? ReadBookConfig.bgMeanColor
-          : 0xFFFFFFFF,
+      ReadBookConfig.bgMeanColor != 0 ? ReadBookConfig.bgMeanColor : 0xFFFFFFFF,
     );
     DecorationImage? image;
     final targetWidth = (screenWidth * MediaQuery.devicePixelRatioOf(context))
@@ -713,7 +711,10 @@ class _MeasuredItem extends SingleChildRenderObjectWidget {
       _RenderMeasuredItem(index, onHeight);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMeasuredItem renderObject) {
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMeasuredItem renderObject,
+  ) {
     renderObject
       ..index = index
       ..onHeight = onHeight;

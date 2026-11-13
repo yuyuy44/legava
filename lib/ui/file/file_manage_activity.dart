@@ -15,7 +15,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
@@ -148,10 +148,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     });
   }
 
-  void _toggleSelectAll(
-    List<FileSystemEntity> selectable,
-    bool allSelected,
-  ) {
+  void _toggleSelectAll(List<FileSystemEntity> selectable, bool allSelected) {
     setState(() {
       _selectedPaths.clear();
       if (!allSelected) {
@@ -205,13 +202,13 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
     // 目录加载失败时给一次提示（upFiles 的 catch）。显示在帧后，
     // 避免在 build 期间调用 ScaffoldMessenger。
-    ref.listen<String?>(
-      fileManageViewModelProvider.select((s) => s.error),
-      (previous, next) {
-        if (next == null || next.isEmpty) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _showSnack(next));
-      },
-    );
+    ref.listen<String?>(fileManageViewModelProvider.select((s) => s.error), (
+      previous,
+      next,
+    ) {
+      if (next == null || next.isEmpty) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showSnack(next));
+    });
 
     // 对应原项目 view_search.xml: 圆角半透明背景搜索栏
     final searchBgColor = theme.brightness == Brightness.dark
@@ -246,7 +243,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
           final displayFiles = _getFilteredFiles(viewModel.files, upEntryPath);
           final selectable = _selectableFiles(displayFiles, upEntryPath);
-          final allSelected = selectable.isNotEmpty &&
+          final allSelected =
+              selectable.isNotEmpty &&
               selectable.every((f) => _selectedPaths.contains(f.path));
 
           return Scaffold(
@@ -294,8 +292,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                             size: 16,
                             color: searchTextColor.withValues(alpha: 0.8),
                           ),
-                          prefixIconConstraints:
-                              const BoxConstraints(minWidth: 28),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 28,
+                          ),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? GestureDetector(
                                   onTap: () {
@@ -313,8 +312,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                                   ),
                                 )
                               : null,
-                          suffixIconConstraints:
-                              const BoxConstraints(minWidth: 28),
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 28,
+                          ),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(),
                           filled: true,
@@ -383,23 +383,22 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                   child: viewModel.isLoading
                       ? const Center(child: CircularProgressIndicator())
                       : displayFiles.isEmpty
-                          ? Center(child: Text(AppI18n.t('no_file_data')))
-                          : ListView.separated(
-                              itemCount: displayFiles.length,
-                              // 上游的 VerticalDivider 是「垂直列表的水平分隔线」
-                              // ItemDecoration；Flutter 的 VerticalDivider 画的
-                              // 是竖线，放在 separator 里既看不见又占宽度。
-                              separatorBuilder: (context, index) =>
-                                  const Divider(
-                                height: 1,
-                                indent: 16,
-                                endIndent: 16,
-                              ),
-                              itemBuilder: (context, index) {
-                                final file = displayFiles[index];
-                                return _buildFileItem(file, upEntryPath);
-                              },
-                            ),
+                      ? Center(child: Text(AppI18n.t('no_file_data')))
+                      : ListView.separated(
+                          itemCount: displayFiles.length,
+                          // 上游的 VerticalDivider 是「垂直列表的水平分隔线」
+                          // ItemDecoration；Flutter 的 VerticalDivider 画的
+                          // 是竖线，放在 separator 里既看不见又占宽度。
+                          separatorBuilder: (context, index) => const Divider(
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                          ),
+                          itemBuilder: (context, index) {
+                            final file = displayFiles[index];
+                            return _buildFileItem(file, upEntryPath);
+                          },
+                        ),
                 ),
               ],
             ),
@@ -515,8 +514,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       onLongPress: isLastDir
           ? null
           : () => _isSelectionMode
-              ? _toggleSelection(file.path)
-              : _enterSelectionMode(file),
+                ? _toggleSelection(file.path)
+                : _enterSelectionMode(file),
     );
   }
 
@@ -555,9 +554,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         final text = stat == null
             ? ' '
             : file is Directory
-                ? _formatDateTime(stat.modified)
-                : '${ConvertUtils.formatFileSize(stat.size)}  ·  '
-                    '${_formatDateTime(stat.modified)}';
+            ? _formatDateTime(stat.modified)
+            : '${ConvertUtils.formatFileSize(stat.size)}  ·  '
+                  '${_formatDateTime(stat.modified)}';
         return Text(
           text,
           style: style,
@@ -610,10 +609,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     if (confirmed != true || !mounted) return;
 
     final all = ref.read(fileManageViewModelProvider).files;
-    final targets =
-        all.where((f) => _selectedPaths.contains(f.path)).toList();
-    final error =
-        await ref.read(fileManageViewModelProvider.notifier).delFiles(targets);
+    final targets = all.where((f) => _selectedPaths.contains(f.path)).toList();
+    final error = await ref
+        .read(fileManageViewModelProvider.notifier)
+        .delFiles(targets);
     if (!mounted) return;
 
     _exitSelectionMode();
@@ -635,9 +634,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           key: const ValueKey('create_folder_name_field'),
           controller: _folderNameController,
           autofocus: true,
-          decoration: InputDecoration(
-            hintText: AppI18n.t('folder_name_hint'),
-          ),
+          decoration: InputDecoration(hintText: AppI18n.t('folder_name_hint')),
           onSubmitted: (value) => Navigator.of(ctx).pop(value.trim()),
         ),
         actions: [
@@ -657,8 +654,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     );
     if (name == null || !mounted) return;
 
-    final error =
-        await ref.read(fileManageViewModelProvider.notifier).createFolder(name);
+    final error = await ref
+        .read(fileManageViewModelProvider.notifier)
+        .createFolder(name);
     if (!mounted) return;
     _showSnack(error ?? AppI18n.t('create_success'));
   }

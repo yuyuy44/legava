@@ -12,7 +12,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/image_loader.dart'; // RustNetworkImageProvider
@@ -20,6 +20,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/models/book_cover.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/utils/font_loader_service.dart';
+
 import 'cover_text_style.dart';
 import 'cover_load_policy.dart';
 
@@ -680,15 +681,15 @@ class _NameAuthorPainter extends CustomPainter {
   ) {
     final chars = _nameChars;
     var textSize =
-        style.titleLargeSize(viewWidth) *
-        style.adaptiveFactor(chars.length);
+        style.titleLargeSize(viewWidth) * style.adaptiveFactor(chars.length);
     var isLarge = true;
     final strokeWidth = textSize / 5; // 仅设置一次，对齐原项目
 
     // 测量大字体度量（TextStyle.height = 1.0 剥离 half-leading）
     tpLarge.text = TextSpan(
       text: chars[0],
-      style: TextStyle(fontFamily: fontFamily, 
+      style: TextStyle(
+        fontFamily: fontFamily,
         fontSize: textSize,
         fontWeight: FontWeight.bold,
         height: 1.0,
@@ -705,7 +706,8 @@ class _NameAuthorPainter extends CustomPainter {
 
     for (var i = 0; i < chars.length; i++) {
       final char = chars[i];
-      final baseStyle = TextStyle(fontFamily: fontFamily, 
+      final baseStyle = TextStyle(
+        fontFamily: fontFamily,
         fontSize: textSize,
         fontWeight: FontWeight.bold,
         height: 1.0,
@@ -737,7 +739,8 @@ class _NameAuthorPainter extends CustomPainter {
         // 测量小字体度量
         tpSmall.text = TextSpan(
           text: chars[i + 1],
-          style: TextStyle(fontFamily: fontFamily, 
+          style: TextStyle(
+            fontFamily: fontFamily,
             fontSize: textSize,
             fontWeight: FontWeight.bold,
             height: 1.0,
@@ -812,7 +815,11 @@ class _NameAuthorPainter extends CustomPainter {
     }
 
     for (final char in chars) {
-      final baseStyle = TextStyle(fontFamily: fontFamily, fontSize: textSize, height: 1.0);
+      final baseStyle = TextStyle(
+        fontFamily: fontFamily,
+        fontSize: textSize,
+        height: 1.0,
+      );
       _drawChar(
         canvas,
         tp,
@@ -840,7 +847,8 @@ class _NameAuthorPainter extends CustomPainter {
     final maxWidth = viewWidth * 0.8;
     final left = viewWidth * 0.1;
     if (drawName && _nameChars.isNotEmpty) {
-      final size = style.titleLargeSize(viewWidth) *
+      final size =
+          style.titleLargeSize(viewWidth) *
           style.adaptiveFactor(_nameChars.length);
       _drawHorizontalText(
         canvas,
@@ -885,10 +893,16 @@ class _NameAuthorPainter extends CustomPainter {
       ..strokeWidth = fontSize / 8
       ..color = Colors.white
       ..strokeJoin = StrokeJoin.round;
-    tp.text = TextSpan(text: text, style: textStyle.copyWith(foreground: strokePaint));
+    tp.text = TextSpan(
+      text: text,
+      style: textStyle.copyWith(foreground: strokePaint),
+    );
     tp.layout(maxWidth: maxWidth);
     tp.paint(canvas, topLeft);
-    tp.text = TextSpan(text: text, style: textStyle.copyWith(color: accentColor));
+    tp.text = TextSpan(
+      text: text,
+      style: textStyle.copyWith(color: accentColor),
+    );
     tp.layout(maxWidth: maxWidth);
     tp.paint(canvas, topLeft);
   }

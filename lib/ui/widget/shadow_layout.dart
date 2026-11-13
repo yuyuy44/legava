@@ -8,7 +8,7 @@
 /// Flutter 中使用 Container + BoxDecoration 实现更简洁
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 阴影边界常量（对齐原项目 Line 176-182）
 class ShadowSide {

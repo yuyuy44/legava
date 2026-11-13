@@ -5,7 +5,7 @@
 /// - 使用自定义 drawable
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 垂直分割线装饰（对齐原项目 Line 8-14）
 class VerticalDividerItemDecoration extends Decoration {
@@ -39,9 +39,9 @@ class _VerticalDividerPainter extends BoxPainter {
   final Paint _paint;
 
   _VerticalDividerPainter(this.decoration)
-      : _paint = Paint()
-          ..color = decoration.color
-          ..strokeWidth = decoration.thickness;
+    : _paint = Paint()
+        ..color = decoration.color
+        ..strokeWidth = decoration.thickness;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {

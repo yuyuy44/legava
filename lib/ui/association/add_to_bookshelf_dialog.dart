@@ -10,11 +10,15 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:convert';
+
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
@@ -152,9 +156,8 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
       Navigator.of(context).pop();
     } finally {
       if (mounted) {
@@ -203,9 +206,9 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('save_failed_format', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('save_failed_format', [e]))),
+      );
     }
   }
 
@@ -267,7 +270,9 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
             const Icon(Icons.library_add, size: 64, color: Colors.grey),
           const SizedBox(height: 16),
           Text(
-            isLoading ? 'loading_book_info'.getString(context) : 'ready_add_book_to_shelf'.getString(context),
+            isLoading
+                ? 'loading_book_info'.getString(context)
+                : 'ready_add_book_to_shelf'.getString(context),
             style: const TextStyle(fontSize: 16),
             textAlign: TextAlign.center,
           ),

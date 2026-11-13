@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/reader_info_bar_view.dart';
+
 import '../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -31,17 +32,17 @@ void main() {
 
     testWidgets('居左 / 居中两种对齐都能渲染', (tester) async {
       await tester.pumpWidget(
-        buildBar(const ReaderInfoBarView(
-          label: '1 / 100',
-          textInfoAlignment: InfoBarAlignment.left,
-        )),
+        buildBar(
+          const ReaderInfoBarView(
+            label: '1 / 100',
+            textInfoAlignment: InfoBarAlignment.left,
+          ),
+        ),
       );
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(
-        buildBar(const ReaderInfoBarView(
-          label: '1 / 100',
-        )),
+        buildBar(const ReaderInfoBarView(label: '1 / 100')),
       );
       expect(tester.takeException(), isNull);
     });

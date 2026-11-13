@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/text/scroll_text_view.dart';
@@ -34,9 +34,7 @@ void main() {
     });
 
     testWidgets('maxLines 为 null 时始终可滚动', (tester) async {
-      await tester.pumpWidget(
-        buildView(const ScrollTextView(text: '任意文本')),
-      );
+      await tester.pumpWidget(buildView(const ScrollTextView(text: '任意文本')));
       expect(find.byType(SingleChildScrollView), findsOneWidget);
     });
   });

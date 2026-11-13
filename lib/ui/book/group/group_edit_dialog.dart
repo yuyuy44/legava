@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
@@ -10,6 +11,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'dart:async';
+
 /// 分组编辑对话框 - 对应原 Android 项目的 GroupEditDialog
 class GroupEditDialog extends StatefulWidget {
   final BookGroup? group;
@@ -92,9 +94,11 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
     } catch (e) {
       // 对应原项目 appCtx.toastOnUi(e.localizedMessage)
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('select_cover_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('select_cover_failed_arg', [e])),
+        ),
+      );
     }
   }
 
@@ -122,7 +126,11 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.group == null ? 'add_group'.getString(context) : 'group_edit'.getString(context)),
+      title: Text(
+        widget.group == null
+            ? 'add_group'.getString(context)
+            : 'group_edit'.getString(context),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -194,10 +202,22 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                 border: const OutlineInputBorder(),
               ),
               items: [
-                DropdownMenuItem(value: -1, child: Text('manual'.getString(context))),
-                DropdownMenuItem(value: 0, child: Text('update_time'.getString(context))),
-                DropdownMenuItem(value: 1, child: Text('book_name'.getString(context))),
-                DropdownMenuItem(value: 2, child: Text('author'.getString(context))),
+                DropdownMenuItem(
+                  value: -1,
+                  child: Text('manual'.getString(context)),
+                ),
+                DropdownMenuItem(
+                  value: 0,
+                  child: Text('update_time'.getString(context)),
+                ),
+                DropdownMenuItem(
+                  value: 1,
+                  child: Text('book_name'.getString(context)),
+                ),
+                DropdownMenuItem(
+                  value: 2,
+                  child: Text('author'.getString(context)),
+                ),
               ],
               onChanged: (value) {
                 if (value != null) {
@@ -228,27 +248,29 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             onPressed: () {
               // 对应原项目 GroupEditDialog.deleteGroup Line 132-138
               // alert(R.string.delete, R.string.sure_del) { yesButton { ok() }; noButton() }
-              unawaited(showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text('delete'.getString(context)),
-                  content: Text('sure_del'.getString(context)),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text('no'.getString(context)),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(context); // 关闭确认对话框
-                        widget.onDelete!(); // 调用删除回调
-                        Navigator.pop(context); // 关闭编辑对话框
-                      },
-                      child: Text('yes'.getString(context)),
-                    ),
-                  ],
+              unawaited(
+                showDialog(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text('delete'.getString(context)),
+                    content: Text('sure_del'.getString(context)),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: Text('no'.getString(context)),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context); // 关闭确认对话框
+                          widget.onDelete!(); // 调用删除回调
+                          Navigator.pop(context); // 关闭编辑对话框
+                        },
+                        child: Text('yes'.getString(context)),
+                      ),
+                    ],
+                  ),
                 ),
-              ));
+              );
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text('delete'.getString(context)),
@@ -261,9 +283,9 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
           onPressed: () {
             final groupName = _nameController.text.trim();
             if (groupName.isEmpty) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('group_name_empty'.getString(context))));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('group_name_empty'.getString(context))),
+              );
               return;
             }
 

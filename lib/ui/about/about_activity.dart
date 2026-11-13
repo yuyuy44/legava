@@ -16,7 +16,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -27,6 +27,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/ui/help/help_page.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/crash_handler.dart';
@@ -150,9 +151,8 @@ class _AboutActivityState extends State<AboutActivity> {
             title: 'help_docs'.getString(context),
             subtitle: 'search_docs_hint'.getString(context),
             onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const HelpPage()));
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const HelpPage()));
             },
           ),
 
@@ -196,7 +196,6 @@ class _AboutActivityState extends State<AboutActivity> {
               ),
             ),
           ]),
-
 
           const SizedBox(height: 16),
         ],
@@ -617,7 +616,7 @@ class _AboutActivityState extends State<AboutActivity> {
   }
 
   /// 发送邮件
-// ignore: unused_element
+  // ignore: unused_element
   Future<void> _sendEmail(BuildContext context) async {
     // TODO: 原作者信息已清除，新项目所有者可在此填写自己的反馈邮箱
     const email = '';
@@ -660,7 +659,7 @@ ${AppI18n.t('problem_description_label')}
   }
 
   /// 复制微信号到剪贴板
-// ignore: unused_element
+  // ignore: unused_element
   void _copyWeChatId(BuildContext context) {
     // TODO: 原作者信息已清除，新项目所有者可在此填写自己的微信公众号 ID
     const wechatId = '';

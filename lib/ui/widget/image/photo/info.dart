@@ -3,7 +3,7 @@
 /// 功能：存储图片变换信息（位置、缩放、旋转等）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 图片信息类
 class PhotoInfo {

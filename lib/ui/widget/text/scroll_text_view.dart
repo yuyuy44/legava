@@ -6,7 +6,7 @@
 /// - 支持链接点击（LinkMovementMethod）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 滚动文本视图（对齐原项目 Line 20-280）
 class ScrollTextView extends StatefulWidget {
@@ -74,7 +74,9 @@ class _ScrollTextViewState extends State<ScrollTextView> {
     }
 
     // 无最大行数限制，直接显示可滚动文本
-    return SingleChildScrollView(child: SelectableText(widget.text, style: widget.style));
+    return SingleChildScrollView(
+      child: SelectableText(widget.text, style: widget.style),
+    );
   }
 
   /// 测量文本是否超过最大行数（带缓存）

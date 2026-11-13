@@ -1,7 +1,7 @@
 /// 规则订阅适配器 - 对应原项目的 RuleSubAdapter.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/rule_sub.dart';
 import 'package:legava/ui/widget/text/accent_bg_text_view.dart';
@@ -46,9 +46,8 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
       return Center(
         child: Text(
           'no_rule_subscriptions'.getString(context),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: Theme.of(context).disabledColor,
-          ),
+          style: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(color: Theme.of(context).disabledColor),
         ),
       );
     }
@@ -112,9 +111,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
                       ruleSub.url,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
                     ),
                   ),
                   // iv_edit + iv_menu_more + drag handle
@@ -131,8 +128,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
                       minHeight: 36,
                     ),
                     icon: const Icon(Icons.edit),
-                    onPressed: () =>
-                        widget.callback.editSubscription(ruleSub),
+                    onPressed: () => widget.callback.editSubscription(ruleSub),
                     tooltip: 'edit'.getString(context),
                   ),
                   PopupMenuButton<String>(

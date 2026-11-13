@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,10 +59,12 @@ class _AudioSkipCreditsDialogState extends State<AudioSkipCreditsDialog> {
     final config = widget.book.readConfig;
     _useGlobal = config?.useGlobalAudioSkip ?? true;
     _openController = TextEditingController(
-      text: '${_useGlobal ? AppConfig.instance.audioSkipOpenCredits : (config?.openCredits ?? 0)}',
+      text:
+          '${_useGlobal ? AppConfig.instance.audioSkipOpenCredits : (config?.openCredits ?? 0)}',
     );
     _closeController = TextEditingController(
-      text: '${_useGlobal ? AppConfig.instance.audioSkipCloseCredits : (config?.closeCredits ?? 0)}',
+      text:
+          '${_useGlobal ? AppConfig.instance.audioSkipCloseCredits : (config?.closeCredits ?? 0)}',
     );
   }
 
@@ -123,14 +125,8 @@ class _AudioSkipCreditsDialogState extends State<AudioSkipCreditsDialog> {
             child: const Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _ScopeTile(
-                  value: true,
-                  labelKey: 'audio_skip_scope_global',
-                ),
-                _ScopeTile(
-                  value: false,
-                  labelKey: 'audio_skip_scope_book',
-                ),
+                _ScopeTile(value: true, labelKey: 'audio_skip_scope_global'),
+                _ScopeTile(value: false, labelKey: 'audio_skip_scope_book'),
               ],
             ),
           ),

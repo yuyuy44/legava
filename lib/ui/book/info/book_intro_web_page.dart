@@ -4,7 +4,7 @@
 /// 且会抢占详情页滚动手势，因此改为独立页面展示，渲染能力等价。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
 
 import 'package:legava/utils/app_i18n.dart';
@@ -35,7 +35,8 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
   bool _loading = true;
 
   /// 包一层基础样式：正文可读、图片不溢出
-  String get _document => '''
+  String get _document =>
+      '''
 <!DOCTYPE html>
 <html>
 <head>
@@ -55,7 +56,8 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
   @override
   Widget build(BuildContext context) {
     final baseUrl = widget.baseUrl;
-    final validBase = (baseUrl != null &&
+    final validBase =
+        (baseUrl != null &&
             (baseUrl.startsWith('http://') || baseUrl.startsWith('https://')))
         ? baseUrl
         : null;
@@ -70,8 +72,7 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
               if (mounted && _loading) setState(() => _loading = false);
             },
           ),
-          if (_loading)
-            const Center(child: CircularProgressIndicator()),
+          if (_loading) const Center(child: CircularProgressIndicator()),
         ],
       ),
     );

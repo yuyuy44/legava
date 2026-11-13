@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
@@ -597,24 +597,25 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ),
           trailing: DropdownButton<int>(
             value: _config.underlineMode,
-            items: [
-              (1, 'highlight_underline_solid'),
-              (2, 'highlight_underline_dashed'),
-              (3, 'highlight_underline_dotted'),
-              (4, 'highlight_underline_double'),
-              (5, 'highlight_underline_wavy'),
-              (6, 'highlight_underline_double_dashed'),
-            ]
-                .map(
-                  (e) => DropdownMenuItem(
-                    value: e.$1,
-                    child: Text(
-                      e.$2.getString(context),
-                      style: TextStyle(color: textColor, fontSize: 14),
-                    ),
-                  ),
-                )
-                .toList(),
+            items:
+                [
+                      (1, 'highlight_underline_solid'),
+                      (2, 'highlight_underline_dashed'),
+                      (3, 'highlight_underline_dotted'),
+                      (4, 'highlight_underline_double'),
+                      (5, 'highlight_underline_wavy'),
+                      (6, 'highlight_underline_double_dashed'),
+                    ]
+                    .map(
+                      (e) => DropdownMenuItem(
+                        value: e.$1,
+                        child: Text(
+                          e.$2.getString(context),
+                          style: TextStyle(color: textColor, fontSize: 14),
+                        ),
+                      ),
+                    )
+                    .toList(),
             onChanged: _config.underline
                 ? (value) {
                     if (value == null) return;

@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 横向滚动条带用的 [ScrollBehavior]：放开鼠标拖动
 ///

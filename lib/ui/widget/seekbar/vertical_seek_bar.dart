@@ -9,8 +9,9 @@
 /// Flutter 中使用 RotatedBox + Slider 实现
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+
 import 'seek_bar_change_listener.dart';
 
 /// 垂直 SeekBar（对齐原项目 Line 20-346）
@@ -115,7 +116,8 @@ class _VerticalSeekBarState extends State<VerticalSeekBar> {
     final rotations = widget.rotationAngle == 90 ? 1 : 3; // 90° = 1次, 270° = 3次
 
     // 对齐原项目 Line 60: applyTint(context.accentColor)
-    final accentColor = widget.activeColor ?? Color(ThemeConfig.getAccentColor());
+    final accentColor =
+        widget.activeColor ?? Color(ThemeConfig.getAccentColor());
     return RotatedBox(
       quarterTurns: rotations,
       child: Slider(

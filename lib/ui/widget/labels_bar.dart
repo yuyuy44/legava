@@ -9,7 +9,8 @@
 /// Flutter 中通过 Widget 树自动管理复用，故移除 _unusedViews/_usedViews 等死代码。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'text/accent_bg_text_view.dart';
 
 /// 标签栏（对齐原项目 Line 11-62）

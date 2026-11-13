@@ -4,7 +4,7 @@
 /// - 监听快速滚动的开始和结束
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 快速滚动状态变化监听器（对齐原项目 Line 3-14）
 abstract class FastScrollStateChangeListener {

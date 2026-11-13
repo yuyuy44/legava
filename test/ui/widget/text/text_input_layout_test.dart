@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/text/text_input_layout.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -22,10 +23,7 @@ void main() {
   group('AppTextInputLayout', () {
     testWidgets('渲染提示文本与标签', (tester) async {
       await tester.pumpWidget(
-        buildView(const AppTextInputLayout(
-          hintText: '请输入',
-          labelText: '书源地址',
-        )),
+        buildView(const AppTextInputLayout(hintText: '请输入', labelText: '书源地址')),
       );
       expect(find.text('请输入'), findsOneWidget);
       expect(find.text('书源地址'), findsOneWidget);

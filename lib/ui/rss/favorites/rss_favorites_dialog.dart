@@ -1,7 +1,7 @@
 /// RSS 收藏配置对话框 - 对应原项目的 RssFavoritesDialog.kt
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// RSS 收藏配置对话框回调接口

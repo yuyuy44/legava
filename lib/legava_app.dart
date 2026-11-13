@@ -1,6 +1,8 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/material.dart';
+
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'package:pip_kit/pip_kit.dart'; // iOS 系统画中画的宿主
 import 'package:legava/constants/event_bus.dart';

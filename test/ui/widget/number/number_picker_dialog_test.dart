@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/number/number_picker_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -51,23 +52,22 @@ void main() {
 
   group('NumberPickerDialog', () {
     test('setter 支持链式调用', () {
-      final host = Builder(builder: (ctx) {
-        final dialog = NumberPickerDialog(ctx);
-        expect(dialog.setTitle('T'), same(dialog));
-        expect(dialog.setMinValue(1), same(dialog));
-        expect(dialog.setMaxValue(9), same(dialog));
-        expect(dialog.setValue(5), same(dialog));
-        return const SizedBox();
-      });
+      final host = Builder(
+        builder: (ctx) {
+          final dialog = NumberPickerDialog(ctx);
+          expect(dialog.setTitle('T'), same(dialog));
+          expect(dialog.setMinValue(1), same(dialog));
+          expect(dialog.setMaxValue(9), same(dialog));
+          expect(dialog.setValue(5), same(dialog));
+          return const SizedBox();
+        },
+      );
       // 仅校验链式调用，不实际渲染
       expect(host, isNotNull);
     });
 
     testWidgets('显示标题', (tester) async {
-      await openDialog(
-        tester,
-        buildHost(title: '选择数量', onResult: (_) {}),
-      );
+      await openDialog(tester, buildHost(title: '选择数量', onResult: (_) {}));
       expect(find.text('选择数量'), findsOneWidget);
     });
 

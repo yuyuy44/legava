@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/ui/video/video_url_player_activity.dart';
 
@@ -11,10 +11,7 @@ void main() {
   testWidgets('直链无效时显示错误、不卡在加载', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: VideoUrlPlayerActivity(
-          url: 'not-a-real-video',
-          title: '测试标题',
-        ),
+        home: VideoUrlPlayerActivity(url: 'not-a-real-video', title: '测试标题'),
       ),
     );
 

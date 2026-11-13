@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/text/stroke_text_view.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -22,12 +23,14 @@ void main() {
 
   /// StrokeTextView 内部的 Container（承载边框与背景）
   Container containerOf(WidgetTester tester) {
-    return tester.widgetList<Container>(
-      find.descendant(
-        of: find.byType(StrokeTextView),
-        matching: find.byType(Container),
-      ),
-    ).first;
+    return tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(StrokeTextView),
+            matching: find.byType(Container),
+          ),
+        )
+        .first;
   }
 
   BoxDecoration decorationOf(WidgetTester tester) =>
@@ -60,11 +63,9 @@ void main() {
 
     testWidgets('禁用优先于选中', (tester) async {
       await tester.pumpWidget(
-        buildView(const StrokeTextView(
-          text: 'X',
-          isDisabled: true,
-          isSelected: true,
-        )),
+        buildView(
+          const StrokeTextView(text: 'X', isDisabled: true, isSelected: true),
+        ),
       );
       expect(
         borderColorOf(tester),
@@ -75,11 +76,13 @@ void main() {
 
     testWidgets('自定义 strokeColor 覆盖状态默认值', (tester) async {
       await tester.pumpWidget(
-        buildView(const StrokeTextView(
-          text: 'X',
-          isDisabled: true,
-          strokeColor: Colors.red,
-        )),
+        buildView(
+          const StrokeTextView(
+            text: 'X',
+            isDisabled: true,
+            strokeColor: Colors.red,
+          ),
+        ),
       );
       expect(borderColorOf(tester), Colors.red);
     });

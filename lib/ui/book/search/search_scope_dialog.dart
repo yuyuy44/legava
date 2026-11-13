@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_source_part.dart'; // BookSourcePart
+
 // AppStrings
 import 'search_scope.dart';
 
@@ -70,13 +72,15 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
       });
       // 从 URL 查找对应的书源（对应原项目 SearchScope.getBookSourceParts Line 109-114）
       final bookSourceUrl = scope.substringAfter('::');
-      unawaited(appDb.bookSourceDao.getBookSourcePart(bookSourceUrl).then((source) {
-        if (source != null && mounted) {
-          setState(() {
-            _selectedSource = source;
-          });
-        }
-      }));
+      unawaited(
+        appDb.bookSourceDao.getBookSourcePart(bookSourceUrl).then((source) {
+          if (source != null && mounted) {
+            setState(() {
+              _selectedSource = source;
+            });
+          }
+        }),
+      );
     } else {
       // 分组模式
       final selectedGroups = scope
@@ -128,7 +132,9 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
                 }
               });
             },
-            tooltip: _isSourceMode ? 'switch_to_group'.getString(context) : 'switch_to_source'.getString(context),
+            tooltip: _isSourceMode
+                ? 'switch_to_group'.getString(context)
+                : 'switch_to_source'.getString(context),
           ),
         ],
       ),

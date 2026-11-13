@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -22,10 +23,7 @@ void main() {
   group('TextDialog', () {
     testWidgets('渲染标题与文本内容', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const TextDialog(
-          title: '标题',
-          content: '正文内容',
-        )),
+        buildDialog(const TextDialog(title: '标题', content: '正文内容')),
       );
       expect(find.text('标题'), findsOneWidget);
       expect(find.text('正文内容'), findsOneWidget);
@@ -33,10 +31,7 @@ void main() {
 
     testWidgets('time 为 0 时不显示倒计时徽章', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const TextDialog(
-          title: '标题',
-          content: '正文',
-        )),
+        buildDialog(const TextDialog(title: '标题', content: '正文')),
       );
       // 倒计时为 0 -> SizedBox.shrink()，不应出现任何秒数文本
       expect(find.text('0'), findsNothing);
@@ -44,11 +39,7 @@ void main() {
 
     testWidgets('倒计时每秒递减', (tester) async {
       await tester.pumpWidget(
-        buildDialog(const TextDialog(
-          title: '标题',
-          content: '正文',
-          time: 3000,
-        )),
+        buildDialog(const TextDialog(title: '标题', content: '正文', time: 3000)),
       );
 
       // remainingTime ~/ 1000 -> 3
@@ -66,10 +57,7 @@ void main() {
     testWidgets('超过 32KB 的内容被截断', (tester) async {
       final longContent = 'a' * (32 * 1024 + 100);
       await tester.pumpWidget(
-        buildDialog(TextDialog(
-          title: '标题',
-          content: longContent,
-        )),
+        buildDialog(TextDialog(title: '标题', content: longContent)),
       );
 
       final selectable = tester.widget<SelectableText>(

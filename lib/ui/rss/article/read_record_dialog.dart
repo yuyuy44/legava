@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/rss_read_record.dart';
@@ -31,9 +32,7 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
 
   /// 加载阅读记录
   Future<void> _loadRecords() async {
-    final records = await ref
-        .read(rssReadRecordProvider.notifier)
-        .getRecords();
+    final records = await ref.read(rssReadRecordProvider.notifier).getRecords();
     if (mounted) {
       setState(() {
         _records = records;
@@ -51,10 +50,12 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
         content: Text(
-          'confirm_delete_with_name'.getString(context).replaceAll(
-            '%s',
-            '${_records.length} ${'read_record'.getString(context)}',
-          ),
+          'confirm_delete_with_name'
+              .getString(context)
+              .replaceAll(
+                '%s',
+                '${_records.length} ${'read_record'.getString(context)}',
+              ),
         ),
         actions: [
           TextButton(
@@ -113,7 +114,10 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
                     },
                   ),
                   IconButton(
-                    icon: Icon(Icons.delete, color: Theme.of(context).appBarTheme.foregroundColor),
+                    icon: Icon(
+                      Icons.delete,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
                     onPressed: _clearAllRecords,
                     // 对齐原项目 R.menu.rss_read_record menu_clear: R.string.clear = "清除"
                     tooltip: 'clear'.getString(context),
@@ -129,7 +133,10 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
                         padding: const EdgeInsets.all(32),
                         child: Text(
                           'no_read_records'.getString(context),
-                          style: const TextStyle(fontSize: 16, color: Colors.grey),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey,
+                          ),
                         ),
                       ),
                     )

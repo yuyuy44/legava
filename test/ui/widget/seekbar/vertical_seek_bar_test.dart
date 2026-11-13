@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/seekbar/seek_bar_change_listener.dart';
 import 'package:legava/ui/widget/seekbar/vertical_seek_bar.dart';
+
 import '../../../helpers/i18n_test_helper.dart';
 
 void main() {
@@ -17,7 +18,9 @@ void main() {
   });
 
   Widget buildBar(VerticalSeekBar bar) {
-    return MaterialApp(home: Scaffold(body: SizedBox(height: 200, child: bar)));
+    return MaterialApp(
+      home: Scaffold(body: SizedBox(height: 200, child: bar)),
+    );
   }
 
   group('VerticalSeekBar', () {
@@ -28,9 +31,7 @@ void main() {
     });
 
     testWidgets('rotationAngle 90 对应 quarterTurns 1', (tester) async {
-      await tester.pumpWidget(
-        buildBar(const VerticalSeekBar(value: 50)),
-      );
+      await tester.pumpWidget(buildBar(const VerticalSeekBar(value: 50)));
       final rotated = tester.widget<RotatedBox>(find.byType(RotatedBox));
       expect(rotated.quarterTurns, 1);
     });
@@ -62,9 +63,7 @@ void main() {
     });
 
     testWidgets('enabled=true 时 Slider 可交互', (tester) async {
-      await tester.pumpWidget(
-        buildBar(const VerticalSeekBar(value: 50)),
-      );
+      await tester.pumpWidget(buildBar(const VerticalSeekBar(value: 50)));
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.onChanged, isNotNull);
     });

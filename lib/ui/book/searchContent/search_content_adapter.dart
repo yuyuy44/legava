@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'search_result.dart';
 
 /// 搜索结果列表项 - 对应原 Android 项目的 SearchContentAdapter.kt
@@ -48,10 +49,7 @@ class SearchContentItem extends StatelessWidget {
   /// 构建结果文本（带高亮）
   Widget _buildResultText(BuildContext context, ThemeData theme) {
     if (result.query.isEmpty) {
-      return Text(
-        result.resultText,
-        style: theme.textTheme.bodyMedium,
-      );
+      return Text(result.resultText, style: theme.textTheme.bodyMedium);
     }
 
     // 实现文本高亮（对应原项目 SearchResult.getHtmlCompat Line 20-56）
@@ -62,10 +60,7 @@ class SearchContentItem extends StatelessWidget {
     // matchLength，直接按这两个值切分。
     final parts = highlightParts(result);
     if (parts == null) {
-      return Text(
-        result.resultText,
-        style: theme.textTheme.bodyMedium,
-      );
+      return Text(result.resultText, style: theme.textTheme.bodyMedium);
     }
     final leftString = parts.left;
     final rightString = parts.right;

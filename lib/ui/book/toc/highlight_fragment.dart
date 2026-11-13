@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -8,9 +8,13 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_highlight.dart';
 import 'package:legava/helpers/highlight/highlight_style.dart'; // HighlightStyle
+
 import 'toc_view_model.dart';
+
 import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
+
 import 'toc_activity_result.dart';
+
 import 'package:legava/utils/app_i18n.dart';
 
 /// 目录里的标注排序：章节序号 → 正文位置 → 创建时间
@@ -18,7 +22,8 @@ import 'package:legava/utils/app_i18n.dart';
 /// 对应原项目 Line 120-126 的 compareBy。抽成顶层函数是为了可测：排序错了
 /// 列表就会乱序，而这种错误在真机上一眼很难看出来。
 List<BookHighlight> sortHighlightsForToc(List<BookHighlight> list) {
-  final ordered = [...list]..sort((a, b) {
+  final ordered = [...list]
+    ..sort((a, b) {
       final c = a.chapterIndex.compareTo(b.chapterIndex);
       if (c != 0) return c;
       final p = a.chapterPos.compareTo(b.chapterPos);
@@ -220,12 +225,12 @@ class _HighlightSwatch extends StatelessWidget {
     final color = style.fill != 0
         ? Color(style.fill)
         : (style.underline?.color ?? 0) != 0
-            ? Color(style.underline!.color)
-            : (style.strike?.color ?? 0) != 0
-                ? Color(style.strike!.color)
-                : (style.emphasis?.color ?? 0) != 0
-                    ? Color(style.emphasis!.color)
-                    : Theme.of(context).colorScheme.primary;
+        ? Color(style.underline!.color)
+        : (style.strike?.color ?? 0) != 0
+        ? Color(style.strike!.color)
+        : (style.emphasis?.color ?? 0) != 0
+        ? Color(style.emphasis!.color)
+        : Theme.of(context).colorScheme.primary;
     return Container(
       width: 24,
       height: 24,

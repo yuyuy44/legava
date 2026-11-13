@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
@@ -370,8 +370,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   final Map<String, String> _controlValues = {};
 
   /// 交给 action 的取值表（拷贝，避免 action 内改动污染本状态）
-  Map<String, String> _buildInfoMap() =>
-      Map<String, String>.of(_controlValues);
+  Map<String, String> _buildInfoMap() => Map<String, String>.of(_controlValues);
 
   /// select 控件：弹出选项，选中后执行 action
   Future<void> _pickSelectValue(

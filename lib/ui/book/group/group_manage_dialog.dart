@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'group_edit_dialog.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
@@ -60,17 +62,19 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         },
         onError: (e) {
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('load_group_failed_arg', [e])),
+              ),
+            );
           }
         },
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))),
+      );
     }
   }
 
@@ -211,8 +215,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             await appDb.bookGroupDao.insertBookGroup(bookGroup: bookGroup);
           } catch (e) {
             if (!dialogContext.mounted) return;
-            ScaffoldMessenger.of(dialogContext)
-                .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('add_group_failed_arg', [e]))));
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('add_group_failed_arg', [e])),
+              ),
+            );
           }
         },
       ),
@@ -237,8 +244,13 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                   await appDb.bookDao.removeGroup(group.groupId);
                 } catch (e) {
                   if (!dialogContext.mounted) return;
-                  ScaffoldMessenger.of(dialogContext)
-                      .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('delete_group_failed_arg', [e]))));
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppI18n.tFormat('delete_group_failed_arg', [e]),
+                      ),
+                    ),
+                  );
                 }
               }
             : null,
@@ -254,8 +266,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
           } catch (e) {
             if (!dialogContext.mounted) return;
-            ScaffoldMessenger.of(dialogContext)
-                .showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_group_failed_arg', [e]))));
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+              SnackBar(
+                content: Text(AppI18n.tFormat('update_group_failed_arg', [e])),
+              ),
+            );
           }
         },
       ),
@@ -271,9 +286,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       // Flow 监听会自动更新 UI，无需手动 setState
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('update_failed_arg', [e]))),
+      );
     }
   }
 
@@ -307,9 +322,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         _isMoved = false;
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('update_order_failed_arg', [e]))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.tFormat('update_order_failed_arg', [e])),
+          ),
+        );
       }
     }
   }

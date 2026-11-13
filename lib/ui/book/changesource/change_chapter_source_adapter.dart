@@ -7,13 +7,14 @@
 /// - 显示响应时间和当前章节字数
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'dart:async';
+
 /// 章节换源适配器回调接口
 abstract class ChangeChapterSourceCallback {
   /// 旧书籍 URL（用于标记当前使用的书源）
@@ -208,58 +209,60 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
 
   /// 显示长按菜单
   void _showMenu(BuildContext context, SearchBook searchBook) {
-    unawaited(showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.arrow_upward),
-              title: Text('top_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                callback.topSource(searchBook);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.arrow_downward),
-              title: Text('bottom_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                callback.bottomSource(searchBook);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: Text('edit_book_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                callback.editSource(searchBook);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: Text('disable_book_source'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                callback.disableSource(searchBook);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete, color: Colors.red),
-              title: Text(
-                'delete_source'.getString(context),
-                style: const TextStyle(color: Colors.red),
+    unawaited(
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.arrow_upward),
+                title: Text('top_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  callback.topSource(searchBook);
+                },
               ),
-              onTap: () {
-                Navigator.pop(context);
-                callback.deleteSource(searchBook);
-              },
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.arrow_downward),
+                title: Text('bottom_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  callback.bottomSource(searchBook);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: Text('edit_book_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  callback.editSource(searchBook);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text('disable_book_source'.getString(context)),
+                onTap: () {
+                  Navigator.pop(context);
+                  callback.disableSource(searchBook);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: Text(
+                  'delete_source'.getString(context),
+                  style: const TextStyle(color: Colors.red),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  callback.deleteSource(searchBook);
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }

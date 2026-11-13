@@ -9,11 +9,15 @@ library;
 import 'dart:io';
 import 'dart:convert'; // jsonDecode
 import 'dart:ui' as ui; // ImageFilter
+
 import 'package:flutter/services.dart'; // rootBundle, Uint8List
+
 import '../utils/json_extensions.dart';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
 import '../data/app_database.dart'; // appDb
 import '../data/entities/cache.dart';
 import '../data/entities/book.dart'; // Book
@@ -25,6 +29,7 @@ import '../helpers/image_loader.dart'; // ImageLoader
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../utils/network_utils.dart'; // NetworkUtils
 import '../constants/app_log.dart'; // AppLog
+
 import 'package:legava/utils/http_header_utils.dart';
 
 /// 封面规则数据类（对应原项目的 data class CoverRule）

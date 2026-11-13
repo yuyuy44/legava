@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
@@ -18,6 +18,7 @@ import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'auto_task_view_model.dart';
 
 /// 定时任务编辑页
@@ -93,9 +94,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _isNew
-                ? AppI18n.t('auto_task_add')
-                : AppI18n.t('auto_task_edit'),
+            _isNew ? AppI18n.t('auto_task_add') : AppI18n.t('auto_task_edit'),
           ),
           actions: [
             IconButton(
@@ -130,9 +129,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _commentController,
-                decoration: InputDecoration(
-                  labelText: AppI18n.t('comment'),
-                ),
+                decoration: InputDecoration(labelText: AppI18n.t('comment')),
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
@@ -142,14 +139,14 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
               ),
               const SizedBox(height: 4),
               SizedBox(
-              height: 220,
-              child: CodeView(
-                key: _scriptOverrideKey ?? _scriptKey,
-                text: _scriptOverride ?? _initialScript,
-                controller: _scriptController,
-                enableSyntaxHighlight: true,
-                enableAutoIndent: true,
-              ),
+                height: 220,
+                child: CodeView(
+                  key: _scriptOverrideKey ?? _scriptKey,
+                  text: _scriptOverride ?? _initialScript,
+                  controller: _scriptController,
+                  enableSyntaxHighlight: true,
+                  enableAutoIndent: true,
+                ),
               ),
               const SizedBox(height: 8),
               ExpansionTile(
@@ -292,8 +289,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
           title: Text(AppI18n.t('auto_task_script')),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, controller.text),
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
               child: Text(AppI18n.t('ok')),
             ),
           ],

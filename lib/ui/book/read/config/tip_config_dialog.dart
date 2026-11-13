@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -205,182 +206,186 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                        // 标题设置
-                        _buildSectionLabel(
-                          'title_setting_label'.getString(context),
-                          textColor,
-                        ),
-                        _buildTitleModeRow(textColor),
-                        // 标题字体（对应原项目 llTitleFont -> FontSelectDialog）
-                        _buildValueRow(
-                          label: 'title_font'.getString(context),
-                          value: _titleFontDisplay(),
-                          textColor: textColor,
-                          onTap: _showTitleFontSelect,
-                        ),
-                        // 标题字重（对应原项目 llTitleFontWeight -> selector）
-                        _buildValueRow(
-                          label: 'title_font_weight'.getString(context),
-                          value: _titleFontWeightOptions()[_titleBold + 1],
-                          textColor: textColor,
-                          onTap: _showTitleFontWeightSelect,
-                        ),
-                        // 标题行距（对应原项目 dsbTitleLineSpacing）
-                        _buildSliderRow(
-                          label: 'title_line_spacing'.getString(context),
-                          value: _titleLineSpacingExtra.toDouble(),
-                          min: -20,
-                          max: 30,
-                          valueText: _titleLineSpacingDisplay(),
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(
-                              () => _titleLineSpacingExtra = value.toInt(),
-                            );
-                            ReadBookConfig().titleLineSpacingExtra =
-                                _titleLineSpacingExtra;
-                            _saveTitleConfig();
-                          },
-                        ),
-                        _buildSliderRow(
-                          label: 'text_size_offset'.getString(context),
-                          value: _titleSize.toDouble(),
-                          min: 0,
-                          max: 10,
-                          valueText: _titleSize.toString(),
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _titleSize = value.toInt());
-                            ReadBookConfig.durConfig.titleSize = _titleSize;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildSliderRow(
-                          label: 'padding_top_label'.getString(context),
-                          value: _titleTopSpacing.toDouble(),
-                          min: 0,
-                          max: 100,
-                          valueText: _titleTopSpacing.toString(),
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _titleTopSpacing = value.toInt());
-                            ReadBookConfig.durConfig.titleTopSpacing = _titleTopSpacing;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildSliderRow(
-                          label: 'padding_bottom_label'.getString(context),
-                          value: _titleBottomSpacing.toDouble(),
-                          min: 0,
-                          max: 100,
-                          valueText: _titleBottomSpacing.toString(),
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _titleBottomSpacing = value.toInt());
-                            ReadBookConfig.durConfig.titleBottomSpacing =
-                                _titleBottomSpacing;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildDivider(),
-                        // 页眉设置
-                        _buildSectionLabel(
-                          'header_setting'.getString(context),
-                          textColor,
-                        ),
-                        _buildModeRow(
-                          label: 'show_mode'.getString(context),
-                          options: _headerModeOptions,
-                          currentValue: _headerMode,
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _headerMode = value);
-                            ReadBookConfig.durConfig.headerMode = _headerMode;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildTipContentRow(
-                          label: 'left_side'.getString(context),
-                          currentValue: _tipHeaderLeft,
-                          textColor: textColor,
-                          onChanged: (value) => _setHeaderTip(0, value),
-                        ),
-                        _buildTipContentRow(
-                          label: 'align_middle'.getString(context),
-                          currentValue: _tipHeaderMiddle,
-                          textColor: textColor,
-                          onChanged: (value) => _setHeaderTip(1, value),
-                        ),
-                        _buildTipContentRow(
-                          label: 'right_side'.getString(context),
-                          currentValue: _tipHeaderRight,
-                          textColor: textColor,
-                          onChanged: (value) => _setHeaderTip(2, value),
-                        ),
-                        _buildDivider(),
-                        // 页脚设置
-                        _buildSectionLabel(
-                          'footer_setting'.getString(context),
-                          textColor,
-                        ),
-                        _buildModeRow(
-                          label: 'show_mode'.getString(context),
-                          options: _footerModeOptions,
-                          currentValue: _footerMode,
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _footerMode = value);
-                            ReadBookConfig.durConfig.footerMode = _footerMode;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildTipContentRow(
-                          label: 'left_side'.getString(context),
-                          currentValue: _tipFooterLeft,
-                          textColor: textColor,
-                          onChanged: (value) => _setFooterTip(0, value),
-                        ),
-                        _buildTipContentRow(
-                          label: 'align_middle'.getString(context),
-                          currentValue: _tipFooterMiddle,
-                          textColor: textColor,
-                          onChanged: (value) => _setFooterTip(1, value),
-                        ),
-                        _buildTipContentRow(
-                          label: 'right_side'.getString(context),
-                          currentValue: _tipFooterRight,
-                          textColor: textColor,
-                          onChanged: (value) => _setFooterTip(2, value),
-                        ),
-                        _buildDivider(),
-                        // 颜色设置
-                        _buildSectionLabel(
-                          'color_setting'.getString(context),
-                          textColor,
-                        ),
-                        _buildColorRow(
-                          label: 'tip_text_color'.getString(context),
-                          presets: _tipColorPresets,
-                          currentValue: _tipColor,
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _tipColor = value);
-                            ReadBookConfig.durConfig.tipColor = _tipColor;
-                            _saveConfig();
-                          },
-                        ),
-                        _buildColorRow(
-                          label: 'tip_divider_color'.getString(context),
-                          presets: _tipDividerColorPresets,
-                          currentValue: _tipDividerColor,
-                          textColor: textColor,
-                          onChanged: (value) {
-                            setState(() => _tipDividerColor = value);
-                            ReadBookConfig.durConfig.tipDividerColor = _tipDividerColor;
-                            _saveConfig();
-                          },
-                        ),
-                        const SizedBox(height: 16),
+                          // 标题设置
+                          _buildSectionLabel(
+                            'title_setting_label'.getString(context),
+                            textColor,
+                          ),
+                          _buildTitleModeRow(textColor),
+                          // 标题字体（对应原项目 llTitleFont -> FontSelectDialog）
+                          _buildValueRow(
+                            label: 'title_font'.getString(context),
+                            value: _titleFontDisplay(),
+                            textColor: textColor,
+                            onTap: _showTitleFontSelect,
+                          ),
+                          // 标题字重（对应原项目 llTitleFontWeight -> selector）
+                          _buildValueRow(
+                            label: 'title_font_weight'.getString(context),
+                            value: _titleFontWeightOptions()[_titleBold + 1],
+                            textColor: textColor,
+                            onTap: _showTitleFontWeightSelect,
+                          ),
+                          // 标题行距（对应原项目 dsbTitleLineSpacing）
+                          _buildSliderRow(
+                            label: 'title_line_spacing'.getString(context),
+                            value: _titleLineSpacingExtra.toDouble(),
+                            min: -20,
+                            max: 30,
+                            valueText: _titleLineSpacingDisplay(),
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(
+                                () => _titleLineSpacingExtra = value.toInt(),
+                              );
+                              ReadBookConfig().titleLineSpacingExtra =
+                                  _titleLineSpacingExtra;
+                              _saveTitleConfig();
+                            },
+                          ),
+                          _buildSliderRow(
+                            label: 'text_size_offset'.getString(context),
+                            value: _titleSize.toDouble(),
+                            min: 0,
+                            max: 10,
+                            valueText: _titleSize.toString(),
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _titleSize = value.toInt());
+                              ReadBookConfig.durConfig.titleSize = _titleSize;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildSliderRow(
+                            label: 'padding_top_label'.getString(context),
+                            value: _titleTopSpacing.toDouble(),
+                            min: 0,
+                            max: 100,
+                            valueText: _titleTopSpacing.toString(),
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _titleTopSpacing = value.toInt());
+                              ReadBookConfig.durConfig.titleTopSpacing =
+                                  _titleTopSpacing;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildSliderRow(
+                            label: 'padding_bottom_label'.getString(context),
+                            value: _titleBottomSpacing.toDouble(),
+                            min: 0,
+                            max: 100,
+                            valueText: _titleBottomSpacing.toString(),
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(
+                                () => _titleBottomSpacing = value.toInt(),
+                              );
+                              ReadBookConfig.durConfig.titleBottomSpacing =
+                                  _titleBottomSpacing;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildDivider(),
+                          // 页眉设置
+                          _buildSectionLabel(
+                            'header_setting'.getString(context),
+                            textColor,
+                          ),
+                          _buildModeRow(
+                            label: 'show_mode'.getString(context),
+                            options: _headerModeOptions,
+                            currentValue: _headerMode,
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _headerMode = value);
+                              ReadBookConfig.durConfig.headerMode = _headerMode;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildTipContentRow(
+                            label: 'left_side'.getString(context),
+                            currentValue: _tipHeaderLeft,
+                            textColor: textColor,
+                            onChanged: (value) => _setHeaderTip(0, value),
+                          ),
+                          _buildTipContentRow(
+                            label: 'align_middle'.getString(context),
+                            currentValue: _tipHeaderMiddle,
+                            textColor: textColor,
+                            onChanged: (value) => _setHeaderTip(1, value),
+                          ),
+                          _buildTipContentRow(
+                            label: 'right_side'.getString(context),
+                            currentValue: _tipHeaderRight,
+                            textColor: textColor,
+                            onChanged: (value) => _setHeaderTip(2, value),
+                          ),
+                          _buildDivider(),
+                          // 页脚设置
+                          _buildSectionLabel(
+                            'footer_setting'.getString(context),
+                            textColor,
+                          ),
+                          _buildModeRow(
+                            label: 'show_mode'.getString(context),
+                            options: _footerModeOptions,
+                            currentValue: _footerMode,
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _footerMode = value);
+                              ReadBookConfig.durConfig.footerMode = _footerMode;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildTipContentRow(
+                            label: 'left_side'.getString(context),
+                            currentValue: _tipFooterLeft,
+                            textColor: textColor,
+                            onChanged: (value) => _setFooterTip(0, value),
+                          ),
+                          _buildTipContentRow(
+                            label: 'align_middle'.getString(context),
+                            currentValue: _tipFooterMiddle,
+                            textColor: textColor,
+                            onChanged: (value) => _setFooterTip(1, value),
+                          ),
+                          _buildTipContentRow(
+                            label: 'right_side'.getString(context),
+                            currentValue: _tipFooterRight,
+                            textColor: textColor,
+                            onChanged: (value) => _setFooterTip(2, value),
+                          ),
+                          _buildDivider(),
+                          // 颜色设置
+                          _buildSectionLabel(
+                            'color_setting'.getString(context),
+                            textColor,
+                          ),
+                          _buildColorRow(
+                            label: 'tip_text_color'.getString(context),
+                            presets: _tipColorPresets,
+                            currentValue: _tipColor,
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _tipColor = value);
+                              ReadBookConfig.durConfig.tipColor = _tipColor;
+                              _saveConfig();
+                            },
+                          ),
+                          _buildColorRow(
+                            label: 'tip_divider_color'.getString(context),
+                            presets: _tipDividerColorPresets,
+                            currentValue: _tipDividerColor,
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _tipDividerColor = value);
+                              ReadBookConfig.durConfig.tipDividerColor =
+                                  _tipDividerColor;
+                              _saveConfig();
+                            },
+                          ),
+                          const SizedBox(height: 16),
                         ],
                       ),
                     ),
@@ -729,7 +734,11 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                 style: TextStyle(color: textColor, fontSize: 13),
               ),
             ),
-            Icon(Icons.chevron_right, color: textColor.withValues(alpha: 0.5), size: 18),
+            Icon(
+              Icons.chevron_right,
+              color: textColor.withValues(alpha: 0.5),
+              size: 18,
+            ),
           ],
         ),
       ),
@@ -812,10 +821,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         ? Center(
                             child: Text(
                               preset.key.getString(context).substring(0, 2),
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 8,
-                              ),
+                              style: TextStyle(color: textColor, fontSize: 8),
                             ),
                           )
                         : null,
@@ -853,110 +859,116 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   }
 
   /// 显示自定义颜色选择器对话框（对应原项目 ColorPickerDialog）
-  void _showCustomColorPicker(
-    int currentValue,
-    ValueChanged<int> onChanged,
-  ) {
+  void _showCustomColorPicker(int currentValue, ValueChanged<int> onChanged) {
     // 初始颜色：如果是特殊值则默认黑色，否则使用当前颜色
-    final initialColor = currentValue > 0 ? Color(currentValue) : const Color(0xFF000000);
+    final initialColor = currentValue > 0
+        ? Color(currentValue)
+        : const Color(0xFF000000);
     final controller = TextEditingController(
-      text: '#${initialColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+      text:
+          '#${initialColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
     );
     Color selectedColor = initialColor;
 
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('custom_color'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 颜色预览
-              Container(
-                width: double.infinity,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: selectedColor,
-                  border: Border.all(color: Colors.grey),
-                  borderRadius: BorderRadius.circular(4),
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text('custom_color'.getString(context)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 颜色预览
+                Container(
+                  width: double.infinity,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: selectedColor,
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              // 颜色输入框
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  labelText: 'color_value_hint'.getString(context),
-                  hintText: '#RRGGBB',
-                  isDense: true,
-                ),
-                onChanged: (value) {
-                  final color = _parseColor(value);
-                  if (color != null) {
-                    setDialogState(() => selectedColor = color);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              // 预设色板
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  const Color(0xFF000000),
-                  const Color(0xFF444444),
-                  const Color(0xFF888888),
-                  const Color(0xFFCCCCCC),
-                  const Color(0xFFFFFFFF),
-                  const Color(0xFFFF4444),
-                  const Color(0xFF44AA44),
-                  const Color(0xFF4444FF),
-                  const Color(0xFFFFFF44),
-                  const Color(0xFFAA44AA),
-                  const Color(0xFF44AAAA),
-                  const Color(0xFFFFAA44),
-                  const Color(0xFF8B4513),
-                  const Color(0xFFFF6B6B),
-                  const Color(0xFF4ECDC4),
-                  const Color(0xFF45B7D1),
-                ].map((color) {
-                  return GestureDetector(
-                    onTap: () {
-                      final hex = '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-                      controller.text = hex;
+                const SizedBox(height: 12),
+                // 颜色输入框
+                TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: 'color_value_hint'.getString(context),
+                    hintText: '#RRGGBB',
+                    isDense: true,
+                  ),
+                  onChanged: (value) {
+                    final color = _parseColor(value);
+                    if (color != null) {
                       setDialogState(() => selectedColor = color);
-                    },
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: color,
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  );
-                }).toList(),
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                // 预设色板
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children:
+                      [
+                        const Color(0xFF000000),
+                        const Color(0xFF444444),
+                        const Color(0xFF888888),
+                        const Color(0xFFCCCCCC),
+                        const Color(0xFFFFFFFF),
+                        const Color(0xFFFF4444),
+                        const Color(0xFF44AA44),
+                        const Color(0xFF4444FF),
+                        const Color(0xFFFFFF44),
+                        const Color(0xFFAA44AA),
+                        const Color(0xFF44AAAA),
+                        const Color(0xFFFFAA44),
+                        const Color(0xFF8B4513),
+                        const Color(0xFFFF6B6B),
+                        const Color(0xFF4ECDC4),
+                        const Color(0xFF45B7D1),
+                      ].map((color) {
+                        return GestureDetector(
+                          onTap: () {
+                            final hex =
+                                '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+                            controller.text = hex;
+                            setDialogState(() => selectedColor = color);
+                          },
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: color,
+                              border: Border.all(
+                                color: Colors.grey.withValues(alpha: 0.3),
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('cancel'.getString(context)),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onChanged(selectedColor.toARGB32());
+                },
+                child: Text('confirm'.getString(context)),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel'.getString(context)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                onChanged(selectedColor.toARGB32());
-              },
-              child: Text('confirm'.getString(context)),
-            ),
-          ],
         ),
       ),
-    ));
+    );
   }
 
   /// 解析颜色字符串
@@ -1057,42 +1069,46 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     int currentValue,
     ValueChanged<int> onChanged,
   ) {
-    unawaited(showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text(AppI18n.tFormat('select_tip_type', [label])),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: ReadTipConfig.tipValues.length,
-              itemBuilder: (context, index) {
-                final value = ReadTipConfig.tipValues[index];
-                final isSelected = value == currentValue;
-                return ListTile(
-                  leading: Icon(
-                    isSelected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: isSelected
-                        ? Color(ThemeConfig.getAccentColor())
-                        : null,
-                  ),
-                  title: Text(
-                    (_tipNameKeys[value] ?? 'unknown_value').getString(context),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onChanged(value);
-                  },
-                );
-              },
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (ctx) {
+          return AlertDialog(
+            title: Text(AppI18n.tFormat('select_tip_type', [label])),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: ReadTipConfig.tipValues.length,
+                itemBuilder: (context, index) {
+                  final value = ReadTipConfig.tipValues[index];
+                  final isSelected = value == currentValue;
+                  return ListTile(
+                    leading: Icon(
+                      isSelected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: isSelected
+                          ? Color(ThemeConfig.getAccentColor())
+                          : null,
+                    ),
+                    title: Text(
+                      (_tipNameKeys[value] ?? 'unknown_value').getString(
+                        context,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onChanged(value);
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        );
-      },
-    ));
+          );
+        },
+      ),
+    );
   }
 
   /// 获取颜色标签

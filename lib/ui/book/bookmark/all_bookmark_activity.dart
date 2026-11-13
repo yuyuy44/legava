@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'all_bookmark_view_model.dart';
 import 'bookmark_adapter.dart';
 import 'bookmark_decoration.dart';
@@ -62,7 +64,11 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
-                      unawaited(ref.read(allBookmarkViewModelProvider.notifier).loadAllBookmarks());
+                      unawaited(
+                        ref
+                            .read(allBookmarkViewModelProvider.notifier)
+                            .loadAllBookmarks(),
+                      );
                     },
                     child: Text('retry'.getString(context)),
                   ),
@@ -107,23 +113,23 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         if (format == 'json') {
           await notifier.exportBookmarkJson(result);
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('export_success'.getString(context))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('export_success'.getString(context))),
+            );
           }
         } else {
           await notifier.exportBookmarkMd(result);
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('export_success'.getString(context))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('export_success'.getString(context))),
+            );
           }
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+          );
         }
       }
     }
@@ -142,7 +148,9 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         },
         onDelete: () async {
           Navigator.of(context).pop();
-          await ref.read(allBookmarkViewModelProvider.notifier).deleteBookmark(bookmark);
+          await ref
+              .read(allBookmarkViewModelProvider.notifier)
+              .deleteBookmark(bookmark);
         },
         onUpdate: (updatedBookmark) async {
           await ref
@@ -166,9 +174,9 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       if (!mounted) return;
 
       if (book == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('book_not_found'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('book_not_found'.getString(context))),
+        );
         return;
       }
 
@@ -193,9 +201,9 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.tFormat('jump_failed_arg', [e]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppI18n.tFormat('jump_failed_arg', [e]))),
+      );
     }
   }
 }

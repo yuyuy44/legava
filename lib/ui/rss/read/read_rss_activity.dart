@@ -2,11 +2,13 @@
 library;
 
 import 'dart:async';
+
 import '../../../helpers/http/unified_http.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1139,7 +1141,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         onPageFinished: (url) async {
           if (mounted) {
             _loadingProgress.value = 100;
-            }
+          }
           _history.onPageFinished(url);
           // 对应原项目 onPageFinished：同步标题 / 重装 java 桥 / 注入 injectJs
           await _updatePageTitle();

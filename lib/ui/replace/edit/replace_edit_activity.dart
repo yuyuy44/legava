@@ -3,7 +3,8 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/replace_rule.dart';
@@ -11,6 +12,7 @@ import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'replace_edit_view_model.dart';
 import 'replace_preview_dialog.dart'; // ReplacePreviewDialog
 
@@ -122,13 +124,15 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref
-          .read(replaceEditViewModelProvider(widget.id).notifier)
-          .initData(
-            pattern: widget.pattern,
-            isRegex: widget.isRegex,
-            scope: widget.scope,
-          ));
+      unawaited(
+        ref
+            .read(replaceEditViewModelProvider(widget.id).notifier)
+            .initData(
+              pattern: widget.pattern,
+              isRegex: widget.isRegex,
+              scope: widget.scope,
+            ),
+      );
     });
   }
 
@@ -415,7 +419,8 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       return;
     }
 
-    final rule = ref.read(replaceEditViewModelProvider(widget.id)).rule ?? ReplaceRule();
+    final rule =
+        ref.read(replaceEditViewModelProvider(widget.id)).rule ?? ReplaceRule();
     rule.name = _nameController.text;
     rule.group = _groupController.text;
     rule.pattern = _patternController.text;
@@ -449,7 +454,9 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       scopeTitle: _scopeTitle,
       scopeSource: _scopeSource,
       scopeContent: _scopeContent,
-      isEnabled: ref.read(replaceEditViewModelProvider(widget.id)).rule?.isEnabled ?? true,
+      isEnabled:
+          ref.read(replaceEditViewModelProvider(widget.id)).rule?.isEnabled ??
+          true,
       timeoutMillisecond: int.tryParse(_timeoutController.text) ?? 3000,
     );
     if (rule.pattern.isEmpty) {
@@ -512,9 +519,8 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         // 检查是否成功
         final state = ref.read(replaceEditViewModelProvider(widget.id));
         if (state.error != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.error!)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(state.error!)));
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('paste_success'.getString(context))),
@@ -527,17 +533,21 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
   /// 显示正则帮助（对应原项目 ReplaceEditActivity.helpActions 中的"正则教程"）
   void _showRegexHelp() {
     try {
-      unawaited(rootBundle.loadString('assets/web/help/md/regexHelp.md').then((mdText) {
-        if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          builder: (context) => TextDialog(
-            title: 'regex_help'.getString(context),
-            content: mdText,
-            mode: TextDialogMode.md,
-          ),
-        ));
-      }));
+      unawaited(
+        rootBundle.loadString('assets/web/help/md/regexHelp.md').then((mdText) {
+          if (!mounted) return;
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => TextDialog(
+                title: 'regex_help'.getString(context),
+                content: mdText,
+                mode: TextDialogMode.md,
+              ),
+            ),
+          );
+        }),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

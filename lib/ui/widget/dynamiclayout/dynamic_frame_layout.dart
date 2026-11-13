@@ -7,9 +7,11 @@
 /// - 支持可见性变化监听
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+
 import 'view_switcher.dart';
+
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 动态帧布局组件
@@ -167,7 +169,9 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
 
           // 错误/空状态文本（对齐原项目 Line 74, 99）
           Text(
-            isError ? _errorMessage : (widget.emptyDescription ?? 'no_data'.getString(context)),
+            isError
+                ? _errorMessage
+                : (widget.emptyDescription ?? 'no_data'.getString(context)),
             style: Theme.of(context).textTheme.bodyLarge,
             textAlign: TextAlign.center,
           ),
@@ -190,7 +194,8 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
               },
               child: Text(
                 isError
-                    ? (widget.errorActionDescription ?? 'dynamic_click_retry'.getString(context))
+                    ? (widget.errorActionDescription ??
+                          'dynamic_click_retry'.getString(context))
                     : (widget.emptyActionDescription ?? ''),
               ),
             ),

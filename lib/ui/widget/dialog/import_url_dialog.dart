@@ -1,7 +1,7 @@
 /// 导入 URL 对话框 - 支持历史记录和自动补全（对应原项目 showImportDialog）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/utils/import_url_cache.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:flutter_localization/flutter_localization.dart';

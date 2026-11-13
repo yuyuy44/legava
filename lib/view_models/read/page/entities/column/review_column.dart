@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 import 'package:legava/helpers/paint_pool.dart';
@@ -48,7 +48,11 @@ class ReviewColumn extends BaseColumn {
     if (textPainter == null) return;
 
     // 调用 drawToCanvas（对应原项目 Line 29）
-    drawToCanvas(canvas, textLine.lineBase, textPainter.text?.style?.fontSize ?? 16.0);
+    drawToCanvas(
+      canvas,
+      textLine.lineBase,
+      textPainter.text?.style?.fontSize ?? 16.0,
+    );
   }
 
   /// 绘制到 Canvas（对应原项目 Line 41-62）
@@ -107,13 +111,11 @@ class ReviewColumn extends BaseColumn {
 
     // 绘制文本（对应原项目 reviewPaint.style = Paint.Style.FILL; canvas.drawText）
     // 复用 ChapterProvider.reviewPaint 以保持与原项目画笔管理一致
-    final textPainter = reviewPaint ?? TextPainter(textDirection: TextDirection.ltr);
+    final textPainter =
+        reviewPaint ?? TextPainter(textDirection: TextDirection.ltr);
     textPainter.text = TextSpan(
       text: countText,
-      style: TextStyle(
-        color: textColor,
-        fontSize: height * 0.5,
-      ),
+      style: TextStyle(color: textColor, fontSize: height * 0.5),
     );
     textPainter.layout();
     textPainter.paint(

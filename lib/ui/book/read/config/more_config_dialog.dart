@@ -8,7 +8,7 @@
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -142,8 +142,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             // paragraphReadProgress（上游 2026/10/30 新增，位于 XML 顶部）
                             _buildSwitchTile(
                               title: 'paragraph_read_mode'.getString(context),
-                              subtitle: 'paragraph_read_mode_summary'
-                                  .getString(context),
+                              subtitle: 'paragraph_read_mode_summary'.getString(
+                                context,
+                              ),
                               value: AppConfig.instance.paragraphReadMode,
                               textColor: textColor,
                               accentColor: accentColor,
@@ -744,9 +745,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () {
-                                unawaited(
-                                  showReaderMenuConfigDialog(context),
-                                );
+                                unawaited(showReaderMenuConfigDialog(context));
                               },
                             ),
                             // 27. showReadTitleAddition
@@ -873,9 +872,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           : Text(
               subtitle,
               style: TextStyle(
-                color: enabled
-                    ? textColor
-                    : textColor.withValues(alpha: 0.4),
+                color: enabled ? textColor : textColor.withValues(alpha: 0.4),
                 fontSize: 12,
               ),
             ),

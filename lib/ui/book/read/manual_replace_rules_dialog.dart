@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/replace_rule.dart';
@@ -94,8 +94,7 @@ class _ManualReplaceRulesDialogState
   @override
   Widget build(BuildContext context) {
     final allSelected =
-        _candidates.isNotEmpty &&
-        _selectedIds.length == _candidates.length;
+        _candidates.isNotEmpty && _selectedIds.length == _candidates.length;
 
     return AlertDialog(
       title: Text(AppI18n.t('manual_replace_rule')),
@@ -171,10 +170,7 @@ class _ManualReplaceRulesDialogState
           onPressed: () => Navigator.pop(context),
           child: Text(AppI18n.t('cancel')),
         ),
-        ElevatedButton(
-          onPressed: _confirm,
-          child: Text(AppI18n.t('confirm')),
-        ),
+        ElevatedButton(onPressed: _confirm, child: Text(AppI18n.t('confirm'))),
       ],
     );
   }

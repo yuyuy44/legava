@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/image_loader.dart';
 
@@ -14,11 +14,7 @@ class WebtoonFrame extends StatelessWidget {
   /// HTTP 请求头（对应原项目书源 headers/cookie 配置）
   final Map<String, String>? headers;
 
-  const WebtoonFrame({
-    super.key,
-    required this.imageUrl,
-    this.headers,
-  });
+  const WebtoonFrame({super.key, required this.imageUrl, this.headers});
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +34,7 @@ class WebtoonFrame extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(
-                  value: downloadProgress.progress,
-                ),
+                CircularProgressIndicator(value: downloadProgress.progress),
                 const SizedBox(height: 8),
                 Text(
                   percentage != null

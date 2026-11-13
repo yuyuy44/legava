@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/ui/widget/skeleton.dart';
 
 void main() {
-  Widget buildApp(Widget child) =>
-      MaterialApp(home: Scaffold(body: SizedBox.expand(child: child)));
+  Widget buildApp(Widget child) => MaterialApp(
+    home: Scaffold(body: SizedBox.expand(child: child)),
+  );
 
   group('SkeletonList', () {
     testWidgets('默认渲染 6 行占位', (tester) async {

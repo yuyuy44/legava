@@ -2,7 +2,8 @@
 library;
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_article.dart';
@@ -92,12 +93,12 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     _articlesSubscription = appDb.rssArticleDao
         .flowByOriginSort(rssSource.sourceUrl, widget.sortName)
         .listen((articles) {
-      if (mounted) {
-        setState(() {
-          _articles = articles;
+          if (mounted) {
+            setState(() {
+              _articles = articles;
+            });
+          }
         });
-      }
-    });
   }
 
   /// 监听滚动，实现加载更多（对应原项目 onScrolled 判断 canScrollVertically(1)）
@@ -134,7 +135,11 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       });
       final rssSource = widget.rssSource;
       if (rssSource != null) {
-        unawaited(ref.read(rssArticlesViewModelProvider(widget.sortUrl).notifier).loadMore(rssSource));
+        unawaited(
+          ref
+              .read(rssArticlesViewModelProvider(widget.sortUrl).notifier)
+              .loadMore(rssSource),
+        );
       }
     }
   }
@@ -152,7 +157,9 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       _loadMoreErrorMsg = null;
     });
 
-    await ref.read(rssArticlesViewModelProvider(widget.sortUrl).notifier).loadMore(rssSource);
+    await ref
+        .read(rssArticlesViewModelProvider(widget.sortUrl).notifier)
+        .loadMore(rssSource);
   }
 
   /// 下拉刷新
@@ -207,7 +214,10 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     // 监听 ViewModel 状态变化，更新 LoadMoreView 状态
     // 对应原项目 observeLiveBus 中 loadErrorLiveData 和 loadFinallyLiveData
     // 使用 ref.listen 替代在 build() 中调用 addPostFrameCallback + setState 的反模式
-    ref.listen<RssArticlesState>(rssArticlesViewModelProvider(widget.sortUrl), (previous, next) {
+    ref.listen<RssArticlesState>(rssArticlesViewModelProvider(widget.sortUrl), (
+      previous,
+      next,
+    ) {
       _hasMore = next.hasMore;
 
       if (next.error != null && _loadMoreState != LoadMoreState.error) {
@@ -252,9 +262,11 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   @override
   void readRss(RssArticle rssArticle) {
     // 记录阅读历史（对应原项目 RssSortViewModel.read Line 50-59）
-    unawaited(ref
-        .read(rssReadRecordProvider.notifier)
-        .readArticle(link: rssArticle.link, title: rssArticle.title));
+    unawaited(
+      ref
+          .read(rssReadRecordProvider.notifier)
+          .readArticle(link: rssArticle.link, title: rssArticle.title),
+    );
 
     // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）
     Navigator.of(context).push(

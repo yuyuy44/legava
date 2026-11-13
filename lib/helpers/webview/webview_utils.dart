@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart';
 
@@ -313,7 +313,6 @@ class SimpleHtmlWebView extends StatefulWidget {
 class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
   WebViewController? _controller;
 
-
   @override
   void initState() {
     super.initState();
@@ -332,8 +331,7 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
     await controller.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: widget.onNavigationRequest,
-        onPageStarted: (_) {
-        },
+        onPageStarted: (_) {},
         onPageFinished: (_) {
           widget.onPageFinished?.call();
         },

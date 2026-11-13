@@ -16,12 +16,14 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
+
 import 'read_record_cover.dart';
+
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/utils/app_i18n.dart';
 
@@ -480,70 +482,70 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${_records.length}',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  // 单位与按钮之间用 Spacer 顶开；窗口很窄时单位可省略，
-                  // 避免这一行 RenderFlex 溢出
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        'read_record_books'.getString(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _clearAllRecords,
-                    child: Text('clear'.getString(context)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${'all_read_time'.getString(context)} '
-                '${_formatDuration(_totalTime)}',
-                style: const TextStyle(fontSize: 13),
-              ),
-              if (covers.isNotEmpty) ...[
-                const SizedBox(height: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    for (final r in covers)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: CoverImageView(
-                          imageUrl: r.coverUrl,
-                          name: r.shownBookName,
-                          author: r.shownAuthor,
-                          width: 36,
-                          height: 50,
-                          radius: 4,
+                    Text(
+                      '${_records.length}',
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // 单位与按钮之间用 Spacer 顶开；窗口很窄时单位可省略，
+                    // 避免这一行 RenderFlex 溢出
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          'read_record_books'.getString(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey,
+                          ),
                         ),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: _clearAllRecords,
+                      child: Text('clear'.getString(context)),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  '${'all_read_time'.getString(context)} '
+                  '${_formatDuration(_totalTime)}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                if (covers.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final r in covers)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: CoverImageView(
+                            imageUrl: r.coverUrl,
+                            name: r.shownBookName,
+                            author: r.shownAuthor,
+                            width: 36,
+                            height: 50,
+                            radius: 4,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
         ),
       ),
     );

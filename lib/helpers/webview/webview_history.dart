@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 class WebViewHistoryEntry {
@@ -30,7 +30,8 @@ class WebViewHistoryTracker {
   /// 取当前页面标题（由页面在建好控制器后赋值，失败返回 null）
   Future<String?> Function()? titleProvider;
 
-  List<WebViewHistoryEntry> get entries => List<WebViewHistoryEntry>.unmodifiable(_entries);
+  List<WebViewHistoryEntry> get entries =>
+      List<WebViewHistoryEntry>.unmodifiable(_entries);
   int get currentIndex => _index;
   bool get isEmpty => _entries.isEmpty;
 
@@ -59,12 +60,14 @@ class WebViewHistoryTracker {
     final provider = titleProvider;
     if (provider == null || _index < 0) return;
     unawaited(
-      provider().then((title) {
-        final trimmed = title?.trim() ?? '';
-        if (trimmed.isNotEmpty && _index >= 0 && _index < _entries.length) {
-          _entries[_index].title = trimmed;
-        }
-      }).catchError((_) {}),
+      provider()
+          .then((title) {
+            final trimmed = title?.trim() ?? '';
+            if (trimmed.isNotEmpty && _index >= 0 && _index < _entries.length) {
+              _entries[_index].title = trimmed;
+            }
+          })
+          .catchError((_) {}),
     );
   }
 

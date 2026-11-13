@@ -2,7 +2,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
 import 'package:legava/data/app_database.dart'; // appDb
@@ -15,7 +15,9 @@ import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, s
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava/ui/book/source/manage/book_source_activity.dart';
+
 import 'search_result_filter.dart'; // filterSearchResults // BookSourceManageScreen
+
 import 'package:legava/ui/widget/anima/explosion_field/explosion_field.dart'; // ExplosionField
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -229,7 +231,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   }
 
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
-  void upHistory(String? key) {    // 取消之前的订阅
+  void upHistory(String? key) {
+    // 取消之前的订阅
     unawaited(_historySubscription?.cancel());
     unawaited(_bookshelfSubscription?.cancel());
     _historySubscription = null;
@@ -384,9 +387,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           final displayScope = _searchScope.display;
           if (precisionSearch) {
             _showEmptyResultDialog(
-              AppI18n.t(
-                'search_empty_close_precision',
-              ).replaceAll('%s', displayScope),
+              AppI18n.t('search_empty_close_precision')
+                  .replaceAll('%s', displayScope),
               onConfirm: () {
                 AppConfig().precisionSearch = false;
                 setState(() {
@@ -397,9 +399,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             );
           } else {
             _showEmptyResultDialog(
-              AppI18n.t(
-                'search_empty_switch_all_group',
-              ).replaceAll('%s', displayScope),
+              AppI18n.t('search_empty_switch_all_group')
+                  .replaceAll('%s', displayScope),
               onConfirm: () {
                 _searchScope.update('');
                 setState(() {
@@ -551,16 +552,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             hintText: 'search_book_key'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
-              color: Theme.of(
-                context,
-              ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+              color: Theme.of(context).appBarTheme.foregroundColor
+                  ?.withValues(alpha: 0.7),
             ),
           ),
           // 与 hint 同色系：TextField 不继承 AppBar 的 foregroundColor，
           // 不显式指定时正文用的是 onSurface，在主题色背景上对比度不对。
           // 保留 fallback：自定义主题可能没设 foregroundColor。
           style: TextStyle(
-            color: Theme.of(context).appBarTheme.foregroundColor ??
+            color:
+                Theme.of(context).appBarTheme.foregroundColor ??
                 Theme.of(context).colorScheme.onSurface,
           ),
           onChanged: (value) {
@@ -919,9 +920,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 'no_search_history'.getString(context),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: 0.5),
                 ),
               ),
             ),
@@ -946,9 +946,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             Text(
               'no_book_found'.getString(context),
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.6),
               ),
             ),
           ],
@@ -1011,27 +1010,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return ColoredBox(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
                                 child: Icon(
                                   Icons.book,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                               );
                             },
                           )
                         : ColoredBox(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
                             child: Icon(
                               Icons.book,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                   ),
@@ -1093,9 +1092,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                             .replaceAll('%s', book.author),
                         style: TextStyle(
                           fontSize: 13,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.7),
+                          color: Theme.of(context).colorScheme.onSurface
+                              .withValues(alpha: 0.7),
                         ),
                       ),
 
@@ -1144,9 +1142,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                               .replaceAll('%s', book.latestChapterTitle!),
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(context).colorScheme.onSurface
+                                .withValues(alpha: 0.6),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1161,9 +1158,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                           book.trimIntro(),
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(context).colorScheme.onSurface
+                                .withValues(alpha: 0.6),
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+
 import 'dart:async';
+
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 

@@ -2,7 +2,7 @@
 /// 「其它、主题、备份、封面和启动页设置支持按标题、摘要和分类搜索」
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 
 import 'package:legava/ui/config/config_activity.dart';
@@ -76,14 +76,14 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
             hintText: AppI18n.t('search'),
             border: InputBorder.none,
             hintStyle: TextStyle(
-              color: Theme.of(
-                context,
-              ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+              color: Theme.of(context).appBarTheme.foregroundColor
+                  ?.withValues(alpha: 0.7),
             ),
           ),
           // 保留 fallback：自定义主题没设 foregroundColor 时仍可读
           style: TextStyle(
-            color: Theme.of(context).appBarTheme.foregroundColor ??
+            color:
+                Theme.of(context).appBarTheme.foregroundColor ??
                 Theme.of(context).colorScheme.onSurface,
           ),
           onChanged: (value) => setState(() => _query = value),

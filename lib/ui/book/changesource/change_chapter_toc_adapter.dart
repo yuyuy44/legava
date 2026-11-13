@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -25,9 +25,8 @@ class ChangeChapterTocAdapter extends StatelessWidget {
         decoration: BoxDecoration(
           // 卷名使用特殊背景色（对应原项目 R.color.btn_bg_press）
           color: chapter.isVolume
-              ? Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.5)
               : null,
           border: Border(
             bottom: BorderSide(
@@ -64,10 +63,8 @@ class ChangeChapterTocAdapter extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         chapter.tag!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                          fontSize: 11,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: Colors.grey, fontSize: 11),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

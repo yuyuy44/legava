@@ -8,8 +8,9 @@
 library;
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
-import 'package:flutter/material.dart'; // Text, Alignment
+import 'package:material_ui/material_ui.dart'; // Text, Alignment
 import 'package:toastification/toastification.dart'; // Toast提示（全平台）
+
 import '../helpers/config/app_config.dart'; // AppConfig配置
 import '../utils/log_utils.dart'; // LogUtils（文件日志持久化）
 import 'event_bus.dart'; // EventBus（日志变更通知）

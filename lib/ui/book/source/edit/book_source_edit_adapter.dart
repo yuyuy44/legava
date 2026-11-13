@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart'; // 编辑器字号/行高
 import 'package:legava/helpers/js_syntax_checker.dart'; // 脚本语法检查
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
@@ -882,8 +882,7 @@ class _CodeViewWithSyntaxHighlightState
   double get _lineHeight =>
       AppConfig.instance.editFontScale.toDouble() * _lineHeightFactor;
 
-  double _heightForLines(int lines) =>
-      lines * _lineHeight + _contentVertical;
+  double _heightForLines(int lines) => lines * _lineHeight + _contentVertical;
 
   /// 使用 TextPainter 测量文本实际高度（包含自动换行）
   ///

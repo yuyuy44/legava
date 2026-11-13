@@ -1,7 +1,6 @@
-
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
@@ -11,6 +10,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'chapter_list_adapter.dart';
 import 'toc_activity_result.dart';
 import 'toc_view_model.dart';
@@ -90,20 +90,17 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     final volumeIndex = _volumeIndexOf(tocState.chapterList, index);
     if (volumeIndex != null && tocState.foldedVolumes.contains(volumeIndex)) {
       unawaited(
-        ref.read(tocProvider(widget.bookUrl).notifier).toggleVolumeFold(
-          volumeIndex,
-        ),
+        ref
+            .read(tocProvider(widget.bookUrl).notifier)
+            .toggleVolumeFold(volumeIndex),
       );
       final updated = ref.read(tocProvider(widget.bookUrl));
-      position = _visibleChapters(
-        updated,
-      ).indexWhere((chapter) => chapter.index == index);
+      position = _visibleChapters(updated)
+          .indexWhere((chapter) => chapter.index == index);
       if (position >= 0) return position;
     }
     return null;
   }
-
-
 
   /// 滚动到顶部
   void _scrollToTop() => _jumpToIndex(0);
@@ -244,7 +241,8 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                       hasCache: hasCache,
                       displayTitle: displayTitle,
                       searchKey: tocState.searchKey,
-                      isFolded: chapter.isVolume &&
+                      isFolded:
+                          chapter.isVolume &&
                           tocState.foldedVolumes.contains(chapter.index),
                       onToggleFold: chapter.isVolume
                           ? () {

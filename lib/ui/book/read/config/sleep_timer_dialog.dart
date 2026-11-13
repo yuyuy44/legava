@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -184,7 +184,8 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
                   ),
                 _PresetChip(
                   label: 'sleep_timer_custom'.getString(context),
-                  selected: _selectedTime == null && _minute > 0 && _chapter == 0,
+                  selected:
+                      _selectedTime == null && _minute > 0 && _chapter == 0,
                   onTap: () => _showCustomInput(chapterMode: false),
                 ),
               ],
@@ -199,17 +200,15 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
               children: [
                 for (final value in _chapterPresets)
                   _PresetChip(
-                    label: AppI18n.tFormat(
-                      'sleep_timer_chapter_short',
-                      [value],
-                    ),
+                    label: AppI18n.tFormat('sleep_timer_chapter_short', [
+                      value,
+                    ]),
                     selected: _selectedChapter == value,
                     onTap: () => _applyChapter(value),
                   ),
                 _PresetChip(
                   label: 'sleep_timer_custom'.getString(context),
-                  selected:
-                      _selectedChapter == null && _chapter > 0,
+                  selected: _selectedChapter == null && _chapter > 0,
                   onTap: () => _showCustomInput(chapterMode: true),
                 ),
               ],
@@ -236,7 +235,9 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
       actions: [
         // 关闭定时（对应原项目 ivOff）
         TextButton(
-          onPressed: _chapter > 0 ? () => _applyChapter(0) : () => _applyMinute(0),
+          onPressed: _chapter > 0
+              ? () => _applyChapter(0)
+              : () => _applyMinute(0),
           child: Text('sleep_timer_off'.getString(context)),
         ),
         TextButton(

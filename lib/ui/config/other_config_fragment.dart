@@ -3,11 +3,12 @@ library;
 
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io'; // Platform（iOS 隐藏自动检查更新开关）
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

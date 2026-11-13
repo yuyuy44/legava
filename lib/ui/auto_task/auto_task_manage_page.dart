@@ -12,7 +12,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +25,7 @@ import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/services/auto_task_runner.dart';
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'auto_task_debug_page.dart';
 import 'auto_task_edit_page.dart';
 import 'auto_task_view_model.dart';
@@ -106,7 +107,8 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         ],
       ),
       // 多选操作栏（对应上游 SelectActionBar）
-      bottomNavigationBar: state.isMultiSelectMode && state.selectedIds.isNotEmpty
+      bottomNavigationBar:
+          state.isMultiSelectMode && state.selectedIds.isNotEmpty
           ? _buildSelectActionBar(state, notifier)
           : null,
       floatingActionButton: state.isMultiSelectMode
@@ -172,13 +174,13 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         icon: const Icon(Icons.close),
         onPressed: notifier.exitMultiSelect,
       ),
-      title: Text(AppI18n.tFormat('selected_count_arg', [state.selectedIds.length])),
+      title: Text(
+        AppI18n.tFormat('selected_count_arg', [state.selectedIds.length]),
+      ),
       actions: [
         IconButton(
           icon: Icon(
-            state.isAllVisibleSelected
-                ? Icons.deselect
-                : Icons.select_all,
+            state.isAllVisibleSelected ? Icons.deselect : Icons.select_all,
           ),
           tooltip: AppI18n.t('select_all'),
           onPressed: notifier.toggleSelectAllVisible,
@@ -221,8 +223,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
             )
           : Switch(
               value: task.enable,
-              onChanged: (value) =>
-                  unawaited(notifier.setEnabled(task, value)),
+              onChanged: (value) => unawaited(notifier.setEnabled(task, value)),
             ),
       title: Text(
         task.name.isEmpty ? task.id : task.name,
@@ -241,10 +242,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
               onSelected: (value) =>
                   unawaited(_handleItemMenu(value, task, notifier)),
               itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text(AppI18n.t('edit')),
-                ),
+                PopupMenuItem(value: 'edit', child: Text(AppI18n.t('edit'))),
                 PopupMenuItem(
                   value: 'run',
                   child: Text(AppI18n.t('auto_task_run_now')),
@@ -376,9 +374,11 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
   /// 本地文件导入（对应上游 menu_import_local）
   Future<void> _importFromLocal() async {
     try {
-      final file = await openFile(acceptedTypeGroups: const [
-        XTypeGroup(label: 'JSON', extensions: ['json']),
-      ]);
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
       if (file == null) return;
       final text = await File(file.path).readAsString();
       if (!mounted) return;
@@ -493,9 +493,8 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _actionButton({
@@ -570,20 +569,15 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
   }
 
   Future<void> _openEditor(AutoTaskRule? task) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AutoTaskEditPage(task: task),
-      ),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => AutoTaskEditPage(task: task)));
     if (mounted) {
       await ref.read(autoTaskManageProvider.notifier).load();
     }
   }
 
   /// 批量改 Cron 对话框（对应上游 showBatchCronDialog）
-  Future<void> _showBatchCronDialog(
-    AutoTaskManageViewModel notifier,
-  ) async {
+  Future<void> _showBatchCronDialog(AutoTaskManageViewModel notifier) async {
     final controller = TextEditingController(text: AutoTask.defaultCron);
     final confirmed = await showDialog<bool>(
       context: context,

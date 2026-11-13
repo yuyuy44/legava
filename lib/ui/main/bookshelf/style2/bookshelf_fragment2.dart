@@ -11,7 +11,7 @@
 /// - 长按分组弹出 GroupEditDialog
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/utils/color_utils.dart';
 import 'package:flutter/rendering.dart';
@@ -72,8 +72,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 不能写死 #595757：深色主题的弹出菜单背景也是深的，图标会看不见。
   /// 按菜单实际背景算对比色（同 toc_activity 的既有做法），
   /// 只影响本菜单，不动全局主题。
-  Color get _menuIconColor =>
-      ColorUtils.popupMenuForeground(Theme.of(context));
+  Color get _menuIconColor => ColorUtils.popupMenuForeground(Theme.of(context));
 
   /// 分组列表（对应原项目 bookGroups）
   List<BookGroup> _bookGroups = [];
@@ -1031,12 +1030,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     return GridView.builder(
       controller: _scrollController,
       // 首行顶部 / 末行底部额外 +24（对应上游 rowIndex == 0 / totalRows - 1）
-      padding: EdgeInsets.fromLTRB(
-        margin + 8,
-        margin,
-        margin + 8,
-        margin,
-      ),
+      padding: EdgeInsets.fromLTRB(margin + 8, margin, margin + 8, margin),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         // 动态计算 childAspectRatio, 对齐原项目 CoverImageView 的 5:7 宽高比
@@ -1064,12 +1058,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final margin = AppConfig.instance.bookshelfMargin.toDouble();
     return GridView.builder(
       controller: _scrollController,
-      padding: EdgeInsets.fromLTRB(
-        margin + 8,
-        margin,
-        margin + 8,
-        margin,
-      ),
+      padding: EdgeInsets.fromLTRB(margin + 8, margin, margin + 8, margin),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),

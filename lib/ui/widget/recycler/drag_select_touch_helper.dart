@@ -38,7 +38,8 @@
 library;
 
 import 'dart:async'; // Timer
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart'; // RenderSliverList
 
 /// 拖拽选择模式枚举（对齐原项目 Line 69-72）
@@ -151,7 +152,10 @@ abstract class AdvanceDragSelectCallback<T> extends DragSelectCallback {
         if (isSelected) {
           updateSelectState(index, true);
         } else {
-          updateSelectState(index, _originalSelection.contains(getItemId(index)));
+          updateSelectState(
+            index,
+            _originalSelection.contains(getItemId(index)),
+          );
         }
         break;
       case DragSelectMode.toggleAndKeep:
@@ -168,7 +172,10 @@ abstract class AdvanceDragSelectCallback<T> extends DragSelectCallback {
         if (isSelected) {
           updateSelectState(index, !_firstWasSelected);
         } else {
-          updateSelectState(index, _originalSelection.contains(getItemId(index)));
+          updateSelectState(
+            index,
+            _originalSelection.contains(getItemId(index)),
+          );
         }
         break;
     }
@@ -849,7 +856,8 @@ class _DragSelectReorderableListViewState
     // simple 模式（对应原项目 Mode.Simple）：仅选中范围内的项
     // 对齐原项目：selectAndKeep/selectAndReverse/selectAndUndo 在拖拽时都选中，
     // toggleAndKeep/toggleAndReverse/toggleAndUndo 在拖拽时都切换
-    final isSelectMode = widget.config.mode == DragSelectMode.selectAndKeep ||
+    final isSelectMode =
+        widget.config.mode == DragSelectMode.selectAndKeep ||
         widget.config.mode == DragSelectMode.selectAndReverse ||
         widget.config.mode == DragSelectMode.selectAndUndo;
     if (isSelectMode) {
@@ -1024,18 +1032,15 @@ class _DragSelectReorderableListViewState
 
   void _startAutoScroll() {
     if (_autoScrollTimer != null && _autoScrollTimer!.isActive) return;
-    _autoScrollTimer = Timer.periodic(
-      const Duration(milliseconds: 16),
-      (_) {
-        if (!_controller.hasClients || _scrollVelocity == 0.0) return;
-        // 使用 jumpTo 而非 animateTo，避免动画帧回调积压
-        // 对应原项目 scrollBy + invalidate 的同步滚动行为
-        final offset = _controller.offset + _scrollVelocity * 15;
-        _controller.jumpTo(
-          offset.clamp(0.0, _controller.position.maxScrollExtent),
-        );
-      },
-    );
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (!_controller.hasClients || _scrollVelocity == 0.0) return;
+      // 使用 jumpTo 而非 animateTo，避免动画帧回调积压
+      // 对应原项目 scrollBy + invalidate 的同步滚动行为
+      final offset = _controller.offset + _scrollVelocity * 15;
+      _controller.jumpTo(
+        offset.clamp(0.0, _controller.position.maxScrollExtent),
+      );
+    });
   }
 
   void _stopAutoScroll() {
@@ -1058,8 +1063,7 @@ class _DragSelectReorderableListViewState
           // 先检查滑动区域（O(1)），再调用 _getIndexFromPosition（O(N) render tree 遍历）
           if (!_isInSlideArea(event.position)) return;
           final index = _getIndexFromPosition(event.position);
-          if (index != null &&
-              widget.callback.isIndexSelectable(index)) {
+          if (index != null && widget.callback.isIndexSelectable(index)) {
             final isSelected = widget.selectedIndices.contains(index);
             if (_selectMode == _SelectMode.slide && isSelected) {
               // 在已选中项的滑动区域内按下 → 记录潜在拖拽多选起始
@@ -1085,7 +1089,8 @@ class _DragSelectReorderableListViewState
 
         // 潜在拖拽多选：检查移动距离是否超过阈值
         if (_isPotentialDragSelect && _potentialDragStartPosition != null) {
-          final distance = (event.position - _potentialDragStartPosition!).distance;
+          final distance =
+              (event.position - _potentialDragStartPosition!).distance;
           // 移动阈值 8px（对齐原项目 touchSlop）
           // 超过阈值时激活拖拽多选，此时手势竞技场会拒绝 ReorderableDelayedDragStartListener
           // 的长按识别，避免两者冲突
@@ -1125,10 +1130,7 @@ class _DragSelectReorderableListViewState
                 //   - 原项目 ItemTouchHelper.isLongPressDragEnabled() 控制是否启用长按拖拽
                 //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
                 //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
-                return KeyedSubtree(
-                  key: key,
-                  child: child,
-                );
+                return KeyedSubtree(key: key, child: child);
               }
               return ReorderableDelayedDragStartListener(
                 key: key,

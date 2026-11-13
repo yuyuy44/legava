@@ -4,7 +4,7 @@
 /// 原项目 TextAdapter 仅有展示功能，registerListener 为空（无点击回调）
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 文本列表对话框
 class TextListDialog extends StatelessWidget {
@@ -14,11 +14,7 @@ class TextListDialog extends StatelessWidget {
   /// 列表项
   final List<String> items;
 
-  const TextListDialog({
-    super.key,
-    required this.title,
-    required this.items,
-  });
+  const TextListDialog({super.key, required this.title, required this.items});
 
   @override
   Widget build(BuildContext context) {

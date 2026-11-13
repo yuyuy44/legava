@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart'; // Canvas
+import 'package:material_ui/material_ui.dart'; // Canvas
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 import 'package:legava/view_models/read/page/entities/column/text_column.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart';
@@ -50,6 +50,7 @@ class TextLine {
     }
     return null;
   }
+
   int pagePosition;
   bool isTitle;
   bool isParagraphEnd;
@@ -462,10 +463,7 @@ class TextLine {
       // 不需要退回逐列绘制（那是 N 次 layout + N 次 paint）。
       final span = _buildLineSpan(baseStyle);
 
-      final painter = TextPainter(
-        text: span,
-        textDirection: TextDirection.ltr,
-      );
+      final painter = TextPainter(text: span, textDirection: TextDirection.ltr);
       painter.layout();
 
       // 填充带必须画在文字**之前**，否则会盖住字形
@@ -513,17 +511,17 @@ class TextLine {
   }
 
   /// 屏幕像素密度（dp ↔ px 的换算系数）
-///
-/// TextLine 拿不到 BuildContext，因此直接向 PlatformDispatcher 取。
-/// 取不到时退回 1.0，保证不会因异常影响绘制。
-double get _density {
-  final views = ui.PlatformDispatcher.instance.views;
-  if (views.isEmpty) return 1.0;
-  final dpr = views.first.devicePixelRatio;
-  return dpr > 0 ? dpr : 1.0;
-}
+  ///
+  /// TextLine 拿不到 BuildContext，因此直接向 PlatformDispatcher 取。
+  /// 取不到时退回 1.0，保证不会因异常影响绘制。
+  double get _density {
+    final views = ui.PlatformDispatcher.instance.views;
+    if (views.isEmpty) return 1.0;
+    final dpr = views.first.devicePixelRatio;
+    return dpr > 0 ? dpr : 1.0;
+  }
 
-/// 是否用「整行一次绘制」而非逐列绘制
+  /// 是否用「整行一次绘制」而非逐列绘制
   ///
   /// 有高亮时**必须**走整行：高亮靠 TextSpan 树实现，逐列绘制完全不看
   /// highlightRanges，画不出任何效果。这一条不能受 `optimizeRender` 开关
@@ -573,10 +571,12 @@ double get _density {
       final start = seg.start < indentSize ? indentSize : seg.start;
       final end = seg.end > text.length ? text.length : seg.end;
       if (end <= start) continue;
-      children.add(TextSpan(
-        text: text.substring(start, end),
-        style: seg.style.isEmpty ? base : _mergeStyle(base, seg.style),
-      ));
+      children.add(
+        TextSpan(
+          text: text.substring(start, end),
+          style: seg.style.isEmpty ? base : _mergeStyle(base, seg.style),
+        ),
+      );
     }
     if (children.isEmpty) {
       return TextSpan(text: text.substring(indentSize), style: base);
@@ -588,36 +588,36 @@ double get _density {
   ///
   /// 只覆盖"已开启"的通道：值为 0 / false / null 的保持基础样式不变。
   TextStyle _mergeStyle(TextStyle base, HighlightStyle hl) => base.copyWith(
-        color: hl.textColor != 0 ? Color(hl.textColor) : null,
-        fontWeight: hl.bold ? FontWeight.bold : null,
-        fontStyle: hl.italic ? FontStyle.italic : null,
-        // 高亮自定义字体（对应上游 resolvedFontPath → getHighlightTypeface）。
-        // 字体由 ChapterProvider._loadHighlightFonts 在排版前异步加载，这里
-        // 同步取已加载的 family；尚未加载完时为 null，加载完成触发重排后生效。
-        fontFamily: hl.fontPath.isEmpty
-            ? null
-            : FontLoaderService().getFontFamily(hl.fontPath),
-        fontSize: hl.resolvedFontSize,
-        letterSpacing: hl.resolvedLetterSpacing == null
-            ? null
-            // 上游 letterSpacing 是 em 倍数（相对字号的比例，0.15 = 字号的
-            // 15%），而 Flutter 的 TextStyle.letterSpacing 是**逻辑像素**。
-            // 必须按字号换算：直接传 0.15 只会被当成 0.15 像素，肉眼完全看
-            // 不出 —— 等于高亮字距这个功能形同虚设。
-            : hl.resolvedLetterSpacing! *
-                (hl.resolvedFontSize ?? base.fontSize ?? 14),
-        decoration: _decorationOf(hl),
-        decorationColor: _decorationColorOf(hl),
-        shadows: hl.shadow == null
-            ? null
-            : [
-                Shadow(
-                  color: Color(hl.shadow!.color),
-                  blurRadius: hl.shadow!.radius,
-                  offset: Offset(hl.shadow!.dx, hl.shadow!.dy),
-                ),
-              ],
-      );
+    color: hl.textColor != 0 ? Color(hl.textColor) : null,
+    fontWeight: hl.bold ? FontWeight.bold : null,
+    fontStyle: hl.italic ? FontStyle.italic : null,
+    // 高亮自定义字体（对应上游 resolvedFontPath → getHighlightTypeface）。
+    // 字体由 ChapterProvider._loadHighlightFonts 在排版前异步加载，这里
+    // 同步取已加载的 family；尚未加载完时为 null，加载完成触发重排后生效。
+    fontFamily: hl.fontPath.isEmpty
+        ? null
+        : FontLoaderService().getFontFamily(hl.fontPath),
+    fontSize: hl.resolvedFontSize,
+    letterSpacing: hl.resolvedLetterSpacing == null
+        ? null
+        // 上游 letterSpacing 是 em 倍数（相对字号的比例，0.15 = 字号的
+        // 15%），而 Flutter 的 TextStyle.letterSpacing 是**逻辑像素**。
+        // 必须按字号换算：直接传 0.15 只会被当成 0.15 像素，肉眼完全看
+        // 不出 —— 等于高亮字距这个功能形同虚设。
+        : hl.resolvedLetterSpacing! *
+              (hl.resolvedFontSize ?? base.fontSize ?? 14),
+    decoration: _decorationOf(hl),
+    decorationColor: _decorationColorOf(hl),
+    shadows: hl.shadow == null
+        ? null
+        : [
+            Shadow(
+              color: Color(hl.shadow!.color),
+              blurRadius: hl.shadow!.radius,
+              offset: Offset(hl.shadow!.dx, hl.shadow!.dy),
+            ),
+          ],
+  );
 
   /// 删除线（Flutter 的 TextDecoration.lineThrough 是直线，够用）
   ///
@@ -640,8 +640,7 @@ double get _density {
     // indentSize 个字符 —— 表现为"高亮少最后一字"（行尾附近最明显）。
     final lineEnd = indentSize + text.length;
     for (final r in highlightRanges) {
-      final start =
-          (r.start < indentSize ? indentSize : r.start) - indentSize;
+      final start = (r.start < indentSize ? indentSize : r.start) - indentSize;
       final end = (r.end > lineEnd ? lineEnd : r.end) - indentSize;
       if (end <= start) continue;
       result.add(
@@ -692,7 +691,9 @@ double get _density {
       // 颜色优先级：下划线自身 > 规则的文字色 > 正文颜色
       final color = underline.color != 0
           ? underline.color
-          : (range.style.textColor != 0 ? range.style.textColor : fallbackColor);
+          : (range.style.textColor != 0
+                ? range.style.textColor
+                : fallbackColor);
       paint.color = Color(color);
       // 线宽与距离都是 dp，必须按屏幕密度换算成物理像素
       paint.strokeWidth = underline.width * _density;
@@ -835,8 +836,9 @@ double get _density {
           charLefts: charLefts,
           charRights: charRights,
           // 只有胶囊要避让图片列，其余形状不必遍历
-          nonTextColumns:
-              shape == HighlightFillShape.pill ? _nonTextColumns() : const [],
+          nonTextColumns: shape == HighlightFillShape.pill
+              ? _nonTextColumns()
+              : const [],
         );
       }
     }
@@ -887,10 +889,6 @@ double get _density {
     return result;
   }
 
-
-
-
-
   /// 绘制边框与着重号（对应原项目 HighlightDraw.drawRun 的 box 部分与
   /// drawEmphasis）
   ///
@@ -923,13 +921,15 @@ double get _density {
       if (box != null) {
         // 与填充带同理：以字形盒为基准算，再平移回行内坐标。
         // 描边的内缩在 HighlightDecoPainter 里做，这里传未内缩的边界。
-        final top = HighlightGeometry.glyphTop(
+        final top =
+            HighlightGeometry.glyphTop(
               baseline - glyphBox.top,
               ascent,
               glyphBox.height,
             ) +
             glyphBox.top;
-        final bottom = HighlightGeometry.glyphBottom(
+        final bottom =
+            HighlightGeometry.glyphBottom(
               baseline - glyphBox.top,
               descent,
               glyphBox.height,

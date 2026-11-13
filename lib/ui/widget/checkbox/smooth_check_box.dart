@@ -8,7 +8,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 
 /// 平滑复选框
@@ -167,28 +167,34 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
   }
 
   void _startCheckedAnimation() {
-    unawaited(_scaleController.forward().then((_) {
-      // 用可取消的 Timer 替代 Future.delayed，使其能在 dispose 中被取消
-      _tickDelayTimer?.cancel();
-      _tickDelayTimer = Timer(Duration(milliseconds: widget.duration), () {
-        if (mounted) {
-          setState(() {
-            _tickDrawing = true;
-          });
-        }
-      });
-    }));
+    unawaited(
+      _scaleController.forward().then((_) {
+        // 用可取消的 Timer 替代 Future.delayed，使其能在 dispose 中被取消
+        _tickDelayTimer?.cancel();
+        _tickDelayTimer = Timer(Duration(milliseconds: widget.duration), () {
+          if (mounted) {
+            setState(() {
+              _tickDrawing = true;
+            });
+          }
+        });
+      }),
+    );
 
-    unawaited(_floorScaleController.forward().then((_) {
-      _floorScaleController.reverse();
-    }));
+    unawaited(
+      _floorScaleController.forward().then((_) {
+        _floorScaleController.reverse();
+      }),
+    );
   }
 
   void _startUncheckedAnimation() {
     _scaleController.reverse();
-    unawaited(_floorScaleController.forward().then((_) {
-      _floorScaleController.reverse();
-    }));
+    unawaited(
+      _floorScaleController.forward().then((_) {
+        _floorScaleController.reverse();
+      }),
+    );
   }
 
   @override

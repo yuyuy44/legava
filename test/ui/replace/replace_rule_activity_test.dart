@@ -1,5 +1,5 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,7 +95,9 @@ void main() {
 
   group('ReplaceRuleActivity', () {
     testWidgets('加载后把数据库中的规则渲染到列表', (tester) async {
-      await dao.insertReplaceRule(replaceRulesList: [makeRule(1), makeRule(2), makeRule(3)]);
+      await dao.insertReplaceRule(
+        replaceRulesList: [makeRule(1), makeRule(2), makeRule(3)],
+      );
 
       await pumpActivity(tester);
 

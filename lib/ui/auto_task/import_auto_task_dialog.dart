@@ -7,13 +7,14 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/ui/widget/dialog/code_dialog.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import 'import_auto_task_view_model.dart';
 
 /// 定时任务导入对话框
@@ -28,8 +29,7 @@ class ImportAutoTaskDialog extends ConsumerStatefulWidget {
       _ImportAutoTaskDialogState();
 }
 
-class _ImportAutoTaskDialogState
-    extends ConsumerState<ImportAutoTaskDialog> {
+class _ImportAutoTaskDialogState extends ConsumerState<ImportAutoTaskDialog> {
   @override
   void initState() {
     super.initState();
@@ -94,9 +94,7 @@ class _ImportAutoTaskDialogState
               ),
             ),
             // 内容
-            Flexible(
-              child: _buildBody(state, notifier),
-            ),
+            Flexible(child: _buildBody(state, notifier)),
             // 底部全选栏
             if (state.allTasks.isNotEmpty)
               Container(
@@ -105,7 +103,9 @@ class _ImportAutoTaskDialogState
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+                  border: Border(
+                    top: BorderSide(color: Theme.of(context).dividerColor),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -162,8 +162,8 @@ class _ImportAutoTaskDialogState
         final local = index < state.localTasks.length
             ? state.localTasks[index]
             : null;
-        final selected = index < state.selectStatus.length &&
-            state.selectStatus[index];
+        final selected =
+            index < state.selectStatus.length && state.selectStatus[index];
         return ListTile(
           leading: Checkbox(
             value: selected,

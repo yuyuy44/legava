@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math; // math.max, math.min
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:legava/view_models/read/page/entities/text_line.dart'; // TextLine
 import 'package:legava/view_models/read/page/entities/text_pos.dart'; // TextPos

@@ -10,7 +10,8 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -26,6 +27,7 @@ import 'package:legava/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../constants/prefer_key.dart';
 import '../../helpers/config/app_config.dart';
 import '../../view_models/local_book.dart';
@@ -166,7 +168,9 @@ class _FileAssociationActivityState
 
         setState(() {
           _isLoading = false;
-          _errorMessage = AppI18n.tFormat('unsupported_file_type_format', [fileName]);
+          _errorMessage = AppI18n.tFormat('unsupported_file_type_format', [
+            fileName,
+          ]);
         });
       }
     } catch (e) {
@@ -256,10 +260,12 @@ class _FileAssociationActivityState
         final defaultDir = appDocDir.path;
 
         // 保存默认目录配置
-        unawaited(AppConfig.instance.prefs.setString(
-          PreferKey.defaultBookTreeUri,
-          defaultDir,
-        ));
+        unawaited(
+          AppConfig.instance.prefs.setString(
+            PreferKey.defaultBookTreeUri,
+            defaultDir,
+          ),
+        );
       }
 
       // 3. 调用 LocalBookUtils.importFile 导入书籍（对应原项目 Line 153, 177, 195）
@@ -276,7 +282,10 @@ class _FileAssociationActivityState
       if (!mounted) return;
 
       // 显示成功提示
-      _showSuccessDialog(AppI18n.t('success'), AppI18n.tFormat('book_imported_format', [book.name]));
+      _showSuccessDialog(
+        AppI18n.t('success'),
+        AppI18n.tFormat('book_imported_format', [book.name]),
+      );
 
       // 延迟关闭对话框并跳转到书籍详情页
       await Future.delayed(const Duration(seconds: 2));
@@ -300,22 +309,24 @@ class _FileAssociationActivityState
 
   /// 显示成功对话框
   void _showSuccessDialog(String title, String message) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示导入对话框
@@ -348,35 +359,42 @@ class _FileAssociationActivityState
         break;
       default:
         // 不支持的类型，显示错误提示
-        _showErrorDialog(AppI18n.t('error'), AppI18n.tFormat('unsupported_import_type_format', [type]));
+        _showErrorDialog(
+          AppI18n.t('error'),
+          AppI18n.tFormat('unsupported_import_type_format', [type]),
+        );
         return;
     }
 
     // 显示对话框
-    unawaited(showDialog(context: context, builder: (_) => dialog).then((_) {
-      // 对话框关闭后，清空 importData 状态
-      ref.read(fileAssociationViewModelProvider.notifier).clearImportData();
-    }));
+    unawaited(
+      showDialog(context: context, builder: (_) => dialog).then((_) {
+        // 对话框关闭后，清空 importData 状态
+        ref.read(fileAssociationViewModelProvider.notifier).clearImportData();
+      }),
+    );
   }
 
   /// 显示错误对话框
   void _showErrorDialog(String title, String message) {
-    unawaited(showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
+    unawaited(
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
+        ),
       ),
-    ));
+    );
   }
 
   /// 显示目录选择对话框
@@ -406,9 +424,7 @@ class _FileAssociationActivityState
             child: MarkdownBody(
               data: storageHelp,
               selectable: true,
-              styleSheet: MarkdownStyleSheet(
-                p: const TextStyle(fontSize: 14),
-              ),
+              styleSheet: MarkdownStyleSheet(p: const TextStyle(fontSize: 14)),
             ),
           ),
         ),

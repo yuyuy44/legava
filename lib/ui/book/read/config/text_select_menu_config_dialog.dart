@@ -4,7 +4,7 @@
 /// 并可将条目在两个分组间移动。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
@@ -32,7 +32,9 @@ class _TextSelectMenuConfigDialogState
     super.initState();
     final config = AppConfig.instance.textSelectMenuConfig.isEmpty
         ? TextSelectMenuConfig.migrateFrom(false)
-        : TextSelectMenuConfig.fromJson(AppConfig.instance.textSelectMenuConfig);
+        : TextSelectMenuConfig.fromJson(
+            AppConfig.instance.textSelectMenuConfig,
+          );
     _bar = config.normalized().bar.toList();
     _more = config.normalized().more.toList();
   }
@@ -132,9 +134,8 @@ class _TextSelectMenuConfigDialogState
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
         ReorderableListView.builder(
@@ -258,18 +259,43 @@ class TextSelectMenuItem {
   const TextSelectMenuItem({required this.key, required this.labelKey});
 
   static const List<TextSelectMenuItem> entries = [
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyReplace, labelKey: 'replace'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyCopy, labelKey: 'copy_label'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyBookmark, labelKey: 'bookmark'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyHighlight, labelKey: 'highlight'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyAloud, labelKey: 'read_aloud'),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyReplace,
+      labelKey: 'replace',
+    ),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyCopy,
+      labelKey: 'copy_label',
+    ),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyBookmark,
+      labelKey: 'bookmark',
+    ),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyHighlight,
+      labelKey: 'highlight',
+    ),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyAloud,
+      labelKey: 'read_aloud',
+    ),
     TextSelectMenuItem(key: TextSelectMenuConfig.keyDict, labelKey: 'dict'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keySearch, labelKey: 'search_content'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyBrowser, labelKey: 'browser'),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keySearch,
+      labelKey: 'search_content',
+    ),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyBrowser,
+      labelKey: 'browser',
+    ),
     TextSelectMenuItem(key: TextSelectMenuConfig.keyShare, labelKey: 'share'),
-    TextSelectMenuItem(key: TextSelectMenuConfig.keyProcessText, labelKey: 'process_text_actions'),
+    TextSelectMenuItem(
+      key: TextSelectMenuConfig.keyProcessText,
+      labelKey: 'process_text_actions',
+    ),
   ];
 
-  static Map<String, TextSelectMenuItem> get byKey =>
-      {for (final item in entries) item.key: item};
+  static Map<String, TextSelectMenuItem> get byKey => {
+    for (final item in entries) item.key: item,
+  };
 }

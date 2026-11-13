@@ -6,14 +6,16 @@
 /// - 用户输入验证码后提交
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../constants/source_type.dart';
 import 'verification_code_dialog.dart';
 
 import 'dart:async';
+
 /// 验证码 Activity
 class VerificationCodeActivity extends ConsumerStatefulWidget {
   /// 图片 URL
@@ -51,16 +53,18 @@ class _VerificationCodeActivityState
     if (widget.imageUrl != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => VerificationCodeDialog(
-            imageUrl: widget.imageUrl!,
-            sourceOrigin: widget.sourceOrigin ?? '',
-            sourceName: widget.sourceName ?? '',
-            sourceType: widget.sourceType,
+        unawaited(
+          showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => VerificationCodeDialog(
+              imageUrl: widget.imageUrl!,
+              sourceOrigin: widget.sourceOrigin ?? '',
+              sourceName: widget.sourceName ?? '',
+              sourceType: widget.sourceType,
+            ),
           ),
-        ));
+        );
       });
     }
   }
@@ -69,7 +73,9 @@ class _VerificationCodeActivityState
   Widget build(BuildContext context) {
     // 如果没有图片 URL，直接返回空页面（对应原项目 Line 26: finish()）
     if (widget.imageUrl == null) {
-      return Scaffold(body: EmptyView(text: 'invalid_image_url'.getString(context)));
+      return Scaffold(
+        body: EmptyView(text: 'invalid_image_url'.getString(context)),
+      );
     }
 
     return const Scaffold(
