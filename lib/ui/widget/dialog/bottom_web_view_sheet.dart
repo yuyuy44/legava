@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:webview_all/webview_all.dart';
 
@@ -18,22 +19,35 @@ Future<void> showBottomWebViewSheet(
   String? title,
   String? userAgent,
   Map<String, String>? headers,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => FractionallySizedBox(
-      heightFactor: 0.75,
-      child: BottomWebViewSheet(
-        url: url,
-        html: html,
-        title: title,
-        userAgent: userAgent,
-        headers: headers,
+  String? customButtonKey,
+}) async {
+  // 对应上游 BottomWebViewDialog.handlesCustomButton(browserKey)：
+  // 回调脚本里 java.showBrowser 打开网页时，把当前 customButtonKey 登记为
+  // 「已由这个半屏 WebView 处理」，后续同样的自定义按钮点击会被去重丢弃。
+  // 未显式传 key 时回退到当前正在执行的回调上下文。
+  final key = customButtonKey ?? SourceCallBack.currentCustomButtonKey;
+  final registered = key != null && key.isNotEmpty;
+  if (registered) SourceCallBack.registerActiveCustomButton(key);
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.75,
+        child: BottomWebViewSheet(
+          url: url,
+          html: html,
+          title: title,
+          userAgent: userAgent,
+          headers: headers,
+        ),
       ),
-    ),
-  );
+    );
+  } finally {
+    // sheet 关闭后释放，避免长期占用导致后续点击永远被丢弃
+    if (registered) SourceCallBack.unregisterActiveCustomButton(key);
+  }
 }
 
 class BottomWebViewSheet extends StatefulWidget {

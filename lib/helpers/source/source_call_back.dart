@@ -9,8 +9,10 @@
 /// - 上游用 IO 协程 + withTimeout；本端 `BaseSource.evalJS` 是同步 API，
 ///   放在事件队列里执行，无法中断死循环脚本（QuickJS 运行时不跨 isolate 复用）。
 /// - 上游 `callBackBtn` 注入带 Activity 的 `SourceLoginJsExtensions`；
-///   本端复用 `evalJS` 已注册的通用 `java` 对象（`java.open`/`ajax`/`get` 等），
-///   并注入 `java.customButtonKey`;不含登录页专用的 `java.reLoginView` 一类 UI 桥。
+///   本端复用 `evalJS` 已注册的通用 `java` 对象（`java.open`/`ajax`/`get`、
+///   `java.reLoginView` 等都在），并注入 `java.customButtonKey`；缺的是
+///   Activity 版 `showBrowser` 把 key 绑定到半屏 WebView 的那层，
+///   本端改用 [currentCustomButtonKey] + [registerActiveCustomButton] 闭环。
 library;
 
 import 'dart:async';
@@ -22,6 +24,21 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/utils/json_utils.dart';
+
+/// 点击类回调的三种结果（对应上游 `callBackBtn` 的 noCall 分支语义）
+enum SourceCallBackOutcome {
+  /// 脚本返回真值：书源已接管，App 不执行默认动作
+  handled,
+
+  /// 脚本返回假值 / 未启用回调：执行 App 默认动作（noCall）
+  defaultAction,
+
+  /// 重复请求、已有半屏 WebView 处理、或脚本异常：丢弃，两边都不执行
+  discarded;
+
+  /// 调用方是否需要跳过默认动作
+  bool get skipsDefaultAction => this != SourceCallBackOutcome.defaultAction;
+}
 
 class SourceCallBack {
   const SourceCallBack._();
@@ -55,11 +72,38 @@ class SourceCallBack {
   /// 自定义按钮事件去重（对应上游 pendingCustomButtons）
   static final Set<String> _pendingCustomButtons = <String>{};
 
-  /// 仅测试使用：清空去重表
-  static void resetForTest() => _pendingCustomButtons.clear();
+  /// 已打开、且能处理对应 browserKey 的半屏 WebView
+  /// （对应上游 `BottomWebViewDialog.handlesCustomButton`）
+  static final Set<String> _activeCustomButtons = <String>{};
+
+  /// 当前正在执行的回调所带的 customButtonKey。
+  ///
+  /// 上游由 `SourceLoginJsExtensions.customButtonKey` 在 `showBrowser` 时绑到
+  /// BottomWebViewDialog；本端 `java` 是通用对象，改由 UI 侧打开半屏
+  /// WebView 时读取这个值传入，避免污染通用 java 桥。
+  static String? currentCustomButtonKey;
+
+  static void registerActiveCustomButton(String key) =>
+      _activeCustomButtons.add(key);
+
+  static void unregisterActiveCustomButton(String key) =>
+      _activeCustomButtons.remove(key);
+
+  static bool isCustomButtonHandled(String key) =>
+      _activeCustomButtons.contains(key);
+
+  /// 仅测试使用：清空去重表与活跃表
+  static void resetForTest() {
+    _pendingCustomButtons.clear();
+    _activeCustomButtons.clear();
+    currentCustomButtonKey = null;
+  }
 
   /// 仅测试使用：当前挂起的自定义按钮请求数
   static int get pendingCountForTest => _pendingCustomButtons.length;
+
+  /// 仅测试使用：当前活跃的半屏 WebView key 数
+  static int get activeCountForTest => _activeCustomButtons.length;
 
   static bool _isCustomButtonEvent(String event) =>
       event == clickCustomButton || event == longClickCustomButton;
@@ -141,9 +185,13 @@ class SourceCallBack {
 
   /// 点击类事件回调
   ///
-  /// 返回 `true` 表示 **书源已接管，调用方不要再执行默认动作**；
-  /// `false`（含未启用回调、脚本报错、脚本返回假值）表示走默认动作。
-  static Future<bool> callBackBtn({
+  /// 三态返回值严格对齐上游 `callBackBtn`：
+  /// - [SourceCallBackOutcome.defaultAction]：脚本返回假值 → 执行默认动作（noCall）
+  /// - [SourceCallBackOutcome.handled]：脚本返回真值 → 书源接管，跳过默认动作
+  /// - [SourceCallBackOutcome.discarded]：未启用回调、重复请求、已有半屏
+  ///   WebView 处理、或脚本异常 → **既不执行脚本也不执行默认动作**
+  ///   （上游重复请求直接 `return`、异常只在 onFailure 记日志，都不调 noCall）
+  static Future<SourceCallBackOutcome> callBackBtn({
     required String event,
     required BookSource? source,
     required Book book,
@@ -151,9 +199,12 @@ class SourceCallBack {
     int bookType = 0,
     String? result,
   }) async {
-    if (!isEnabled(source)) return false;
+    // 未启用回调：上游这里会调用 noCall（走默认动作），不是丢弃
+    if (!isEnabled(source)) return SourceCallBackOutcome.defaultAction;
     final jsStr = _callBackJs(source);
-    if (jsStr == null || jsStr.isEmpty) return false;
+    if (jsStr == null || jsStr.isEmpty) {
+      return SourceCallBackOutcome.defaultAction;
+    }
     final activeSource = source!;
 
     final requestKey = _isCustomButtonEvent(event)
@@ -165,11 +216,21 @@ class SourceCallBack {
             event: event,
           )
         : null;
-    if (requestKey != null && !_pendingCustomButtons.add(requestKey)) {
-      // 同一请求正在执行（上游还会检查已打开的半屏 WebView）
-      return false;
+    if (requestKey != null) {
+      // 上游 `if (!pendingCustomButtons.add(request)) return`
+      if (!_pendingCustomButtons.add(requestKey)) {
+        return SourceCallBackOutcome.discarded;
+      }
+      // 上游 `fragments.any { it is BottomWebViewDialog && handlesCustomButton(key) }`
+      // 命中时同样丢弃，不执行脚本也不执行默认动作
+      if (isCustomButtonHandled(requestKey)) {
+        _pendingCustomButtons.remove(requestKey);
+        return SourceCallBackOutcome.discarded;
+      }
     }
 
+    final previousKey = currentCustomButtonKey;
+    if (requestKey != null) currentCustomButtonKey = requestKey;
     try {
       final bindings = buildBindingsScript(
         event: event,
@@ -185,15 +246,21 @@ class SourceCallBack {
           bindingsConfig: (engine) => engine.evaluate(bindings),
         ),
       );
-      return isTrue(value);
+      return isTrue(value)
+          ? SourceCallBackOutcome.handled
+          : SourceCallBackOutcome.defaultAction;
     } catch (e) {
       AppLog().put(
         '${activeSource.bookSourceName}\n书源执行回调事件$event出错\n$e',
         error: e,
       );
-      return false;
+      // 上游 onFailure 只记日志，不调 noCall
+      return SourceCallBackOutcome.discarded;
     } finally {
-      if (requestKey != null) _pendingCustomButtons.remove(requestKey);
+      if (requestKey != null) {
+        _pendingCustomButtons.remove(requestKey);
+        currentCustomButtonKey = previousKey;
+      }
     }
   }
 

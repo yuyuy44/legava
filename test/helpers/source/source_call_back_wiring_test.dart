@@ -16,9 +16,13 @@ void main() {
     expect(source.contains('SourceCallBack.clickCopyTocUrl'), isTrue);
     expect(source.contains('SourceCallBack.clickCustomButton'), isTrue);
     expect(source.contains('customButton == true'), isTrue);
-    // 回调返回真值时跳过默认动作
-    expect(source.contains('if (handled || !mounted) return;'), isTrue);
+    // 三态结果：handled / discarded 都跳过默认动作
+    expect(
+      source.contains('if (outcome.skipsDefaultAction || !mounted) return;'),
+      isTrue,
+    );
     expect(source.contains('if (await _handledBySource('), isTrue);
+    expect(source.contains('outcome.skipsDefaultAction'), isTrue);
   });
 
   test('阅读保存进度：SAVE_READ', () {

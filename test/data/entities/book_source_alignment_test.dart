@@ -2,7 +2,6 @@ import 'dart:ui' show TextAlign;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_source.dart';
-import 'package:legava/data/entities/rule/content_rule.dart';
 import 'package:legava/data/entities/rule/flex_child_style.dart';
 
 /// P0 纯逻辑对齐项，逐条对应上游源码

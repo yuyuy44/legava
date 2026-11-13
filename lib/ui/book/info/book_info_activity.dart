@@ -1117,9 +1117,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (await _handledBySource(event, book, result: keyword)) return;
     if (!mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(searchScope: keyword),
-      ),
+      MaterialPageRoute(builder: (_) => SearchScreen(searchScope: keyword)),
     );
   }
 
@@ -1129,12 +1127,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     Book book, {
     String? result,
   }) async {
-    return SourceCallBack.callBackBtn(
+    final outcome = await SourceCallBack.callBackBtn(
       event: event,
       source: ref.read(bookInfoViewModelProvider).bookSource,
       book: book,
       result: result,
     );
+    return outcome.skipsDefaultAction;
   }
 
   Future<void> _handleMenuAction(String action, Book book) async {
@@ -1237,10 +1236,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         setState(() {});
         break;
       case 'clear_cache':
-        if (await _handledBySource(
-          SourceCallBack.clickClearCache,
-          book,
-        )) {
+        if (await _handledBySource(SourceCallBack.clickClearCache, book)) {
           break;
         }
         if (!mounted) break;
@@ -1338,13 +1334,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     // 书源事件监听：脚本返回真值时由书源接管分享，不再弹默认二维码
     // （对应上游 BookInfoActivity CLICK_SHARE_BOOK 的 noCall 语义）
     final source = ref.read(bookInfoViewModelProvider).bookSource;
-    final handled = await SourceCallBack.callBackBtn(
+    final outcome = await SourceCallBack.callBackBtn(
       event: SourceCallBack.clickShareBook,
       source: source,
       book: book,
       result: shareStr,
     );
-    if (handled || !mounted) return;
+    if (outcome.skipsDefaultAction || !mounted) return;
     _showShareQrDialog(shareStr, book.name);
   }
 

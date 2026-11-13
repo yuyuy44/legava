@@ -176,38 +176,46 @@ void main() {
     });
   });
 
+  group('三态语义', () {
+    test('skipsDefaultAction 只有 defaultAction 为假', () {
+      expect(SourceCallBackOutcome.handled.skipsDefaultAction, isTrue);
+      expect(SourceCallBackOutcome.discarded.skipsDefaultAction, isTrue);
+      expect(SourceCallBackOutcome.defaultAction.skipsDefaultAction, isFalse);
+    });
+  });
+
   group('真实执行（QuickJS evalJS）', () {
     test('clickBtn 返回真值时书源接管，默认动作不执行', () async {
       final s = source(
         eventListener: true,
         callBackJs: 'event === "clickShareBook" && result === "share-text"',
       );
-      final handled = await SourceCallBack.callBackBtn(
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickShareBook,
         source: s,
         book: book(),
         result: 'share-text',
       );
-      expect(handled, isTrue);
+      expect(outcome, SourceCallBackOutcome.handled);
     });
 
     test('脚本返回假值时交回默认动作', () async {
       final s = source(eventListener: true, callBackJs: 'false');
-      final handled = await SourceCallBack.callBackBtn(
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickShareBook,
         source: s,
         book: book(),
       );
-      expect(handled, isFalse);
+      expect(outcome, SourceCallBackOutcome.defaultAction);
     });
 
-    test('未启用回调时立即返回 false，不执行脚本', () async {
-      final handled = await SourceCallBack.callBackBtn(
+    test('未启用回调时走默认动作（上游会调 noCall）', () async {
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickShareBook,
         source: source(),
         book: book(),
       );
-      expect(handled, isFalse);
+      expect(outcome, SourceCallBackOutcome.defaultAction);
     });
 
     test('脚本能读到 book/chapter 的 camelCase 字段', () async {
@@ -216,13 +224,13 @@ void main() {
         callBackJs: 'book.bookUrl === "https://a.com/book/1" && '
             'chapter.index === 3',
       );
-      final handled = await SourceCallBack.callBackBtn(
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickCustomButton,
         source: s,
         book: book(),
         chapter: chapter(),
       );
-      expect(handled, isTrue);
+      expect(outcome, SourceCallBackOutcome.handled);
       // 去重表执行完必须清空
       expect(SourceCallBack.pendingCountForTest, 0);
     });
@@ -249,14 +257,61 @@ void main() {
       // 无异常即通过（该函数不返回结果）
     });
 
-    test('脚本抛错时不冒泡，返回 false 交回默认动作', () async {
+    test('脚本抛错时丢弃，不执行默认动作（上游 onFailure 不调 noCall）', () async {
       final s = source(eventListener: true, callBackJs: 'throw new Error("x")');
-      final handled = await SourceCallBack.callBackBtn(
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickShareBook,
         source: s,
         book: book(),
       );
-      expect(handled, isFalse);
+      expect(outcome, SourceCallBackOutcome.discarded);
+      expect(outcome.skipsDefaultAction, isTrue);
+    });
+
+    test('已有半屏 WebView 处理同一 key 时丢弃请求', () async {
+      final s = source(eventListener: true, callBackJs: 'true');
+      final key = SourceCallBack.customButtonKey(
+        source: s,
+        book: book(),
+        bookType: 0,
+        event: SourceCallBack.clickCustomButton,
+      );
+      SourceCallBack.registerActiveCustomButton(key);
+      expect(SourceCallBack.isCustomButtonHandled(key), isTrue);
+      expect(SourceCallBack.activeCountForTest, 1);
+
+      final outcome = await SourceCallBack.callBackBtn(
+        event: SourceCallBack.clickCustomButton,
+        source: s,
+        book: book(),
+      );
+      expect(outcome, SourceCallBackOutcome.discarded);
+      // 丢弃路径也要释放去重占位，否则后续点击永久失效
+      expect(SourceCallBack.pendingCountForTest, 0);
+
+      SourceCallBack.unregisterActiveCustomButton(key);
+      expect(SourceCallBack.isCustomButtonHandled(key), isFalse);
+      final afterClose = await SourceCallBack.callBackBtn(
+        event: SourceCallBack.clickCustomButton,
+        source: s,
+        book: book(),
+      );
+      expect(afterClose, SourceCallBackOutcome.handled);
+    });
+
+    test('执行期间 currentCustomButtonKey 可注入 java，结束后恢复', () async {
+      final s = source(
+        eventListener: true,
+        callBackJs: 'java.customButtonKey !== undefined',
+      );
+      expect(SourceCallBack.currentCustomButtonKey, isNull);
+      final outcome = await SourceCallBack.callBackBtn(
+        event: SourceCallBack.clickCustomButton,
+        source: s,
+        book: book(),
+      );
+      expect(outcome, SourceCallBackOutcome.handled);
+      expect(SourceCallBack.currentCustomButtonKey, isNull);
     });
   });
 }

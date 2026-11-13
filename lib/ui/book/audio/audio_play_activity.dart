@@ -1,6 +1,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -22,6 +23,7 @@ import 'package:legava/ui/book/audio/audio_lyric_view.dart';
 import 'package:legava/ui/app_router.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/throttle.dart';
+
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import 'audio_skip_credits_dialog.dart'; // 跳过片头片尾
 
@@ -426,9 +428,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                 (audioState.book!.coverUrl?.isNotEmpty ?? false))
               Positioned.fill(
                 child: Container(
-                  color: Theme.of(
-                    context,
-                  ).scaffoldBackgroundColor.withValues(alpha: 0.6),
+                  color: Theme.of(context).scaffoldBackgroundColor
+                      .withValues(alpha: 0.6),
                 ),
               ),
             // 加载进度指示器（对应原项目 progressLoading，通过 upLoading 回调控制显示/隐藏）
@@ -468,13 +469,12 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                     width: 600,
                                   ),
                                   fit: BoxFit.contain,
-                                  errorBuilder:
-                                      (context, error, stackTrace) {
-                                        return const Icon(
-                                          Icons.music_note,
-                                          size: 100,
-                                        );
-                                      },
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const Icon(
+                                      Icons.music_note,
+                                      size: 100,
+                                    );
+                                  },
                                 )
                               : const Icon(Icons.music_note, size: 100),
                         ),
@@ -802,7 +802,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     final audio = ref.read(audioPlayProvider);
     final book = audio.book;
     if (book != null) {
-      final handled = await SourceCallBack.callBackBtn(
+      final outcome = await SourceCallBack.callBackBtn(
         event: SourceCallBack.clickCopyPlayUrl,
         source: audio.bookSource,
         book: book,
@@ -810,7 +810,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         bookType: BookType.audio,
         result: playUrl,
       );
-      if (handled) return;
+      if (outcome.skipsDefaultAction) return;
     }
     if (!mounted) return;
     if (playUrl.isNotEmpty) {
@@ -819,9 +819,9 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         SnackBar(content: Text('copied_play_url'.getString(context))),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_play_url'.getString(context))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('no_play_url'.getString(context))));
     }
   }
 
