@@ -150,11 +150,108 @@ void main() {
       expect(
         eval('''
           try {
-            Packages.com.jayway.jsonpath.JsonPath.parse('{}');
+            Packages.com.jayway.jsonpath.NotImplemented.parse('{}');
             'no-error';
-          } catch (e) { String(e).indexOf('com.jayway.jsonpath') >= 0; }
+          } catch (e) {
+            String(e).indexOf('com.jayway.jsonpath.NotImplemented') >= 0;
+          }
         '''),
         'true',
+      );
+    });
+  });
+
+  group('com.jayway.jsonpath（上游 coverRule / dictRules）', () {
+    test('静态 read 与 parse/using 上下文', () {
+      expect(
+        eval(r'''
+          var J = Packages.com.jayway.jsonpath.JsonPath;
+          var C = Packages.com.jayway.jsonpath.Configuration;
+          var O = Packages.com.jayway.jsonpath.Option;
+          var doc = J.using(C.builder().options(O.SUPPRESS_EXCEPTIONS).build())
+              .parse('{"data":{"list":[{"n":1},{"n":2}]}}');
+          [
+            J.read('{"a":{"b":7}}', '$.a.b') === 7,
+            doc.read('$.data.list[*].n').length === 2,
+            String(doc.read('$.data.list[*]')) === '[{"n":1},{"n":2}]',
+            String(doc.read('$.data.empty[*]')) === '[]'
+          ].join(',');
+        '''),
+        'true,true,true,true',
+      );
+    });
+
+    test('递归下降 .. 与 JavaImporter 包导入', () {
+      expect(
+        eval(r'''
+          var aly = new JavaImporter(Packages.com.jayway.jsonpath);
+          var out;
+          with (aly) {
+            var doc = JsonPath.parse(
+              '{"data":{"x":[{"pinyin":"a"},{"pinyin":"b"}]}}'
+            );
+            out = String(doc.read('$.data..x[*].pinyin'));
+          }
+          out;
+        '''),
+        '["a","b"]',
+      );
+    });
+  });
+
+  group('org.jsoup DOM 写桥（上游 dictRules 哔哩规则）', () {
+    test('new Element / appendChild / attr / text / replaceWith', () {
+      expect(
+        eval(r'''
+          var aly = new JavaImporter(
+            Packages.org.jsoup.nodes.Element,
+            Packages.org.jsoup.Jsoup,
+            Packages.org.jsoup.select.Elements
+          );
+          var out;
+          with (aly) {
+            var doc = Jsoup.parse(
+              '<div id="root"><a href="/v/1"><h3>标题</h3>正文</a></div>'
+            );
+            var link = doc.selectFirst('a');
+            var h3 = link.selectFirst('h3');
+            var H3 = new Element('h3')
+                .appendChild(new Element('a')
+                    .attr('href', link.attr('href')).text(h3.text()))
+                .appendText('　');
+            link.select('h3').remove();
+            link.replaceWith(H3);
+            out = doc.select('#root').html();
+          }
+          [
+            out.indexOf('<h3>') >= 0,
+            out.indexOf('href="/v/1"') >= 0,
+            out.indexOf('标题') >= 0,
+            out.indexOf('　') >= 0
+          ].join(',');
+        '''),
+        'true,true,true,true',
+      );
+    });
+
+    test('Elements.before / after / remove', () {
+      expect(
+        eval(r'''
+          var doc = Packages.org.jsoup.Jsoup.parse(
+            '<div><img src="x"><a href="y">A</a></div>'
+          );
+          doc.select('img').remove();
+          doc.select('a').before('<br>');
+          doc.select('a').after('　');
+          var h = doc.html();
+          [
+            h.indexOf('<img') < 0,
+            h.indexOf('<br>') >= 0,
+            h.indexOf('href="y"') >= 0,
+            h.indexOf('　') >= 0
+          ].join(',');
+        '''),
+        'true,true,true,true',
       );
     });
   });

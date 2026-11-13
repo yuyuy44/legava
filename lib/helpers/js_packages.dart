@@ -44,6 +44,7 @@ import 'crypto/symmetric_crypto.dart';
 import 'js_bridge.dart';
 import 'jsoup_selector.dart';
 import 'jsoup_url.dart';
+
 import 'package:legava/models/analyze_rule/js_eval_profiler.dart';
 import 'package:legava/utils/html_entities.dart';
 
@@ -161,7 +162,12 @@ class JsPackages {
     // 指数调整：正指数减少小数位，负指数增加
     scale -= exp;
     if (scale < 0) {
-      return (neg ? -(v * BigInt.from(10).pow(-scale)) : v * BigInt.from(10).pow(-scale), 0);
+      return (
+        neg
+            ? -(v * BigInt.from(10).pow(-scale))
+            : v * BigInt.from(10).pow(-scale),
+        0,
+      );
     }
     return (neg ? -v : v, scale);
   }
@@ -288,31 +294,31 @@ class JsPackages {
 
   /// 中文星期（DateTime.weekday：1=周一 … 7=周日）
   static String _zhWeekday(int w) => switch (w) {
-        1 => '周一',
-        2 => '周二',
-        3 => '周三',
-        4 => '周四',
-        5 => '周五',
-        6 => '周六',
-        _ => '周日',
-      };
+    1 => '周一',
+    2 => '周二',
+    3 => '周三',
+    4 => '周四',
+    5 => '周五',
+    6 => '周六',
+    _ => '周日',
+  };
 
   /// 中文月份名
   static String _zhMonth(int m) => switch (m) {
-        1 => '一月',
-        2 => '二月',
-        3 => '三月',
-        4 => '四月',
-        5 => '五月',
-        6 => '六月',
-        7 => '七月',
-        8 => '八月',
-        9 => '九月',
-        10 => '十月',
-        11 => '十一月',
-        12 => '十二月',
-        _ => '$m月',
-      };
+    1 => '一月',
+    2 => '二月',
+    3 => '三月',
+    4 => '四月',
+    5 => '五月',
+    6 => '六月',
+    7 => '七月',
+    8 => '八月',
+    9 => '九月',
+    10 => '十月',
+    11 => '十一月',
+    12 => '十二月',
+    _ => '$m月',
+  };
 
   /// 时区偏移，形如 `+0800` / `-0500`
   static String _tzOffset(DateTime dt) {
@@ -372,8 +378,15 @@ class JsPackages {
           ms = v;
       }
     }
-    return DateTime(year, month, day, hour, minute, second, ms)
-        .millisecondsSinceEpoch;
+    return DateTime(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+      ms,
+    ).millisecondsSinceEpoch;
   }
 
   /// 注册所有桥接方法
@@ -558,10 +571,7 @@ class JsPackages {
         final list = <Map<String, dynamic>>[];
         for (final file in archive) {
           if (!file.isFile) continue;
-          list.add({
-            'name': file.name,
-            'b64': base64Encode(file.content),
-          });
+          list.add({'name': file.name, 'b64': base64Encode(file.content)});
         }
         return jsonEncode(list);
       } catch (e) {
@@ -624,8 +634,9 @@ class JsPackages {
       final op = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
       final a = args.length > 1 ? args[1]?.toString() ?? '0' : '0';
       final b = args.length > 2 ? args[2]?.toString() ?? '0' : '0';
-      final scale =
-          args.length > 3 ? int.tryParse(args[3]?.toString() ?? '') ?? 0 : 0;
+      final scale = args.length > 3
+          ? int.tryParse(args[3]?.toString() ?? '') ?? 0
+          : 0;
       try {
         return _decimalOp(op, a, b, scale);
       } catch (e) {
@@ -636,8 +647,9 @@ class JsPackages {
     // ---------- java.text.SimpleDateFormat ----------
     // 日期语义交给 Dart 的 DateTime，避免 JS Date 在时区/补零上的差异。
     bridge.register('pkgDateFormat', (args) {
-      final millis =
-          args.isNotEmpty ? int.tryParse(args[0]?.toString() ?? '') ?? 0 : 0;
+      final millis = args.isNotEmpty
+          ? int.tryParse(args[0]?.toString() ?? '') ?? 0
+          : 0;
       final pattern = args.length > 1 ? args[1]?.toString() ?? '' : '';
       return _javaDateFormat(
         DateTime.fromMillisecondsSinceEpoch(millis),
@@ -955,8 +967,7 @@ class JsPackages {
     // 由 JS 侧 wrapElement / wrapElements 重新包装。
     html.Element? elementOf(dynamic args) =>
         _get(args.isNotEmpty ? args[0] : null);
-    String baseOf(dynamic args) =>
-        args.isNotEmpty ? _baseOf(args[0]) : '';
+    String baseOf(dynamic args) => args.isNotEmpty ? _baseOf(args[0]) : '';
 
     int registerOrMinusOne(html.Element? el, String base) =>
         el == null ? -1 : _register(el, base: base);
@@ -1003,6 +1014,107 @@ class JsPackages {
       (args) => elementOf(args)?.attributes['value'] ?? '',
     );
 
+    // ---- DOM 写桥 ----
+    //
+    // 上游内置 dictRules.json（「哔哩」词典）用 JavaImporter 导入
+    // org.jsoup.nodes.Element / org.jsoup.Jsoup / org.jsoup.select.Elements，
+    // 然后 `new Element("h3").appendChild(...).attr(...).text(...)`
+    // 构造节点并 `link.replaceWith(H3)`、`select(..).before(..)`。
+    // 本端此前只有读桥，这些规则整段失败。
+    bridge.register('pkgJsoupCreate', (args) {
+      final raw = args.isNotEmpty ? args[0]?.toString() ?? '' : '';
+      final tag = raw.isEmpty ? 'div' : raw;
+      try {
+        return _register(html.Element.tag(tag), base: '');
+      } catch (_) {
+        return -1;
+      }
+    });
+
+    bridge.register('pkgJsoupAppendChild', (args) {
+      final parent = _get(args.isNotEmpty ? args[0] : null);
+      final child = _get(args.length > 1 ? args[1] : null);
+      if (parent == null || child == null) return false;
+      // html 包的 append 会自动把节点从原父节点摘除，与 Jsoup 一致
+      parent.append(child);
+      return true;
+    });
+
+    bridge.register('pkgJsoupAppendText', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      if (el == null) return false;
+      el.nodes.add(html.Text(args.length > 1 ? args[1]?.toString() ?? '' : ''));
+      return true;
+    });
+
+    bridge.register('pkgJsoupSetAttr', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      final name = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      if (el == null || name.isEmpty) return false;
+      el.attributes[name] = args.length > 2 ? args[2]?.toString() ?? '' : '';
+      return true;
+    });
+
+    bridge.register('pkgJsoupSetText', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      if (el == null) return false;
+      el.text = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return true;
+    });
+
+    bridge.register('pkgJsoupSetHtml', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      if (el == null) return false;
+      el.innerHtml = args.length > 1 ? args[1]?.toString() ?? '' : '';
+      return true;
+    });
+
+    bridge.register('pkgJsoupReplaceWith', (args) {
+      final el = _get(args.isNotEmpty ? args[0] : null);
+      final replacement = _get(args.length > 1 ? args[1] : null);
+      if (el == null || replacement == null) return false;
+      el.replaceWith(replacement);
+      return true;
+    });
+
+    /// 在元素前/后插入 HTML 片段（对应 Jsoup Element.before / after）
+    int insertAdjacent(dynamic elId, dynamic markup, bool before) {
+      final el = _get(elId);
+      final text = markup?.toString() ?? '';
+      final parent = el?.parentNode;
+      if (el == null || parent == null || text.isEmpty) return -1;
+      var index = parent.nodes.indexOf(el);
+      if (index < 0) return -1;
+      if (!before) index += 1;
+      try {
+        final fragment = html_parser.parseFragment(text);
+        for (final node in fragment.nodes.toList()) {
+          parent.nodes.insert(index, node);
+          index += 1;
+        }
+      } catch (_) {
+        return -1;
+      }
+      return 1;
+    }
+
+    bridge.register(
+      'pkgJsoupBefore',
+      (args) => insertAdjacent(
+        args.isNotEmpty ? args[0] : null,
+        args.length > 1 ? args[1] : null,
+        true,
+      ),
+    );
+    bridge.register(
+      'pkgJsoupAfter',
+      (args) => insertAdjacent(
+        args.isNotEmpty ? args[0] : null,
+        args.length > 1 ? args[1] : null,
+        false,
+      ),
+    );
+
     // ---- android.graphics.* 位图兼容 ----
     //
     // 漫画/图集书源的 imageDecode 规则常用 BitmapFactory + Canvas 把被切成
@@ -1011,7 +1123,9 @@ class JsPackages {
     bridge.register('pkgBitmapDecode', (args) {
       if (args.isEmpty) return -1;
       final all = _bytesOf(args[0]);
-      final offset = args.length > 1 ? (int.tryParse(args[1].toString()) ?? 0) : 0;
+      final offset = args.length > 1
+          ? (int.tryParse(args[1].toString()) ?? 0)
+          : 0;
       final length = args.length > 2
           ? (int.tryParse(args[2].toString()) ?? all.length)
           : all.length;
@@ -1727,18 +1841,49 @@ var Packages = (function () {
     if (isNaN(elementId) || elementId <= 0) return null;
     id = elementId;
     return {
-      text: function () { return pkgJsoupText(id); },
+      // 跨对象传递 id（appendChild / replaceWith 需要读对方的元素 id）
+      __elementId: id,
+      text: function (v) {
+        if (arguments.length > 0) { pkgJsoupSetText(id, v); return this; }
+        return pkgJsoupText(id);
+      },
       ownText: function () { return pkgJsoupOwnText(id); },
-      attr: function (n) { return pkgJsoupAttr(id, n); },
+      attr: function (n, v) {
+        if (arguments.length > 1) { pkgJsoupSetAttr(id, n, v); return this; }
+        return pkgJsoupAttr(id, n);
+      },
       // 对应 Jsoup Element.absUrl(key)：把属性解析成绝对地址
       absUrl: function (n) { return pkgJsoupAttr(id, 'abs:' + String(n)); },
-      html: function () { return pkgJsoupHtml(id); },
+      html: function (v) {
+        if (arguments.length > 0) { pkgJsoupSetHtml(id, v); return this; }
+        return pkgJsoupHtml(id);
+      },
       outerHtml: function () { return pkgJsoupOuterHtml(id); },
       remove: function () { pkgJsoupRemove(id); return this; },
       select: function (css) {
         var ids = pkgJsoupSelect(id, css);
         return wrapElements(ids);
       },
+      selectFirst: function (css) {
+        var ids = _asArray(pkgJsoupSelect(id, css));
+        return ids.length > 0 ? wrapElement(ids[0]) : null;
+      },
+      // ---- DOM 写操作（对应 Jsoup Element 链式 API）----
+      appendChild: function (child) {
+        if (child && child.__elementId) {
+          pkgJsoupAppendChild(id, child.__elementId);
+        }
+        return this;
+      },
+      appendText: function (t) { pkgJsoupAppendText(id, t); return this; },
+      replaceWith: function (other) {
+        if (other && other.__elementId) {
+          pkgJsoupReplaceWith(id, other.__elementId);
+        }
+        return this;
+      },
+      before: function (markup) { pkgJsoupBefore(id, markup); return this; },
+      after: function (markup) { pkgJsoupAfter(id, markup); return this; },
       // DOM 导航：返回新 id，再包成同样的 Element / Elements 对象
       parent: function () { return wrapElement(pkgJsoupParent(id)); },
       children: function () {
@@ -1810,6 +1955,15 @@ var Packages = (function () {
       for (var i = 0; i < arr.length; i++) arr[i].remove();
       return arr;
     });
+    // Elements.before / after：上游词典规则用它在每个命中元素前后插入 HTML
+    _hideMethod(arr, 'before', function (markup) {
+      for (var i = 0; i < arr.length; i++) arr[i].before(markup);
+      return arr;
+    });
+    _hideMethod(arr, 'after', function (markup) {
+      for (var i = 0; i < arr.length; i++) arr[i].after(markup);
+      return arr;
+    });
     _hideMethod(arr, 'absUrl', function (n) {
       return arr.length > 0 ? arr[0].absUrl(n) : '';
     });
@@ -1852,6 +2006,14 @@ var Packages = (function () {
       });
       _hideMethod(res, 'remove', function () {
         for (var i = 0; i < res.length; i++) res[i].remove();
+        return res;
+      });
+      _hideMethod(res, 'before', function (markup) {
+        for (var i = 0; i < res.length; i++) res[i].before(markup);
+        return res;
+      });
+      _hideMethod(res, 'after', function (markup) {
+        for (var i = 0; i < res.length; i++) res[i].after(markup);
         return res;
       });
       _hideMethod(res, 'absUrl', function (n) {
@@ -2688,8 +2850,16 @@ var Packages = (function () {
     // 导致 with(aly) { Mac... } 抛 ReferenceError。
     for (var i = 0; i < arguments.length; i++) {
       var arg = arguments[i];
-      if (arg && arg.__legadoClassName) target.importClass(arg);
-      else target.importPackage(arg);
+      // 必须先判包：makePackageProxy 对任意属性都返回子代理，
+      // 所以包对象读 `__legadoClassName` 也会得到一个 truthy 的 Proxy；
+      // 若先按类处理，接着 String(proxy) 会抛
+      // "Packages.x.__legadoClassName.toString 未实现"。
+      // `__legadoPath` 是包代理的特判字段，类对象上没有，可据此区分。
+      if (arg && typeof arg.__legadoPath === 'string') {
+        target.importPackage(arg);
+      } else if (arg && arg.__legadoClassName) {
+        target.importClass(arg);
+      }
     }
     return target;
   }
@@ -3014,6 +3184,156 @@ var Packages = (function () {
     }
   };
 
+  // ---- com.jayway.jsonpath 兼容层 ----
+  // 上游内置 coverRule.json / dictRules.json 用 JsonPath.read / parse / using
+  // 读接口 JSON；这里实现 Jayway 路径语法的常用子集（属性、数组下标、
+  // 通配符、递归下降），不依赖任何外部库，三端一致。
+  function _jpRoot(input) {
+    if (typeof input === 'string') {
+      try { return JSON.parse(input); } catch (e) { return null; }
+    }
+    return input;
+  }
+
+  function _jpHas(obj, key) {
+    return obj !== null && typeof obj === 'object' &&
+      Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function _jpIsArray(v) {
+    return Object.prototype.toString.call(v) === '[object Array]';
+  }
+
+  // Jayway 的 JSONArray.toString() 是 JSON 形式（空数组为 "[]"）。
+  // 上游词典规则用 `rr.read('$.data.story[*]') != '[]'` 判空，
+  // JS 数组默认 toString 是空串，必须覆盖才能保持语义；同时保留
+  // length / 索引 / Array.from / for-of 等原生数组能力。
+  function _jpArray(values) {
+    var arr = values.slice(0);
+    Object.defineProperty(arr, 'toString', {
+      value: function () { return JSON.stringify(this); },
+      enumerable: false, configurable: true, writable: true
+    });
+    return arr;
+  }
+
+  function _jpTokens(path) {
+    var p = String(path);
+    if (p.charAt(0) === '$') p = p.substring(1);
+    var tokens = [];
+    var i = 0;
+    while (i < p.length) {
+      var ch = p.charAt(i);
+      if (ch === '.') {
+        if (p.charAt(i + 1) === '.') { tokens.push({ deep: true }); i += 2; }
+        else i += 1;
+        continue;
+      }
+      if (ch === '[') {
+        var end = p.indexOf(']', i);
+        if (end < 0) { tokens.push({ name: p.substring(i + 1) }); break; }
+        var raw = p.substring(i + 1, end).replace(/^['"]|['"]$/g, '');
+        if (raw === '*') tokens.push({ any: true });
+        else if (/^[0-9]+$/.test(raw)) tokens.push({ index: Number(raw) });
+        else tokens.push({ name: raw });
+        i = end + 1;
+        continue;
+      }
+      var start = i;
+      while (i < p.length && p.charAt(i) !== '.' && p.charAt(i) !== '[') i += 1;
+      if (i > start) tokens.push({ name: p.substring(start, i) });
+    }
+    return tokens;
+  }
+
+  function _jpRead(root, path) {
+    var tokens = _jpTokens(path);
+    var current = [root];
+    var multi = false;
+    for (var t = 0; t < tokens.length; t++) {
+      var tok = tokens[t];
+      var next = [];
+      if (tok.deep) {
+        var expanded = [];
+        var stack = current.slice(0);
+        while (stack.length) {
+          var node = stack.pop();
+          expanded.push(node);
+          if (node !== null && typeof node === 'object') {
+            for (var key in node) {
+              if (_jpHas(node, key) && node[key] !== null &&
+                  typeof node[key] === 'object') stack.push(node[key]);
+            }
+          }
+        }
+        current = expanded;
+        multi = true;
+        continue;
+      }
+      for (var c = 0; c < current.length; c++) {
+        var obj = current[c];
+        if (obj === null || obj === undefined) continue;
+        if (tok.name !== undefined) {
+          if (_jpHas(obj, tok.name)) next.push(obj[tok.name]);
+        } else if (tok.index !== undefined) {
+          if (_jpIsArray(obj) && tok.index < obj.length) next.push(obj[tok.index]);
+        } else if (tok.any) {
+          if (_jpIsArray(obj)) {
+            for (var a = 0; a < obj.length; a++) next.push(obj[a]);
+          } else if (typeof obj === 'object') {
+            for (var k in obj) if (_jpHas(obj, k)) next.push(obj[k]);
+          }
+        }
+      }
+      if (tok.any) multi = true;
+      current = next;
+    }
+    if (multi) return _jpArray(current);
+    return current.length > 0 ? current[0] : null;
+  }
+
+  function _jpContext(root) {
+    return {
+      read: function (path) { return _jpRead(root, path); },
+      json: function () { return root; }
+    };
+  }
+
+  var JsonPath = {
+    read: function (json, path) { return _jpRead(_jpRoot(json), path); },
+    parse: function (json) { return _jpContext(_jpRoot(json)); },
+    using: function (config) {
+      return {
+        parse: function (json) { return _jpContext(_jpRoot(json)); }
+      };
+    }
+  };
+
+  var JsonPathConfiguration = {
+    builder: function () {
+      return {
+        options: function () { return this; },
+        build: function () { return {}; }
+      };
+    }
+  };
+
+  var JsonPathOption = {
+    SUPPRESS_EXCEPTIONS: 'SUPPRESS_EXCEPTIONS',
+    DEFAULT_PATH_LEAF_TO_NULL: 'DEFAULT_PATH_LEAF_TO_NULL',
+    ALWAYS_RETURN_LIST: 'ALWAYS_RETURN_LIST'
+  };
+
+  // org.jsoup.nodes.Element / org.jsoup.select.Elements 构造器。
+  // `new Element("h3")` 返回一个 wrapElement 对象；JS 的 new 在构造函数
+  // 返回对象时以该对象为结果，因此链式 appendChild/attr/text 都可用。
+  function JsoupElementCtor(tag) {
+    return wrapElement(pkgJsoupCreate(tag === undefined ? 'div' : String(tag)));
+  }
+  function JsoupElementsCtor(ids) {
+    return wrapElements(ids === undefined ? [] : ids);
+  }
+
   // ================= 类注册表（三端同一份实现，无 JVM） =================
   //
   // 设计（避免「每来一个书源就贴一段补丁」这种不可持续的做法）：
@@ -3083,6 +3403,14 @@ var Packages = (function () {
         return pkgJsoupUnescape(String(s));
       }
     },
+    // 上游内置 dictRules.json / coverRule.json 实际引用的类：
+    // JavaImporter 导入类对象时用 __legadoClassName 取短名，
+    // 导入包路径时由 importPackage 按前缀筛出短名，两条路都能命中。
+    'org.jsoup.nodes.Element': JsoupElementCtor,
+    'org.jsoup.select.Elements': JsoupElementsCtor,
+    'com.jayway.jsonpath.JsonPath': JsonPath,
+    'com.jayway.jsonpath.Configuration': JsonPathConfiguration,
+    'com.jayway.jsonpath.Option': JsonPathOption,
     // 上游内置数据/常用书源在用的类（纯 JS 实现，三端一致）
     'javax.xml.bind.DatatypeConverter': DatatypeConverter,
     'java.lang.StringBuilder': JavaStringBuilder,
@@ -3222,7 +3550,8 @@ String _decodeSyncBody(SyncHttpResponse r) {
       case 'gzip':
         // 按魔数确认仍是压缩流，避免二次解压
         if (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) {
-          bytes = RustCompress.decompress(bytes, 'gzip') ??
+          bytes =
+              RustCompress.decompress(bytes, 'gzip') ??
               const GZipDecoder().decodeBytes(bytes);
         }
         break;
@@ -3230,7 +3559,8 @@ String _decodeSyncBody(SyncHttpResponse r) {
         bytes = _inflateBytes(bytes);
         break;
       case 'br':
-        bytes = RustCompress.decompress(bytes, 'br') ??
+        bytes =
+            RustCompress.decompress(bytes, 'br') ??
             Uint8List.fromList(const BrotliDecoder().convert(bytes));
         break;
     }
@@ -3255,7 +3585,8 @@ String _decodeSyncBody(SyncHttpResponse r) {
 /// deflate：先按带 zlib 头解，失败再按 raw deflate 解
 Uint8List _inflateBytes(Uint8List bytes) {
   // Rust 优先，失败再走纯 Dart 兜底
-  final rust = RustCompress.decompress(bytes, 'zlib') ??
+  final rust =
+      RustCompress.decompress(bytes, 'zlib') ??
       RustCompress.decompress(bytes, 'deflate');
   if (rust != null) return rust;
   try {
