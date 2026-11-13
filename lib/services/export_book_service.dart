@@ -7,9 +7,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:convert';
 import 'dart:typed_data'; // Uint8List
-import 'package:charset/charset.dart'; // GBK等编码支持
+
 import 'package:path/path.dart' as path;
 import 'package:archive/archive_io.dart'; // EPUB ZIP构建
+
 import '../../data/entities/book.dart' hide BookExtensions;
 import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
@@ -32,6 +33,8 @@ import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/app_i18n.dart';
 import 'export_content_sanitizer.dart';
+
+import 'package:legava/utils/app_charset.dart';
 
 /// 导出格式
 enum ExportFormat {
@@ -1456,19 +1459,13 @@ p {
 
   /// 获取字符编码（对应原项目 Charset.forName）
   ///
-  /// 支持的编码：UTF-8、GBK、GB2312、BIG5
-  Encoding _getEncoding(String charset) {
-    switch (charset.toUpperCase()) {
-      case 'GBK':
-      case 'GB2312':
-        return gbk;
-      case 'BIG5':
-        // BIG5 暂不支持，回退到 UTF-8
-        return utf8;
-      default:
-        return utf8;
-    }
-  }
+  /// 统一委托给 [AppCharset]：Big5 / EUC-KR 走项目自带码表，其余走
+  /// `charset` 包与 Rust encoding_rs，认不出的名字才回退 UTF-8。
+  /// 此前这里手写 switch 且 Big5 分支直接 `return utf8`（尽管项目已有
+  /// `big5_codec.dart`），繁体书源导出会整篇乱码。
+  /// 注意不能把 Big5-HKSCS 也指向 Big5 —— JDK 里它是另一张表。
+  Encoding _getEncoding(String charset) =>
+      AppCharset.getByName(charset, utf8) ?? utf8;
 }
 
 /// 章节处理结果（对应原项目 ExportChapter 数据类）
