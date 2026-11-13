@@ -22,6 +22,9 @@ import 'package:legava/exceptions/no_stack_trace_exception.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.recordHttpLog
 import 'package:legava/helpers/http/http_log_store.dart'; // HttpLogStore
 import 'package:legava/models/debug.dart'; // Debug
+
+import 'mcp_sse.dart'; // SSE 会话广播
+
 import 'package:legava/models/js_source/js_source_config.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
 import 'package:legava/services/check_source_service.dart'; // CheckSourceService
@@ -68,7 +71,8 @@ class McpToolServer {
         return _result(id, {'tools': toolDefinitions});
       case 'tools/call':
         final name = params?['name'] as String?;
-        final arguments = (params?['arguments'] as Map?)?.cast<String, Object?>();
+        final arguments = (params?['arguments'] as Map?)
+            ?.cast<String, Object?>();
         // 进度令牌（对应上游 request.meta?.progressToken）：
         // legava 为单次 HTTP 响应（无 SSE 流），进度在结果末尾汇总呈现。
         final progressToken = (params?['_meta'] as Map?)?['progressToken'];
@@ -126,7 +130,10 @@ class McpToolServer {
       'inputSchema': {
         'type': 'object',
         'properties': {
-          'format': {'type': 'string', 'enum': ['json', 'js']},
+          'format': {
+            'type': 'string',
+            'enum': ['json', 'js'],
+          },
           'source': {'type': 'string'},
         },
         'required': ['format', 'source'],
@@ -146,7 +153,8 @@ class McpToolServer {
     },
     {
       'name': 'debug_source',
-      'description': '运行应用内书源调试并返回逐步日志。'
+      'description':
+          '运行应用内书源调试并返回逐步日志。'
           'key 可为关键词、绝对 URL、::URL、++URL 或 --URL。',
       'inputSchema': {
         'type': 'object',
@@ -163,7 +171,8 @@ class McpToolServer {
     },
     {
       'name': 'check_source',
-      'description': '按应用当前校验配置批量校验书源（单批最多 50 个），'
+      'description':
+          '按应用当前校验配置批量校验书源（单批最多 50 个），'
           '结果独立持久化，不修改分组或备注。',
       'inputSchema': {
         'type': 'object',
@@ -253,10 +262,7 @@ class McpToolServer {
       'inputSchema': {
         'type': 'object',
         'properties': {
-          'limit': {
-            'type': 'integer',
-            'description': '返回条数，默认 50，范围 1..50',
-          },
+          'limit': {'type': 'integer', 'description': '返回条数，默认 50，范围 1..50'},
         },
       },
     },
@@ -386,7 +392,8 @@ class McpToolServer {
   /// save_source（对应上游 save_source 工具）
   static Future<String> _saveSource(Map<String, Object?> args) async {
     final text = (args['source'] as String?) ?? '';
-    if (text.trim().isEmpty) throw const NoStackTraceException('参数 source 不能为空');
+    if (text.trim().isEmpty)
+      throw const NoStackTraceException('参数 source 不能为空');
     final format =
         (args['format'] as String?)?.trim().toLowerCase() ?? detectFormat(text);
     if (format != 'js' && format != 'json') {
@@ -395,7 +402,8 @@ class McpToolServer {
     if (format == 'js') {
       // JS 单文件书源：载荷校验 + 保存链路
       final issue = JsSourceUpsert.validatePayload(text);
-      if (issue == PayloadIssue.empty) throw const NoStackTraceException('数据不能为空');
+      if (issue == PayloadIssue.empty)
+        throw const NoStackTraceException('数据不能为空');
       if (issue == PayloadIssue.tooLarge) {
         throw const NoStackTraceException('JS源脚本不能超过 1 MiB');
       }
@@ -442,8 +450,10 @@ class McpToolServer {
     if (url.isEmpty) throw const NoStackTraceException('参数 url 不能为空');
     final key = (args['key'] as String?)?.trim() ?? '';
     if (key.isEmpty) throw const NoStackTraceException('参数 key 不能为空');
-    final timeoutSec = ((args['timeoutSec'] as num?)?.toInt() ?? 120)
-        .clamp(10, 600);
+    final timeoutSec = ((args['timeoutSec'] as num?)?.toInt() ?? 120).clamp(
+      10,
+      600,
+    );
     final source = await appDb.bookSourceDao.getBookSource(url);
     if (source == null) {
       throw const NoStackTraceException('未找到书源，请检查书源地址');
@@ -482,7 +492,8 @@ class McpToolServer {
     Map<String, Object?> args,
     McpProgress? progress,
   ) async {
-    final urls = (args['urls'] as List?)
+    final urls =
+        (args['urls'] as List?)
             ?.cast<String>()
             .where((u) => u.trim().isNotEmpty)
             .toSet()
@@ -548,27 +559,33 @@ class McpToolServer {
     final sources = keyword.isEmpty
         ? all
         : all
-              .where((s) =>
-                  s.bookSourceName.contains(keyword) ||
-                  s.bookSourceUrl.contains(keyword))
+              .where(
+                (s) =>
+                    s.bookSourceName.contains(keyword) ||
+                    s.bookSourceUrl.contains(keyword),
+              )
               .toList();
     final filtered = group == null || group.isEmpty
         ? sources
         : sources
-              .where((s) => (s.bookSourceGroup ?? '')
-                  .split(RegExp(r'[,，]'))
-                  .contains(group))
+              .where(
+                (s) => (s.bookSourceGroup ?? '')
+                    .split(RegExp(r'[,，]'))
+                    .contains(group),
+              )
               .toList();
     final limited = filtered.take(limit.clamp(1, 1000)).toList();
     return jsonEncode(
       limited
-          .map((s) => {
-                'bookSourceUrl': s.bookSourceUrl,
-                'bookSourceName': s.bookSourceName,
-                'bookSourceGroup': s.bookSourceGroup,
-                'enabled': s.enabled,
-                'isJsSource': s.isJsSource,
-              })
+          .map(
+            (s) => {
+              'bookSourceUrl': s.bookSourceUrl,
+              'bookSourceName': s.bookSourceName,
+              'bookSourceGroup': s.bookSourceGroup,
+              'enabled': s.enabled,
+              'isJsSource': s.isJsSource,
+            },
+          )
           .toList(),
     );
   }
@@ -655,7 +672,9 @@ class McpToolServer {
     final merged = <String, String>{};
     if (existing != null) merged.addAll(parseCookie(existing.cookie));
     merged.addAll(newMap);
-    final serialized = merged.entries.map((e) => '${e.key}=${e.value}').join('; ');
+    final serialized = merged.entries
+        .map((e) => '${e.key}=${e.value}')
+        .join('; ');
     await appDb.cookieDao.insertCookie(
       cookie: Cookie(url: url, cookie: serialized),
     );
@@ -725,12 +744,14 @@ class McpToolServer {
   /// 资源列表（对应上游 registerResources）
   static List<Map<String, Object?>> resourceList() {
     return helpDocNames
-        .map((name) => {
-              'uri': 'legado://help/$name',
-              'name': name,
-              'description': 'Legado 应用内帮助文档：$name',
-              'mimeType': 'text/markdown',
-            })
+        .map(
+          (name) => {
+            'uri': 'legado://help/$name',
+            'name': name,
+            'description': 'Legado 应用内帮助文档：$name',
+            'mimeType': 'text/markdown',
+          },
+        )
         .toList();
   }
 
@@ -744,8 +765,7 @@ class McpToolServer {
     if (!helpDocNames.contains(name)) {
       throw NoStackTraceException('Resource not found: $uri');
     }
-    final text =
-        await rootBundle.loadString('$_helpAssetDir/$name.md');
+    final text = await rootBundle.loadString('$_helpAssetDir/$name.md');
     return {
       'contents': [
         {
@@ -803,9 +823,10 @@ class _LogCollector implements Callback {
 
 /// MCP 进度收集器（对应上游 progressToken 通知）
 ///
-/// legava 的 MCP 走单次 HTTP 响应（无 SSE 流），无法实时推送
-/// `notifications/progress`；这里先收集进度事件，结束时把汇总
-/// 附在工具结果末尾（[summary]），为协议语义的等价降级。
+/// 每次上报除了收集到 [summary]，还会向已建立的 Streamable HTTP
+/// SSE 会话实时推送标准的 `notifications/progress`（见 `McpSseHub`）。
+/// 没有 SSE 连接时广播直接返回 0，仍然保留「末尾附汇总」的降级路径，
+/// 让只发 POST 的老客户端也能看到进度。
 class McpProgress {
   /// 客户端进度令牌（对应上游 progressToken）
   final Object? token;
@@ -824,6 +845,23 @@ class McpProgress {
     final text = message?.trim();
     if (text != null && text.isNotEmpty) buffer.write(' $text');
     _events.add(buffer.toString());
+
+    // Streamable HTTP：向已建立 GET SSE 长连接的客户端实时推送标准
+    // `notifications/progress`（对应上游 Ktor SSE 的进度通知）。
+    // 没有 SSE 连接时 broadcast 返回 0，行为与「末尾附汇总」的降级路径一致；
+    // 没有 progressToken 时不推，避免发出规范不允许的 null token。
+    if (token != null) {
+      McpSseHub.broadcast({
+        'jsonrpc': '2.0',
+        'method': 'notifications/progress',
+        'params': {
+          'progressToken': token,
+          'progress': progress,
+          'total': ?total,
+          if (text != null && text.isNotEmpty) 'message': text,
+        },
+      });
+    }
   }
 
   /// 进度汇总（无事件返回 null）
