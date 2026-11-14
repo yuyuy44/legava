@@ -616,6 +616,9 @@ class CodeViewState extends State<CodeView> {
       // 与外部高度计算共用同一套内边距：CodeForge 不会自己留白，
       // 外层若另外加 padding 就会「顶部贴字 / 底部留空」。
       innerPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      // 11.8.0 默认把括号高亮改成不透明实心填充，会盖住字符；
+      // 显式恢复 11.7.x 的描边外观。
+      bracketPairStyle: BracketPairStyle(style: PaintingStyle.stroke),
       // 候选弹层配色。
       //
       // code_forge 的默认 selectedBackgroundColor 是深蓝 #094771，
