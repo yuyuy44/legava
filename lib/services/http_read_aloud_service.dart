@@ -28,6 +28,8 @@ import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/services/paragraph_speech_queue.dart';
+import 'package:legava/ui/book/read/paragraph/paragraph_item.dart';
 import 'base_read_aloud_service.dart' show BaseReadAloudController;
 
 /// HTTP朗读服务
@@ -650,7 +652,8 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   // ==================== 预下载下一章 ====================
 
-  /// 预下载下一章音频（对应原项目 HttpReadAloudService.preDownloadAudios Line 193-217）
+  /// 预下载下一章音频（上游 preDownloadAudios；段落模式走
+  /// tryStartParagraphPrefetch 的分块语义）。
   Future<void> _preDownloadAudios() async {
     final notifier = readBookNotifier;
     if (notifier == null) return;
@@ -659,12 +662,23 @@ class HttpReadAloudService extends BaseReadAloudController {
       final nextTextChapter = notifier.nextTextChapter;
       if (nextTextChapter == null || _httpTTS == null) return;
 
-      final contentList = nextTextChapter
-          .getNeedReadAloud(pageSplit: readAloudByPage, pageEndIndex: 1)
-          .split('\n')
-          .where((it) => it.isNotEmpty)
-          .take(10)
-          .toList();
+      final List<String> contentList;
+      if (paragraphMode) {
+        // 按显示项分块，缓存名才与实际播放的 chunk 文本一致；未排版完的
+        // 下一章没有段落坐标则跳过，每次建播放列表都会重试。
+        if (!nextTextChapter.isCompleted) return;
+        contentList = ParagraphSpeechQueue.buildPrefetch(
+          buildParagraphItems(nextTextChapter),
+          BaseReadAloudController.paragraphSpeechLimit,
+        ).map((speech) => speech.text).toList();
+      } else {
+        contentList = nextTextChapter
+            .getNeedReadAloud(pageSplit: readAloudByPage, pageEndIndex: 1)
+            .split('\n')
+            .where((it) => it.isNotEmpty)
+            .take(10)
+            .toList();
+      }
 
       for (final content in contentList) {
         final fileName = _md5SpeakFileName(content, nextTextChapter.title);
@@ -674,12 +688,8 @@ class HttpReadAloudService extends BaseReadAloudController {
           await _createSilentAudio(fileName);
         } else if (!await _hasSpeakFile(fileName)) {
           try {
-            final bytes = await _getSpeakBytes(_httpTTS!, speakText);
-            if (bytes != null) {
-              await _createSpeakFile(fileName, bytes);
-            } else {
-              await _createSilentAudio(fileName);
-            }
+            // 带锁：重复预取并发写同一 .part 会互相顶掉。
+            await _downloadAudio(fileName, speakText);
           } catch (_) {
             // 单个段落下载失败不影响其他段落
           }
