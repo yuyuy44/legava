@@ -146,7 +146,7 @@ class _ImportAutoTaskDialogState extends ConsumerState<ImportAutoTaskDialog> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            AppI18n.t('import_failed_format'),
+            AppI18n.tFormat('import_failed_format', [state.error]),
             textAlign: TextAlign.center,
           ),
         ),

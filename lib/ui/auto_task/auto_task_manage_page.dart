@@ -539,7 +539,11 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
       case 'clear_log':
         await notifier.clearRunLog(task.id);
       case 'delete':
-        final ok = await _confirm(AppI18n.t('auto_task_delete_confirm'));
+        final ok = await _confirm(
+          AppI18n.tFormat('auto_task_delete_confirm', [
+            task.name.isEmpty ? task.id : task.name,
+          ]),
+        );
         if (ok) await notifier.deleteOne(task.id);
     }
   }

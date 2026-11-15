@@ -296,7 +296,13 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('file_not_exists'))));
+          ).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppI18n.tFormat('file_not_exists', [logFile.name]),
+              ),
+            ),
+          );
         }
         return;
       }

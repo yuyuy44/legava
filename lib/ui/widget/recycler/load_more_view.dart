@@ -9,6 +9,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 import 'dart:async';
 
@@ -125,8 +126,13 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.error:
         // 错误（对齐原项目 Line 75-82）
         return Text(
+          // 上游 error() 把「点击查看详情」填进 error_load_msg 的 %s；
+          // 本端改用 i18n 文案，避免非中文语言仍显示中文提示。
           widget.errorText ??
-              '${'error_load_msg'.getString(context)}${'click_to_view_details'.getString(context)}',
+              AppI18n.tFormat(
+                'error_load_msg',
+                ['click_to_view_details'.getString(context)],
+              ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
