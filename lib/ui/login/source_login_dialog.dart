@@ -101,9 +101,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            '${'login_source'.getString(context)} ${source.getTag()}',
-          ),
+          title: Text(AppI18n.tFormat('login_source', [source.getTag()])),
           actions: [
             IconButton(
               icon: const Icon(Icons.check),

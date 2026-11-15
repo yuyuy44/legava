@@ -347,7 +347,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                       children: [
                         const Icon(Icons.login),
                         const SizedBox(width: 8),
-                        Text('login_source'.getString(context)),
+                        Text('login'.getString(context)),
                       ],
                     ),
                   ),

@@ -92,7 +92,7 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
     if (source == null && state.error != null) {
       return Dialog.fullscreen(
         child: Scaffold(
-          appBar: AppBar(title: Text('login_source'.getString(context))),
+          appBar: AppBar(title: Text(AppI18n.t('login'))),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -127,9 +127,7 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            '${'login_source'.getString(context)} ${source.getTag()}',
-          ),
+          title: Text(AppI18n.tFormat('login_source', [source.getTag()])),
           actions: [
             PopupMenuButton<String>(
               onSelected: _onMenuSelected,

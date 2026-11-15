@@ -198,7 +198,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       // 表单与登录地址都没有：明确提示，而不是弹一个空对话框
       return _buildHostPage(
         context,
-        title: '${'login_source'.getString(context)} ${source.getTag()}',
+        title: AppI18n.tFormat('login_source', [source.getTag()]),
         body: EmptyView(text: 'no_login_config'.getString(context)),
       );
     }
@@ -207,7 +207,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     // 绝不能再返回 SizedBox.shrink() —— 那就是「黑屏且无法操作」。
     return _buildHostPage(
       context,
-      title: '${'login_source'.getString(context)} ${source.getTag()}',
+      title: AppI18n.tFormat('login_source', [source.getTag()]),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
