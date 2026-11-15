@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rule_sub.dart';
 import 'package:legava/ui/association/import_book_source_dialog.dart';
@@ -143,9 +144,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'url_already_subscribed_arg'
-                  .getString(context)
-                  .replaceAll('%s', existing.name),
+              'url_already_subscribed_arg'.getStringFormat(context, [existing.name]),
             ),
           ),
         );

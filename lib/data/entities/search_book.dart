@@ -304,7 +304,7 @@ class SearchBook with RuleDataInterface {
     if (trimmedIntro == null || trimmedIntro.isEmpty) {
       return nullIntroText;
     }
-    return introFormat.replaceAll('%s', trimmedIntro);
+    return AppI18n.format(introFormat, [trimmedIntro]);
   }
 
   /// 释放HTML数据（对应原项目 releaseHtmlData）

@@ -28,11 +28,11 @@ class TimeUtils {
       }
 
       if (diffSeconds < 60) {
-        return AppI18n.t('seconds_ago').replaceAll('%s', '$diffSeconds');
+        return AppI18n.tFormat('seconds_ago', ['$diffSeconds']);
       } else if (diffMinutes < 60) {
-        return AppI18n.t('minutes_ago').replaceAll('%s', '$diffMinutes');
+        return AppI18n.tFormat('minutes_ago', ['$diffMinutes']);
       } else if (diffHours < 24) {
-        return AppI18n.t('hours_ago').replaceAll('%s', '$diffHours');
+        return AppI18n.tFormat('hours_ago', ['$diffHours']);
       } else if (diffDays < 2) {
         return AppI18n.t('yesterday');
       } else {
@@ -99,11 +99,11 @@ class TimeUtils {
     if (diff.inSeconds < 60) {
       return AppI18n.t('just_now');
     } else if (diff.inMinutes < 60) {
-      return AppI18n.t('minutes_ago').replaceAll('%s', '${diff.inMinutes}');
+      return AppI18n.tFormat('minutes_ago', ['${diff.inMinutes}']);
     } else if (diff.inHours < 24) {
-      return AppI18n.t('hours_ago').replaceAll('%s', '${diff.inHours}');
+      return AppI18n.tFormat('hours_ago', ['${diff.inHours}']);
     } else if (diff.inDays < 7) {
-      return AppI18n.t('days_ago').replaceAll('%s', '${diff.inDays}');
+      return AppI18n.tFormat('days_ago', ['${diff.inDays}']);
     } else {
       return DateFormat('yyyy-MM-dd').format(date);
     }

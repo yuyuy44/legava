@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book.dart'; // Book
 import 'package:legava/data/entities/search_book.dart';
@@ -387,8 +388,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           final displayScope = _searchScope.display;
           if (precisionSearch) {
             _showEmptyResultDialog(
-              AppI18n.t('search_empty_close_precision')
-                  .replaceAll('%s', displayScope),
+              AppI18n.tFormat('search_empty_close_precision', [displayScope]),
               onConfirm: () {
                 AppConfig().precisionSearch = false;
                 setState(() {
@@ -399,8 +399,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             );
           } else {
             _showEmptyResultDialog(
-              AppI18n.t('search_empty_switch_all_group')
-                  .replaceAll('%s', displayScope),
+              AppI18n.tFormat('search_empty_switch_all_group', [displayScope]),
               onConfirm: () {
                 _searchScope.update('');
                 setState(() {
@@ -437,7 +436,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       });
       messenger.showSnackBar(
         SnackBar(
-          content: Text(AppI18n.t('search_failed_arg').replaceAll('%s', '$e')),
+          content: Text(AppI18n.tFormat('search_failed_arg', ['$e'])),
         ),
       );
     }
@@ -1087,9 +1086,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
                       // 作者（对应原项目 tv_author，格式化字符串 R.string.author_show）
                       Text(
-                        'author_show'
-                            .getString(context)
-                            .replaceAll('%s', book.author),
+                        'author_show'.getStringFormat(context, [book.author]),
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context).colorScheme.onSurface
@@ -1137,9 +1134,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                       // 最新章节（对应原项目 tv_lasted，格式化字符串 R.string.lasted_show）
                       if (book.latestChapterTitle != null)
                         Text(
-                          'lasted_show'
-                              .getString(context)
-                              .replaceAll('%s', book.latestChapterTitle!),
+                          'lasted_show'.getStringFormat(context, [book.latestChapterTitle!]),
                           style: TextStyle(
                             fontSize: 12,
                             color: Theme.of(context).colorScheme.onSurface

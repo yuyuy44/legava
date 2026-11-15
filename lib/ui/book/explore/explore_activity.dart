@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/rule/explore_kind.dart';
@@ -448,8 +449,9 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
 
   /// 页脚错误文案
   String _loadErrorText() => 'error_load_msg'
-      .getString(context)
-      .replaceAll('%s', 'click_to_view_details'.getString(context))
+      .getStringFormat(context, [
+        'click_to_view_details'.getString(context),
+      ])
       .replaceAll('\n', ' ');
 
   /// 错误详情弹窗（对应原项目 LoadMoreView.showErrorDialog）
@@ -602,9 +604,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
                       // 作者（对应原项目 tv_author, 12sp, lines=1, textColor=primaryText）
                       // 原项目使用 R.string.author_show 格式: "作者：%s"
                       Text(
-                        'author_show'
-                            .getString(context)
-                            .replaceAll('%s', book.author),
+                        'author_show'.getStringFormat(context, [book.author]),
                         style: const TextStyle(fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -648,9 +648,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
                           book.latestChapterTitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'lasted_show'
-                              .getString(context)
-                              .replaceAll('%s', book.latestChapterTitle!),
+                          'lasted_show'.getStringFormat(context, [book.latestChapterTitle!]),
                           style: const TextStyle(fontSize: 12),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

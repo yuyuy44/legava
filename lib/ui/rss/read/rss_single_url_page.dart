@@ -128,10 +128,13 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: _onMenuSelected,
             itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'login',
-                child: Text('login'.getString(context)),
-              ),
+              // 对齐上游 ReadRssActivity.onMenuOpened：仅 loginUrl 非空时可见。
+              if (widget.source.loginUrl != null &&
+                  widget.source.loginUrl!.isNotEmpty)
+                PopupMenuItem(
+                  value: 'login',
+                  child: Text('login'.getString(context)),
+                ),
               PopupMenuItem(
                 value: 'browser_open',
                 child: Text('open_in_browser'.getString(context)),

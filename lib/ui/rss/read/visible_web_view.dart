@@ -15,6 +15,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_windows/webview_all_windows.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -572,9 +573,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
             builder: (context) => AlertDialog(
               title: Text('jump_hint'.getString(context)),
               content: Text(
-                'jump_to_other_app_confirm_arg'
-                    .getString(context)
-                    .replaceAll('%s', '$uri'),
+                'jump_to_other_app_confirm_arg'.getStringFormat(context, ['$uri']),
               ),
               actions: [
                 TextButton(
@@ -631,23 +630,19 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'save_image_success_with_arg'
-                .getString(context)
-                .replaceAll('%s', fileName),
+            'save_image_success_with_arg'.getStringFormat(context, [fileName]),
           ),
         ),
       );
     } catch (e) {
       AppLog().put(
-        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+        'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'save_image_failed_with_arg'
-                .getString(context)
-                .replaceAll('%s', '$e'),
+            'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
           ),
         ),
       );

@@ -79,42 +79,37 @@ void main() {
     expect(AppI18n.format(r'%1$s / %2$s', ['甲', '乙']), '甲 / 乙');
   });
 
-  test('多占位符模板不得用 replaceAll 填成同一个值', () {
-    final multi = <String>{
-      for (final entry in strings('zh').entries)
-        if (entry.value is String && placeholderCount(entry.value as String) >= 2)
-          entry.key,
-    };
-    expect(multi.length, greaterThan(0));
-    final ref = RegExp(r"AppI18n\.t(?:Format)?\('([a-z0-9_]+)'");
-    final offenders = <String>[];
+  test('全库占位符统一走格式化器，不再手工 replaceAll', () {
+    final manual = <String>[];
+    var tFormats = 0;
+    var contextFormats = 0;
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final path = entity.path.replaceAll(r'\', '/');
       if (path.endsWith('.g.dart')) continue;
       final lines = entity.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
-        for (final match in ref.allMatches(lines[i])) {
-          final key = match.group(1);
-          if (key == null || !multi.contains(key)) continue;
-          final tail = <String>[
-            lines[i].substring(match.end),
-            ...lines.skip(i + 1).take(2),
-          ].join('\n');
-          if (tail.contains("replaceAll('%s'")) {
-            offenders.add('$path:${i + 1} $key');
-          }
-        }
+        if (lines[i].contains("replaceAll('%s'")) manual.add('$path:${i + 1}');
+        tFormats += 'AppI18n.tFormat('.allMatches(lines[i]).length;
+        contextFormats += '.getStringFormat('.allMatches(lines[i]).length;
       }
     }
-    expect(offenders, isEmpty, reason: '多参数应走 tFormat：$offenders');
+    final multi = <String>{
+      for (final entry in strings('zh').entries)
+        if (entry.value is String && placeholderCount(entry.value as String) >= 2)
+          entry.key,
+    };
+    expect(multi.length, greaterThan(0), reason: '多占位符模板应存在（按位置填参）');
+    expect(manual, isEmpty, reason: '手工替换无法处理位置参数与转义百分号：$manual');
+    expect(tFormats, greaterThan(100));
+    expect(contextFormats, greaterThan(0));
   });
 
   test('lib/ 中不存在未格式化的占位符模板调用', () {
     final templates = templateKeys();
     // 模板作为参数跨函数传递，格式化发生在消费方，静态扫描看不到。
     const exempt = <String, String>{
-      'intro_format': 'SearchBook.trimIntro 接收模板后 replaceAll',
+      'intro_format': 'SearchBook.trimIntro 接收模板后 AppI18n.format',
       'intro_show': '作为 introFormat 参数传入 trimIntro',
     };
     final ref = RegExp(
@@ -134,14 +129,6 @@ void main() {
           if (key == null || !templates.contains(key) || exempt.containsKey(key)) {
             continue;
           }
-          final tail = <String>[
-            lines[i].substring(match.end),
-            ...lines.skip(i + 1).take(2),
-          ].join('\n');
-          if (tail.contains("replaceAll('%s'") ||
-              tail.contains('AppI18n.format(')) {
-            continue;
-          }
           offenders.add('$path:${i + 1} $key');
         }
       }
@@ -156,11 +143,19 @@ void main() {
       ref.firstMatch("Text('login_source'.getString(context))")?.group(2),
       'login_source',
     );
-    expect(offenders, isEmpty, reason: '应改用 AppI18n.tFormat：$offenders');
+    expect(
+      offenders,
+      isEmpty,
+      reason: '应改用 AppI18n.tFormat / getStringFormat：$offenders',
+    );
   });
 
   test('豁免清单里的模板确实在消费方被格式化', () {
     final src = File('lib/data/entities/search_book.dart').readAsStringSync();
-    expect(src.contains("replaceAll('%s', trimmedIntro)"), isTrue);
+    expect(src.contains('AppI18n.format(introFormat, [trimmedIntro])'), isTrue);
+    final ext = File(
+      'lib/utils/i18n_format_extension.dart',
+    ).readAsStringSync();
+    expect(ext.contains('AppI18n.format(getString(context), args)'), isTrue);
   });
 }

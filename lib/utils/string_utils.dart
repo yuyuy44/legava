@@ -407,13 +407,13 @@ class StringUtils {
 
       // 有时间（对应原项目 Line 83-93）
       if (difSec < _timeUnit) {
-        return AppI18n.t('seconds_ago').replaceAll('%s', '$difSec');
+        return AppI18n.tFormat('seconds_ago', ['$difSec']);
       }
       if (difMin < _timeUnit) {
-        return AppI18n.t('minutes_ago').replaceAll('%s', '$difMin');
+        return AppI18n.tFormat('minutes_ago', ['$difMin']);
       }
       if (difHour < _hourOfDay) {
-        return AppI18n.t('hours_ago').replaceAll('%s', '$difHour');
+        return AppI18n.tFormat('hours_ago', ['$difHour']);
       }
       if (difDate < _dayOfYesterday) return AppI18n.t('yesterday');
       return DateFormat('yyyy-MM-dd').format(date);

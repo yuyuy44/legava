@@ -14,6 +14,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -726,19 +727,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       if (!mounted) return;
       AppToast.showMessenger(
         messenger,
-        'save_image_success_with_arg'
-            .getString(context)
-            .replaceAll('%s', fileName),
+        'save_image_success_with_arg'.getStringFormat(context, [fileName]),
         bottomMargin: 56,
       );
     } catch (e) {
       AppLog().put(
-        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+        'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
       );
       if (!mounted) return;
       AppToast.show(
         context,
-        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+        'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
         bottomMargin: 56,
       );
     }

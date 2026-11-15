@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_star.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_adapter.dart';
@@ -78,9 +79,7 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
           content: Text(
-            'confirm_delete_with_name'
-                .getString(context)
-                .replaceAll('%s', '<${rssStar.title}>'),
+            'confirm_delete_with_name'.getStringFormat(context, ['<${rssStar.title}>']),
           ),
           actions: [
             TextButton(
