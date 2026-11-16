@@ -1021,14 +1021,21 @@ class AppConfig {
   /// WebDav 备份保留份数（默认 3，下限 1）
   ///
   /// 备份文件名带日期，每天自动备份会不断累积；上传成功后按份数清理旧文件。
-  /// 下限 1 是防止把备份删光——至少要留一份能恢复的。
+  ///
+  /// 上半句照搬上游：**0 表示不清理**，1 表示只保留最新一份。
+  ///
+  /// 默认值按本端既有选择保留 **3**（不跟上游的 0）：上游默认不清理，
+  /// 历史备份会无限累积；本端默认清到 3 份，兼顾空间与可回滚。
+  ///
+  /// 此前下限写成 1，填 0 会被强制成 1——用户以为「不清理」，实际会把
+  /// 历史备份删到只剩一份，与预期完全相反。这里改为允许 0（真的不清理）。
   int get webDavBackupKeepCount {
     final value = prefs.getInt('webDavBackupKeepCount') ?? 3;
-    return value < 1 ? 1 : value;
+    return value < 0 ? 0 : value;
   }
 
   set webDavBackupKeepCount(int value) {
-    unawaited(prefs.setInt('webDavBackupKeepCount', value < 1 ? 1 : value));
+    unawaited(prefs.setInt('webDavBackupKeepCount', value < 0 ? 0 : value));
   }
 
   /// 恢复缺失的本地书（对应上游 webDavBookAutoRestore，默认关闭）

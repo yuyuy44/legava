@@ -492,14 +492,19 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
               // 备份保留数量（对应上游 webDavBackupKeepCount）
               //
               // 备份文件名带日期，每天自动备份会不断累积；上传成功后按这个份数
-              // 清理服务器上的旧备份。默认 3，下限 1（至少留一份能恢复的）。
+              // 清理服务器上的旧备份。上游语义：0 表示不清理（默认），1 只留最新。
+              // 之前没有把这条写进界面，用户填 0 会被静默改成 1，必须显式说明。
               ListTile(
                 title: Text('backup_keep_count'.getString(context)),
-                subtitle: Text('$_backupKeepCount'),
+                subtitle: Text(
+                  '$_backupKeepCount\n'
+                  '${'backup_keep_count_summary'.getString(context)}',
+                ),
+                isThreeLine: true,
                 onTap: () => _editWebDavField(
                   title: 'backup_keep_count'.getString(context),
                   currentValue: '$_backupKeepCount',
-                  hint: '3',
+                  hint: '0',
                   onSave: (value) {
                     final count = int.tryParse(value.trim());
                     if (count == null) return;

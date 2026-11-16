@@ -3112,6 +3112,7 @@
   "webdav_config_update_failed_arg": "WebDav config update failed: %s",
   "webdav_device_name": "设备名称",
   "backup_keep_count": "Backups to keep",
+  "backup_keep_count_summary": "最近 N 份を保持。0 は削除しない、1 は最新のみ保持",
   "webdav_book_auto_upload": "Upload imported books",
   "content_search_scope_all": "Whole book",
   "content_search_scope_down": "Downward",

@@ -3112,6 +3112,7 @@
   "webdav_config_update_failed_arg": "Cập nhật cấu hình WebDav thất bại: %s",
   "webdav_device_name": "Tên thiết bị",
   "backup_keep_count": "Backups to keep",
+  "backup_keep_count_summary": "Giữ N bản sao lưu gần nhất; 0 là không dọn dẹp, 1 là chỉ giữ bản mới nhất",
   "webdav_book_auto_upload": "Upload imported books",
   "content_search_scope_all": "Whole book",
   "content_search_scope_down": "Downward",

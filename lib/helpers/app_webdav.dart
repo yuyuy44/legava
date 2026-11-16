@@ -531,6 +531,9 @@ class AppWebDav {
   /// 单个文件删除失败不影响其它文件，也不影响本次备份的结果。
   Future<void> _pruneOldBackups(Authorization auth, String currentFileName) async {
     final keepCount = AppConfig.instance.webDavBackupKeepCount;
+    // 0 表示不清理（上游默认），负值同样按不清理处理。
+    // 注意：这里必须先判 0 再 skip——`skip(0)` 会删掉所有历史备份。
+    if (keepCount <= 0) return;
     try {
       // 已按文件名倒序（最新在前）
       final names = await getBackupNames();
