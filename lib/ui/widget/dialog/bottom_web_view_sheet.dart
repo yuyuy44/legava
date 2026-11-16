@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:webview_all/webview_all.dart';
@@ -20,6 +21,9 @@ Future<void> showBottomWebViewSheet(
   String? userAgent,
   Map<String, String>? headers,
   String? customButtonKey,
+  String? preloadJs,
+  double heightFactor = 0.75,
+  bool isDismissible = true,
 }) async {
   // 对应上游 BottomWebViewDialog.handlesCustomButton(browserKey)：
   // 回调脚本里 java.showBrowser 打开网页时，把当前 customButtonKey 登记为
@@ -33,14 +37,16 @@ Future<void> showBottomWebViewSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      isDismissible: isDismissible,
       builder: (_) => FractionallySizedBox(
-        heightFactor: 0.75,
+        heightFactor: heightFactor.clamp(0.2, 1.0),
         child: BottomWebViewSheet(
           url: url,
           html: html,
           title: title,
           userAgent: userAgent,
           headers: headers,
+          preloadJs: preloadJs,
         ),
       ),
     );
@@ -58,6 +64,7 @@ class BottomWebViewSheet extends StatefulWidget {
     this.title,
     this.userAgent,
     this.headers,
+    this.preloadJs,
   });
 
   final String? url;
@@ -65,6 +72,13 @@ class BottomWebViewSheet extends StatefulWidget {
   final String? title;
   final String? userAgent;
   final Map<String, String>? headers;
+
+  /// 页面开始加载时注入的脚本（对应上游 `BottomWebViewDialog.preloadJs`）
+  ///
+  /// 书源用它提前设置 cookie、填充表单或绕过检测。上游按响应内容类型
+  /// （仅 HTML）决定是否注入；本端在首个页面 `onPageStarted` 注入一次，
+  /// 避免重定向链上重复执行带副作用的脚本。
+  final String? preloadJs;
 
   @override
   State<BottomWebViewSheet> createState() => _BottomWebViewSheetState();
@@ -75,6 +89,26 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
   bool _ready = false;
   String? _error;
   double _progress = 0;
+
+  /// preloadJs 是否已注入（只在首个页面注入，避免重定向链重复执行）
+  bool _preloadInjected = false;
+
+  /// 页面开始加载时注入 preloadJs（对应上游 onPageStarted 注入）
+  ///
+  /// 注入失败不阻断页面本身，只记日志——书源脚本写错时用户仍能看到网页。
+  void _injectPreloadJs() {
+    if (_preloadInjected) return;
+    final js = widget.preloadJs;
+    if (js == null || js.isEmpty) return;
+    final controller = _controller;
+    if (controller == null) return;
+    _preloadInjected = true;
+    unawaited(
+      controller.runJavaScript(js).catchError((Object error) {
+        AppLog().put('BottomWebView preloadJs 注入失败：$error', error: error);
+      }),
+    );
+  }
 
   @override
   void initState() {
@@ -96,6 +130,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
               _progress = 0;
               _error = null;
             });
+            _injectPreloadJs();
           },
           onPageFinished: (url) {
             if (!mounted) return;

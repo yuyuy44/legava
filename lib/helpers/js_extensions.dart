@@ -31,6 +31,7 @@ import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp（queryTTF 的 URL 分支）
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
+import 'package:legava/ui/widget/dialog/bottom_web_view_sheet.dart'; // 半屏内置浏览器
 
 import '../ui/video/video_url_player_activity.dart'; // 直链播放页（java.openVideoPlayer）
 
@@ -2163,6 +2164,77 @@ mixin JsExtensions {
     } catch (e) {
       return 'Error: $e';
     }
+  }
+
+  /// 打开半屏内置浏览器（对应上游 `JsExtensions.showBrowser`）
+  ///
+  /// 与 [startBrowser] 的区别：本方法只做**展示**（登录、过验证、预填表单），
+  /// 不保存网页源码、成功后也不重取；载体是半屏的 BottomWebViewDialog，
+  /// 而不是全屏验证页。
+  ///
+  /// - [html] 非空时直接加载 HTML 字符串（上游用于注入伪造页面）
+  /// - [preloadJs] 在首个页面 `onPageStarted` 时注入（设 cookie / 填表单 / 反检测）
+  /// - [config] 上游 BottomSheet 行为配置（JSON），见 [_parseShowBrowserConfig]
+  void showBrowser(
+    String url, {
+    String? html,
+    String? preloadJs,
+    String? config,
+  }) {
+    final context = appNavigatorKey.currentContext;
+    if (context == null) return;
+    final settings = _parseShowBrowserConfig(config);
+    unawaited(
+      showBottomWebViewSheet(
+        context,
+        url: url,
+        html: html,
+        preloadJs: preloadJs,
+        heightFactor: settings.heightFactor,
+        isDismissible: settings.isDismissible,
+      ),
+    );
+  }
+
+  /// 解析上游 `BottomWebViewDialog.Config` 中本端能落地的字段
+  ///
+  /// 上游 Config 是 BottomSheetBehavior 的全量配置（`state` / `peekHeight` /
+  /// `isHideable` / `setHalfExpandedRatio` / `setExpandedOffset` …）。Flutter 的
+  /// modal bottom sheet 没有「折叠 / 半展开」两态，因此只取影响观感的两项：
+  /// - `setHalfExpandedRatio`（0..1）→ 弹窗高度比例
+  /// - `isHideable` → 是否允许下滑关闭
+  /// 其余字段记一条日志后忽略，避免静默丢弃。
+  ({double heightFactor, bool isDismissible}) _parseShowBrowserConfig(
+    String? config,
+  ) {
+    var heightFactor = 0.75;
+    var isDismissible = true;
+    if (config == null || config.trim().isEmpty) {
+      return (heightFactor: heightFactor, isDismissible: isDismissible);
+    }
+    try {
+      final decoded = jsonDecode(config);
+      if (decoded is! Map) {
+        return (heightFactor: heightFactor, isDismissible: isDismissible);
+      }
+      final ratio = decoded['setHalfExpandedRatio'];
+      if (ratio is num && ratio > 0) {
+        heightFactor = ratio.toDouble().clamp(0.2, 1.0);
+      }
+      final hideable = decoded['isHideable'];
+      if (hideable is bool) isDismissible = hideable;
+      const supported = {'setHalfExpandedRatio', 'isHideable'};
+      final ignored = decoded.keys
+          .map((key) => key.toString())
+          .where((key) => !supported.contains(key))
+          .toList(growable: false);
+      if (ignored.isNotEmpty) {
+        AppLog().put('showBrowser config 暂不支持的字段：${ignored.join(', ')}');
+      }
+    } catch (e) {
+      AppLog().put('showBrowser config 解析失败：$e', error: e);
+    }
+    return (heightFactor: heightFactor, isDismissible: isDismissible);
   }
 
   /// 启动浏览器（对应原项目 JsExtensions.kt L228-252）

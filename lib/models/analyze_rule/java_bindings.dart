@@ -366,17 +366,12 @@ const String kJavaObjectScript = '''
     webViewGetOverrideUrl: function() { return webViewGetOverrideUrl.apply(null, arguments); },
     startBrowser: function() { return startBrowser.apply(null, arguments); },
     startBrowserAwait: function() { return startBrowserAwait.apply(null, arguments); },
-    // 上游 JsExtensions.showBrowser(url[, html, preloadJs, config])：打开内置
-    // 浏览器让用户手动操作（登录/过验证）。本端 startBrowser 桥只读 url/title，
-    // 无法预加载 HTML/JS；这里透传全部参数（桥侧会忽略多余项），并在确实
-    // 传了 html/preloadJs 时记一条日志说明降级，而不是静默丢弃。
+    // 上游 JsExtensions.showBrowser(url[, html, preloadJs, config])：打开**半屏**
+    // 内置浏览器让用户手动操作（登录/过验证/预填表单）。
+    // 走独立的 showBrowser 桥，支持 html / preloadJs / 弹窗高度配置；
+    // 不再复用 startBrowser（那是全屏验证页，会保存网页源码、成功后重取）。
     showBrowser: function(url, html, preloadJs, config) {
-      if (html || preloadJs) {
-        try {
-          java.log('showBrowser: 本端不支持预加载 HTML/JS，已按普通浏览器打开');
-        } catch (e) {}
-      }
-      return startBrowser.apply(null, arguments);
+      return showBrowser.apply(null, arguments);
     },
     openUrl: function(url) { return openUrl(url); },
 

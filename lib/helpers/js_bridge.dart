@@ -574,7 +574,32 @@ class JsBridge {
       final title = _getNullableString(args, 1) ?? '';
       jsExt.startBrowser(url, title: title);
       return null;
-    });
+      });
+
+      // showBrowser - 半屏内置浏览器（对应上游 JsExtensions.showBrowser）
+      //
+      // 与 startBrowser 的区别：startBrowser 是「书源验证」——全屏页、保存网页
+      // 源码、成功后重取；showBrowser 只是展示：半屏弹窗，可带 html / preloadJs /
+      // 高度配置。书源用它在登录或过验证时弹小窗，混用验证页会多出保存源码的
+      // 副作用，所以必须是独立桥而不是复用 startBrowser。
+      _register('showBrowser', (args) {
+      if (SourceNavigationPolicy.shouldSuppress(
+        AppConfig.instance.blockSourceNavigation,
+      )) {
+        return null;
+      }
+      final url = _getNullableString(args, 0) ?? '';
+      final html = _getNullableString(args, 1);
+      final preloadJs = _getNullableString(args, 2);
+      final config = _getNullableString(args, 3);
+      jsExt.showBrowser(
+        url,
+        html: html,
+        preloadJs: preloadJs,
+        config: config,
+      );
+      return null;
+      });
 
     // startBrowserAwait - 启动浏览器并等待结果
     _registerAsync('startBrowserAwait', (args) async {
