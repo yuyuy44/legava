@@ -21,7 +21,10 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:video_player/video_player.dart';
@@ -30,7 +33,9 @@ import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../constants/book_type.dart';
+import '../../constants/app_log.dart';
 import '../../helpers/audio/other_audio_guard.dart';
+import '../../helpers/config/app_config.dart';
 import '../../helpers/config/video_play_config.dart';
 import '../../helpers/source/source_call_back.dart';
 import '../../ui/about/app_log_dialog.dart';
@@ -479,6 +484,97 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     });
   }
 
+  /// 真正退出视频页（对应上游 VideoPlayerActivity.finish 的加书架流程）
+  ///
+  /// 上游：inBookshelf 直接退出；否则按 showAddToShelfAlert 决定静默移除
+  /// 还是弹确认框，取消则移除。本端与 audio 页保持一致。
+  Future<void> _handleExit() async {
+    final book = _book;
+    final navigator = Navigator.of(context);
+    if (book == null || widget.inBookshelf) {
+      navigator.maybePop();
+      return;
+    }
+    if (!AppConfig.instance.showAddToShelfAlert) {
+      unawaited(_notifyVideoEvent(SourceCallBack.endRead));
+      await appDb.bookDao.deleteBook(book: book);
+      if (mounted) navigator.maybePop();
+      return;
+    }
+    if (!mounted) return;
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('add_to_bookshelf')),
+        content: Text(
+          AppI18n.tFormat('check_add_bookshelf', [book.name]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(AppI18n.t('not_add')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(AppI18n.t('add')),
+          ),
+        ],
+      ),
+    );
+    if (added == true) {
+      final toSave = book.copyWith(origin: book.origin);
+      toSave.removeType([BookType.notShelf]);
+      await appDb.bookDao.updateBook(book: toSave);
+      _book = toSave;
+      if (mounted) setState(() {});
+      navigator.maybePop();
+      return;
+    }
+    unawaited(_notifyVideoEvent(SourceCallBack.endRead));
+    await appDb.bookDao.deleteBook(book: book);
+    if (mounted) navigator.maybePop();
+  }
+
+  /// 用其它播放器打开当前视频（对应上游 menu_open_other_video_player）
+  ///
+  /// 上游是 Android `ACTION_VIEW + setDataAndType(url, "video/*")`；iOS 没有
+  /// ACTION_VIEW，改用系统分享面板（UIActivityViewController）——它会列出
+  /// 能处理该 URL 的第三方播放器（VLC / Infuse 等），是 iOS 上等价的
+  /// 「选择其它应用打开」。桌面端交给系统默认应用。
+  Future<void> _openWithOtherPlayer() async {
+    final url = _chapter?.url;
+    if (url == null || url.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('no_play_url'))),
+        );
+      }
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    try {
+      if (Platform.isAndroid) {
+        await AndroidIntent(
+          action: 'android.intent.action.VIEW',
+          data: url,
+          type: 'video/*',
+        ).launch();
+      } else if (Platform.isIOS) {
+        await SharePlus.instance.share(ShareParams(uri: uri));
+      } else {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      AppLog().put('用其它播放器打开失败：$e', error: e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e]))),
+        );
+      }
+    }
+  }
+
   /// 当前视频的书源是否启用了定制按钮（对应上游 menuCustomBtn 可见性）
   Future<bool> _videoSourceCustomButton() async {
     final book = _book;
@@ -522,6 +618,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
         PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
         PopupMenuItem(value: 'log', child: Text(AppI18n.t('app_log'))),
+        PopupMenuItem(
+          value: 'open_other',
+          child: Text(AppI18n.t('open_other_player')),
+        ),
       ],
     );
     if (value == null || !mounted) return;
@@ -584,6 +684,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             builder: (context) => const AppLogDialog(),
           ),
         );
+      case 'open_other':
+        await _openWithOtherPlayer();
     }
   }
 
@@ -964,12 +1066,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
           unawaited(_toggleFullscreen());
           return;
         }
-        // 先取出 Navigator：await 之后不能再碰 context
-        final navigator = Navigator.of(context);
         unawaited(
           _enterPipOrMini().then((entered) {
             // 系统拒绝/不支持时按普通返回处理，避免页面卡住
-            if (!entered) navigator.maybePop();
+            if (!entered) unawaited(_handleExit());
           }),
         );
       },
