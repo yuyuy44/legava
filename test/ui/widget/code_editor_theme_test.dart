@@ -34,6 +34,20 @@ void main() {
     expect(source.contains('Brightness.dark'), isTrue);
   });
 
+  test('暗色滚动条 thumb 对齐上游色值', () {
+    final source = File(
+      'lib/ui/widget/code/code_view.dart',
+    ).readAsStringSync();
+    expect(
+      source.contains('thumbColor: isDark ? const Color(0xFF27292A) : null'),
+      isTrue,
+      reason: '上游 TextMateColorScheme2 暗色 SCROLL_BAR_THUMB',
+    );
+    expect(source.contains('showLineNumberIndicator: false'), isTrue);
+    // code_forge 没有按下态字段，不要凭空传不存在的参数。
+    expect(source.contains('thumbPressedColor'), isFalse);
+  });
+
   test('设置页有开关且文案 8 语言齐备', () {
     final settings = File(
       'lib/ui/config/other_config_fragment.dart',

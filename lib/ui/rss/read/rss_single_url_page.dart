@@ -12,6 +12,7 @@
 ///   因此不放，避免出现点击无反应的按钮。
 library;
 
+import '../../../helpers/source/source_login_visibility.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -129,8 +130,7 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             onSelected: _onMenuSelected,
             itemBuilder: (_) => [
               // 对齐上游 ReadRssActivity.onMenuOpened：仅 loginUrl 非空时可见。
-              if (widget.source.loginUrl != null &&
-                  widget.source.loginUrl!.isNotEmpty)
+              if (hasLoginConfig(widget.source.loginUrl))
                 PopupMenuItem(
                   value: 'login',
                   child: Text('login'.getString(context)),

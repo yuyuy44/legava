@@ -52,6 +52,14 @@ class AppPaths {
   }
 
   static Future<String> _resolveRoot() async {
+    // flutter test 每个测试文件是独立 flutter_tester 进程；按 pid 隔离，
+    // 避免 unawaited 的配置写入并发抢同一个 .tmp 并残留到真实用户目录。
+    if (Platform.environment['FLUTTER_TEST'] == 'true') {
+      return p.join(
+        Directory.systemTemp.path,
+        'legava_flutter_test_$pid',
+      );
+    }
     if (Platform.isWindows) {
       final localAppData = Platform.environment['LOCALAPPDATA'];
       if (localAppData != null && localAppData.isNotEmpty) {

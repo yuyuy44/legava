@@ -1,6 +1,7 @@
 /// 订阅源编辑主页面 - 对应原项目的 RssSourceEditActivity.kt
 library;
 
+import 'package:legava/helpers/source/source_login_visibility.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -532,9 +533,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 final state = ref.read(
                   rssSourceEditViewModelProvider(widget.sourceUrl),
                 );
-                final hasLoginUrl =
-                    state.rssSource?.loginUrl != null &&
-                    state.rssSource!.loginUrl!.isNotEmpty;
+                final hasLoginUrl = hasLoginConfig(state.rssSource?.loginUrl);
                 return [
                   // 登录菜单 - 仅当源有 loginUrl 时显示（对应原项目 onMenuOpened Line 121）
                   if (hasLoginUrl)

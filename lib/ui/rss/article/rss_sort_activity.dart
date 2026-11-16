@@ -1,6 +1,7 @@
 /// RSS 排序页面 - 对应原项目的 RssSortActivity.kt
 library;
 
+import 'package:legava/helpers/source/source_login_visibility.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -171,8 +172,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              if (state.rssSource?.loginUrl != null &&
-                  state.rssSource!.loginUrl!.isNotEmpty)
+              if (hasLoginConfig(state.rssSource?.loginUrl))
                 PopupMenuItem(
                   value: 'login',
                   child: Text('login'.getString(context)),

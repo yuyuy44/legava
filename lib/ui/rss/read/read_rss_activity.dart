@@ -14,6 +14,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:legava/helpers/source/source_login_visibility.dart';
 import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
@@ -368,8 +369,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   child: Text('open_in_browser'.getString(context)),
                 ),
                 // 登录（对应原项目 Line 178-180）
-                if (getSource()?.loginUrl != null &&
-                    getSource()!.loginUrl!.isNotEmpty)
+                if (hasLoginConfig(getSource()?.loginUrl))
                   PopupMenuItem(
                     value: 'login',
                     child: Text('login'.getString(context)),

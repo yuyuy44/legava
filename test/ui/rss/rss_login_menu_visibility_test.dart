@@ -2,10 +2,18 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/helpers/source/source_login_visibility.dart';
 
 /// 上游 ReadRssActivity / RssSortActivity / RssSourceEditActivity 的
 /// onMenuOpened 都把 menu_login 设为 !loginUrl.isNullOrBlank()。
 void main() {
+  test('纯空白地址不算配置过登录（对齐上游 isNullOrBlank）', () {
+    expect(hasLoginConfig(null), isFalse);
+    expect(hasLoginConfig(''), isFalse);
+    expect(hasLoginConfig('  \t\n '), isFalse);
+    expect(hasLoginConfig('https://example.com/login'), isTrue);
+  });
+
   const pages = <String>[
     'lib/ui/rss/read/read_rss_activity.dart',
     'lib/ui/rss/read/rss_single_url_page.dart',
@@ -23,9 +31,9 @@ void main() {
           .join('\n')
           .toLowerCase();
       expect(
-        before.contains('loginurl'),
+        before.contains('hasloginconfig'),
         isTrue,
-        reason: '$path 登录菜单没有按 loginUrl 判断',
+        reason: '$path 登录菜单没有调用 hasLoginConfig',
       );
       expect(
         before.contains('if ('),

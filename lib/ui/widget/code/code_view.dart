@@ -608,10 +608,13 @@ class CodeViewState extends State<CodeView> {
       // decoration 时以传入为准。
       scrollbarDecoration:
           widget.scrollbarDecoration ??
-          const ScrollbarDecoration(
+          ScrollbarDecoration(
             showLineNumberIndicator: false,
             thumbVisibility: false,
             thickness: 6,
+            // 暗色对齐上游 SCROLL_BAR_THUMB #FF27292A；亮色用默认。
+            // code_forge 无按下态/行号指示条色字段，那两色无消费方。
+            thumbColor: isDark ? const Color(0xFF27292A) : null,
           ),
       // 与外部高度计算共用同一套内边距：CodeForge 不会自己留白，
       // 外层若另外加 padding 就会「顶部贴字 / 底部留空」。
