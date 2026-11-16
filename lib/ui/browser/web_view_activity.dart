@@ -109,6 +109,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (_isFullScreen) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
+    // 网页视频全屏时锁了横屏：页面销毁时恢复，否则方向会卡住
+    unawaited(SystemChrome.setPreferredOrientations(DeviceOrientation.values));
     // 不调用 _controller.dispose()：控制器由 InAppWebView 组件创建并持有，
     // 组件销毁时插件已将其释放；此处再释放就是 use-after-dispose，
     // Windows 端会抛
@@ -188,6 +190,43 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             }
           } catch (e) {
             AppLog().put('WebView: 检测 Cloudflare 挑战失败: $e');
+          }
+
+          // 4. 注入 HTML5 视频全屏监听（对应上游 onShowCustomView 的方向锁）
+          //
+          // webview_all 没有暴露 JavaScriptChannel / CustomViewCallback，
+          // 所以用自定义 scheme 做 JS → Dart 通报：进入/退出全屏时导航到
+          // `legavafullscreen://enter|exit`，由 _handleNavigationRequest 拦截。
+          // 只切方向与系统栏，不接管播放器——网页视频仍由 WebView 渲染，
+          // 避免丢掉 m3u8/cookie/弹幕等网页播放器状态。
+          try {
+            await controller.runJavaScript('''
+              (function () {
+                if (window.__legavaFullscreenHook) return;
+                window.__legavaFullscreenHook = 1;
+                function notify(on) {
+                  try {
+                    window.location.href = 'legavafullscreen://' +
+                      (on ? 'enter' : 'exit');
+                  } catch (e) {}
+                }
+                function check() {
+                  var el = document.fullscreenElement ||
+                    document.webkitFullscreenElement;
+                  if (el && !window.__legavaFullscreenOn) {
+                    window.__legavaFullscreenOn = 1;
+                    notify(true);
+                  } else if (!el && window.__legavaFullscreenOn) {
+                    window.__legavaFullscreenOn = 0;
+                    notify(false);
+                  }
+                }
+                document.addEventListener('fullscreenchange', check);
+                document.addEventListener('webkitfullscreenchange', check);
+              })();
+            ''');
+          } catch (e) {
+            AppLog().put('WebView: 注入全屏监听失败: $e');
           }
         },
         onProgress: (progress) {
@@ -295,6 +334,11 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (scheme == 'http' || scheme == 'https') {
       if (mounted) setState(() => _currentUrl = request.url);
       return NavigationDecision.navigate;
+    }
+    // HTML5 视频全屏通报（见 onPageFinished 注入的 fullscreenchange 监听）
+    if (scheme == 'legavafullscreen') {
+      unawaited(_setWebFullscreen(uri.host == 'enter'));
+      return NavigationDecision.prevent;
     }
     if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       if (mounted) {
@@ -887,6 +931,29 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (mounted && Navigator.canPop(context)) {
         Navigator.of(context).pop();
       }
+    }
+  }
+
+  /// 网页视频进入/退出全屏（对应上游 WebViewActivity.showCustomView /
+  /// hideCustomView 的系统层面部分）
+  ///
+  /// 上游把 Chromium 的全屏视频 View 移到全屏容器并锁横屏；本端 WebView
+  /// 无 custom-view 回调，只通过 fullscreenchange 做等价的方向/系统栏切换，
+  /// 视频仍由 WebView 渲染（不交给 media_kit，避免丢网页播放器状态）。
+  Future<void> _setWebFullscreen(bool enter) async {
+    if (enter) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      return;
+    }
+    // 上游会恢复到进入前的方向；本端此前没有主动锁向，恢复为全方向即可
+    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    // 若用户同时开了「按钮全屏」，退出网页全屏后仍保持沉浸式
+    if (!_isFullScreen) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
   }
 
