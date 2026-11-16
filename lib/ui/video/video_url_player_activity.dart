@@ -182,11 +182,13 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
   }
 
   void _onVerticalDragStart(DragStartDetails details) {
+    if (!_config.gesturesEnabled) return;
     _verticalIsBrightness =
         details.localPosition.dx < MediaQuery.sizeOf(context).width / 2;
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
+    if (!_config.gesturesEnabled) return;
     if (_verticalIsBrightness) {
       unawaited(_setBrightness(
         VideoGestureMath.adjust(_brightness, details.delta.dy),
@@ -208,6 +210,7 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
 
   /// 左右滑 = 快进/快退预览，松手后 seek
   void _onSeekDrag(DragUpdateDetails details) {
+    if (!_config.gesturesEnabled) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     final duration = controller.value.duration;
@@ -236,6 +239,7 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
+    if (!_config.gesturesEnabled) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     _speedBeforeLongPress = controller.value.playbackSpeed;
@@ -350,7 +354,9 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
           setState(() => _showControls = !_showControls);
         },
         // 双击播放/暂停（对应上游 VideoPlayer 手势）
-        onDoubleTap: _togglePlay,
+        onDoubleTap: () {
+          if (_config.gesturesEnabled) _togglePlay();
+        },
         onLongPressStart: _onLongPressStart,
         onLongPressEnd: _onLongPressEnd,
         onVerticalDragStart: _onVerticalDragStart,

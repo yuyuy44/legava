@@ -83,4 +83,41 @@ class VideoPlayConfig {
 
   /// 长按倍速的浮点值（如 3.0）
   double get longPressSpeedValue => longPressSpeed / 10.0;
+
+  // ==================== 以下为本端扩展（上游不可配） ====================
+
+  static const String keyGesturesEnabled = 'videoGesturesEnabled';
+  static const String keySeekStepMs = 'videoSeekStepMs';
+
+  /// 手势总开关：关掉后双击/长按/左右滑/上下滑都不响应，只保留点按控制条
+  ///
+  /// 用户要求新增；上游没有这一项。默认开，保持既有手感。
+  bool get gesturesEnabled =>
+      AppConfig.instance.prefs.getBool(keyGesturesEnabled) ?? true;
+  set gesturesEnabled(bool value) {
+    unawaited(AppConfig.instance.prefs.setBool(keyGesturesEnabled, value));
+  }
+
+  /// 双击/滑动之外的「快进/快退」步长档位（毫秒）
+  ///
+  /// 默认 500ms，范围 100..5000。左右滑手势本身仍按位移比例连续 seek
+  /// （与上游一致），这个步长用于未来的按钮式快进/快退与键盘左右键。
+  static const int minSeekStepMs = 100;
+  static const int maxSeekStepMs = 5000;
+  static const int defaultSeekStepMs = 500;
+
+  int get seekStepMs {
+    final value =
+        AppConfig.instance.prefs.getInt(keySeekStepMs) ?? defaultSeekStepMs;
+    return value.clamp(minSeekStepMs, maxSeekStepMs);
+  }
+
+  set seekStepMs(int value) {
+    unawaited(
+      AppConfig.instance.prefs.setInt(
+        keySeekStepMs,
+        value.clamp(minSeekStepMs, maxSeekStepMs),
+      ),
+    );
+  }
 }

@@ -34,7 +34,7 @@ void main() {
     expect(source.contains('_config.longPressSpeedValue'), isTrue);
     expect(source.contains('_speedBeforeLongPress'), isTrue);
     expect(
-      source.indexOf('setPlaybackSpeed(_config.longPressSpeedValue)')! <
+      source.indexOf('setPlaybackSpeed(_config.longPressSpeedValue)') <
           source.indexOf('setPlaybackSpeed(_speedBeforeLongPress)'),
       isTrue,
     );

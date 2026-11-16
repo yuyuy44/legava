@@ -433,14 +433,14 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   /// 纵向手势起点：决定调亮度（左半屏）还是音量（右半屏）
   void _onVerticalDragStart(DragStartDetails details) {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     _verticalIsBrightness =
         details.localPosition.dx < MediaQuery.sizeOf(context).width / 2;
   }
 
   /// 纵向拖动：左半屏调亮度、右半屏调音量（对应上游左右分区手势）
   void _onVerticalDragUpdate(DragUpdateDetails details) {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     if (_verticalIsBrightness) {
       final next = VideoGestureMath.adjust(_brightness, details.delta.dy);
       unawaited(_setBrightness(next));
@@ -487,7 +487,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   }
 
   void _toggleControls() {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     setState(() => _showControls = !_showControls);
     if (_showControls) _scheduleHideControls();
   }
@@ -515,7 +515,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   }
 
   void _onLongPressStart(LongPressStartDetails details) {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     _speedBeforeLongPress = controller.value.playbackSpeed;
@@ -532,7 +532,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   /// 右侧上下滑 → 音量（对应上游右侧音量手势）
   void _onVolumeDrag(DragUpdateDetails details) {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     if (details.localPosition.dx < MediaQuery.sizeOf(context).width / 2) {
       return;
     }
@@ -548,7 +548,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   /// 左右滑 → 快进/快退预览（对应上游横向手势）
   void _onSeekDrag(DragUpdateDetails details) {
-    if (_locked) return;
+    if (_locked || !_config.gesturesEnabled) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     final duration = controller.value.duration;
@@ -704,7 +704,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
           onTap: _toggleControls,
           // 锁屏时双击也不能播放/暂停（避免误触）
           onDoubleTap: () {
-            if (!_locked) _togglePlay();
+            if (!_locked && _config.gesturesEnabled) _togglePlay();
           },
           onLongPressStart: _onLongPressStart,
           onLongPressEnd: _onLongPressEnd,

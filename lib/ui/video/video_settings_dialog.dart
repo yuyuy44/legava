@@ -83,6 +83,24 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
                   setState(() => _config.fullBottomProgressBar = value);
                 },
               ),
+              // 以下两项为本端扩展：上游不可配，用户要求手势可自定义
+              SwitchListTile(
+                title: Text('video_gestures'.getString(context)),
+                subtitle: Text('video_gestures_summary'.getString(context)),
+                value: _config.gesturesEnabled,
+                onChanged: (value) {
+                  setState(() => _config.gesturesEnabled = value);
+                },
+              ),
+              ListTile(
+                title: Text('video_seek_step'.getString(context)),
+                subtitle: Text(
+                  AppI18n.tFormat('video_seek_step_summary', [
+                    (_config.seekStepMs / 1000).toStringAsFixed(1),
+                  ]),
+                ),
+                onTap: _pickSeekStep,
+              ),
               ListTile(
                 title: Text('press_speed'.getString(context)),
                 subtitle: Text(
@@ -161,5 +179,60 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
     if (picked != null) {
       setState(() => _config.longPressSpeed = picked);
     }
+  }
+
+  /// 快进/快退步长（本端扩展，100..5000ms，步进 100ms）
+  Future<void> _pickSeekStep() async {
+    var value = _config.seekStepMs;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('video_seek_step'.getString(dialogContext)),
+          content: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.remove),
+                onPressed: value > VideoPlayConfig.minSeekStepMs
+                    ? () => setDialogState(() => value -= 100)
+                    : null,
+              ),
+              Container(
+                width: 100,
+                alignment: Alignment.center,
+                child: Text(
+                  '${(value / 1000).toStringAsFixed(1)}s',
+                  style: const TextStyle(fontSize: 24),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.add),
+                onPressed: value < VideoPlayConfig.maxSeekStepMs
+                    ? () => setDialogState(() => value += 100)
+                    : null,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setDialogState(
+                () => value = VideoPlayConfig.defaultSeekStepMs,
+              ),
+              child: Text('btn_default_s'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('cancel'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, value),
+              child: Text('ok'.getString(dialogContext)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) setState(() => _config.seekStepMs = picked);
   }
 }
