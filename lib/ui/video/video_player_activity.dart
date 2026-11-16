@@ -29,6 +29,7 @@ import 'package:video_player/video_player.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
+import '../../constants/book_type.dart';
 import '../../helpers/audio/other_audio_guard.dart';
 import '../../helpers/config/video_play_config.dart';
 import '../../helpers/source/source_call_back.dart';
@@ -478,6 +479,18 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     });
   }
 
+  /// 当前视频的书源是否启用了定制按钮（对应上游 menuCustomBtn 可见性）
+  Future<bool> _videoSourceCustomButton() async {
+    final book = _book;
+    if (book == null) return false;
+    try {
+      final source = await appDb.bookSourceDao.getBookSource(book.origin);
+      return source?.customButton ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 更多菜单（对应上游 video_play.xml 的书源相关入口）
   ///
   /// 只纳入 Flutter 端已有等价实现、且不影响播放状态的 4 项；
@@ -485,15 +498,26 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   Future<void> _openMoreMenu() async {
     final book = _book;
     if (book == null) return;
+    // 先取好 BuildContext 派生数据，避免跨 await 使用 context
+    final menuContext = context;
+    final menuPosition = RelativeRect.fromLTRB(
+      MediaQuery.sizeOf(menuContext).width - 12,
+      kToolbarHeight + 8,
+      12,
+      0,
+    );
+    // 上游 menu_custom_btn：仅 customButton 为真时显示；先算好再 showMenu
+    final showCustomButton = await _videoSourceCustomButton();
+    if (!mounted) return;
     final value = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.sizeOf(context).width - 12,
-        kToolbarHeight + 8,
-        12,
-        0,
-      ),
+      position: menuPosition,
       items: [
+        if (showCustomButton)
+          PopupMenuItem(
+            value: 'custom_button',
+            child: Text(AppI18n.t('custom_button')),
+          ),
         PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
         PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
         PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
@@ -504,6 +528,17 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final source = await appDb.bookSourceDao.getBookSource(book.origin);
     if (!mounted) return;
     switch (value) {
+      case 'custom_button':
+        // 对应上游 VideoPlayerActivity menu_custom_btn → callBackBtn
+        unawaited(
+          SourceCallBack.callBackBtn(
+            event: SourceCallBack.clickCustomButton,
+            source: source,
+            book: book,
+            chapter: _chapter,
+            bookType: BookType.video,
+          ),
+        );
       case 'login':
         if (source != null) {
           unawaited(

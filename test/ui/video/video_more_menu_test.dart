@@ -7,10 +7,16 @@ void main() {
   late String source;
   setUp(() => source = File('lib/ui/video/video_player_activity.dart').readAsStringSync());
 
-  test('四个可移植入口都在菜单里，且复用已有文案键', () {
-    for (final value in ['login', 'copy_url', 'edit_source', 'log']) {
+  test('五个可移植入口都在菜单里，且复用已有文案键', () {
+    for (final value in [
+      'custom_button',
+      'login',
+      'copy_url',
+      'edit_source',
+      'log',
+    ]) {
       expect(
-        source.contains("PopupMenuItem(value: '$value'"),
+        source.contains("value: '$value'"),
         isTrue,
         reason: '更多菜单缺少 $value',
       );
@@ -30,6 +36,13 @@ void main() {
   test('复制播放地址走剪贴板并给提示', () {
     expect(source.contains('Clipboard.setData(ClipboardData(text: url))'), isTrue);
     expect(source.contains("AppI18n.t('copied_play_url')"), isTrue);
+  });
+
+  test('定制按钮：customButton 为真才显示，点击发 clickCustomButton', () {
+    expect(source.contains('_videoSourceCustomButton()'), isTrue);
+    expect(source.contains('source?.customButton ?? false'), isTrue);
+    expect(source.contains('SourceCallBack.clickCustomButton'), isTrue);
+    expect(source.contains('bookType: BookType.video'), isTrue);
   });
 
   test('结构不适用的入口没有硬塞进来', () {
