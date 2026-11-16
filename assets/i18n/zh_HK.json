@@ -2585,6 +2585,7 @@
   "start_full": "直接全屏播放",
   "full_bottom_progress": "全屏時顯示底部進度條",
   "press_speed": "長按倍速",
+  "playback_speed": "播放速度",
   "press_speed_summary": "長按倍速 %s",
   "show_mode": "顯示模式",
   "show_read_title_addition": "展示顶部工具栏附加区域",

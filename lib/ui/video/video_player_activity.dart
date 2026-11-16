@@ -41,6 +41,7 @@ import '../../view_models/web_book.dart';
 import 'video_interaction.dart';
 import 'video_mini_window.dart';
 import 'video_settings_dialog.dart';
+import 'video_speed_menu.dart';
 
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
@@ -455,6 +456,25 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   ///
   /// 锁住后点击、双击、长按、滑动全部失效，只留右上角一个解锁按钮，
   /// 避免躺着看视频时误触进度条。
+  /// 选择播放倍速（对应上游 VideoPlayer.kt 速度抽屉）
+  ///
+  /// 选完弹一条 2 秒提示，复用长按倍速已有的 [_gestureHint] 通道，
+  /// 不额外引入 Toast/SnackBar。
+  Future<void> _pickSpeed(VideoPlayerController controller) async {
+    final speed = await showVideoSpeedMenu(
+      context,
+      current: controller.value.playbackSpeed,
+    );
+    if (speed == null || !mounted) return;
+    await controller.setPlaybackSpeed(speed);
+    if (!mounted) return;
+    setState(() => _gestureHint = '${videoSpeedLabel(speed)}倍播放中');
+    _hideControlsTimer?.cancel();
+    _hideControlsTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _gestureHint = null);
+    });
+  }
+
   void _toggleLock() {
     setState(() {
       _locked = !_locked;
@@ -1071,6 +1091,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                         ),
                     ],
                   ),
+                ),
+                // 倍速（对应上游 VideoPlayer.kt 右侧速度抽屉，8 档）
+                IconButton(
+                  tooltip: AppI18n.t('playback_speed'),
+                  icon: const Icon(Icons.speed, color: Colors.white),
+                  onPressed: () => unawaited(_pickSpeed(controller)),
                 ),
                 IconButton(
                   tooltip: 'danmaku',

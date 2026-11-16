@@ -10,15 +10,21 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:legava/helpers/config/video_play_config.dart';
 import 'package:legava/helpers/videoplayer/video_pip.dart';
 import 'package:legava/helpers/videoplayer/video_player_helper.dart';
 import 'package:legava/utils/app_i18n.dart';
 
+import 'video_interaction.dart';
 import 'video_mini_window.dart';
+import 'video_speed_menu.dart';
 
 /// 直链播放页
 class VideoUrlPlayerActivity extends StatefulWidget {
@@ -60,6 +66,25 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
   Offset? _miniOffset;
 
   Timer? _hideTimer;
+
+  // ---- 手势状态（对齐主页面 video_player_activity.dart） ----
+  /// 手势提示（亮度 / 音量 / 快进位置），显示在画面中央
+  String? _gestureHint;
+
+  /// 长按倍速前的速度，松手时恢复
+  double _speedBeforeLongPress = 1.0;
+
+  /// 纵向手势起点：左半屏亮度、右半屏音量
+  bool _verticalIsBrightness = false;
+
+  /// 当前应用内亮度（0~1），桌面端保持 1.0
+  double _brightness = 1.0;
+
+  final VideoPlayConfig _config = VideoPlayConfig.instance;
+  double _volume = 1.0;
+  bool _dragging = false;
+  Duration _dragPosition = Duration.zero;
+  bool get _brightnessSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   @override
   void initState() {
@@ -143,6 +168,101 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
       unawaited(controller.play());
     }
     setState(() {});
+  }
+
+  // ==================== 手势（对齐主页面 video_player_activity.dart）====================
+
+  /// 左半屏上下滑 = 应用内亮度（桌面端不支持，保持默认）
+  Future<void> _setBrightness(double value) async {
+    _brightness = value.clamp(0.0, 1.0);
+    if (!_brightnessSupported) return;
+    try {
+      await ScreenBrightness().setApplicationScreenBrightness(_brightness);
+    } catch (_) {}
+  }
+
+  void _onVerticalDragStart(DragStartDetails details) {
+    _verticalIsBrightness =
+        details.localPosition.dx < MediaQuery.sizeOf(context).width / 2;
+  }
+
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    if (_verticalIsBrightness) {
+      unawaited(_setBrightness(
+        VideoGestureMath.adjust(_brightness, details.delta.dy),
+      ));
+      setState(() {
+        _gestureHint = '亮度 ${VideoGestureMath.percent(_brightness)}%';
+      });
+      return;
+    }
+    final controller = _controller;
+    if (controller == null) return;
+    final volume = VideoGestureMath.adjust(_volume, details.delta.dy);
+    unawaited(controller.setVolume(volume));
+    setState(() {
+      _volume = volume;
+      _gestureHint = '${VideoGestureMath.percent(volume)}%';
+    });
+  }
+
+  /// 左右滑 = 快进/快退预览，松手后 seek
+  void _onSeekDrag(DragUpdateDetails details) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final duration = controller.value.duration;
+    final base = _dragging ? _dragPosition : controller.value.position;
+    final next =
+        base + Duration(milliseconds: (details.delta.dx * 200).round());
+    final clamped = Duration(
+      milliseconds: next.inMilliseconds.clamp(0, duration.inMilliseconds),
+    );
+    setState(() {
+      _dragging = true;
+      _dragPosition = clamped;
+      _gestureHint = _fmt(clamped);
+    });
+  }
+
+  void _onSeekDragEnd(DragEndDetails details) {
+    final controller = _controller;
+    if (_dragging && controller != null) {
+      unawaited(controller.seekTo(_dragPosition));
+    }
+    setState(() {
+      _dragging = false;
+      _gestureHint = null;
+    });
+  }
+
+  void _onLongPressStart(LongPressStartDetails details) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    _speedBeforeLongPress = controller.value.playbackSpeed;
+    unawaited(controller.setPlaybackSpeed(_config.longPressSpeedValue));
+  }
+
+  void _onLongPressEnd(LongPressEndDetails details) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    unawaited(controller.setPlaybackSpeed(_speedBeforeLongPress));
+  }
+
+  /// 选择播放倍速（对应上游 VideoPlayer.kt 速度抽屉）
+  Future<void> _pickSpeed(VideoPlayerController controller) async {
+    final speed = await showVideoSpeedMenu(
+      context,
+      current: controller.value.playbackSpeed,
+    );
+    if (speed == null || !mounted) return;
+    await controller.setPlaybackSpeed(speed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${videoSpeedLabel(speed)}倍播放中'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   void _toggleFullscreen() {
@@ -229,12 +349,41 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
         onTap: () {
           setState(() => _showControls = !_showControls);
         },
+        // 双击播放/暂停（对应上游 VideoPlayer 手势）
+        onDoubleTap: _togglePlay,
+        onLongPressStart: _onLongPressStart,
+        onLongPressEnd: _onLongPressEnd,
+        onVerticalDragStart: _onVerticalDragStart,
+        onVerticalDragUpdate: _onVerticalDragUpdate,
+        onVerticalDragEnd: (_) => setState(() => _gestureHint = null),
+        onHorizontalDragUpdate: _onSeekDrag,
+        onHorizontalDragEnd: _onSeekDragEnd,
         child: AspectRatio(
           aspectRatio: controller.value.aspectRatio,
           child: Stack(
             alignment: Alignment.bottomCenter,
             children: [
               VideoPlayer(controller),
+              if (_gestureHint != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _gestureHint!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                ),
               if (_showControls) _buildControls(controller),
             ],
           ),
@@ -279,6 +428,11 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
               Text(
                 '${_fmt(position)} / ${_fmt(duration)}',
                 style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+              IconButton(
+                tooltip: AppI18n.t('playback_speed'),
+                icon: const Icon(Icons.speed, color: Colors.white),
+                onPressed: () => unawaited(_pickSpeed(controller)),
               ),
               IconButton(
                 icon: Icon(

@@ -2579,6 +2579,7 @@
   "start_full": "Start fullscreen",
   "full_bottom_progress": "Show bottom progress bar in fullscreen",
   "press_speed": "Long-press speed",
+  "playback_speed": "Playback speed",
   "press_speed_summary": "Long-press speed %s",
   "show_mode": "Display mode",
   "show_read_title_addition": "show read title addition area",

@@ -2579,6 +2579,7 @@
   "start_full": "Iniciar en pantalla completa",
   "full_bottom_progress": "Mostrar barra de progreso inferior en pantalla completa",
   "press_speed": "Velocidad al mantener pulsado",
+  "playback_speed": "Velocidad de reproducción",
   "press_speed_summary": "Velocidad al mantener pulsado %s",
   "show_mode": "Modo de visualización",
   "show_read_title_addition": "show read title addition área",
