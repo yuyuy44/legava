@@ -10,8 +10,9 @@ void main() {
     ).readAsStringSync();
 
     expect(source.contains('showModalBottomSheet<void>'), isTrue);
-    // 上游是半屏（0.75 高度，可下滑关闭）
-    expect(source.contains('heightFactor: 0.75'), isTrue);
+    // 上游是 0.75 半屏；本端允许 JS 覆盖高度但限制在 0.2..1.0。
+    expect(source.contains('double heightFactor = 0.75,'), isTrue);
+    expect(source.contains('heightFactor: heightFactor.clamp(0.2, 1.0)'), isTrue);
     expect(source.contains('wv.createWebViewController'), isTrue);
     expect(source.contains('loadHtmlString'), isTrue);
     expect(source.contains('wv.loadUrl'), isTrue);
