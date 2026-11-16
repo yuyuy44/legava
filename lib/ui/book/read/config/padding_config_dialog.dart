@@ -292,14 +292,19 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 标题（对应原项目 tv_body_padding）
+          // 长按切换大号调节控件：上游是长按分区按钮（readPaddingLargeControls），
+          // 本端没有分区按钮，改用长按标题这个等价入口。
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              'main_body'.getString(context),
-              style: TextStyle(
-                color: textColor,
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
+            child: GestureDetector(
+              onLongPress: _toggleLargeControls,
+              child: Text(
+                'main_body'.getString(context),
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -468,7 +473,20 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     );
   }
 
+  /// 切换大号调节控件（对应上游长按分区按钮切换 readPaddingLargeControls）
+  ///
+  /// 尺寸立即变化（−/+ 从 24 放大到 36），不需要额外提示文案。
+  void _toggleLargeControls() {
+    setState(() {
+      AppConfig.instance.readPaddingLargeControls =
+          !AppConfig.instance.readPaddingLargeControls;
+    });
+  }
+
   /// 构建滑块（对应原项目 DetailSeekBar）
+  ///
+  /// 上游用 `readPaddingLargeControls` 切换调节按钮尺寸（长按分区按钮）；
+  /// 本端没有分区按钮，改为长按分区标题切换，−/+ 在 24 / 36 之间放大。
   Widget _buildSeekBar({
     required String title,
     required double value,
@@ -476,6 +494,31 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     required Color textColor,
     required ValueChanged<double> onChanged,
   }) {
+    final large = AppConfig.instance.readPaddingLargeControls;
+    final buttonSize = large ? 36.0 : 24.0;
+    final iconSize = large ? 22.0 : 16.0;
+
+    void step(int delta) {
+      final next = (value.toInt() + delta).clamp(0, max.toInt()).toDouble();
+      if (next == value) return;
+      onChanged(next);
+    }
+
+    Widget adjustButton(IconData icon, int delta) {
+      return IconButton(
+        onPressed: () => step(delta),
+        icon: Icon(icon, size: iconSize),
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        // 用紧凑 constraints 压住 48dp 最小点击区，避免每行被撑高
+        // 导致整个对话框超出屏幕高度上限（既有 UI 测试会失败）。
+        constraints: BoxConstraints.tightFor(
+          width: buttonSize,
+          height: buttonSize,
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -491,11 +534,20 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
               ),
             ],
           ),
-          Slider(
-            value: value.clamp(0, max),
-            max: max,
-            divisions: max.toInt(),
-            onChanged: onChanged,
+          // −/+ 与滑块同一行：不额外增加行高
+          Row(
+            children: [
+              adjustButton(Icons.remove, -1),
+              Expanded(
+                child: Slider(
+                  value: value.clamp(0, max),
+                  max: max,
+                  divisions: max.toInt(),
+                  onChanged: onChanged,
+                ),
+              ),
+              adjustButton(Icons.add, 1),
+            ],
           ),
         ],
       ),

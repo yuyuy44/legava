@@ -787,6 +787,14 @@ class AppConfig {
     value.clamp(10, 500),
   );
 
+  /// 边距面板使用大号调节控件（对应上游 AppConfig.readPaddingLargeControls）
+  ///
+  /// 上游默认 false，长按分区按钮切换；本端长按分区标题切换。
+  bool get readPaddingLargeControls =>
+      prefs.getBool(PreferKey.readPaddingLargeControls) ?? false;
+  set readPaddingLargeControls(bool value) =>
+      prefs.setBool(PreferKey.readPaddingLargeControls, value);
+
   /// 编辑器主题跟随应用日夜（对应上游 AppConfig.editTemeAuto，默认 false）
   ///
   /// 上游默认 false：编辑器固定用亮色主题（`editTheme`），只有开启后

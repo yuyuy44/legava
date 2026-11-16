@@ -27,6 +27,12 @@ class PreferKey {
   /// 朗读悬浮控件自动隐藏的滚动阈值（每页=100，默认 100，范围 10..500）
   static const String readAloudControlsThreshold = 'readAloudControlsThreshold';
 
+  /// 边距面板使用大号调节控件（对应上游 PreferKey.readPaddingLargeControls，默认 false）
+  ///
+  /// 上游通过「长按分区按钮」切换；本端没有分区按钮，改为长按分区标题切换，
+  /// 效果是滑块的 −/+ 步进按钮从 24 放大到 36。
+  static const String readPaddingLargeControls = 'readPaddingLargeControls';
+
   /// 编辑器主题跟随应用日夜（对应上游 PreferKey.editTemeAuto，默认 false）
   ///
   /// 上游键名拼写如此（`Teme`），照搬以保持备份互通。
