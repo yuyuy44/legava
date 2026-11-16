@@ -32,6 +32,9 @@ import '../../data/entities/book_chapter.dart';
 import '../../helpers/audio/other_audio_guard.dart';
 import '../../helpers/config/video_play_config.dart';
 import '../../helpers/source/source_call_back.dart';
+import '../../ui/about/app_log_dialog.dart';
+import '../../ui/book/source/edit/book_source_edit_activity.dart';
+import '../../ui/login/source_login_v2_dialog.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../models/video/danmaku.dart';
@@ -473,6 +476,80 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     _hideControlsTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _gestureHint = null);
     });
+  }
+
+  /// 更多菜单（对应上游 video_play.xml 的书源相关入口）
+  ///
+  /// 只纳入 Flutter 端已有等价实现、且不影响播放状态的 4 项；
+  /// 「其它播放器打开」依赖 Android ACTION_VIEW，跨端无法等价，暂不提供。
+  Future<void> _openMoreMenu() async {
+    final book = _book;
+    if (book == null) return;
+    final value = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        MediaQuery.sizeOf(context).width - 12,
+        kToolbarHeight + 8,
+        12,
+        0,
+      ),
+      items: [
+        PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
+        PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
+        PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
+        PopupMenuItem(value: 'log', child: Text(AppI18n.t('app_log'))),
+      ],
+    );
+    if (value == null || !mounted) return;
+    final source = await appDb.bookSourceDao.getBookSource(book.origin);
+    if (!mounted) return;
+    switch (value) {
+      case 'login':
+        if (source != null) {
+          unawaited(
+            showDialog(
+              context: context,
+              builder: (context) => SourceLoginV2Dialog(
+                sourceKey: source.bookSourceUrl,
+                sourceType: 'bookSource',
+              ),
+            ),
+          );
+        }
+      case 'copy_url':
+        final controller = _controller;
+        final url = controller != null && controller.value.isInitialized
+            ? _chapter?.url ?? ''
+            : '';
+        if (url.isNotEmpty) {
+          unawaited(Clipboard.setData(ClipboardData(text: url)));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(AppI18n.t('copied_play_url'))),
+            );
+          }
+        }
+      case 'edit_source':
+        if (source != null) {
+          unawaited(
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => BookSourceEditActivity(
+                  bookSourceUrl: source.bookSourceUrl,
+                ),
+              ),
+            ),
+          );
+        }
+      case 'log':
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          ),
+        );
+    }
   }
 
   void _toggleLock() {
@@ -1125,6 +1202,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                 IconButton(
                   icon: const Icon(Icons.list, color: Colors.white),
                   onPressed: _openEpisodeSheet,
+                ),
+                IconButton(
+                  tooltip: AppI18n.t('action_show_menu'),
+                  icon: const Icon(Icons.more_vert, color: Colors.white),
+                  onPressed: () => unawaited(_openMoreMenu()),
                 ),
                 IconButton(
                   icon: const Icon(Icons.settings, color: Colors.white),
