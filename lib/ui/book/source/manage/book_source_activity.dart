@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -321,11 +322,9 @@ class _BookSourceManageScreenState
         // 过滤掉部分已选源，用 selectedSources.length 会出现
         //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
         title: Text(
-          AppI18n.tFormat('selected_count_items', [
-            state.sources
+          I18nFmt.selectedCountItems(state.sources
                 .where((s) => state.selectedSources.contains(s))
-                .length,
-          ]),
+                .length,),
         ),
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -1151,7 +1150,7 @@ class _BookSourceManageScreenState
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))),
       );
     }
   }
@@ -1197,7 +1196,7 @@ class _BookSourceManageScreenState
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('scan_qr_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.scanQrFailedArg(e))),
       );
     }
   }
@@ -1316,16 +1315,14 @@ class _BookSourceManageScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('exported_count_sources', [
-              state.selectedSources.length,
-            ]),
+            I18nFmt.exportedCountSources(state.selectedSources.length,),
           ),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }
@@ -1362,7 +1359,7 @@ class _BookSourceManageScreenState
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.shareFailedArg(e))),
       );
     }
   }
@@ -1400,7 +1397,7 @@ class _BookSourceManageScreenState
               child: Text(
                 days == 0
                     ? 'share_passphrase_forever'.getString(dialogContext)
-                    : AppI18n.tFormat('share_passphrase_days_arg', [days]),
+                    : I18nFmt.sharePassphraseDaysArg(days),
               ),
             ),
         ],
@@ -1486,9 +1483,7 @@ class _BookSourceManageScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('check_start_count_sources', [
-              selectedSources.length,
-            ]),
+            I18nFmt.checkStartCountSources(selectedSources.length,),
           ),
           action: SnackBarAction(
             label: 'stop'.getString(context),
@@ -1957,9 +1952,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('enabled_count_sources', [
-                selectedSources.length,
-              ]),
+              I18nFmt.enabledCountSources(selectedSources.length,),
             ),
           ),
         );
@@ -1980,9 +1973,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('disabled_count_sources', [
-                selectedSources.length,
-              ]),
+              I18nFmt.disabledCountSources(selectedSources.length,),
             ),
           ),
         );
@@ -1995,7 +1986,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('topped_count_sources', [selectedSources.length]),
+              I18nFmt.toppedCountSources(selectedSources.length),
             ),
           ),
         );
@@ -2008,9 +1999,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('bottomed_count_sources', [
-                selectedSources.length,
-              ]),
+              I18nFmt.bottomedCountSources(selectedSources.length,),
             ),
           ),
         );
@@ -2023,9 +2012,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('enabled_explore_count_sources', [
-                selectedSources.length,
-              ]),
+              I18nFmt.enabledExploreCountSources(selectedSources.length,),
             ),
           ),
         );
@@ -2038,9 +2025,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('disabled_explore_count_sources', [
-                selectedSources.length,
-              ]),
+              I18nFmt.disabledExploreCountSources(selectedSources.length,),
             ),
           ),
         );
@@ -2121,7 +2106,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('added_to_group_arg', [groupName])),
+          content: Text(I18nFmt.addedToGroupArg(groupName)),
         ),
       );
     } finally {
@@ -2162,7 +2147,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('removed_from_group_arg', [groupName])),
+          content: Text(I18nFmt.removedFromGroupArg(groupName)),
         ),
       );
     } finally {
@@ -2194,7 +2179,7 @@ class _BookSourceManageScreenState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }

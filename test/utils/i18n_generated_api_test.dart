@@ -58,6 +58,33 @@ void main() {
     }
   });
 
+  test('静态 key 的 tFormat 调用只剩已登记例外', () {
+    // 这几处要么 8 语言占位符个数不一致（生成签名与调用参数不匹配），
+    // 要么 key 本身不是格式模板，无法用 I18nFmt 表达。新增调用请迁到 I18nFmt。
+    const allowed = <String>{
+      'check_source_checking_progress_arg',
+      'check_source_complete_summary_arg',
+      'word_count_chapter_failed_arg',
+      'change_source_progress',
+      'download_status_format',
+      'save_cover_result',
+      'highlight_rule_edit_title',
+      'share_passphrase_expired',
+    };
+    final ref = RegExp(r"AppI18n\.tFormat\('([a-z0-9_]+)'");
+    final offenders = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      if (entity.path.replaceAll(r'\', '/').endsWith('app_i18n.dart')) continue;
+      if (entity.path.replaceAll(r'\', '/').contains('/generated/')) continue;
+      for (final match in ref.allMatches(entity.readAsStringSync())) {
+        final key = match.group(1)!;
+        if (!allowed.contains(key)) offenders.add('${entity.path}: $key');
+      }
+    }
+    expect(offenders, isEmpty, reason: '新调用请用 I18nFmt：$offenders');
+  });
+
   test('生成 API 与 tFormat 等价（含位置参数）', () {
     AppI18n.setStringsForTest(<String, String>{
       'login_source': '登录 %s',

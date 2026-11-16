@@ -1,6 +1,7 @@
 /// 订阅源编辑 ViewModel - 对应原项目的 RssSourceEditViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:legava/helpers/http/unified_http.dart';
@@ -74,7 +75,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
         state = state.copyWith(rssSource: RssSource());
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('load_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.loadFailedArg(e));
     }
   }
 
@@ -133,7 +134,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
       state = state.copyWith(rssSource: source);
       return true;
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('save_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.saveFailedArg(e));
       return false;
     }
   }
@@ -158,7 +159,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
         state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('wrong_format_arg', [e]));
+      state = state.copyWith(error: I18nFmt.wrongFormatArg(e));
     }
   }
 
@@ -178,7 +179,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
         state = state.copyWith(error: AppI18n.t('wrong_format'));
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.importFailedArg(e));
     }
   }
 
@@ -300,7 +301,7 @@ class RssSourceEditViewModel extends _$RssSourceEditViewModel {
       state = state.copyWith();
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('clear_cookie_failed_arg', [e]),
+        error: I18nFmt.clearCookieFailedArg(e),
       );
     }
   }

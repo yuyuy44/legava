@@ -1,6 +1,7 @@
 /// 词典规则管理页面 - 对应原 Android 项目的 DictRuleActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -295,7 +296,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.importFailedArg(e))),
       );
     }
   }
@@ -342,7 +343,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('qr_scan_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.qrScanFailedArg(e))),
       );
     }
   }
@@ -442,16 +443,14 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('export_success_path_copied_arg', [
-              outputLocation.path,
-            ]),
+            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }
@@ -483,7 +482,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
           content: Text(
-            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
+            I18nFmt.confirmDeleteWithName(rule.name),
           ),
           actions: [
             TextButton(

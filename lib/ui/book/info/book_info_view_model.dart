@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -180,7 +181,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_book_failed', [e]),
+        error: I18nFmt.loadBookFailed(e),
       );
       AppLog().put('BookInfo: 加载书籍异常', error: e);
     }
@@ -257,7 +258,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
     } catch (e, s) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_book_info_failed_arg', [e]),
+        error: I18nFmt.loadBookInfoFailedArg(e),
       );
       AppLog().put('BookInfo: _loadBook 异常\n$s', error: e);
     }
@@ -346,7 +347,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('refresh_book_failed_arg', [e]),
+        error: I18nFmt.refreshBookFailedArg(e),
       );
       AppLog().put('BookInfo: 刷新书籍异常', error: e);
     } finally {
@@ -626,7 +627,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       state = state.copyWith(inBookshelf: true);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('add_to_bookshelf_failed_arg', [e]),
+        error: I18nFmt.addToBookshelfFailedArg(e),
       );
       AppLog().put('BookInfo: 添加到书架异常', error: e);
     }
@@ -651,7 +652,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       state = state.copyWith(chapterList: [], inBookshelf: false);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('delete_book_failed_arg', [e]),
+        error: I18nFmt.deleteBookFailedArg(e),
       );
       AppLog().put('BookInfo: 删除书籍异常', error: e);
     }
@@ -670,7 +671,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       state = state.copyWith(book: book);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('top_book_failed_arg', [e]),
+        error: I18nFmt.topBookFailedArg(e),
       );
       AppLog().put('BookInfo: 置顶异常', error: e);
     }
@@ -696,7 +697,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       }
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('clear_cache_failed_arg', [e]),
+        error: I18nFmt.clearCacheFailedArg(e),
       );
       AppLog().put('BookInfo: 清理缓存异常', error: e);
     }
@@ -729,7 +730,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       state = state.copyWith(book: book);
     } catch (e) {
       // 对齐原项目 save_book_error 格式: "保存书籍错误\n%s"
-      state = state.copyWith(error: AppI18n.tFormat('save_book_error', [e]));
+      state = state.copyWith(error: I18nFmt.saveBookError(e));
       AppLog().put('BookInfo: 保存书籍异常', error: e);
     }
   }
@@ -792,7 +793,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       postEvent(EventBus.sourceChanged, newBook.bookUrl);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('change_source_failed_arg', [e]),
+        error: I18nFmt.changeSourceFailedArg(e),
       );
       AppLog().put('BookInfo: 换源异常', error: e);
     }
@@ -840,7 +841,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       //   else "${book.name} 作者：${book.author}"
       final fileNameNoExtension = book.author.isEmpty
           ? book.name
-          : AppI18n.tFormat('file_name_with_author', [book.name, book.author]);
+          : I18nFmt.fileNameWithAuthor(book.name, book.author);
 
       final List<WebFile> files = [];
       for (final url in downloadUrls) {
@@ -1034,7 +1035,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       }
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('update_cover_failed_arg', [e]),
+        error: I18nFmt.updateCoverFailedArg(e),
       );
       AppLog().put('BookInfo: 更新封面异常', error: e);
     }

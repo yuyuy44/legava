@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -475,9 +476,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                     ),
                                   ),
                                   child: _buildInfoRow(
-                                    AppI18n.tFormat('author_show', [
-                                      book.author,
-                                    ]),
+                                    I18nFmt.authorShow(book.author,),
                                     Icons.person_outline,
                                     summaryColor,
                                   ),
@@ -489,9 +488,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                   onTap: () =>
                                       _editSource(book, state.bookSource),
                                   child: _buildInfoRowWithAction(
-                                    AppI18n.tFormat('origin_show', [
-                                      book.originName,
-                                    ]),
+                                    I18nFmt.originShow(book.originName,),
                                     'change_origin'.getString(context),
                                     onTap: () => _changeSource(book),
                                     icon: Icons.language,
@@ -503,18 +500,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 const SizedBox(height: 3),
                                 // 最新章节（对应原项目 tvLasted，格式"最新：xxx"，图标 ic_book_last）
                                 _buildInfoRow(
-                                  AppI18n.tFormat('lasted_show', [
-                                    book.latestChapterTitle ?? '',
-                                  ]),
+                                  I18nFmt.lastedShow(book.latestChapterTitle ?? '',),
                                   Icons.bookmark,
                                   summaryColor,
                                 ),
                                 const SizedBox(height: 3),
                                 // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup，图标 ic_groups）
                                 _buildInfoRowWithAction(
-                                  AppI18n.tFormat('group_s', [
-                                    _getGroupLabel(state),
-                                  ]),
+                                  I18nFmt.groupS(_getGroupLabel(state),),
                                   'change_group'.getString(context),
                                   onTap: () => _changeGroup(book),
                                   icon: Icons.group,
@@ -533,13 +526,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 if (!book.isWebFile)
                                   _buildInfoRowWithAction(
                                     // 上游 2026/07/31：目录信息支持显示阅读进度 (x/y)
-                                    AppI18n.tFormat('toc_s', [
-                                      state.isTocLoading
+                                    I18nFmt.tocS(state.isTocLoading
                                           ? 'loading'.getString(context)
                                           : state.chapterList.isEmpty
                                           ? 'error_load_toc'.getString(context)
-                                          : _tocDisplayText(book, state),
-                                    ]),
+                                          : _tocDisplayText(book, state),),
                                     'view_toc'.getString(context),
                                     onTap: () => _viewToc(),
                                     icon: Icons.folder_open,

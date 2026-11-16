@@ -1,10 +1,10 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'change_cover_view_model.dart';
 
@@ -134,7 +134,7 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(AppI18n.tFormat('error_arg', [state.error])),
+                      Text(I18nFmt.errorArg(state.error)),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: () => notifier.startSearch(),

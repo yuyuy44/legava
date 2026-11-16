@@ -1,6 +1,7 @@
 /// RSS 阅读 ViewModel - 对应原项目的 ReadRssViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -259,7 +260,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       }
     } catch (e) {
       state = state.copyWith(
-        content: AppI18n.tFormat('load_content_failed_arg', [e]),
+        content: I18nFmt.loadContentFailedArg(e),
       );
       Debug.log(msg: '加载内容失败: $e', print: false);
     }
@@ -393,7 +394,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         // 原项目无 AppLog 调用
       }
       // 对应原项目 Line 184: context.toastOnUi("保存图片失败:...")
-      onError(AppI18n.tFormat('save_image_failed_with_arg', [e.toString()]));
+      onError(I18nFmt.saveImageFailedWithArg(e.toString()));
     }
   }
 

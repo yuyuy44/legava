@@ -1,6 +1,7 @@
 /// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -143,10 +144,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         children: [
           // 已选数量显示（对应原项目 upCountView）
           Text(
-            AppI18n.tFormat('selected_count_total', [
-              state.selectedRules.length,
-              state.rules.length,
-            ]),
+            I18nFmt.selectedCountTotal(state.selectedRules.length,
+              state.rules.length,),
           ),
           const Spacer(),
           // 全选（对应原项目 selectAll）- 始终可用
@@ -586,7 +585,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
           content: Text(
-            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
+            I18nFmt.confirmDeleteWithName(rule.name),
           ),
           actions: [
             TextButton(
@@ -652,7 +651,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))),
       );
     }
   }
@@ -696,7 +695,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }
@@ -781,16 +780,14 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('export_success_path_copied_arg', [
-              outputLocation.path,
-            ]),
+            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }

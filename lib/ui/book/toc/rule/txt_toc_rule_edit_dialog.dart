@@ -1,10 +1,10 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // Clipboard
 
 import 'dart:convert'; // jsonDecode, jsonEncode
 
 import 'package:legava/data/entities/txt_toc_rule.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dart:async';
@@ -176,7 +176,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       RegExp(rule);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('regex_format_error_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.regexFormatErrorArg(e))),
       );
       return;
     }
@@ -240,7 +240,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.copyFailedArg(e))),
       );
     }
   }
@@ -289,7 +289,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('paste_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.pasteFailed(e))),
       );
     }
   }
@@ -335,12 +335,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
               final matchedText = exampleText.substring(m.start, m.end);
               // 如果有捕获组，显示第一个捕获组
               if (m.groupCount > 0 && m.group(1) != null) {
-                return AppI18n.tFormat('full_match_with_group_arg', [
-                  m.group(1),
-                  matchedText,
-                ]);
+                return I18nFmt.fullMatchWithGroupArg(m.group(1),
+                  matchedText,);
               }
-              return AppI18n.tFormat('match_text_arg', [matchedText]);
+              return I18nFmt.matchTextArg(matchedText);
             })
             .take(5)
             .join('\n\n'); // 最多显示 5 个匹配
@@ -350,7 +348,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text(
-                AppI18n.tFormat('found_matches_count_arg', [matches.length]),
+                I18nFmt.foundMatchesCountArg(matches.length),
               ),
               content: SingleChildScrollView(child: Text(matchResults)),
               actions: [
@@ -366,7 +364,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('regex_error_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.regexErrorArg(e))),
       );
     }
   }

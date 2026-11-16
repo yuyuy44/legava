@@ -6,6 +6,7 @@
 /// - 根据路径类型显示不同的导入对话框
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -188,7 +189,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
         default:
           _showErrorDialog(
             AppI18n.t('error'),
-            AppI18n.tFormat('unsupported_import_type_format', [importType]),
+            I18nFmt.unsupportedImportTypeFormat(importType),
           );
           break;
       }

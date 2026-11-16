@@ -517,7 +517,7 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
         return;
       }
       AppLog().put('自动换源失败', error: e);
-      upMsg(AppI18n.tFormat('auto_change_source_failed_arg', [e]));
+      upMsg(I18nFmt.autoChangeSourceFailedArg(e));
     } finally {
       // 对应原项目 onCompletion { ReadBook.upMsg(null) }
       // flow 完成（包括成功/失败/取消）时清除 msg
@@ -1381,7 +1381,7 @@ mixin _ReadBookInitMixin on _$ReadBookNotifier, _ReadBookChangeSourceMixin {
       await LocalBookUtils.getBookInputStream(book);
       return true;
     } catch (e) {
-      upMsg(AppI18n.tFormat('open_local_book_error_arg', [e]));
+      upMsg(I18nFmt.openLocalBookErrorArg(e));
       // 平台差异：对应原项目 permissionDenialLiveData.postValue(0)
       // Flutter 中文件权限处理方式与 Android 不同，原项目通过 LiveData 通知 UI 显示权限拒绝提示，
       // Flutter 已通过 upMsg 显示错误消息实现等效功能，不再单独实现权限拒绝通知
@@ -1483,7 +1483,7 @@ mixin _ReadBookInitMixin on _$ReadBookNotifier, _ReadBookChangeSourceMixin {
       state = state.copyWith(book: book);
       return true;
     } catch (e) {
-      upMsg(AppI18n.tFormat('book_info_error_arg', [e]));
+      upMsg(I18nFmt.bookInfoErrorArg(e));
       return false;
     }
   }
@@ -2037,7 +2037,7 @@ mixin _ReadBookChapterNavMixin
       _updateReadAloudNotification(isPlaying: true);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('start_aloud_failed_arg', [e]),
+        error: I18nFmt.startAloudFailedArg(e),
       );
     }
   }

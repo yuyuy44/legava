@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus / postEvent
@@ -5,7 +6,7 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 
 import 'dart:async';
 
-import 'package:legava/utils/app_i18n.dart'; // IntentHelp
+// IntentHelp
 
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
@@ -121,7 +122,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                AppI18n.tFormat('read_aloud_controls_threshold_value', [value]),
+                I18nFmt.readAloudControlsThresholdValue(value),
               ),
               Slider(
                 value: value.toDouble(),
@@ -320,9 +321,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_paragraph_interval'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('read_aloud_paragraph_interval_value', [
-                    AppConfig.instance.readAloudParagraphInterval,
-                  ]),
+                  I18nFmt.readAloudParagraphIntervalValue(AppConfig.instance.readAloudParagraphInterval,),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -422,9 +421,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_threshold'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('read_aloud_controls_threshold_value', [
-                    AppConfig.instance.readAloudControlsThreshold,
-                  ]),
+                  I18nFmt.readAloudControlsThresholdValue(AppConfig.instance.readAloudControlsThreshold,),
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.tune),
@@ -492,9 +489,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_opacity'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('read_aloud_controls_opacity_value', [
-                    _controlsOpacity,
-                  ]),
+                  I18nFmt.readAloudControlsOpacityValue(_controlsOpacity,),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -549,9 +544,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_size'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('read_aloud_controls_size_value', [
-                    _controlsSize,
-                  ]),
+                  I18nFmt.readAloudControlsSizeValue(_controlsSize,),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -606,9 +599,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_width'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('read_aloud_controls_width_value', [
-                    _controlsWidth,
-                  ]),
+                  I18nFmt.readAloudControlsWidthValue(_controlsWidth,),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(

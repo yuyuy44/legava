@@ -1,10 +1,10 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/book_group.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'group_view_model.dart';
 import 'group_edit_dialog.dart';
@@ -44,7 +44,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
         child: groupState.isLoading
             ? const Center(child: CircularProgressIndicator())
             : groupState.error != null
-            ? Text(AppI18n.tFormat('error_arg', [groupState.error]))
+            ? Text(I18nFmt.errorArg(groupState.error))
             : ReorderableListView.builder(
                 shrinkWrap: true,
                 itemCount: _groups.length,

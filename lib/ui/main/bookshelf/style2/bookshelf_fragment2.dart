@@ -11,6 +11,7 @@
 /// - 长按分组弹出 GroupEditDialog
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/utils/color_utils.dart';
@@ -544,7 +545,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       (g) => g.groupId == _currentGroupId,
       orElse: () => BookGroup(groupId: _currentGroupId),
     );
-    return AppI18n.tFormat('bookshelf_with_group_arg', [group.groupName]);
+    return I18nFmt.bookshelfWithGroupArg(group.groupName);
   }
 
   @override
@@ -660,9 +661,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_success_path_arg', [
-                              destFile.path,
-                            ]),
+                            I18nFmt.exportSuccessPathArg(destFile.path,),
                           ),
                         ),
                       );
@@ -671,7 +670,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_failed_arg', [e]),
+                            I18nFmt.exportFailedArg(e),
                           ),
                         ),
                       );
@@ -1450,9 +1449,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     if (showWaitUpCount && book.lastCheckCount > 0) ...[
                       const SizedBox(height: 2),
                       Text(
-                        AppI18n.tFormat('chapters_pending_update_arg', [
-                          book.lastCheckCount,
-                        ]),
+                        I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount,),
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 11,

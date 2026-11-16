@@ -8,6 +8,7 @@
 /// - 拖拽重排（非搜索非多选时）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -175,7 +176,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         onPressed: notifier.exitMultiSelect,
       ),
       title: Text(
-        AppI18n.tFormat('selected_count_arg', [state.selectedIds.length]),
+        I18nFmt.selectedCountArg(state.selectedIds.length),
       ),
       actions: [
         IconButton(
@@ -433,11 +434,11 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
       await Clipboard.setData(ClipboardData(text: location.path));
       if (!mounted) return;
       _showSnack(
-        AppI18n.tFormat('export_success_path_copied_arg', [location.path]),
+        I18nFmt.exportSuccessPathCopiedArg(location.path),
       );
     } catch (e) {
       if (!mounted) return;
-      _showSnack(AppI18n.tFormat('export_failed_arg', [e]));
+      _showSnack(I18nFmt.exportFailedArg(e));
     }
   }
 
@@ -461,7 +462,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
               child: Text(
                 days == 0
                     ? AppI18n.t('share_passphrase_forever')
-                    : AppI18n.tFormat('share_passphrase_days_arg', [days]),
+                    : I18nFmt.sharePassphraseDaysArg(days),
               ),
             ),
         ],
@@ -540,9 +541,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         await notifier.clearRunLog(task.id);
       case 'delete':
         final ok = await _confirm(
-          AppI18n.tFormat('auto_task_delete_confirm', [
-            task.name.isEmpty ? task.id : task.name,
-          ]),
+          I18nFmt.autoTaskDeleteConfirm(task.name.isEmpty ? task.id : task.name,),
         );
         if (ok) await notifier.deleteOne(task.id);
     }

@@ -5,6 +5,7 @@
 /// 应用内此前只有本地文件选择入口，这里补上"用电脑传书"的入口与地址展示。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io'; // Platform
 
@@ -37,7 +38,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('wifi_upload_start_failed_arg', [e])),
+          content: Text(I18nFmt.wifiUploadStartFailedArg(e)),
         ),
       );
       return;
@@ -73,7 +74,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('wifi_upload_start_failed_arg', [e])),
+          content: Text(I18nFmt.wifiUploadStartFailedArg(e)),
         ),
       );
       return;

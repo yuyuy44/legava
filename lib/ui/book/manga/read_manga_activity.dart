@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
@@ -560,7 +561,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              message ?? AppI18n.tFormat('error_with_arg', [state.error]),
+              message ?? I18nFmt.errorWithArg(state.error),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white),
             ),
@@ -824,7 +825,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     } catch (e) {
       AppLog().put('保存漫画图片出错\n$e');
       if (!mounted) return;
-      AppToast.show(context, AppI18n.tFormat('save_image_failed_format', [e]));
+      AppToast.show(context, I18nFmt.saveImageFailedFormat(e));
     }
   }
 
@@ -1216,10 +1217,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    AppI18n.tFormat(
-                                      'manga_pre_download_pages',
-                                      [AppConfig.instance.mangaPreDownloadNum],
-                                    ),
+                                    I18nFmt.mangaPreDownloadPages(AppConfig.instance.mangaPreDownloadNum),
                                     style: const TextStyle(color: Colors.white),
                                   ),
                                 ],
@@ -1307,9 +1305,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      AppI18n.tFormat('manga_auto_page_speed', [
-                                        AppConfig.instance.mangaAutoPageSpeed,
-                                      ]),
+                                      I18nFmt.mangaAutoPageSpeed(AppConfig.instance.mangaAutoPageSpeed,),
                                       style: const TextStyle(
                                         color: Colors.white,
                                       ),

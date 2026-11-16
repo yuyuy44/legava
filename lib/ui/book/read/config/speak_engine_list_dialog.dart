@@ -8,6 +8,7 @@
 /// 5. 编辑引擎按钮（跳转到 HttpTtsEditDialog）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -293,7 +294,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.importFailedArg(e))),
         );
       }
     }
@@ -401,7 +402,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
         );
       }
     }
@@ -421,7 +422,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
         );
       }
     }

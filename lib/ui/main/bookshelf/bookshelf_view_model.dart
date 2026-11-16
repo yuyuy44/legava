@@ -3,6 +3,7 @@
 /// 负责管理书架上的书籍列表，包括加载、添加、删除、更新等操作
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert'; // jsonDecode, JsonEncoder
 import 'dart:io'; // File
 import 'dart:async'; // StreamSubscription
@@ -23,7 +24,6 @@ import 'package:legava/view_models/web_book.dart'; // WebBook.preciseSearchAwait
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus
 import 'package:legava/data/repository/repository_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -267,7 +267,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_book_failed', [e]),
+        error: I18nFmt.loadBookFailed(e),
       );
     } finally {
       _isLoadingBooks = false;
@@ -285,7 +285,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('add_book_failed_arg', [e]),
+        error: I18nFmt.addBookFailedArg(e),
       );
     }
   }
@@ -302,7 +302,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       postEvent(EventBus.upBookShelf);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('delete_book_failed_arg', [e]),
+        error: I18nFmt.deleteBookFailedArg(e),
       );
     }
   }
@@ -315,7 +315,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('update_book_failed_arg', [e]),
+        error: I18nFmt.updateBookFailedArg(e),
       );
     }
   }
@@ -325,7 +325,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     try {
       return await _books.watchSearch(keyword).first;
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('search_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.searchFailedArg(e));
       return [];
     }
   }
@@ -336,7 +336,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       return await _books.findByUrl(bookUrl);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('get_books_failed_arg', [e]),
+        error: I18nFmt.getBooksFailedArg(e),
       );
       return null;
     }
@@ -354,7 +354,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       await _books.updateAll(reorderedBooks);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('update_sort_failed_arg', [e]),
+        error: I18nFmt.updateSortFailedArg(e),
       );
     }
   }
@@ -555,7 +555,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
         throw Exception('格式不对');
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('import_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.importFailedArg(e));
       rethrow;
     }
   }
@@ -628,7 +628,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('json_import_failed_arg', [e]),
+        error: I18nFmt.jsonImportFailedArg(e),
       );
       rethrow;
     }
@@ -685,7 +685,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       success(filePath);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('export_book_error_arg', [e]),
+        error: I18nFmt.exportBookErrorArg(e),
       );
       rethrow;
     }

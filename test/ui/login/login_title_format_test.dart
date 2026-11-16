@@ -8,9 +8,9 @@ import 'package:legava/utils/app_i18n.dart';
 void main() {
   const locales = ['zh', 'zh_TW', 'zh_HK', 'en', 'ja', 'pt', 'es', 'vi'];
 
-  Map<String, dynamic> strings(String locale) => jsonDecode(
-    File('assets/i18n/$locale.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  Map<String, dynamic> strings(String locale) =>
+      jsonDecode(File('assets/i18n/$locale.json').readAsStringSync())
+          as Map<String, dynamic>;
 
   test('8 语言 login_source 都是可格式化模板', () {
     for (final locale in locales) {
@@ -28,10 +28,9 @@ void main() {
     expect(AppI18n.format('登录 %s', ['测试源']), '登录 测试源');
     expect(AppI18n.format('Login%s', ['测试源']), 'Login测试源');
     for (final locale in locales) {
-      final title = AppI18n.format(
-        strings(locale)['login_source'] as String,
-        ['测试源'],
-      );
+      final title = AppI18n.format(strings(locale)['login_source'] as String, [
+        '测试源',
+      ]);
       expect(title.contains('%s'), isFalse, reason: '$locale: $title');
       expect(title.contains('测试源'), isTrue, reason: '$locale: $title');
     }
@@ -47,9 +46,7 @@ void main() {
     for (final entry in expected.entries) {
       final src = File(entry.key).readAsStringSync();
       expect(
-        "AppI18n.tFormat('login_source', [source.getTag()])"
-            .allMatches(src)
-            .length,
+        'I18nFmt.loginSource(source.getTag())'.allMatches(src).length,
         entry.value,
         reason: entry.key,
       );
@@ -59,13 +56,11 @@ void main() {
   });
 
   test('无源名的错误态与音频菜单用不带占位符的 login', () {
-    final v2 = File(
-      'lib/ui/login/source_login_v2_dialog.dart',
-    ).readAsStringSync();
+    final v2 = File('lib/ui/login/source_login_v2_dialog.dart')
+        .readAsStringSync();
     expect(v2.contains("AppBar(title: Text(AppI18n.t('login')))"), isTrue);
-    final audio = File(
-      'lib/ui/book/audio/audio_play_activity.dart',
-    ).readAsStringSync();
+    final audio = File('lib/ui/book/audio/audio_play_activity.dart')
+        .readAsStringSync();
     expect(audio.contains("Text('login'.getString(context))"), isTrue);
     expect(audio.contains("'login_source'.getString(context)"), isFalse);
   });

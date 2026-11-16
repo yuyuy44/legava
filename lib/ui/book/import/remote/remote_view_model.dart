@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
@@ -132,7 +133,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       isDefaultWebdav = true;
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('webdav_init_error_arg', [e]),
+        error: I18nFmt.webdavInitErrorArg(e),
       );
       rethrow;
     }
@@ -164,7 +165,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       );
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('webdav_get_books_error_arg', [e]),
+        error: I18nFmt.webdavGetBooksErrorArg(e),
         isLoading: false,
       );
     }
@@ -200,7 +201,7 @@ class RemoteBookNotifier extends _$RemoteBookNotifier {
       state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('import_error_arg', [e]),
+        error: I18nFmt.importErrorArg(e),
         isLoading: false,
       );
       rethrow;

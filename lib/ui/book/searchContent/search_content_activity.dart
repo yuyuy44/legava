@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
@@ -6,7 +7,6 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/widget/popup_action.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'search_content_view_model.dart';
 import 'content_search_anchor.dart';
@@ -236,10 +236,8 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     if (pIsLoading)
                       Expanded(
                         child: Text(
-                          AppI18n.tFormat('searching_chapters_arg', [
-                            searchedChapters,
-                            totalChapters,
-                          ]),
+                          I18nFmt.searchingChaptersArg(searchedChapters,
+                            totalChapters,),
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
@@ -256,9 +254,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                         searchResultCounts > 0)
                       Expanded(
                         child: Text(
-                          AppI18n.tFormat('found_result_count_arg', [
-                            searchResultCounts,
-                          ]),
+                          I18nFmt.foundResultCountArg(searchResultCounts,),
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
@@ -306,7 +302,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(AppI18n.tFormat('error_arg', [error])),
+                        Text(I18nFmt.errorArg(error)),
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: () {
@@ -373,9 +369,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     );
                     return Expanded(
                       child: Text(
-                        AppI18n.tFormat('search_result_count_arg', [
-                          searchResultCounts,
-                        ]),
+                        I18nFmt.searchResultCountArg(searchResultCounts,),
                         style: const TextStyle(fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

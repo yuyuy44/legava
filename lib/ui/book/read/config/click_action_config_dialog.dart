@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
@@ -276,7 +277,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                         child: Row(
                           children: [
                             Text(
-                              AppI18n.tFormat('select_action_title', [label]),
+                              I18nFmt.selectActionTitle(label),
                               style: TextStyle(
                                 color: textColor,
                                 fontSize: 16,

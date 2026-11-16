@@ -15,7 +15,7 @@ Future<void> _showAddToShelfDialogImpl({
     builder: (ctx) => AlertDialog(
       title: Text('add_to_bookshelf'.getString(context)),
       content: Text(
-        AppI18n.tFormat('add_to_bookshelf_confirm_arg', [book.name]),
+        I18nFmt.addToBookshelfConfirmArg(book.name),
       ),
       actions: [
         // 不加入（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
@@ -67,7 +67,7 @@ Future<void> _showTimerDialogImpl({
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                AppI18n.tFormat('minutes_arg', [minutes]),
+                I18nFmt.minutesArg(minutes),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               // 对应原项目 TimerSliderPopup 的 SeekBar，max = 180

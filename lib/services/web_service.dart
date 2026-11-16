@@ -10,6 +10,7 @@
 /// 5. 网络地址获取和通知
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -625,7 +626,7 @@ class WebService {
     }
 
     throw Exception(
-      AppI18n.tFormat('web_service_port_range_exhausted_arg', [lastError]),
+      I18nFmt.webServicePortRangeExhaustedArg(lastError),
     );
   }
 
@@ -876,13 +877,13 @@ class WebService {
             await Debug.startDebugBook(bookSource, key);
           } else {
             webSocket.add(
-              AppI18n.tFormat('web_book_source_not_exists_arg', [tag]),
+              I18nFmt.webBookSourceNotExistsArg(tag),
             );
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
           AppLog().put('书源调试错误', error: e);
-          webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
+          webSocket.add(I18nFmt.webDebugErrorArg(e));
           unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       },
@@ -948,13 +949,13 @@ class WebService {
             await Debug.startDebugRss(rssSource);
           } else {
             webSocket.add(
-              AppI18n.tFormat('web_rss_source_not_exists_arg', [tag]),
+              I18nFmt.webRssSourceNotExistsArg(tag),
             );
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
           AppLog().put('订阅源调试错误', error: e);
-          webSocket.add(AppI18n.tFormat('web_debug_error_arg', [e]));
+          webSocket.add(I18nFmt.webDebugErrorArg(e));
           unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
         }
       },
@@ -1143,7 +1144,7 @@ class WebService {
     } catch (e) {
       jsonStr = jsonEncode({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_json_serialize_error_arg', [e]),
+        'errorMsg': I18nFmt.webJsonSerializeErrorArg(e),
       });
     }
     return shelf.Response.ok(
@@ -1354,18 +1355,14 @@ class WebService {
       } catch (e) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': AppI18n.tFormat('web_book_import_not_implemented_arg', [
-            e,
-          ]),
+          'errorMsg': I18nFmt.webBookImportNotImplementedArg(e,),
         });
       }
     } on FormatException catch (e) {
       // multipart 解析失败
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_request_format_error_arg', [
-          e.message,
-        ]),
+        'errorMsg': I18nFmt.webRequestFormatErrorArg(e.message,),
       });
     } catch (e) {
       // 其他错误
@@ -1766,9 +1763,7 @@ class WebService {
 
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_cover_file_not_exist_arg', [
-          coverPath,
-        ]),
+        'errorMsg': I18nFmt.webCoverFileNotExistArg(coverPath,),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1820,7 +1815,7 @@ class WebService {
 
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': AppI18n.tFormat('web_image_not_exist_arg', [imgPath]),
+        'errorMsg': I18nFmt.webImageNotExistArg(imgPath),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -2422,7 +2417,7 @@ class WebService {
         // 替换失败，返回错误信息
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': AppI18n.tFormat('web_replace_failed_arg', [e]),
+          'errorMsg': I18nFmt.webReplaceFailedArg(e),
         });
       }
 

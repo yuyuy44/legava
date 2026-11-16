@@ -7,6 +7,7 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
@@ -145,7 +146,7 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }
@@ -387,7 +388,7 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }

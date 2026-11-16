@@ -7,6 +7,7 @@
 /// - 点击图片放大查看（PhotoDialog）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -226,7 +227,7 @@ class _VerificationCodeDialogState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('submit_failed_format', [e]))),
+        SnackBar(content: Text(I18nFmt.submitFailedFormat(e))),
       );
     }
   }
@@ -256,7 +257,7 @@ class _VerificationCodeDialogState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('disable_source_failed_format', [e])),
+            content: Text(I18nFmt.disableSourceFailedFormat(e)),
           ),
         );
       }
@@ -274,7 +275,7 @@ class _VerificationCodeDialogState
       builder: (context) => AlertDialog(
         title: Text('warning'.getString(context)),
         content: Text(
-          AppI18n.tFormat('confirm_delete_format', [state.sourceName]),
+          I18nFmt.confirmDeleteFormat(state.sourceName),
         ),
         actions: [
           TextButton(
@@ -300,7 +301,7 @@ class _VerificationCodeDialogState
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('delete_source_failed_format', [e]),
+                I18nFmt.deleteSourceFailedFormat(e),
               ),
             ),
           );

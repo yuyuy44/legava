@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -106,7 +107,7 @@ class HttpTTS with JsExtensions, BaseSource {
     try {
       return Result.success(HttpTTS.fromJson(doc));
     } catch (e) {
-      return Result.error(AppI18n.tFormat('http_tts_from_json_doc_failed', [e]));
+      return Result.error(I18nFmt.httpTtsFromJsonDocFailed(e));
     }
   }
 
@@ -122,7 +123,7 @@ class HttpTTS with JsExtensions, BaseSource {
       }
       return fromJsonDoc(decoded);
     } catch (e) {
-      return Result.error(AppI18n.tFormat('http_tts_from_string_failed', [e]));
+      return Result.error(I18nFmt.httpTtsFromStringFailed(e));
     }
   }
 
@@ -147,7 +148,7 @@ class HttpTTS with JsExtensions, BaseSource {
       }
       return Result.success(sources);
     } catch (e) {
-      return Result.error(AppI18n.tFormat('http_tts_from_array_failed', [e]));
+      return Result.error(I18nFmt.httpTtsFromArrayFailed(e));
     }
   }
 

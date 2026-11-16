@@ -31,35 +31,47 @@ void main() {
   });
 
   test('阅读页把回调接到 showBookMemoDialog', () {
-    final activity = File(
-      'lib/ui/book/read/read_book_activity.dart',
-    ).readAsStringSync();
+    final activity = File('lib/ui/book/read/read_book_activity.dart')
+        .readAsStringSync();
     expect(activity.contains('void _showBookMemoDialog()'), isTrue);
 
-    final parts = File(
-      'lib/ui/book/read/read_book_activity_parts.dart',
-    ).readAsStringSync();
+    final parts = File('lib/ui/book/read/read_book_activity_parts.dart')
+        .readAsStringSync();
     expect(parts.contains('onBookMemo: state._showBookMemoDialog'), isTrue);
-    expect(parts.contains('showBookMemoDialog(state.context, book.bookUrl)'),
-        isTrue);
+    expect(
+      parts.contains('showBookMemoDialog(state.context, book.bookUrl)'),
+      isTrue,
+    );
   });
 
   test('对话框具备上游的查看/编辑/清空/放弃语义', () {
-    final dialog = File(
-      'lib/ui/book/read/book_memo_dialog.dart',
-    ).readAsStringSync();
+    final dialog = File('lib/ui/book/read/book_memo_dialog.dart')
+        .readAsStringSync();
     // 查看态 Markdown、编辑态输入框
     expect(dialog.contains('MarkdownBody('), isTrue);
     expect(dialog.contains('TextField('), isTrue);
     // 空态、更新时间、提示
     expect(dialog.contains("'book_memo_empty'.getString(context)"), isTrue);
-    expect(dialog.contains("'book_memo_updated'"), isTrue);
+    expect(
+      dialog.contains("'book_memo_updated'") ||
+          dialog.contains('I18nFmt.bookMemoUpdated('),
+      isTrue,
+    );
     expect(dialog.contains("'book_memo_hint'.getString(context)"), isTrue);
     // 清空二次确认、放弃草稿确认、保存失败提示
-    expect(dialog.contains("'book_memo_clear_confirm'.getString(dialogContext)"),
-        isTrue);
-    expect(dialog.contains("'book_memo_discard'.getString(dialogContext)"), isTrue);
-    expect(dialog.contains("AppI18n.tFormat('book_memo_save_failed'"), isTrue);
+    expect(
+      dialog.contains("'book_memo_clear_confirm'.getString(dialogContext)"),
+      isTrue,
+    );
+    expect(
+      dialog.contains("'book_memo_discard'.getString(dialogContext)"),
+      isTrue,
+    );
+    expect(
+      dialog.contains('I18nFmt.bookMemoSaveFailed(') ||
+          dialog.contains("AppI18n.tFormat('book_memo_save_failed'"),
+      isTrue,
+    );
     // 上游 setLayout(MATCH_PARENT, 0.5f)：半屏
     expect(dialog.contains('heightFactor: 0.5'), isTrue);
   });
@@ -75,9 +87,8 @@ void main() {
     expect(restore.contains("'bookMemo.json'"), isTrue);
     expect(restore.contains('appDb.bookMemoDao.restore'), isTrue);
 
-    final config = File(
-      'lib/helpers/storage/backup_config.dart',
-    ).readAsStringSync();
+    final config = File('lib/helpers/storage/backup_config.dart')
+        .readAsStringSync();
     // 与 bookshelf/bookGroup 同组（对应上游 Backup.kt:54）
     expect(config.contains("case 'bookMemo.json':"), isTrue);
   });

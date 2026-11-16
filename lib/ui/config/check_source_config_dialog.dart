@@ -1,6 +1,7 @@
 /// 书源检测配置对话框 - 对应原 Android 项目的 CheckSourceConfig.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/check_source.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 /// 书源检测配置对话框
 class CheckSourceConfigDialog extends ConsumerStatefulWidget {
@@ -191,7 +191,7 @@ class _CheckSourceConfigDialogState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('timeout_must_greater_than_arg', [minTimeout]),
+            I18nFmt.timeoutMustGreaterThanArg(minTimeout),
           ),
         ),
       );

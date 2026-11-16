@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:legava/data/app_database.dart';
@@ -194,7 +195,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       // 开始搜索
       await _searchOtherSources(book);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('init_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.initFailedArg(e));
       AppLog().put('ChangeChapterSource: 初始化失败', error: e);
     }
   }
@@ -294,9 +295,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         state = state.copyWith(
           isLoading: false,
           searchResults: sorted,
-          progressText: AppI18n.tFormat('search_complete_found_count_arg', [
-            _searchBooks.length,
-          ]),
+          progressText: I18nFmt.searchCompleteFoundCountArg(_searchBooks.length,),
         );
 
         // 搜索完成回调（对应原项目 searchFinishCallback）
@@ -305,7 +304,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('search_failed_arg', [e]),
+        error: I18nFmt.searchFailedArg(e),
       );
       AppLog().put('ChangeChapterSource: 搜索异常', error: e);
     }
@@ -508,11 +507,9 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final len = content.length;
       return _IntStringPair(
         len,
-        AppI18n.tFormat('word_count_chapter_arg', [
-          chapterIndex + 1,
+        I18nFmt.wordCountChapterArg(chapterIndex + 1,
           title,
-          len,
-        ]),
+          len,),
       );
     } catch (e) {
       return _IntStringPair(
@@ -950,7 +947,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('replace_content_failed_arg', [e]),
+        error: I18nFmt.replaceContentFailedArg(e),
       );
       AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
@@ -1004,7 +1001,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('search_failed_arg', [e]),
+        error: I18nFmt.searchFailedArg(e),
       );
     }
   }

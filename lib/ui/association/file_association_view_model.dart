@@ -7,9 +7,9 @@
 /// - 在线导入（HTTP URL）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:io';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:legava/utils/app_i18n.dart';
 import '../../data/entities/book.dart';
 import '../../view_models/local_book.dart';
 import 'base_association_view_model.dart';
@@ -107,7 +107,7 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
       }
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('cannot_open_file_format', [e]),
+        error: I18nFmt.cannotOpenFileFormat(e),
       );
       rethrow;
     }
@@ -196,7 +196,7 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
       return book;
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('import_book_failed_format', [e]),
+        error: I18nFmt.importBookFailedFormat(e),
       );
       rethrow;
     }

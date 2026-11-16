@@ -1,6 +1,7 @@
 /// 编辑替换规则页面 - 对应原 Android 项目的 ReplaceEditActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -551,7 +552,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }

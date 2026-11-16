@@ -9,6 +9,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -408,7 +409,7 @@ class _ImportReplaceRuleDialogState
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+                content: Text(I18nFmt.jsonParseFailedFormat(e)),
               ),
             );
           }
@@ -450,14 +451,10 @@ class _ImportReplaceRuleDialogState
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [
-                            selectCount,
-                            totalCount,
-                          ])
-                        : AppI18n.tFormat('select_all_format', [
-                            selectCount,
-                            totalCount,
-                          ]),
+                        ? I18nFmt.unselectAllShortFormat(selectCount,
+                            totalCount,)
+                        : I18nFmt.selectAllFormat(selectCount,
+                            totalCount,),
                   ),
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:legava/data/app_database.dart';
@@ -178,7 +179,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       if (_canUpdateState) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
+          error: I18nFmt.initFailedArg(e.toString()),
         );
       }
     }
@@ -313,7 +314,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       if (_canUpdateState) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+          error: I18nFmt.searchFailedArg(e.toString()),
         );
       }
       AppLog().put('换源搜索出错\n${e.toString()}', error: e);
@@ -518,11 +519,9 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       final len = content.length;
       return Pair(
         len,
-        AppI18n.tFormat('word_count_chapter_arg', [
-          chapterIndex + 1,
+        I18nFmt.wordCountChapterArg(chapterIndex + 1,
           title,
-          len,
-        ]),
+          len,),
       );
     } catch (e) {
       return Pair(
@@ -807,7 +806,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       if (_canUpdateState) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('switch_failed_arg', [e.toString()]),
+          error: I18nFmt.switchFailedArg(e.toString()),
         );
       }
       rethrow;
@@ -1024,7 +1023,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       if (_canUpdateState) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+          error: I18nFmt.searchFailedArg(e.toString()),
         );
       }
     }

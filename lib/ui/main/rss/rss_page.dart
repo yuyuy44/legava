@@ -1,6 +1,7 @@
 /// RSS 订阅页面 - 对应原 Android 项目的 RssFragment
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -22,7 +23,6 @@ import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
 import 'package:legava/ui/browser/browser_home_page.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
 /// RSS 订阅页面
@@ -513,7 +513,7 @@ class _RssPageState extends ConsumerState<RssPage> {
       builder: (dialogContext) => AlertDialog(
         title: Text('draw'.getString(context)),
         content: Text(
-          AppI18n.tFormat('confirm_delete_with_name', [source.sourceName]),
+          I18nFmt.confirmDeleteWithName(source.sourceName),
         ),
         actions: [
           TextButton(
@@ -627,14 +627,14 @@ class _RssPageState extends ConsumerState<RssPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('open_url_unable_arg', [url])),
+            content: Text(I18nFmt.openUrlUnableArg(url)),
           ),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('open_url_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.openUrlFailedArg(e))),
       );
     }
   }

@@ -7,6 +7,7 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
@@ -118,7 +119,7 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
       // 对比现有规则
       await _comparisonSource(rules);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(isLoading: false, error: I18nFmt.importFailedFormat(e));
     }
   }
 
@@ -275,7 +276,7 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
         successCount: selectedRules.length,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: AppI18n.tFormat('import_failed_format', [e]));
+      state = state.copyWith(isLoading: false, error: I18nFmt.importFailedFormat(e));
     }
   }
 

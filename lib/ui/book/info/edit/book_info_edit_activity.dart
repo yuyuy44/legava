@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -115,7 +116,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
         body: state.isLoading
             ? const Center(child: CircularProgressIndicator())
             : state.error != null
-            ? EmptyView(text: AppI18n.tFormat('error_arg', [state.error]))
+            ? EmptyView(text: I18nFmt.errorArg(state.error))
             : state.book == null
             ? EmptyView(text: 'book_not_found'.getString(context))
             : _buildForm(state.book!),
@@ -478,7 +479,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.saveFailedArg(e))),
       );
     }
   }
@@ -547,7 +548,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_image_failed_arg', [e])),
+          content: Text(I18nFmt.selectImageFailedArg(e)),
         ),
       );
     }

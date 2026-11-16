@@ -5,6 +5,7 @@
 /// 并用文件名 `bookshelf_selected.png` 之类做智能预填。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -120,7 +121,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
       await File(location.path).writeAsBytes(bytes);
       _snack(AppI18n.t('export_success'));
     } catch (e) {
-      _snack(AppI18n.tFormat('export_failed_arg', [e]));
+      _snack(I18nFmt.exportFailedArg(e));
     }
   }
 
@@ -132,7 +133,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
         ShareParams(files: <XFile>[XFile(file.path)], subject: name),
       );
     } catch (e) {
-      _snack(AppI18n.tFormat('export_failed_arg', [e]));
+      _snack(I18nFmt.exportFailedArg(e));
     }
   }
 

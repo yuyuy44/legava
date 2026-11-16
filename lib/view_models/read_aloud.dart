@@ -8,6 +8,7 @@
 /// 3. httpTTS 引用管理
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
@@ -433,7 +434,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       state = state.copyWith(
         isSpeaking: false,
         isRun: false, // 启动失败，服务未运行
-        error: AppI18n.tFormat('start_aloud_failed', [e]),
+        error: I18nFmt.startAloudFailed(e),
       );
       AppLog().put('启动朗读服务出错\n$e', error: e);
     }
@@ -473,7 +474,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
       postEvent(EventBus.aloudState, 0); // Status.STOP（原项目 Status.STOP = 0）
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('stop_aloud_failed', [e]));
+      state = state.copyWith(error: I18nFmt.stopAloudFailed(e));
     }
   }
 
@@ -499,7 +500,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
         isSpeaking: false,
       );
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('update_read_aloud_engine_failed', [e]));
+      state = state.copyWith(error: I18nFmt.updateReadAloudEngineFailed(e));
     }
   }
 
@@ -517,7 +518,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
       postEvent(EventBus.aloudState, 3); // Status.PAUSE
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('pause_aloud_failed', [e]));
+      state = state.copyWith(error: I18nFmt.pauseAloudFailed(e));
     }
   }
 
@@ -544,7 +545,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       postEvent(EventBus.aloudState, 1); // Status.PLAY
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('resume_read_aloud_failed', [e]),
+        error: I18nFmt.resumeReadAloudFailed(e),
       );
     }
   }
@@ -568,7 +569,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
       state = state.copyWith(paragraphIndex: state.paragraphIndex + 1);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('next_paragraph_failed', [e]));
+      state = state.copyWith(error: I18nFmt.nextParagraphFailed(e));
     }
   }
 
@@ -584,7 +585,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
 
       state = state.copyWith(paragraphIndex: state.paragraphIndex - 1);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('prev_paragraph_failed', [e]));
+      state = state.copyWith(error: I18nFmt.prevParagraphFailed(e));
     }
   }
 
@@ -611,7 +612,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       final controller = _getReadAloudController();
       await controller.upSpeechRate();
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('adjust_speech_rate_failed', [e]));
+      state = state.copyWith(error: I18nFmt.adjustSpeechRateFailed(e));
     }
   }
 
@@ -632,7 +633,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       // HTTP TTS 不支持音调调整
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('adjust_pitch_failed', [e]),
+        error: I18nFmt.adjustPitchFailed(e),
       );
     }
   }
@@ -651,7 +652,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       final controller = _getReadAloudController();
       controller.setTimer(minute);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('set_auto_stop_failed', [e]));
+      state = state.copyWith(error: I18nFmt.setAutoStopFailed(e));
     }
   }
 
@@ -665,7 +666,7 @@ class ReadAloudNotifier extends _$ReadAloudNotifier {
       final controller = _getReadAloudController();
       controller.setChapterStop(count);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('set_auto_stop_failed', [e]));
+      state = state.copyWith(error: I18nFmt.setAutoStopFailed(e));
     }
   }
 

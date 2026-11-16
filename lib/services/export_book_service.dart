@@ -3,6 +3,7 @@
 /// 负责将书籍导出为各种格式（TXT、EPUB等）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:convert';
@@ -322,9 +323,7 @@ class ExportBookService {
 
         final book = await appDb.bookDao.getBook(bookUrl);
         if (book == null) {
-          exportMsg[bookUrl] = AppI18n.tFormat('export_get_book_error_arg', [
-            bookUrl,
-          ]);
+          exportMsg[bookUrl] = I18nFmt.exportGetBookErrorArg(bookUrl,);
           exportProgress.remove(bookUrl);
           postEvent(EventBus.exportBook, bookUrl);
           continue;
@@ -394,11 +393,9 @@ class ExportBookService {
 
     // 添加书籍信息（对应原项目 L278-286）
     buffer.writeln(book.name);
-    buffer.writeln(AppI18n.tFormat('author_show', [book.getRealAuthor()]));
+    buffer.writeln(I18nFmt.authorShow(book.getRealAuthor()));
     buffer.writeln(
-      AppI18n.tFormat('intro_show', [
-        '\n${HtmlFormatter.format(book.getDisplayIntro())}',
-      ]),
+      I18nFmt.introShow('\n${HtmlFormatter.format(book.getDisplayIntro())}',),
     );
     buffer.writeln();
 
@@ -528,7 +525,7 @@ class ExportBookService {
           }
         } catch (e) {
           buffer.writeln(
-            AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]),
+            I18nFmt.exportGetChapterContentFailedArg(e),
           );
         }
 
@@ -578,7 +575,7 @@ class ExportBookService {
         return AppI18n.t('export_chapter_content_empty');
       }
     } catch (e) {
-      return AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]);
+      return I18nFmt.exportGetChapterContentFailedArg(e);
     }
   }
 
@@ -651,10 +648,10 @@ class ExportBookService {
           final umdFile = UmdFile(book);
           return await umdFile.getContent(book, chapter);
         default:
-          return AppI18n.tFormat('export_unsupported_format_arg', [extension]);
+          return I18nFmt.exportUnsupportedFormatArg(extension);
       }
     } catch (e) {
-      return AppI18n.tFormat('export_get_chapter_content_failed_arg', [e]);
+      return I18nFmt.exportGetChapterContentFailedArg(e);
     }
   }
 
@@ -1113,7 +1110,7 @@ p {
 </head>
 <body>
   <h1>${_escapeXml(book.name)}</h1>
-  <p>${AppI18n.tFormat('author_show', [_escapeXml(book.getRealAuthor())])}</p>
+  <p>${I18nFmt.authorShow(_escapeXml(book.getRealAuthor()))}</p>
 </body>
 </html>''';
   }
@@ -1430,7 +1427,7 @@ p {
         }
       } catch (e) {
         buffer.writeln(
-          '    <p>${AppI18n.tFormat('export_get_chapter_content_failed_arg', [e])}</p>',
+          '    <p>${I18nFmt.exportGetChapterContentFailedArg(e)}</p>',
         );
       }
 

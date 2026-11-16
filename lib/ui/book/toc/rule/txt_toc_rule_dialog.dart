@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
@@ -60,7 +60,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
       if (!mounted) return;
       // 错误处理：显示错误信息
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_rule_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.loadRuleFailedArg(e))),
       );
     }
   }
@@ -220,7 +220,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(AppI18n.tFormat('save_failed', [e])),
+                      content: Text(I18nFmt.saveFailed(e)),
                     ),
                   );
                 }
@@ -244,7 +244,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
           content: Text(
-            AppI18n.tFormat('confirm_delete_with_name', [rule.name]),
+            I18nFmt.confirmDeleteWithName(rule.name),
           ),
           actions: [
             TextButton(
@@ -263,7 +263,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(AppI18n.tFormat('delete_failed', [e])),
+                      content: Text(I18nFmt.deleteFailed(e)),
                     ),
                   );
                 }
@@ -352,7 +352,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(AppI18n.tFormat('add_failed_arg', [e])),
+                      content: Text(I18nFmt.addFailedArg(e)),
                     ),
                   );
                 }

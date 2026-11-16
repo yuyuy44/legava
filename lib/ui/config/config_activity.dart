@@ -1,6 +1,7 @@
 /// 配置页面 - 对应原 Android 项目的 ConfigActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,6 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
@@ -197,7 +197,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+          SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
         );
       }
     }

@@ -1,6 +1,7 @@
 /// 备份设置页面 - 对应原 Android 项目的 BackupConfigFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -196,7 +197,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e])),
+                content: Text(I18nFmt.webdavBackupFailedArg(e)),
               ),
             );
           }
@@ -205,7 +206,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('backup_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.backupFailedArg(e))),
         );
       }
     } finally {
@@ -311,7 +312,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('restore_failed_arg', [e]))),
+            SnackBar(content: Text(I18nFmt.restoreFailedArg(e))),
           );
         }
       } finally {
@@ -349,7 +350,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+            SnackBar(content: Text(I18nFmt.importFailedArg(e))),
           );
         }
       } finally {

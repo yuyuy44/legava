@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 /// 书源选择对话框（对应原项目 SourcePickerDialog）
 class SourcePickerDialog extends ConsumerStatefulWidget {
@@ -90,7 +90,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
       if (!mounted) return;
 
       setState(() {
-        _error = AppI18n.tFormat('load_book_source_failed_arg', [e]);
+        _error = I18nFmt.loadBookSourceFailedArg(e);
         _isLoading = false;
       });
     }

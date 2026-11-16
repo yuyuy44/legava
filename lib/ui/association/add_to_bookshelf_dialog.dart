@@ -9,6 +9,7 @@
 /// - 保存搜索记录并跳转到书籍详情页
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:convert';
 
-import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
@@ -207,7 +207,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('save_failed_format', [e]))),
+        SnackBar(content: Text(I18nFmt.saveFailedFormat(e))),
       );
     }
   }

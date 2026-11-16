@@ -1,6 +1,7 @@
 /// 启动页设置页面 - 对应原 Android 项目的 WelcomeConfigFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -297,7 +298,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e])),
+            content: Text(I18nFmt.setBgImageFailedArg(e)),
           ),
         );
       }

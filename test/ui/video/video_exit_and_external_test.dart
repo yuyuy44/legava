@@ -5,14 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 /// 视频页退出加书架 + 其它播放器打开（对齐上游 finish / menu_open_other）
 void main() {
   late String source;
-  setUp(() => source = File('lib/ui/video/video_player_activity.dart').readAsStringSync());
+  setUp(
+    () =>
+        source = File('lib/ui/video/video_player_activity.dart')
+            .readAsStringSync(),
+  );
 
   test('其它播放器打开：Android ACTION_VIEW / iOS 分享面板 / 桌面 external', () {
     expect(source.contains("value: 'open_other'"), isTrue);
     expect(source.contains("AndroidIntent("), isTrue);
     expect(source.contains("action: 'android.intent.action.VIEW'"), isTrue);
     expect(source.contains("type: 'video/*'"), isTrue);
-    expect(source.contains('SharePlus.instance.share(ShareParams(uri: uri))'), isTrue);
+    expect(
+      source.contains('SharePlus.instance.share(ShareParams(uri: uri))'),
+      isTrue,
+    );
     expect(source.contains('LaunchMode.externalApplication'), isTrue);
   });
 
@@ -38,12 +45,32 @@ void main() {
       'not_add',
       'add',
     ]) {
+      final camel =
+          key.split('_').first +
+          key
+              .split('_')
+              .skip(1)
+              .map(
+                (part) => part.isEmpty
+                    ? ''
+                    : part[0].toUpperCase() + part.substring(1),
+              )
+              .join();
       expect(
-        source.contains("'$key'"),
+        source.contains("'$key'") || source.contains('I18nFmt.$camel('),
         isTrue,
-        reason: '缺 $key（t / tFormat 均可）',
+        reason: '缺 $key（t / I18nFmt 均可）',
       );
-      for (final lang in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+      for (final lang in [
+        'zh',
+        'en',
+        'zh_TW',
+        'zh_HK',
+        'ja',
+        'pt',
+        'es',
+        'vi',
+      ]) {
         expect(
           File('assets/i18n/$lang.json').readAsStringSync().contains('"$key"'),
           isTrue,

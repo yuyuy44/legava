@@ -1,6 +1,7 @@
 /// 主界面 - 对应原 Android 项目的 MainActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -413,7 +414,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         //   定时器不会重复处理 Y，用户可通过"导入"按钮手动重试
         if (!mounted) return;
         Navigator.of(context).pop(); // 关闭 loading
-        _showClipboardImportMessage(AppI18n.tFormat('read_failed_arg', [e]));
+        _showClipboardImportMessage(I18nFmt.readFailedArg(e));
         return;
       }
 
@@ -518,7 +519,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         return;
       default:
         _showClipboardImportMessage(
-          AppI18n.tFormat('import_type_unrecognized_arg', [type]),
+          I18nFmt.importTypeUnrecognizedArg(type),
         );
         return;
     }
@@ -539,7 +540,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         _showImportSuccessDialogImpl(context);
       }
     } catch (e) {
-      _showClipboardImportMessage(AppI18n.tFormat('import_failed_arg', [e]));
+      _showClipboardImportMessage(I18nFmt.importFailedArg(e));
     }
   }
 

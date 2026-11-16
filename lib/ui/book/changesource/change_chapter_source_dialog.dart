@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -97,9 +98,7 @@ class _ChangeChapterSourceDialogState
                 builder: (context) => AlertDialog(
                   title: Text('search_result_empty'.getString(context)),
                   content: Text(
-                    AppI18n.tFormat('search_empty_switch_all_group', [
-                      searchGroup,
-                    ]),
+                    I18nFmt.searchEmptySwitchAllGroup(searchGroup,),
                   ),
                   actions: [
                     TextButton(
@@ -292,7 +291,7 @@ class _ChangeChapterSourceDialogState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(AppI18n.tFormat('error_arg', [state.error])),
+                Text(I18nFmt.errorArg(state.error)),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () => notifier.retrySearch(),
@@ -972,7 +971,7 @@ class _ChangeChapterSourceDialogState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('change_source_failed_arg', [e])),
+          content: Text(I18nFmt.changeSourceFailedArg(e)),
         ),
       );
     }

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_source_part.dart';
@@ -223,9 +224,7 @@ class BookSourceItem extends StatelessWidget {
                                 // 书架使用数量（对应上游书架使用数量实时显示）
                                 if (bookshelfCount > 0)
                                   Text(
-                                    AppI18n.tFormat('source_use_count_arg', [
-                                      bookshelfCount,
-                                    ]),
+                                    I18nFmt.sourceUseCountArg(bookshelfCount,),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodySmall,

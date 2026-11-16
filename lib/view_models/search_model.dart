@@ -3,6 +3,7 @@
 /// 负责多书源并发搜索、结果管理等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/data/entities/search_book.dart';
@@ -272,7 +273,7 @@ class SearchModelNotifier extends _$SearchModelNotifier {
       Debug.log(msg: '书源搜索出错\n$e');
       state = state.copyWith(
         status: SearchStatus.error,
-        error: AppI18n.tFormat('search_failed_arg', [e]),
+        error: I18nFmt.searchFailedArg(e),
         hasMore: false,
       );
     } finally {

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,6 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_dialog.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
 import 'bookmark_fragment.dart';
@@ -328,7 +328,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(AppI18n.tFormat('error_arg', [tocState.error])),
+                  Text(I18nFmt.errorArg(tocState.error)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadBook(),

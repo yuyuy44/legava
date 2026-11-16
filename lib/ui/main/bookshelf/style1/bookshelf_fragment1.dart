@@ -9,6 +9,7 @@
 /// - 支持长按编辑分组
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -317,9 +318,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_success_path_arg', [
-                              destFile.path,
-                            ]),
+                            I18nFmt.exportSuccessPathArg(destFile.path,),
                           ),
                         ),
                       );
@@ -328,7 +327,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_failed_arg', [e]),
+                            I18nFmt.exportFailedArg(e),
                           ),
                         ),
                       );

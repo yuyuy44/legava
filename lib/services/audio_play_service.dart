@@ -9,6 +9,7 @@
 /// - WakeLock 通过 wakelock_plus 包管理
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
@@ -466,7 +467,7 @@ class AudioPlayService {
     // 停止 loading（对应原项目 AudioPlay.upLoading(false)）
     _audioPlay?.upLoading(false);
     // 显示错误信息（对应原项目 toastOnUi(errorMsg)）
-    final errorMsg = AppI18n.tFormat('audio_play_error_arg', [error]);
+    final errorMsg = I18nFmt.audioPlayErrorArg(error);
     AppLog().put(errorMsg, error: error, toast: true);
   }
 
@@ -682,7 +683,7 @@ class AudioPlayService {
     if (_isPaused) {
       nTitle = AppI18n.t('audio_play_paused');
     } else if (timeMinute >= 1 && timeMinute <= 60) {
-      nTitle = AppI18n.tFormat('audio_play_timed_arg', [timeMinute]);
+      nTitle = I18nFmt.audioPlayTimedArg(timeMinute);
     } else {
       nTitle = AppI18n.t('audio_play');
     }

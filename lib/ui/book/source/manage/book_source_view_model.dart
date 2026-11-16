@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async'; // StreamSubscription
 import 'dart:convert'; // JsonEncoder
 import 'dart:io'; // File
@@ -245,7 +246,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       },
       onError: (e) {
         if (!ref.mounted) return;
-        state = state.copyWith(isLoading: false, error: AppI18n.tFormat('load_book_source_failed_arg', [e]));
+        state = state.copyWith(isLoading: false, error: I18nFmt.loadBookSourceFailedArg(e));
         AppLog().put('BookSourceManage: 加载书源失败', error: e);
       },
     );

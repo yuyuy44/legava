@@ -13,6 +13,7 @@
 /// - 卡片 / 列表布局切换、显示秒数开关
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -108,7 +109,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('load_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.loadFailedArg(e))),
         );
       }
     }
@@ -185,7 +186,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         _activeDays = results[2];
       });
     } catch (e) {
-      AppI18n.tFormat('load_failed_arg', [e]);
+      I18nFmt.loadFailedArg(e);
     }
   }
 
@@ -754,9 +755,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       final chapter = record.lastChapterTitle;
       lines.add(
         chapter == null || chapter.isEmpty
-            ? AppI18n.tFormat('read_record_chapter_index', [
-                record.lastChapterIndex + 1,
-              ])
+            ? I18nFmt.readRecordChapterIndex(record.lastChapterIndex + 1,)
             : chapter,
       );
     }
@@ -809,7 +808,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('open_book_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.openBookFailedArg(e))),
         );
       }
     }
@@ -823,7 +822,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('delete'.getString(context)),
-        content: Text(AppI18n.tFormat('sure_del_any', [record.bookName])),
+        content: Text(I18nFmt.sureDelAny(record.bookName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -856,7 +855,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('read_record_deleted_format', [record.bookName]),
+              I18nFmt.readRecordDeletedFormat(record.bookName),
             ),
           ),
         );
@@ -864,7 +863,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.deleteFailedArg(e))),
         );
       }
     }
@@ -895,19 +894,19 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     final parts = <String>[];
 
     if (days > 0) {
-      parts.add(AppI18n.tFormat('duration_days_format', [days]));
+      parts.add(I18nFmt.durationDaysFormat(days));
     }
     if (hours > 0) {
-      parts.add(AppI18n.tFormat('duration_hours_format', [hours]));
+      parts.add(I18nFmt.durationHoursFormat(hours));
     }
     if (minutes > 0) {
-      parts.add(AppI18n.tFormat('duration_minutes_format', [minutes]));
+      parts.add(I18nFmt.durationMinutesFormat(minutes));
     }
     if (secs > 0) {
       // D1：显示秒数关闭且时长已达小时级时省略秒；
       // 否则沿用原项目行为，始终显示秒。
       if (!_showSeconds && (days > 0 || hours > 0)) return parts.join();
-      parts.add(AppI18n.tFormat('duration_seconds_format', [secs]));
+      parts.add(I18nFmt.durationSecondsFormat(secs));
     }
 
     return parts.join();
@@ -970,7 +969,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))),
+            SnackBar(content: Text(I18nFmt.clearFailedArg(e))),
           );
         }
       }

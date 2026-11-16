@@ -3,6 +3,7 @@
 /// 对应原项目: ui/highlight/HighlightRuleActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -65,14 +66,14 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('export_success_path_copied_arg', [location.path]),
+            I18nFmt.exportSuccessPathCopiedArg(location.path),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }

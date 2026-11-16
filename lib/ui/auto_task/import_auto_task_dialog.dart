@@ -4,6 +4,7 @@
 /// 预览列表带状态（新增/待更新/已存在）、勾选、单条 JSON 编辑。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -146,7 +147,7 @@ class _ImportAutoTaskDialogState extends ConsumerState<ImportAutoTaskDialog> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            AppI18n.tFormat('import_failed_format', [state.error]),
+            I18nFmt.importFailedFormat(state.error),
             textAlign: TextAlign.center,
           ),
         ),

@@ -89,7 +89,7 @@ void _shareSourceQrImpl({
                 if (!state.mounted) return;
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text(AppI18n.tFormat('share_failed_arg', [e])),
+                    content: Text(I18nFmt.shareFailedArg(e)),
                   ),
                 );
               }
@@ -102,7 +102,7 @@ void _shareSourceQrImpl({
   } catch (e) {
     if (!state.mounted) return;
     ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(AppI18n.tFormat('generate_qr_failed_arg', [e]))),
+      SnackBar(content: Text(I18nFmt.generateQrFailedArg(e))),
     );
   }
 }

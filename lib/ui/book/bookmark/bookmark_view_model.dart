@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -76,7 +77,7 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       onError: (e) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+          error: I18nFmt.loadBookmarkFailedArg(e),
         );
       },
     );
@@ -91,7 +92,7 @@ class BookmarkViewModel extends _$BookmarkViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_failed_arg', [e]),
+        error: I18nFmt.loadFailedArg(e),
       );
     }
   }
@@ -155,13 +156,13 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('exported_to_arg', [file.path])),
+          content: Text(I18nFmt.exportedToArg(file.path)),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }
@@ -211,13 +212,13 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('exported_to_arg', [file.path])),
+          content: Text(I18nFmt.exportedToArg(file.path)),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }

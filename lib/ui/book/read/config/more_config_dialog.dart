@@ -8,6 +8,7 @@
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -17,7 +18,6 @@ import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/read/punctuation_compress_rule.dart'; // PunctuationCompressMode
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
 import 'click_action_config_dialog.dart';
@@ -320,15 +320,10 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               title: 'pull_bookmark_distance_title'.getString(
                                 context,
                               ),
-                              subtitle: AppI18n.tFormat(
-                                'pull_bookmark_distance_summary',
-                                [
-                                  resolvePullBookmarkDistance(
+                              subtitle: I18nFmt.pullBookmarkDistanceSummary(resolvePullBookmarkDistance(
                                     0,
                                     defaultPullBookmarkTouchSlop,
-                                  ).round().toString(),
-                                ],
-                              ),
+                                  ).round().toString(),),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () =>
@@ -509,10 +504,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             // 16. pageTouchSlop
                             _buildTapTile(
                               title: 'page_touch_slop_title'.getString(context),
-                              subtitle: AppI18n.tFormat(
-                                'page_touch_slop_summary',
-                                [AppConfig.instance.pageTouchSlop],
-                              ),
+                              subtitle: I18nFmt.pageTouchSlopSummary(AppConfig.instance.pageTouchSlop),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () => _showPageTouchSlopDialog(),
@@ -522,10 +514,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               title: 'page_touch_click_title'.getString(
                                 context,
                               ),
-                              subtitle: AppI18n.tFormat(
-                                'page_touch_click_summary',
-                                [AppConfig.instance.pageTouchClick],
-                              ),
+                              subtitle: I18nFmt.pageTouchClickSummary(AppConfig.instance.pageTouchClick),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () => _showPageTouchClickDialog(),
@@ -1020,9 +1009,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    AppI18n.tFormat('current_value_with_default', [
-                      selectedValue,
-                    ]),
+                    I18nFmt.currentValueWithDefault(selectedValue,),
                   ),
                   const SizedBox(height: 8),
                   Slider(

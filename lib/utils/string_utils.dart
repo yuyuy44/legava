@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -407,13 +408,13 @@ class StringUtils {
 
       // 有时间（对应原项目 Line 83-93）
       if (difSec < _timeUnit) {
-        return AppI18n.tFormat('seconds_ago', ['$difSec']);
+        return I18nFmt.secondsAgo('$difSec');
       }
       if (difMin < _timeUnit) {
-        return AppI18n.tFormat('minutes_ago', ['$difMin']);
+        return I18nFmt.minutesAgo('$difMin');
       }
       if (difHour < _hourOfDay) {
-        return AppI18n.tFormat('hours_ago', ['$difHour']);
+        return I18nFmt.hoursAgo('$difHour');
       }
       if (difDate < _dayOfYesterday) return AppI18n.t('yesterday');
       return DateFormat('yyyy-MM-dd').format(date);

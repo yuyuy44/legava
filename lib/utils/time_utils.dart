@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:intl/intl.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -28,11 +29,11 @@ class TimeUtils {
       }
 
       if (diffSeconds < 60) {
-        return AppI18n.tFormat('seconds_ago', ['$diffSeconds']);
+        return I18nFmt.secondsAgo('$diffSeconds');
       } else if (diffMinutes < 60) {
-        return AppI18n.tFormat('minutes_ago', ['$diffMinutes']);
+        return I18nFmt.minutesAgo('$diffMinutes');
       } else if (diffHours < 24) {
-        return AppI18n.tFormat('hours_ago', ['$diffHours']);
+        return I18nFmt.hoursAgo('$diffHours');
       } else if (diffDays < 2) {
         return AppI18n.t('yesterday');
       } else {
@@ -99,11 +100,11 @@ class TimeUtils {
     if (diff.inSeconds < 60) {
       return AppI18n.t('just_now');
     } else if (diff.inMinutes < 60) {
-      return AppI18n.tFormat('minutes_ago', ['${diff.inMinutes}']);
+      return I18nFmt.minutesAgo('${diff.inMinutes}');
     } else if (diff.inHours < 24) {
-      return AppI18n.tFormat('hours_ago', ['${diff.inHours}']);
+      return I18nFmt.hoursAgo('${diff.inHours}');
     } else if (diff.inDays < 7) {
-      return AppI18n.tFormat('days_ago', ['${diff.inDays}']);
+      return I18nFmt.daysAgo('${diff.inDays}');
     } else {
       return DateFormat('yyyy-MM-dd').format(date);
     }

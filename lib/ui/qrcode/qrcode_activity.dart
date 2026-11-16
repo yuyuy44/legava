@@ -1,6 +1,7 @@
 /// 二维码扫码 Activity - 对应原 Android 项目的 QrCodeActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -71,7 +72,7 @@ class _QrCodeActivityState extends State<QrCodeActivity>
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_image_failed_format', [e])),
+          content: Text(I18nFmt.selectImageFailedFormat(e)),
         ),
       );
     }

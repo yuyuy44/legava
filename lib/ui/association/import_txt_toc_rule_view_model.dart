@@ -7,6 +7,7 @@
 /// - 导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/txt_toc_rule.dart';
@@ -137,7 +138,7 @@ class ImportTxtTocRuleViewModel extends _$ImportTxtTocRuleViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }
@@ -254,7 +255,7 @@ class ImportTxtTocRuleViewModel extends _$ImportTxtTocRuleViewModel {
       state = state.copyWith(successCount: selectedRules.length);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }

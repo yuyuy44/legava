@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -159,9 +160,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               builder: (context) => AlertDialog(
                 title: Text('search_result_empty'.getString(context)),
                 content: Text(
-                  AppI18n.tFormat('search_empty_switch_all_group', [
-                    searchGroup,
-                  ]),
+                  I18nFmt.searchEmptySwitchAllGroup(searchGroup,),
                 ),
                 actions: [
                   TextButton(
@@ -284,7 +283,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('change_source_failed_arg', [result.error]),
+              I18nFmt.changeSourceFailedArg(result.error),
             ),
           ),
         );
@@ -296,7 +295,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       AppLog().put('换源获取目录出错\n$e', error: e);
       messenger.showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('change_source_failed_arg', [e])),
+          content: Text(I18nFmt.changeSourceFailedArg(e)),
         ),
       );
     }
@@ -538,9 +537,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     child: Text(
                       state.progressText.isNotEmpty
                           ? state.progressText
-                          : AppI18n.tFormat('found_result_count_arg', [
-                              state.searchResults.length,
-                            ]),
+                          : I18nFmt.foundResultCountArg(state.searchResults.length,),
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -567,9 +564,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     _scrollToCurrentSource();
                   },
                   child: Text(
-                    AppI18n.tFormat('current_arg', [
-                      widget.currentBook.originName,
-                    ]),
+                    I18nFmt.currentArg(widget.currentBook.originName,),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: ColorUtils.getPrimaryTextColor(
                         Theme.of(context).brightness == Brightness.light,
@@ -959,9 +954,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     builder: (context) => AlertDialog(
                       title: Text('tip'.getString(context)),
                       content: Text(
-                        AppI18n.tFormat('confirm_delete_arg', [
-                          searchBook.originName,
-                        ]),
+                        I18nFmt.confirmDeleteArg(searchBook.originName,),
                       ),
                       actions: [
                         TextButton(

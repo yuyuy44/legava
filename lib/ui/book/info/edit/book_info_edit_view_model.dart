@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -47,7 +48,7 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
       }
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('load_book_failed', [e]),
+        error: I18nFmt.loadBookFailed(e),
         isLoading: false,
       );
     }
@@ -106,8 +107,8 @@ class BookInfoEditViewModel extends _$BookInfoEditViewModel {
     } catch (e) {
       // SQLiteConstraintException: 存在相同书名作者书籍
       final errorMessage = e.toString().contains('constraint')
-          ? AppI18n.tFormat('book_info_save_failed_duplicate_arg', [e])
-          : AppI18n.tFormat('book_info_save_failed_arg', [e]);
+          ? I18nFmt.bookInfoSaveFailedDuplicateArg(e)
+          : I18nFmt.bookInfoSaveFailedArg(e);
 
       state = state.copyWith(error: errorMessage, isLoading: false);
       rethrow;

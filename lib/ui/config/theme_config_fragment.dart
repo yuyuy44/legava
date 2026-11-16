@@ -1,6 +1,7 @@
 /// 主题设置页面 - 对应原 Android 项目的 ThemeConfigFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'settings_anchor_list.dart';
 import 'bottom_bar_skin_activity.dart';
 
@@ -118,9 +119,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         ListTile(
           title: Text('navigation_bar_shadow'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('current_elevation_arg', [
-              AppConfig.instance.elevation,
-            ]),
+            I18nFmt.currentElevationArg(AppConfig.instance.elevation,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showElevationDialog(),
@@ -473,7 +472,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('set_bg_image_failed_arg', [e])),
+            content: Text(I18nFmt.setBgImageFailedArg(e)),
           ),
         );
       }

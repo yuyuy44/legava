@@ -3,6 +3,7 @@
 /// 负责从书源规则解析书籍列表、发现页分类等
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert'; // jsonDecode
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
@@ -18,7 +19,7 @@ import '../../utils/json_extensions.dart'; // JsonExtensions
 import '../../helpers/book/book_help.dart'; // BookHelp
 import 'book_info.dart'; // BookInfoParser
 import '../debug.dart'; // Debug
-import '../../utils/app_i18n.dart'; // AppI18n
+// AppI18n
 
 /// SearchBook扩展 - 实现RuleDataInterface
 extension SearchBookRuleDataExtension on SearchBook {
@@ -61,7 +62,7 @@ class BookListParser {
       if (html.isEmpty) {
         // 对齐上游 appCtx.getString(R.string.error_get_web_content, url)
     throw Exception(
-      AppI18n.tFormat('error_get_web_content', [baseUrl ?? '']),
+      I18nFmt.errorGetWebContent(baseUrl ?? ''),
     );
       }
 

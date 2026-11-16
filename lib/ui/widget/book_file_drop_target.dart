@@ -6,6 +6,7 @@
 /// 基于 super_drag_and_drop（跨平台：桌面 / 移动端均可用）。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/book_import_helper.dart';
 
 /// 拖入书籍文件的容器
@@ -204,10 +204,8 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('import_complete_arg', [
-              '${imported.length}',
-              '$failCount',
-            ]),
+            I18nFmt.importCompleteArg('${imported.length}',
+              '$failCount',),
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -217,7 +215,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       final ext = unsupported.first.split('.').last.toLowerCase();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('unsupported_file_type_format', [ext])),
+          content: Text(I18nFmt.unsupportedFileTypeFormat(ext)),
           duration: const Duration(seconds: 2),
         ),
       );

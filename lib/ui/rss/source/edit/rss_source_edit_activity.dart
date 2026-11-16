@@ -1,6 +1,7 @@
 /// 订阅源编辑主页面 - 对应原项目的 RssSourceEditActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/helpers/source/source_login_visibility.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1258,9 +1259,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('tip_auto_complete_status', [
-                autoComplete ? AppI18n.t('enable') : AppI18n.t('close'),
-              ]),
+              I18nFmt.tipAutoCompleteStatus(autoComplete ? AppI18n.t('enable') : AppI18n.t('close'),),
             ),
           ),
         );
@@ -1329,9 +1328,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         await SharePlus.instance.share(
           ShareParams(
             text: jsonStr,
-            subject: AppI18n.tFormat('tip_share_rss_source_subject', [
-              source.sourceName,
-            ]),
+            subject: I18nFmt.tipShareRssSourceSubject(source.sourceName,),
           ),
         );
         break;
@@ -1362,7 +1359,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+              content: Text(I18nFmt.loadHelpFileFailed(e)),
             ),
           );
         }
@@ -1547,7 +1544,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_file_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFileFailed(e))),
       );
     }
   }
@@ -1564,7 +1561,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('tip_select_file_failed_with_arg', [e]),
+            I18nFmt.tipSelectFileFailedWithArg(e),
           ),
         ),
       );

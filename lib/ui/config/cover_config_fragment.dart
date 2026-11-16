@@ -1,6 +1,7 @@
 /// 封面设置页面 - 对应原 Android 项目的 CoverConfigFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'settings_anchor_list.dart';
 
 import 'dart:async';
@@ -341,7 +342,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('set_cover_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.setCoverFailedArg(e))),
         );
       }
     }

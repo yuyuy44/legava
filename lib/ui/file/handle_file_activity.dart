@@ -1,6 +1,7 @@
 /// 文件处理活动页面 - 对应原 Android 项目的 HandleFileActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -260,7 +261,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('open_dir_picker_failed_format', [e])),
+          content: Text(I18nFmt.openDirPickerFailedFormat(e)),
         ),
       );
       Navigator.pop(context);
@@ -287,7 +288,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('open_file_picker_failed_format', [e])),
+          content: Text(I18nFmt.openFilePickerFailedFormat(e)),
         ),
       );
       Navigator.pop(context);
@@ -313,7 +314,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('open_image_picker_failed_format', [e]),
+            I18nFmt.openImagePickerFailedFormat(e),
           ),
         ),
       );

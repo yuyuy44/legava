@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -157,7 +158,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_failed_arg', [e]),
+        error: I18nFmt.loadFailedArg(e),
       );
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
@@ -265,7 +266,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('refresh_failed_arg', [e]),
+        error: I18nFmt.refreshFailedArg(e),
       );
       AppLog().put('Toc: 刷新目录异常', error: e, toast: true);
     }
@@ -333,7 +334,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('update_toc_failed_arg', [e]),
+        error: I18nFmt.updateTocFailedArg(e),
       );
       AppLog().put('Toc: 更新目录异常', error: e, toast: true);
       return e is Exception ? e : Exception(e.toString());
@@ -479,7 +480,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('search_failed', [e]),
+        error: I18nFmt.searchFailed(e),
       );
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
@@ -506,7 +507,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('search_failed', [e]),
+        error: I18nFmt.searchFailed(e),
       );
       AppLog().put('Toc: 搜索书签异常', error: e, toast: true);
     }
@@ -572,10 +573,10 @@ class TocNotifier extends _$TocNotifier {
         for (final bookmark in state.bookmarkList) {
           buffer.writeln('#### ${bookmark.chapterName}\n');
           buffer.writeln(
-            AppI18n.tFormat('original_text_arg', [bookmark.bookText]),
+            I18nFmt.originalTextArg(bookmark.bookText),
           );
           buffer.writeln(
-            AppI18n.tFormat('summary_text_arg', [bookmark.content]),
+            I18nFmt.summaryTextArg(bookmark.content),
           );
         }
 
@@ -607,7 +608,7 @@ class TocNotifier extends _$TocNotifier {
       AppLog().put('Toc: 导出书签失败', error: e, toast: true);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }

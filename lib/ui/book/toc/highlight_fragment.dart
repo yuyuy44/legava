@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +16,6 @@ import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlight
 
 import 'toc_activity_result.dart';
 
-import 'package:legava/utils/app_i18n.dart';
 
 /// 目录里的标注排序：章节序号 → 正文位置 → 创建时间
 ///
@@ -92,7 +92,7 @@ class _HighlightFragmentState extends ConsumerState<HighlightFragment> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('error_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.errorArg(e))),
       );
     }
   }

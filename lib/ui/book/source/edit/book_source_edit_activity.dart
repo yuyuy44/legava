@@ -1,6 +1,7 @@
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -592,7 +593,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('copy_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.copyFailedArg(e))),
       );
     }
   }
@@ -606,16 +607,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         SharePlus.instance.share(
           ShareParams(
             text: jsonString,
-            subject: AppI18n.tFormat('share_book_source_arg', [
-              source.bookSourceName,
-            ]),
+            subject: I18nFmt.shareBookSourceArg(source.bookSourceName,),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('share_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.shareFailedArg(e))),
       );
     }
   }
@@ -671,7 +670,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(AppI18n.tFormat('load_help_failed', [e])),
+                  content: Text(I18nFmt.loadHelpFailed(e)),
                 ),
               );
             }),
@@ -679,7 +678,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }
@@ -715,7 +714,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('get_groups_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.getGroupsFailedArg(e))),
       );
     }
   }
@@ -731,7 +730,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('select_file_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))),
       );
     }
   }

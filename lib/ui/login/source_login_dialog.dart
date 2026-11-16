@@ -1,6 +1,7 @@
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert'; // jsonEncode
 
@@ -101,7 +102,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(AppI18n.tFormat('login_source', [source.getTag()])),
+          title: Text(I18nFmt.loginSource(source.getTag())),
           actions: [
             IconButton(
               icon: const Icon(Icons.check),
@@ -317,7 +318,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       }
     } catch (e) {
       AppLog().put('登录UI JSON 数据错误\n$e', error: e, toast: true);
-      widgets.add(Text(AppI18n.tFormat('login_ui_json_error_format', [e])));
+      widgets.add(Text(I18nFmt.loginUiJsonErrorFormat(e)));
     }
 
     return widgets;
@@ -416,7 +417,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppI18n.tFormat('open_url_failed_format', [e])),
+              content: Text(I18nFmt.openUrlFailedFormat(e)),
             ),
           );
         }
@@ -465,7 +466,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('button_execute_success_format', [rowUi.name]),
+              I18nFmt.buttonExecuteSuccessFormat(rowUi.name),
             ),
           ),
         );
@@ -475,7 +476,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('button_execute_failed_format', [rowUi.name, e]),
+              I18nFmt.buttonExecuteFailedFormat(rowUi.name, e),
             ),
           ),
         );
@@ -733,7 +734,7 @@ if(typeof login=='function'){
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('login_error_format', [e]))),
+          SnackBar(content: Text(I18nFmt.loginErrorFormat(e))),
         );
       }
       AppLog().put('登录出错\n$e', error: e);

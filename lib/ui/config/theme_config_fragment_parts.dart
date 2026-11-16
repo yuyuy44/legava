@@ -162,7 +162,7 @@ void _alertImageBlurringImpl({
                     setDialogState(() => currentValue = value.round());
                   },
                 ),
-                Text(AppI18n.tFormat('blurriness_arg', [currentValue])),
+                Text(I18nFmt.blurrinessArg(currentValue)),
               ],
             );
           },
@@ -252,7 +252,7 @@ Future<void> _alertSaveThemeImpl({
                   ScaffoldMessenger.of(state.context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        AppI18n.tFormat('theme_saved_arg', [themeName]),
+                        I18nFmt.themeSavedArg(themeName),
                       ),
                     ),
                   );
@@ -396,9 +396,7 @@ void _showLauncherIconDialogImpl({
                     ScaffoldMessenger.of(state.context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          AppI18n.tFormat('icon_changed_to_arg', [
-                            iconInfo.name,
-                          ]),
+                          I18nFmt.iconChangedToArg(iconInfo.name,),
                         ),
                       ),
                     );

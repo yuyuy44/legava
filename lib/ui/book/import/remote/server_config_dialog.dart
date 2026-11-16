@@ -1,10 +1,10 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/server.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'server_config_view_model.dart';
 
@@ -178,7 +178,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('save_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.saveFailedArg(e))),
       );
     }
   }

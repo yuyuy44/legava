@@ -1,6 +1,7 @@
 /// 发现页面 - 对应原 Android 项目的 ExploreFragment
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +20,6 @@ import 'package:legava/ui/book/search/search_scope.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/source/manage/book_source_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/widget/skeleton.dart'; // 骨架屏（加载占位）
@@ -622,9 +622,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
           content: Text(
-            AppI18n.tFormat('confirm_delete_with_name', [
-              source.bookSourceName,
-            ]),
+            I18nFmt.confirmDeleteWithName(source.bookSourceName,),
           ),
           actions: [
             TextButton(

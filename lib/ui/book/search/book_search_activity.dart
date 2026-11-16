@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -388,7 +389,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           final displayScope = _searchScope.display;
           if (precisionSearch) {
             _showEmptyResultDialog(
-              AppI18n.tFormat('search_empty_close_precision', [displayScope]),
+              I18nFmt.searchEmptyClosePrecision(displayScope),
               onConfirm: () {
                 AppConfig().precisionSearch = false;
                 setState(() {
@@ -399,7 +400,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             );
           } else {
             _showEmptyResultDialog(
-              AppI18n.tFormat('search_empty_switch_all_group', [displayScope]),
+              I18nFmt.searchEmptySwitchAllGroup(displayScope),
               onConfirm: () {
                 _searchScope.update('');
                 setState(() {
@@ -436,7 +437,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       });
       messenger.showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('search_failed_arg', ['$e'])),
+          content: Text(I18nFmt.searchFailedArg('$e')),
         ),
       );
     }

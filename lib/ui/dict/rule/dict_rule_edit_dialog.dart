@@ -1,6 +1,7 @@
 /// 词典规则编辑对话框 - 对应原 Android 项目的 DictRuleEditDialog.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,6 @@ import 'dart:convert';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // AppLog
 
 /// 词典规则编辑对话框
@@ -113,7 +113,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))),
+          SnackBar(content: Text(I18nFmt.saveFailed(e))),
         );
       }
     }

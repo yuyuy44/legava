@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -287,7 +288,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('paste_failed', [e])),
+            content: Text(I18nFmt.pasteFailed(e)),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -333,7 +334,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+            content: Text(I18nFmt.loadHelpFileFailed(e)),
             duration: const Duration(seconds: 2),
           ),
         );

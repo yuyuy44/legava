@@ -1,6 +1,7 @@
 /// 字体选择对话框 - 对应原 Android 项目的 FontSelectDialog.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -73,7 +74,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('load_font_failed_format', [e])),
+            content: Text(I18nFmt.loadFontFailedFormat(e)),
           ),
         );
       }
@@ -126,7 +127,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('load_font_file_failed_format', [e])),
+            content: Text(I18nFmt.loadFontFileFailedFormat(e)),
           ),
         );
       }
@@ -210,7 +211,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_folder_failed_format', [e])),
+          content: Text(I18nFmt.selectFolderFailedFormat(e)),
         ),
       );
     }

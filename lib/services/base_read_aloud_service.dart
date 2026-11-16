@@ -17,6 +17,7 @@
 /// 子类需要实现平台特定的功能（音频播放、TTS等）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -1203,12 +1204,12 @@ abstract class BaseReadAloudController {
   /// 时显示「还剩 N 章」，否则显示分钟）。
   String get timerDisplayText {
     if (chapterToStop > 0) {
-      return AppI18n.tFormat('read_aloud_timer_chapter', [chapterToStop]);
+      return I18nFmt.readAloudTimerChapter(chapterToStop);
     }
     if (timeMinute <= 0) {
       return '';
     }
-    return AppI18n.tFormat('timer_m', [timeMinute]);
+    return I18nFmt.timerM(timeMinute);
   }
 
   /// 获取状态显示文本
@@ -1220,9 +1221,7 @@ abstract class BaseReadAloudController {
         return AppI18n.t('read_aloud_paused');
       case ReadAloudStatus.playing:
         return (chapterToStop > 0 || timeMinute > 0)
-            ? AppI18n.tFormat('read_aloud_playing_timer_arg', [
-                timerDisplayText,
-              ])
+            ? I18nFmt.readAloudPlayingTimerArg(timerDisplayText,)
             : AppI18n.t('read_aloud_playing');
     }
   }

@@ -9,6 +9,7 @@
 /// 注意：校验执行逻辑统一通过 CheckSourceService，此类只负责配置管理
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import '../data/entities/cache.dart';
 import '../data/app_database.dart'; // appDb
 import '../utils/app_i18n.dart'; // AppI18n
@@ -171,9 +172,7 @@ class CheckSource {
 
     final timeoutSeconds = (timeout / 1000).toString();
 
-    return AppI18n.tFormat('check_source_config_summary', [
-      timeoutSeconds,
-      checkItem,
-    ]);
+    return I18nFmt.checkSourceConfigSummary(timeoutSeconds,
+      checkItem,);
   }
 }

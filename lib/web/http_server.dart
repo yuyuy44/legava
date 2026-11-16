@@ -3,6 +3,7 @@
 /// 提供 HTTP API 接口，处理 GET/POST/OPTIONS 请求
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io; // 使用别名避免与 HttpServer 类名冲突
@@ -220,12 +221,12 @@ class HttpServer {
           // multipart 解析失败
           return _jsonResponse({
             'isSuccess': false,
-            'errorMsg': AppI18n.tFormat('request_format_error', [e.message]),
+            'errorMsg': I18nFmt.requestFormatError(e.message),
           });
         } catch (e) {
           return _jsonResponse({
             'isSuccess': false,
-            'errorMsg': AppI18n.tFormat('file_upload_failed', [e]),
+            'errorMsg': I18nFmt.fileUploadFailed(e),
           });
         }
       case '/saveReadConfig':

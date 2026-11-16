@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:collection/collection.dart'; // firstOrNull
@@ -134,7 +135,7 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
         await startSearch();
       }
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('init_failed_arg', [e]));
+      state = state.copyWith(error: I18nFmt.initFailedArg(e));
     }
   }
 
@@ -183,7 +184,7 @@ class ChangeCoverViewModel extends _$ChangeCoverViewModel {
     } catch (e) {
       state = state.copyWith(
         isSearching: false,
-        error: AppI18n.tFormat('search_failed_arg', [e]),
+        error: I18nFmt.searchFailedArg(e),
       );
     }
   }

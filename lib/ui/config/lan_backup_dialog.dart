@@ -5,6 +5,7 @@
 ///  showLanBackupQr / confirmLanBackupReceive / receiveLanBackup）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -111,10 +112,8 @@ class LanBackupFlow {
     final confirmed = await _confirm(
       context,
       title: AppI18n.t('lan_backup_receive'),
-      message: AppI18n.tFormat('lan_backup_receive_confirm', [
-        ConvertUtils.formatFileSize(descriptor.size),
-        device,
-      ]),
+      message: I18nFmt.lanBackupReceiveConfirm(ConvertUtils.formatFileSize(descriptor.size),
+        device,),
     );
     if (confirmed != true) return;
 

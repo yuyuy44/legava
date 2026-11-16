@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
@@ -8,7 +9,6 @@ import 'package:legava/services/export_book_service.dart';
 import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/view_models/cache_book.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/constants/app_log.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
@@ -164,7 +164,7 @@ class CacheViewModel extends _$CacheViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_failed_arg', [e]),
+        error: I18nFmt.loadFailedArg(e),
       );
       AppLog().put('Cache: 加载书籍异常', error: e);
     }

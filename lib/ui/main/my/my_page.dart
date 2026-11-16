@@ -1,6 +1,7 @@
 /// 我的页面 - 对应原 Android 项目的 MyFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -591,7 +592,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       } else {
         _showToast(
           context,
-          AppI18n.tFormat('check_update_failed_format', [msg]),
+          I18nFmt.checkUpdateFailedFormat(msg),
         );
       }
     }
@@ -631,9 +632,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('web_service_started_arg', [
-                  webService.httpUrl,
-                ]),
+                I18nFmt.webServiceStartedArg(webService.httpUrl,),
               ),
             ),
           );
@@ -646,7 +645,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('web_service_start_failed_arg', [e]),
+                I18nFmt.webServiceStartFailedArg(e),
               ),
             ),
           );
@@ -667,7 +666,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('web_service_stop_failed_arg', [e]),
+                I18nFmt.webServiceStopFailedArg(e),
               ),
             ),
           );
@@ -833,7 +832,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('load_help_doc_failed_arg', [e])),
+          content: Text(I18nFmt.loadHelpDocFailedArg(e)),
         ),
       );
     }

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../constants/app_const.dart';
@@ -95,9 +96,7 @@ class CheckSourceNotification {
       await _plugin.show(
         id: NotificationId.checkSourceService,
         title: AppI18n.t('check_book_source'),
-        body: AppI18n.tFormat('check_source_checking_progress_arg', [
-          '0/$total',
-        ]),
+        body: I18nFmt.checkSourceCheckingProgressArg('0/$total',),
         notificationDetails: _details(ongoing: true, progress: 0, max: total),
       );
     } catch (_) {
@@ -112,9 +111,7 @@ class CheckSourceNotification {
       await _plugin.show(
         id: NotificationId.checkSourceService,
         title: AppI18n.t('check_book_source'),
-        body: AppI18n.tFormat('check_source_checking_progress_arg', [
-          '$completed/$total',
-        ]),
+        body: I18nFmt.checkSourceCheckingProgressArg('$completed/$total',),
         notificationDetails: _details(
           ongoing: true,
           progress: completed,

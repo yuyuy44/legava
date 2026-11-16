@@ -10,6 +10,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,7 +18,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
@@ -791,9 +791,7 @@ class _ImportBookSourceDialogState
         context: context,
         builder: (context) => AlertDialog(
           title: Text(
-            AppI18n.tFormat('edit_book_source_name_format', [
-              source.bookSourceName,
-            ]),
+            I18nFmt.editBookSourceNameFormat(source.bookSourceName,),
           ),
           content: SizedBox(
             width: double.maxFinite,
@@ -840,7 +838,7 @@ class _ImportBookSourceDialogState
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+                content: Text(I18nFmt.jsonParseFailedFormat(e)),
               ),
             );
           }
@@ -867,14 +865,10 @@ class _ImportBookSourceDialogState
               onPressed: () => notifier.toggleSelectAll(),
               child: Text(
                 selectAll
-                    ? AppI18n.tFormat('unselect_all_format', [
-                        selectCount,
-                        totalCount,
-                      ])
-                    : AppI18n.tFormat('select_all_format', [
-                        selectCount,
-                        totalCount,
-                      ]),
+                    ? I18nFmt.unselectAllFormat(selectCount,
+                        totalCount,)
+                    : I18nFmt.selectAllFormat(selectCount,
+                        totalCount,),
               ),
             ),
           ),
@@ -919,7 +913,7 @@ class _ImportBookSourceDialogState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('import_success_count_format', [successCount]),
+              I18nFmt.importSuccessCountFormat(successCount),
             ),
           ),
         );
@@ -938,7 +932,7 @@ class _ImportBookSourceDialogState
       if (mounted) {
         Navigator.of(context).pop(); // 关闭加载对话框
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('import_failed_format', [e]))),
+          SnackBar(content: Text(I18nFmt.importFailedFormat(e))),
         );
       }
     }

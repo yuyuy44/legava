@@ -3,6 +3,7 @@
 /// 提供 Web 端书源调试功能，通过 WebSocket 实时输出调试日志
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -71,11 +72,11 @@ class BookSourceDebugWebSocket {
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
-            webSocket.add(AppI18n.tFormat('source_not_exists_arg', [tag]));
+            webSocket.add(I18nFmt.sourceNotExistsArg(tag));
             unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
           }
         } catch (e) {
-          webSocket.add(AppI18n.tFormat('debug_error', [e]));
+          webSocket.add(I18nFmt.debugError(e));
           unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       },

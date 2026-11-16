@@ -3,6 +3,7 @@
 /// 负责从书源规则解析章节内容
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import '../../constants/app_pattern.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -19,7 +20,7 @@ import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../data/app_database.dart'; // appDb
 import '../../models/debug.dart'; // Debug
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
-import '../../utils/app_i18n.dart'; // AppI18n
+// AppI18n
 
 /// BookSource扩展 - 添加getContentRule方法
 extension ContentRuleExtension on BookSource {
@@ -66,7 +67,7 @@ class BookContentParser {
   }) async {
     // 对齐上游 BookContent.kt:51-53：空正文直接抛原始异常（不包装）
     if (html.isEmpty) {
-      throw Exception(AppI18n.tFormat('error_get_web_content', [baseUrl]));
+      throw Exception(I18nFmt.errorGetWebContent(baseUrl));
     }
 
     // 请求前的缓存版本令牌（对应上游 saveToken）：
@@ -324,7 +325,7 @@ class BookContentParser {
       // 包成通用 Exception 会让这些契约永久失效。
       if (e is ContentEmptyException) rethrow;
       if (e is NoStackTraceException) rethrow;
-      throw Exception(AppI18n.tFormat('parse_chapter_content_failed', [e]));
+      throw Exception(I18nFmt.parseChapterContentFailed(e));
     }
   }
 

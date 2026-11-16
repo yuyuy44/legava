@@ -9,7 +9,7 @@ Future<bool?> _confirmClipboardImportImpl(BuildContext context, String url) {
     context: context,
     builder: (context) => AlertDialog(
       title: Text('import_prompt'.getString(context)),
-      content: Text(AppI18n.tFormat('clipboard_import_url_prompt_arg', [url])),
+      content: Text(I18nFmt.clipboardImportUrlPromptArg(url)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),

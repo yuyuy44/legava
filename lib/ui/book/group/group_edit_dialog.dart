@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -5,7 +6,6 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -96,7 +96,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_cover_failed_arg', [e])),
+          content: Text(I18nFmt.selectCoverFailedArg(e)),
         ),
       );
     }

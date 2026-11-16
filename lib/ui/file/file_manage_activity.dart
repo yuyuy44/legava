@@ -12,6 +12,7 @@
 /// / delete_selected / unselect_all_short_format），不新增语言资源。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -267,10 +268,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                     ),
               title: _isSelectionMode
                   ? Text(
-                      AppI18n.tFormat('selected_count_total', [
-                        _selectedPaths.length,
-                        selectable.length,
-                      ]),
+                      I18nFmt.selectedCountTotal(_selectedPaths.length,
+                        selectable.length,),
                     )
                   : SizedBox(
                       height: 30,
@@ -348,10 +347,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                           allSelected ? Icons.deselect : Icons.select_all,
                         ),
                         tooltip: allSelected
-                            ? AppI18n.tFormat('unselect_all_short_format', [
-                                _selectedPaths.length,
-                                selectable.length,
-                              ])
+                            ? I18nFmt.unselectAllShortFormat(_selectedPaths.length,
+                                selectable.length,)
                             : AppI18n.t('select_all'),
                         onPressed: selectable.isEmpty
                             ? null
@@ -590,7 +587,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         title: Text(AppI18n.t('draw')),
         content: Text(
           '${AppI18n.t('del_msg')}\n'
-          '${AppI18n.tFormat('selected_count_items', ['$count'])}',
+          '${I18nFmt.selectedCountItems('$count')}',
         ),
         actions: [
           TextButton(
@@ -619,7 +616,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     _showSnack(
       error == null
           ? AppI18n.t('delete_success')
-          : AppI18n.tFormat('delete_failed', [error]),
+          : I18nFmt.deleteFailed(error),
     );
   }
 
@@ -676,7 +673,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('cannot_open_file_msg_format', [result.message]),
+              I18nFmt.cannotOpenFileMsgFormat(result.message),
             ),
           ),
         );
@@ -685,7 +682,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('open_file_failed_format', [e])),
+          content: Text(I18nFmt.openFileFailedFormat(e)),
         ),
       );
     }

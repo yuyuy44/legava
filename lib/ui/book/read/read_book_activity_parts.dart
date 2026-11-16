@@ -170,7 +170,7 @@ Widget _buildAddToShelfDialog({
 }) {
   return AlertDialog(
     title: Text('nb_file_add_shelf'.getString(dialogContext)),
-    content: Text(AppI18n.tFormat('check_add_to_bookshelf', [book.name])),
+    content: Text(I18nFmt.checkAddToBookshelf(book.name)),
     actions: [
       TextButton(
         onPressed: () {
@@ -225,7 +225,7 @@ Widget _buildSyncBookProgressDialog({
   return AlertDialog(
     title: Text('sync_book_progress_t'.getString(dialogContext)),
     content: Text(
-      AppI18n.tFormat('cloud_progress_ahead', [progress.durChapterIndex + 1]),
+      I18nFmt.cloudProgressAhead(progress.durChapterIndex + 1),
     ),
     actions: [
       TextButton(
@@ -289,8 +289,8 @@ Widget _buildDownloadRangeDialog({
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppI18n.tFormat('current_chapter_label', [currentChapterTitle])),
-        Text(AppI18n.tFormat('total_chapters_count', [totalChapters])),
+        Text(I18nFmt.currentChapterLabel(currentChapterTitle)),
+        Text(I18nFmt.totalChaptersCount(totalChapters)),
         const SizedBox(height: 16),
         Text('select_download_range'.getString(dialogContext)),
       ],
@@ -363,14 +363,14 @@ Widget _buildSimulatedReadingDialog({
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(AppI18n.tFormat('auto_page_every_seconds', [getSpeed()])),
+          Text(I18nFmt.autoPageEverySeconds(getSpeed())),
           const SizedBox(height: 16),
           Slider(
             value: getSpeed().toDouble(),
             min: 1.0,
             max: 60.0,
             divisions: 59,
-            label: AppI18n.tFormat('seconds_label', [getSpeed()]),
+            label: I18nFmt.secondsLabel(getSpeed()),
             onChanged: (value) {
               onSpeedChanged(value.toInt());
               setDialogState(() {});
@@ -720,7 +720,7 @@ Future<void> _saveImageImpl({
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('save_image_success_with_arg', [fileName]),
+          I18nFmt.saveImageSuccessWithArg(fileName),
         ),
       ),
     );
@@ -728,7 +728,7 @@ Future<void> _saveImageImpl({
     if (!state.mounted) return;
     messenger.showSnackBar(
       SnackBar(
-        content: Text(AppI18n.tFormat('save_image_failed_with_arg', [e])),
+        content: Text(I18nFmt.saveImageFailedWithArg(e)),
       ),
     );
   }
@@ -1269,7 +1269,7 @@ void _setCharsetImpl({
             ScaffoldMessenger.of(state.context).showSnackBar(
               SnackBar(
                 content: Text(
-                  AppI18n.tFormat('charset_switched_reloading', [charset]),
+                  I18nFmt.charsetSwitchedReloading(charset),
                 ),
                 duration: const Duration(seconds: 1),
               ),
@@ -1389,11 +1389,9 @@ Future<void> _startCacheImpl({
       ScaffoldMessenger.of(state.context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('start_caching_from_to', [
-              book.name,
+            I18nFmt.startCachingFromTo(book.name,
               start + 1,
-              end + 1,
-            ]),
+              end + 1,),
           ),
         ),
       );
@@ -1464,9 +1462,7 @@ void _startSimulatedReadingImpl({
   ScaffoldMessenger.of(state.context).showSnackBar(
     SnackBar(
       content: Text(
-        AppI18n.tFormat('simulated_reading_started', [
-          state._simulatedReadingSpeed,
-        ]),
+        I18nFmt.simulatedReadingStarted(state._simulatedReadingSpeed,),
       ),
       duration: const Duration(seconds: 2),
     ),
@@ -2036,7 +2032,7 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
       ScaffoldMessenger.of(state.context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('pay_action_returned_with_arg', [result]),
+            I18nFmt.payActionReturnedWithArg(result),
           ),
         ),
       );
@@ -2045,7 +2041,7 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
     if (!state.mounted) return;
     ScaffoldMessenger.of(state.context).showSnackBar(
       SnackBar(
-        content: Text(AppI18n.tFormat('pay_action_error_with_arg', [e])),
+        content: Text(I18nFmt.payActionErrorWithArg(e)),
       ),
     );
   }

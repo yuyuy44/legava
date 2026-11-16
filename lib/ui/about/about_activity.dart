@@ -13,6 +13,7 @@
 /// - Android SAF 支持：通过 MethodChannel('com.legava.app/saf') 实现
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -134,7 +135,7 @@ class _AboutActivityState extends State<AboutActivity> {
           _buildListAdapter(
             context,
             title: 'update_log'.getString(context),
-            subtitle: AppI18n.tFormat('version_name', [_getVersionName()]),
+            subtitle: I18nFmt.versionName(_getVersionName()),
             onTap: () => _showUpdateLog(context),
           ),
           const Divider(height: 1),
@@ -218,7 +219,7 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
             const SizedBox(height: 8),
             Text(
-              AppI18n.tFormat('version_name', [_getVersionName()]),
+              I18nFmt.versionName(_getVersionName()),
               style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 8),
@@ -416,7 +417,7 @@ class _AboutActivityState extends State<AboutActivity> {
       } else {
         _showToast(
           context,
-          AppI18n.tFormat('check_update_failed_format', [msg]),
+          I18nFmt.checkUpdateFailedFormat(msg),
         );
       }
     }
@@ -502,10 +503,8 @@ class _AboutActivityState extends State<AboutActivity> {
               title: Text(title),
               content: SingleChildScrollView(
                 child: Text(
-                  AppI18n.tFormat('load_failed_with_path_format', [
-                    e,
-                    assetPath,
-                  ]),
+                  I18nFmt.loadFailedWithPathFormat(e,
+                    assetPath,),
                 ),
               ),
               actions: [
@@ -563,7 +562,7 @@ class _AboutActivityState extends State<AboutActivity> {
       // 关闭加载对话框
       if (context.mounted) {
         Navigator.pop(context);
-        _showToast(context, AppI18n.tFormat('save_log_failed_format', [e]));
+        _showToast(context, I18nFmt.saveLogFailedFormat(e));
       }
     }
   }
@@ -583,13 +582,13 @@ class _AboutActivityState extends State<AboutActivity> {
 
       // 分享文本
       final params = ShareParams(
-        text: AppI18n.tFormat('share_app_text_format', [appName, version]),
+        text: I18nFmt.shareAppTextFormat(appName, version),
         subject: AppI18n.t('share_app_subject'),
       );
       await SharePlus.instance.share(params);
     } catch (e) {
       if (context.mounted) {
-        _showToast(context, AppI18n.tFormat('share_failed_arg', [e]));
+        _showToast(context, I18nFmt.shareFailedArg(e));
       }
     }
   }

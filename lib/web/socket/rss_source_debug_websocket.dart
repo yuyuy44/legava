@@ -1,6 +1,7 @@
 /// 订阅源调试 WebSocket - 对应原项目 app/web/socket/RssSourceDebugWebSocket.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -61,11 +62,11 @@ class RssSourceDebugWebSocket {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add(AppI18n.tFormat('rss_source_not_exists_arg', [tag]));
+            webSocket.add(I18nFmt.rssSourceNotExistsArg(tag));
             unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
           }
         } catch (e) {
-          webSocket.add(AppI18n.tFormat('debug_error', [e]));
+          webSocket.add(I18nFmt.debugError(e));
           unawaited(webSocket.close(1000, AppI18n.t('debug_end')));
         }
       },

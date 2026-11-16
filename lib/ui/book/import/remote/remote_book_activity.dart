@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -73,7 +74,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('init_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.initFailedArg(e))),
       );
     }
   }
@@ -326,7 +327,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }
@@ -366,9 +367,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            AppI18n.tFormat('selected_count_items', [
-              '${state.selectedBooks.length}',
-            ]),
+            I18nFmt.selectedCountItems('${state.selectedBooks.length}',),
           ),
           Row(
             children: [
@@ -425,7 +424,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.addFailedArg(e))),
       );
     } finally {
       if (mounted) {
@@ -468,7 +467,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('add_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.addFailedArg(e))),
         );
       } finally {
         if (mounted) {
@@ -518,7 +517,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('book_not_found_arg', [downloadFileName]),
+                I18nFmt.bookNotFoundArg(downloadFileName),
               ),
             ),
           );
@@ -526,7 +525,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('open_book_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.openBookFailedArg(e))),
         );
       }
     } else {
@@ -652,7 +651,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('import_success_count_arg', ['$successCount']),
+              I18nFmt.importSuccessCountArg('$successCount'),
             ),
           ),
         );
@@ -667,7 +666,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('extract_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.extractFailedArg(e))),
       );
     }
   }

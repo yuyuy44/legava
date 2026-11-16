@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -114,7 +115,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
     if (value == null || value < 1 || value > max) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('sleep_timer_range_hint', [max])),
+          content: Text(I18nFmt.sleepTimerRangeHint(max)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -144,10 +145,10 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
 
   String _statusText() {
     if (_chapter > 0) {
-      return AppI18n.tFormat('sleep_timer_chapters', [_chapter]);
+      return I18nFmt.sleepTimerChapters(_chapter);
     }
     if (_minute > 0) {
-      return AppI18n.tFormat('sleep_timer_status_time', [_minute]);
+      return I18nFmt.sleepTimerStatusTime(_minute);
     }
     return AppI18n.t('sleep_timer_status_none');
   }
@@ -178,7 +179,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
               children: [
                 for (final value in _timePresets)
                   _PresetChip(
-                    label: AppI18n.tFormat('sleep_timer_minute_short', [value]),
+                    label: I18nFmt.sleepTimerMinuteShort(value),
                     selected: _selectedTime == value,
                     onTap: () => _applyMinute(value),
                   ),
@@ -200,9 +201,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
               children: [
                 for (final value in _chapterPresets)
                   _PresetChip(
-                    label: AppI18n.tFormat('sleep_timer_chapter_short', [
-                      value,
-                    ]),
+                    label: I18nFmt.sleepTimerChapterShort(value,),
                     selected: _selectedChapter == value,
                     onTap: () => _applyChapter(value),
                   ),

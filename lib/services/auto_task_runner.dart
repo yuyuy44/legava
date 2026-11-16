@@ -8,6 +8,7 @@
 /// 5. 持久化运行状态（lastRunAt/lastResult/lastError/lastLog）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -278,9 +279,7 @@ class AutoTaskProtocol {
     }
     final respectCanUpdate = _boolean(action, 'respectCanUpdate', false);
     if (!_canRefreshBookToc(book.canUpdate, respectCanUpdate)) {
-      return AppI18n.tFormat('auto_task_book_update_disabled', [
-        book.name.isEmpty ? book.bookUrl : book.name,
-      ]);
+      return I18nFmt.autoTaskBookUpdateDisabled(book.name.isEmpty ? book.bookUrl : book.name,);
     }
 
     final chaptersBefore = await appDb.bookChapterDao.getChapterList(
@@ -397,7 +396,7 @@ class AutoTaskProtocol {
     final content = AutoTaskProtocol.trimNotificationContent(
       _formatCommon(
         _string(action, 'content') ??
-            AppI18n.tFormat('auto_task_notify_content', [taskName ?? '']),
+            I18nFmt.autoTaskNotifyContent(taskName ?? ''),
         taskName,
         time,
       ),

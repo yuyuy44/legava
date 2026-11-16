@@ -3,6 +3,7 @@
 /// 负责离线缓存章节内容，支持后台缓存和进度跟踪
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -853,11 +854,11 @@ class CacheBookNotifier extends _$CacheBookNotifier {
         _downloadFinish(
           task.book,
           chapter,
-          AppI18n.tFormat('get_content_failed_arg', [e]),
+          I18nFmt.getContentFailedArg(e),
         );
       }
 
-      return AppI18n.tFormat('get_content_failed', [e]);
+      return I18nFmt.getContentFailed(e);
     } finally {
       // 17. 完成处理（对应原项目 Line 400-402）
       task.onFinally();

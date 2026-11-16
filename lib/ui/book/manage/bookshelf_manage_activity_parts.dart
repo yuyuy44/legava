@@ -24,7 +24,7 @@ Future<void> _confirmDeleteBooksImpl({
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppI18n.tFormat('confirm_delete_count_arg', [books.length])),
+            Text(I18nFmt.confirmDeleteCountArg(books.length)),
             // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 325-341）
             if (hasLocalBook)
               CheckboxListTile(
@@ -87,7 +87,7 @@ Future<void> _confirmDeleteBookImpl({
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppI18n.tFormat('confirm_delete_book_arg', [book.name])),
+            Text(I18nFmt.confirmDeleteBookArg(book.name)),
             // 对于本地书籍显示"删除原文件"选项（对应原项目 Line 382-396）
             if (book.isLocal)
               CheckboxListTile(

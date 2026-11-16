@@ -3,6 +3,7 @@
 /// 负责管理阅读状态、章节加载、进度保存等核心阅读功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -424,7 +425,7 @@ class ReadBookNotifier extends _$ReadBookNotifier
       if (!ref.mounted) rethrow;
       state = state.copyWith(
         status: ReadStatus.error,
-        error: AppI18n.tFormat('open_book_failed_arg', [e]),
+        error: I18nFmt.openBookFailedArg(e),
       );
     }
   }
@@ -505,11 +506,11 @@ class ReadBookNotifier extends _$ReadBookNotifier
         return content;
       } catch (e) {
         AppLog().put('加载正文出错', error: e);
-        return AppI18n.tFormat('load_content_failed_arg', [e]);
+        return I18nFmt.loadContentFailedArg(e);
       }
     } catch (e) {
       AppLog().put('加载正文出错', error: e);
-      return AppI18n.tFormat('load_content_failed_arg', [e]);
+      return I18nFmt.loadContentFailedArg(e);
     }
   }
 

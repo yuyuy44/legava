@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -317,7 +318,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       debugPrint('ContentEditDialog - 保存失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('save_failed', [e]))),
+          SnackBar(content: Text(I18nFmt.saveFailed(e))),
         );
       }
     }
@@ -370,7 +371,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppI18n.tFormat('update_title_failed_arg', [e])),
+              content: Text(I18nFmt.updateTitleFailedArg(e)),
             ),
           );
         }

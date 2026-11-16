@@ -1,6 +1,7 @@
 /// 书架管理界面 - 对应原 Android 项目的 BookshelfManageActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -233,7 +234,7 @@ class _BookshelfManageActivityState
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppI18n.tFormat('screen_arg', [_groupName])),
+        title: Text(I18nFmt.screenArg(_groupName)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
@@ -490,7 +491,7 @@ class _BookshelfManageActivityState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('update_toc_submitted', [selection.length]),
+          I18nFmt.updateTocSubmitted(selection.length),
         ),
       ),
     );
@@ -509,7 +510,7 @@ class _BookshelfManageActivityState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('auto_task_generated_count_arg', [tasks.length]),
+          I18nFmt.autoTaskGeneratedCountArg(tasks.length),
         ),
       ),
     );
@@ -537,7 +538,7 @@ class _BookshelfManageActivityState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('export_success_path_arg', [destFile.path]),
+          I18nFmt.exportSuccessPathArg(destFile.path),
         ),
       ),
     );

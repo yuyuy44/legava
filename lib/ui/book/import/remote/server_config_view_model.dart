@@ -1,8 +1,8 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/server.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 part 'server_config_view_model.g.dart';
 
@@ -64,7 +64,7 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('load_server_config_failed_arg', [e]),
+        error: I18nFmt.loadServerConfigFailedArg(e),
         isLoading: false,
       );
     }
@@ -86,7 +86,7 @@ class ServerConfigViewModel extends _$ServerConfigViewModel {
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('save_error_arg', [e]),
+        error: I18nFmt.saveErrorArg(e),
         isLoading: false,
       );
       rethrow;

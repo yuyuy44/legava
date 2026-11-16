@@ -6,6 +6,7 @@
 /// （对应原项目 CacheBook.start() 中的 if (!book.isLocal) 检查）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert'; // JsonEncoder, JsonDecoder, base64Decode
 import 'dart:io';
@@ -428,7 +429,7 @@ class CacheBookService {
       // 1. 获取书源
       final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
       if (bookSource == null) {
-        return AppI18n.tFormat('cache_source_not_found_arg', [book.origin]);
+        return I18nFmt.cacheSourceNotFoundArg(book.origin);
       }
 
       // 2. 使用 WebBook 获取章节内容
@@ -441,7 +442,7 @@ class CacheBookService {
 
       return content;
     } catch (e) {
-      return AppI18n.tFormat('cache_get_content_failed_arg', [e]);
+      return I18nFmt.cacheGetContentFailedArg(e);
     }
   }
 

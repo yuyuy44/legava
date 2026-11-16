@@ -15,7 +15,7 @@ Future<void> _showAddToShelfDialogImpl({
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(AppI18n.t('nb_file_add_shelf')),
-      content: Text(AppI18n.tFormat('check_add_to_bookshelf', [book.name])),
+      content: Text(I18nFmt.checkAddToBookshelf(book.name)),
       actions: [
         // noButton（对应原项目 Line 799）
         TextButton(
@@ -82,7 +82,7 @@ void _showPreMangaNumberDialogImpl({
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(AppI18n.tFormat('current_value_pages', ['$currentValue'])),
+                Text(I18nFmt.currentValuePages('$currentValue')),
                 Slider(
                   value: currentValue.toDouble(),
                   max: 30,
@@ -136,7 +136,7 @@ void _showMangaAutoPageSpeedDialogImpl({
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(AppI18n.tFormat('speed_value', ['$tempValue'])),
+                Text(I18nFmt.speedValue('$tempValue')),
                 Slider(
                   value: tempValue.toDouble(),
                   min: 1,
@@ -304,9 +304,7 @@ void _sureNewProgressImpl({
       builder: (ctx) => AlertDialog(
         title: Text(AppI18n.t('sync_book_progress_t')),
         content: Text(
-          AppI18n.tFormat('cloud_progress_ahead', [
-            progress.durChapterIndex + 1,
-          ]),
+          I18nFmt.cloudProgressAhead(progress.durChapterIndex + 1,),
         ),
         actions: [
           TextButton(

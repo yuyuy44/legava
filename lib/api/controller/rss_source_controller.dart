@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/source/source_help.dart'; // SourceHelp
@@ -79,7 +80,7 @@ class RssSourceController {
       await appDb.rssSourceDao.insertRssSource(rssSource: source);
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg(AppI18n.tFormat('convert_source_failed_arg', [e]));
+      return returnData.setErrorMsg(I18nFmt.convertSourceFailedArg(e));
     }
   }
 

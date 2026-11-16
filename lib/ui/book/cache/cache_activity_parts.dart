@@ -184,7 +184,7 @@ Future<void> _showExportAllDialogImpl({
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => AlertDialog(
         title: Text(
-          AppI18n.tFormat('export_all_as_arg', [exportType.toUpperCase()]),
+          I18nFmt.exportAllAsArg(exportType.toUpperCase()),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -193,7 +193,7 @@ Future<void> _showExportAllDialogImpl({
             children: [
               ListTile(
                 dense: true,
-                title: Text(AppI18n.tFormat('charset_arg', [charset])),
+                title: Text(I18nFmt.charsetArg(charset)),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 contentPadding: EdgeInsets.zero,
                 onTap: () async {
@@ -270,7 +270,7 @@ Future<void> _showExportAllDialogImpl({
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_failed_arg', [e]),
+                            I18nFmt.exportFailedArg(e),
                           ),
                         ),
                       );
@@ -315,7 +315,7 @@ Future<void> _selectExportFolderImpl({
     AppConfig.instance.exportBookPath = result;
     messenger.showSnackBar(
       SnackBar(
-        content: Text(AppI18n.tFormat('export_dir_set_arg', [result])),
+        content: Text(I18nFmt.exportDirSetArg(result)),
       ),
     );
   }
@@ -341,10 +341,8 @@ Future<void> _showExportDialogImpl({
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => AlertDialog(
         title: Text(
-          AppI18n.tFormat('export_book_as_arg', [
-            book.name,
-            exportType.toUpperCase(),
-          ]),
+          I18nFmt.exportBookAsArg(book.name,
+            exportType.toUpperCase(),),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -353,7 +351,7 @@ Future<void> _showExportDialogImpl({
             children: [
               ListTile(
                 dense: true,
-                title: Text(AppI18n.tFormat('charset_arg', [charset])),
+                title: Text(I18nFmt.charsetArg(charset)),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 contentPadding: EdgeInsets.zero,
                 onTap: () async {
@@ -437,9 +435,7 @@ Future<void> _showExportDialogImpl({
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text(
-                              AppI18n.tFormat('export_success_arg', [
-                                outputPath,
-                              ]),
+                              I18nFmt.exportSuccessArg(outputPath,),
                             ),
                           ),
                         );
@@ -572,10 +568,7 @@ Future<void> _showConfigExportSectionDialogImpl({
                                   jsStr,
                                 );
                                 setDialogState(() {
-                                  fileNameHelper = AppI18n.tFormat(
-                                    'parse_result_arg',
-                                    [preview],
-                                  );
+                                  fileNameHelper = I18nFmt.parseResultArg(preview);
                                 });
                               } else {
                                 setDialogState(() {
@@ -623,9 +616,7 @@ Future<void> _showConfigExportSectionDialogImpl({
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('export_success_arg', [
-                              outputPath,
-                            ]),
+                            I18nFmt.exportSuccessArg(outputPath,),
                           ),
                         ),
                       );
@@ -639,7 +630,7 @@ Future<void> _showConfigExportSectionDialogImpl({
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(
-                          AppI18n.tFormat('export_failed_arg', [e]),
+                          I18nFmt.exportFailedArg(e),
                         ),
                       ),
                     );
@@ -677,7 +668,7 @@ Future<void> _showConfigExportSectionDialogImpl({
                     messenger.showSnackBar(
                       SnackBar(
                         content: Text(
-                          AppI18n.tFormat('export_success_arg', [outputPath]),
+                          I18nFmt.exportSuccessArg(outputPath),
                         ),
                       ),
                     );
@@ -691,7 +682,7 @@ Future<void> _showConfigExportSectionDialogImpl({
                   messenger.showSnackBar(
                     SnackBar(
                       content: Text(
-                        AppI18n.tFormat('export_failed_arg', [e]),
+                        I18nFmt.exportFailedArg(e),
                       ),
                     ),
                   );

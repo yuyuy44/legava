@@ -1,10 +1,11 @@
 /// 词典 ViewModel - 对应原 Android 项目的 DictViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/models/debug.dart';
-import 'package:legava/utils/app_i18n.dart'; // Debug
+// Debug
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'dict_view_model.g.dart';
@@ -62,7 +63,7 @@ class DictViewModel extends _$DictViewModel {
       final rules = await _appDb.dictRuleDao.enabled;
       state = state.copyWith(enabledRules: rules);
     } catch (e) {
-      final msg = AppI18n.tFormat('get_dict_rule_failed_arg', [e]);
+      final msg = I18nFmt.getDictRuleFailedArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -98,7 +99,7 @@ class DictViewModel extends _$DictViewModel {
 
       final errorMsg = e.toString();
       state = state.copyWith(dictResult: 'ERROR: $errorMsg', isLoading: false);
-      final msg = AppI18n.tFormat('dict_lookup_failed_arg', [errorMsg]);
+      final msg = I18nFmt.dictLookupFailedArg(errorMsg);
       Debug.log(msg: msg, print: false);
     }
   }

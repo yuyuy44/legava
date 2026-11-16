@@ -5,6 +5,7 @@
 /// 提供源管理、18+检测、排序调整等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 import '../../data/app_database.dart'; // appDb
@@ -17,7 +18,7 @@ import '../../view_models/read_manga.dart'; // ReadMangaNotifier
 import '../cache_manager.dart';
 import '../config/source_config.dart';
 
-import '../../utils/app_i18n.dart'; // AppI18n
+// AppI18n
 import '../../utils/encoder_utils.dart';
 
 /// 源帮助类
@@ -104,7 +105,7 @@ class SourceHelp {
     if (blockedSources.isNotEmpty && on18PlusDetected != null) {
       for (final source in blockedSources) {
         on18PlusDetected(
-          AppI18n.tFormat('source_is_18_plus_arg', [source.bookSourceName]),
+          I18nFmt.sourceIs18PlusArg(source.bookSourceName),
         );
       }
     }
@@ -150,7 +151,7 @@ class SourceHelp {
     if (blockedSources.isNotEmpty && on18PlusDetected != null) {
       for (final source in blockedSources) {
         on18PlusDetected(
-          AppI18n.tFormat('source_is_18_plus_arg', [source.sourceName]),
+          I18nFmt.sourceIs18PlusArg(source.sourceName),
         );
       }
     }

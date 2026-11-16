@@ -1,8 +1,8 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/repository/book_group_repository.dart';
 import 'package:legava/data/repository/book_repository.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/data/repository/repository_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'group_view_model.g.dart';
@@ -62,7 +62,7 @@ class GroupViewModel extends _$GroupViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_failed_arg', [e.toString()]),
+        error: I18nFmt.loadFailedArg(e.toString()),
       );
     }
   }

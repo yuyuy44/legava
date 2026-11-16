@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,6 @@ import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/color_utils.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'chapter_list_adapter.dart';
 import 'toc_activity_result.dart';
@@ -328,9 +328,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   // "${book.durChapterTitle}(${book.durChapterIndex + 1}/${book.simulatedTotalChapterNum()})"
                   book != null
                       ? '${book.durChapterTitle}(${durChapterIndex + 1}/${book.simulatedTotalChapterNum()})'
-                      : AppI18n.tFormat('chapter_index_arg', [
-                          durChapterIndex + 1,
-                        ]),
+                      : I18nFmt.chapterIndexArg(durChapterIndex + 1,),
                   style: TextStyle(fontSize: 12, color: btc),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -6,6 +6,7 @@
 /// - 支持清空日志
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -230,7 +231,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('clear_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.clearFailedArg(e))),
         );
       }
     }
@@ -299,7 +300,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
           ).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('file_not_exists', [logFile.name]),
+                I18nFmt.fileNotExists(logFile.name),
               ),
             ),
           );
@@ -333,7 +334,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('read_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.readFailedArg(e))),
         );
       }
     }

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -342,9 +343,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              AppI18n.tFormat('local_book_support_formats_arg', [
-                _supportedExtensions.map((e) => e.toUpperCase()).join(', '),
-              ]),
+              I18nFmt.localBookSupportFormatsArg(_supportedExtensions.map((e) => e.toUpperCase()).join(', '),),
               style: TextStyle(
                 fontSize: 14,
                 color: Theme.of(context).colorScheme.onSurface
@@ -628,18 +627,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           const CircularProgressIndicator(),
           const SizedBox(height: 24),
           Text(
-            AppI18n.tFormat('importing_books_progress_arg', [
-              '$completed',
-              '$_totalToImport',
-            ]),
+            I18nFmt.importingBooksProgressArg('$completed',
+              '$_totalToImport',),
           ),
           const SizedBox(height: 16),
           if (completed > 0)
             Text(
-              AppI18n.tFormat('import_progress_summary_arg', [
-                '$_successCount',
-                '$_failCount',
-              ]),
+              I18nFmt.importProgressSummaryArg('$_successCount',
+                '$_failCount',),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface
                     .withValues(alpha: 0.7),
@@ -720,7 +715,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('select_folder_failed_arg', [e])),
+            content: Text(I18nFmt.selectFolderFailedArg(e)),
           ),
         );
       }
@@ -776,10 +771,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('import_complete_arg', [
-                  '$_successCount',
-                  '$_failCount',
-                ]),
+                I18nFmt.importCompleteArg('$_successCount',
+                  '$_failCount',),
               ),
               duration: const Duration(seconds: 3),
             ),
@@ -796,7 +789,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() => _isImporting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('select_file_failed_arg', [e])),
+            content: Text(I18nFmt.selectFileFailedArg(e)),
           ),
         );
       }
@@ -854,7 +847,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('load_dir_error_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.loadDirErrorArg(e))),
         );
       }
     }
@@ -916,7 +909,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() => _isScanning = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('scan_folder_error_arg', [e])),
+            content: Text(I18nFmt.scanFolderErrorArg(e)),
           ),
         );
       }
@@ -1091,10 +1084,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('import_complete_arg', [
-                '$_successCount',
-                '$_failCount',
-              ]),
+              I18nFmt.importCompleteArg('$_successCount',
+                '$_failCount',),
             ),
             duration: const Duration(seconds: 3),
           ),
@@ -1112,7 +1103,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _isImporting = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.importFailedArg(e))),
         );
       }
     }

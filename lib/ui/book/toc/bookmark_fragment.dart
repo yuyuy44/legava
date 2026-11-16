@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,6 @@ import 'bookmark_adapter.dart';
 
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 书签片段 - 对应原 Android 项目的 BookmarkFragment.kt
@@ -85,7 +85,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('load_bookmark_failed_arg', [e])),
+          content: Text(I18nFmt.loadBookmarkFailedArg(e)),
         ),
       );
     }
@@ -199,7 +199,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                AppI18n.tFormat('save_failed', [e]),
+                                I18nFmt.saveFailed(e),
                               ),
                             ),
                           );
@@ -267,7 +267,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  AppI18n.tFormat('delete_failed', [e]),
+                                  I18nFmt.deleteFailed(e),
                                 ),
                               ),
                             );

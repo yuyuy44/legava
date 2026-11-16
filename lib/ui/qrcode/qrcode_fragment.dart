@@ -9,6 +9,7 @@
 /// 与移动端 AppBar 的相册入口等价。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -138,7 +139,7 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_image_failed_format', [e])),
+          content: Text(I18nFmt.selectImageFailedFormat(e)),
         ),
       );
     }

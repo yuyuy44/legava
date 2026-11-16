@@ -8,13 +8,13 @@
 /// - 集成 TextReaderActivity 显示阅读器
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
-import 'package:legava/utils/app_i18n.dart';
 
 import '../view_models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
@@ -54,9 +54,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
           _book = book;
           _isLoading = false;
           if (book == null) {
-            _error = AppI18n.tFormat('book_not_exist_with_url', [
-              widget.bookUrl,
-            ]);
+            _error = I18nFmt.bookNotExistWithUrl(widget.bookUrl,);
           }
         });
       }
@@ -64,7 +62,7 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _error = AppI18n.tFormat('load_book_failed', [e]);
+          _error = I18nFmt.loadBookFailed(e);
         });
       }
     }

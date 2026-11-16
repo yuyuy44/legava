@@ -1,6 +1,7 @@
 /// 书籍搜索 WebSocket - 对应原项目 app/web/socket/BookSearchWebSocket.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -72,7 +73,7 @@ class BookSearchWebSocket {
           // 需要获取 SearchScope 和 BookSourcePart 列表
           await _startSearch(key);
         } catch (e) {
-          webSocket.add(AppI18n.tFormat('search_error', [e]));
+          webSocket.add(I18nFmt.searchError(e));
           unawaited(webSocket.close(1000, 'Search finish'));
         }
       },
@@ -123,7 +124,7 @@ class BookSearchWebSocket {
       // 注意：搜索结果会通过 onSearchSuccess 回调发送
       // 搜索完成后会自动关闭连接（在 onSearchFinish 中）
     } catch (e) {
-      webSocket.add(AppI18n.tFormat('search_error', [e]));
+      webSocket.add(I18nFmt.searchError(e));
       unawaited(webSocket.close(1000, _searchFinish));
     }
   }
@@ -151,7 +152,7 @@ class BookSearchWebSocket {
       );
       webSocket.add(jsonData);
     } catch (e) {
-      webSocket.add(AppI18n.tFormat('serialize_error', [e]));
+      webSocket.add(I18nFmt.serializeError(e));
     }
   }
 }

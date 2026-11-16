@@ -10,6 +10,7 @@
 /// - book_content.dart     - 章节内容解析
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async'; // Completer
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -152,7 +153,7 @@ class WebBookNotifier extends _$WebBookNotifier {
     } catch (e) {
       state = state.copyWith(
         isSearching: false,
-        error: AppI18n.tFormat('search_failed_arg', [e]),
+        error: I18nFmt.searchFailedArg(e),
       );
     }
   }
@@ -184,7 +185,7 @@ class WebBookNotifier extends _$WebBookNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoadingChapters: false,
-        error: AppI18n.tFormat('get_book_info_failed', [e]),
+        error: I18nFmt.getBookInfoFailed(e),
       );
     }
   }
@@ -205,7 +206,7 @@ class WebBookNotifier extends _$WebBookNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoadingContent: false,
-        error: AppI18n.tFormat('get_chapter_content_failed', [e]),
+        error: I18nFmt.getChapterContentFailed(e),
       );
     }
   }
@@ -531,7 +532,7 @@ class WebBook {
     if ((res.body ?? '').isEmpty) {
       final detail = res.message.isEmpty ? '' : ' ${res.message}';
       throw Exception(
-        '${AppI18n.tFormat('error_get_web_content', [res.url])}'
+        '${I18nFmt.errorGetWebContent(res.url)}'
         '（HTTP ${res.code}$detail）',
       );
     }

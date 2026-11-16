@@ -4,6 +4,7 @@
 /// 支持 startFragmentId/endFragmentId 精确定位章节内容
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:epub_plus/epub_plus.dart';
@@ -99,7 +100,7 @@ class EpubFile implements BaseLocalBookParse {
     try {
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
-        throw Exception(AppI18n.tFormat('file_not_exists', [_book.bookUrl]));
+        throw Exception(I18nFmt.fileNotExists(_book.bookUrl));
       }
 
       final bytes = await file.readAsBytes();
@@ -351,7 +352,7 @@ class EpubFile implements BaseLocalBookParse {
       } else {
         chapter.title = title?.isNotEmpty == true
             ? title!
-            : AppI18n.tFormat('chapter_index_n', [index + 1]);
+            : I18nFmt.chapterIndexN(index + 1);
       }
 
       // 设置上一章的 nextUrl（对应原项目 Line 343）

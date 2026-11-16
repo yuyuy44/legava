@@ -3,13 +3,14 @@
 /// 负责从书源规则解析书籍详细信息
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
 import '../../constants/app_pattern.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/string_utils.dart';
-import '../../utils/app_i18n.dart'; // AppI18n
+// AppI18n
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../debug.dart'; // Debug
 import 'book_intro.dart'; // BookIntro
@@ -32,7 +33,7 @@ class BookInfoParser {
     // 「解析书籍详情失败」，否则调用方/校验服务拿不到真实类型与文案），
     // 并把请求到的 HTML 以 state=20 推给调试面板（详情页源码标签页）。
     if (html.isEmpty) {
-      throw Exception(AppI18n.tFormat('error_get_web_content', [baseUrl]));
+      throw Exception(I18nFmt.errorGetWebContent(baseUrl));
     }
     Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
     Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 20);
@@ -256,15 +257,11 @@ class BookInfoParser {
   /// 格式化字数
   static String formatWordCount(int wordCount) {
     if (wordCount < 10000) {
-      return AppI18n.tFormat('word_count_char_arg', [wordCount]);
+      return I18nFmt.wordCountCharArg(wordCount);
     } else if (wordCount < 100000000) {
-      return AppI18n.tFormat('word_count_wan_arg', [
-        (wordCount / 10000).toStringAsFixed(1),
-      ]);
+      return I18nFmt.wordCountWanArg((wordCount / 10000).toStringAsFixed(1),);
     } else {
-      return AppI18n.tFormat('word_count_yi_arg', [
-        (wordCount / 100000000).toStringAsFixed(2),
-      ]);
+      return I18nFmt.wordCountYiArg((wordCount / 100000000).toStringAsFixed(2),);
     }
   }
 }

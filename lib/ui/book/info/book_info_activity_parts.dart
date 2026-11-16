@@ -164,7 +164,7 @@ Future<void> _showShareQrDialogImpl({
               if (!state.mounted) return;
               messenger.showSnackBar(
                 SnackBar(
-                  content: Text(AppI18n.tFormat('share_failed_with_arg', [e])),
+                  content: Text(I18nFmt.shareFailedWithArg(e)),
                 ),
               );
             }
@@ -214,7 +214,7 @@ Future<void> _showShareQrDialogImpl({
               if (!state.mounted) return;
               messenger.showSnackBar(
                 SnackBar(
-                  content: Text(AppI18n.tFormat('share_failed_with_arg', [e])),
+                  content: Text(I18nFmt.shareFailedWithArg(e)),
                 ),
               );
             }
@@ -340,7 +340,7 @@ Future<void> _showUnsupportedFileDialogImpl(
     builder: (dialogContext) => AlertDialog(
       title: Text('draw'.getString(context)),
       content: Text(
-        AppI18n.tFormat('unsupported_file_type_with_name', [webFile.name]),
+        I18nFmt.unsupportedFileTypeWithName(webFile.name),
       ),
       actions: [
         TextButton(
@@ -361,9 +361,7 @@ Future<void> _showUnsupportedFileDialogImpl(
                       ScaffoldMessenger.of(state.context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('open_failed_with_arg', [
-                              result.message,
-                            ]),
+                            I18nFmt.openFailedWithArg(result.message,),
                           ),
                         ),
                       );

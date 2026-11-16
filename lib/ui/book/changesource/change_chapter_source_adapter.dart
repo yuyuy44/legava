@@ -7,11 +7,11 @@
 /// - 显示响应时间和当前章节字数
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/config/app_config.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'dart:async';
 
@@ -154,9 +154,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        AppI18n.tFormat('response_time_arg', [
-                          item.respondTime,
-                        ]),
+                        I18nFmt.responseTimeArg(item.respondTime,),
                         style: _originStyle,
                       ),
                     ),

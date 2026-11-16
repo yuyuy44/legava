@@ -10,6 +10,7 @@
 /// - 抽象方法（gotoTop, upGroup, upSort）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async'; // StreamSubscription
 import 'dart:io'; // File
 
@@ -156,9 +157,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       unawaited(
         showWaitDialog(
           context,
-          message: AppI18n.tFormat('add_book_progress_arg', [
-            state.addBookProgress,
-          ]),
+          message: I18nFmt.addBookProgressArg(state.addBookProgress,),
         ),
       );
     }
@@ -294,7 +293,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       if (!ctx.mounted) return;
       hideWaitDialog(ctx);
       ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('scan_add_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.scanAddFailedArg(e))),
       );
     }
   }
@@ -447,7 +446,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       AppLog().put('添加网址出错\n$e', error: e, toast: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('add_book_url_error_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.addBookUrlErrorArg(e))),
       );
     } finally {
       // 完成后设置进度为 -1（对应原项目 Line 98）
@@ -1083,7 +1082,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           ScaffoldMessenger.of(dialogContext).showSnackBar(
                             SnackBar(
                               content: Text(
-                                AppI18n.tFormat('read_file_failed_arg', [e]),
+                                I18nFmt.readFileFailedArg(e),
                               ),
                             ),
                           );
@@ -1111,7 +1110,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           SnackBar(
                             content: Text(
-                              AppI18n.tFormat('import_failed_arg', [e]),
+                              I18nFmt.importFailedArg(e),
                             ),
                           ),
                         );
@@ -1319,9 +1318,7 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      AppI18n.tFormat('adding_books_progress_arg', [
-                        state.addBookProgress,
-                      ]),
+                      I18nFmt.addingBooksProgressArg(state.addBookProgress,),
                     ),
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(),

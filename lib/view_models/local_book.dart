@@ -3,6 +3,7 @@
 /// 负责本地书籍的导入、解析、章节识别等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
@@ -646,7 +647,7 @@ class LocalBookUtils {
       // 1. 获取文件信息（对应原项目 Line 234-238）
       final file = File(filePath);
       if (!await file.exists()) {
-        throw Exception(AppI18n.tFormat('file_not_exists', [filePath]));
+        throw Exception(I18nFmt.fileNotExists(filePath));
       }
 
       final stat = await file.stat();
@@ -1209,7 +1210,7 @@ class LocalBookUtils {
     // 4. 所有方式均失败，抛出异常（对应原项目 throw FileNotFoundException）
     book.removeLocalUriCache();
     throw FileSystemException(
-      AppI18n.tFormat('file_not_exists_path', [uri.path]),
+      I18nFmt.fileNotExistsPath(uri.path),
     );
   }
 
@@ -1317,7 +1318,7 @@ class LocalBookNotifier extends _$LocalBookNotifier {
   Future<Book?> importFile(String filePath) async {
     if (!await File(filePath).exists()) {
       state = state.copyWith(
-        error: AppI18n.tFormat('file_not_exists', [filePath]),
+        error: I18nFmt.fileNotExists(filePath),
       );
       return null;
     }
@@ -1345,7 +1346,7 @@ class LocalBookNotifier extends _$LocalBookNotifier {
           break;
         default:
           throw Exception(
-            AppI18n.tFormat('unsupported_file_format', [extension]),
+            I18nFmt.unsupportedFileFormat(extension),
           );
       }
 
@@ -1625,7 +1626,7 @@ class LocalBookNotifier extends _$LocalBookNotifier {
     } catch (e) {
       state = state.copyWith(
         importingFiles: [],
-        error: AppI18n.tFormat('import_from_archive_failed', [e]),
+        error: I18nFmt.importFromArchiveFailed(e),
       );
       return [];
     }

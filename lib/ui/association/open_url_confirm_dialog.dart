@@ -7,6 +7,7 @@
 /// - Toolbar 菜单：禁用书源、删除书源
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -105,9 +106,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            AppI18n.tFormat('open_url_confirm_prompt_format', [
-              state.sourceName,
-            ]),
+            I18nFmt.openUrlConfirmPromptFormat(state.sourceName,),
           ),
           if (state.uri.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -157,7 +156,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('cannot_open_link_format', [uri])),
+            content: Text(I18nFmt.cannotOpenLinkFormat(uri)),
           ),
         );
       }
@@ -166,7 +165,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('open_link_failed_format', [e])),
+          content: Text(I18nFmt.openLinkFailedFormat(e)),
         ),
       );
     }
@@ -185,7 +184,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('disable_source_failed_format', [e])),
+            content: Text(I18nFmt.disableSourceFailedFormat(e)),
           ),
         );
       }
@@ -203,7 +202,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       builder: (context) => AlertDialog(
         title: Text('warning'.getString(context)),
         content: Text(
-          AppI18n.tFormat('confirm_delete_format', [state.sourceName]),
+          I18nFmt.confirmDeleteFormat(state.sourceName),
         ),
         actions: [
           TextButton(
@@ -229,7 +228,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                AppI18n.tFormat('delete_source_failed_format', [e]),
+                I18nFmt.deleteSourceFailedFormat(e),
               ),
             ),
           );

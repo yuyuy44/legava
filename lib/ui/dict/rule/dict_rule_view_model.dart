@@ -1,12 +1,13 @@
 /// 词典规则 ViewModel - 对应原 Android 项目的 DictRuleViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/data/repository/dict_rule_repository.dart';
 import 'package:legava/models/debug.dart'; // Debug
 import 'package:legava/helpers/default_data.dart'; // DefaultData
 import 'package:legava/constants/app_log.dart';
-import 'package:legava/utils/app_i18n.dart'; // AppLog
+// AppLog
 import 'package:legava/data/repository/repository_providers.dart';
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -55,7 +56,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
     try {
       await _rules.update(dictRule: dictRule);
     } catch (e) {
-      final msg = AppI18n.tFormat('update_dict_rule_error_arg', [e]);
+      final msg = I18nFmt.updateDictRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -65,7 +66,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
     try {
       await _rules.update(dictRuleList: rules);
     } catch (e) {
-      final msg = AppI18n.tFormat('batch_update_dict_rule_error_arg', [e]);
+      final msg = I18nFmt.batchUpdateDictRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -75,7 +76,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
     try {
       await _rules.remove(dictRule: dictRule);
     } catch (e) {
-      final msg = AppI18n.tFormat('delete_dict_rule_error_arg', [e]);
+      final msg = I18nFmt.deleteDictRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -85,7 +86,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
     try {
       await _rules.remove(dictRuleList: rules);
     } catch (e) {
-      final msg = AppI18n.tFormat('batch_delete_dict_rule_error_arg', [e]);
+      final msg = I18nFmt.batchDeleteDictRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -99,7 +100,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
       }
       await _rules.insert(dictRuleList: rules);
     } catch (e) {
-      final msg = AppI18n.tFormat('update_sort_number_error_arg', [e]);
+      final msg = I18nFmt.updateSortNumberErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -112,7 +113,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
       }).toList();
       await _rules.insert(dictRuleList: updatedRules);
     } catch (e) {
-      final msg = AppI18n.tFormat('enable_rule_error_arg', [e]);
+      final msg = I18nFmt.enableRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -125,7 +126,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
       }).toList();
       await _rules.insert(dictRuleList: updatedRules);
     } catch (e) {
-      final msg = AppI18n.tFormat('disable_rule_error_arg', [e]);
+      final msg = I18nFmt.disableRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }
@@ -153,7 +154,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
       await _rules.update(dictRuleList: allRules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('drag_sort_failed_arg', [e]),
+        msg: I18nFmt.dragSortFailedArg(e),
         print: false,
       );
     }
@@ -165,7 +166,7 @@ class DictRuleViewModel extends _$DictRuleViewModel {
       // 调用 DefaultData.importDefaultDictRules()
       await DefaultData.importDefaultDictRules();
     } catch (e) {
-      final msg = AppI18n.tFormat('import_default_rule_error_arg', [e]);
+      final msg = I18nFmt.importDefaultRuleErrorArg(e);
       Debug.log(msg: msg, print: false);
     }
   }

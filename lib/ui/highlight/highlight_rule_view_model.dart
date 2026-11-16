@@ -6,6 +6,7 @@
 /// 而这里没有需要生成的样板。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/app_database.dart'; // appDatabaseProvider, AppDb
@@ -13,7 +14,7 @@ import 'package:legava/data/dao/highlight_rule_dao.dart'; // HighlightRuleDao
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
-import 'package:legava/utils/app_i18n.dart'; // AppI18n
+// AppI18n
 
 /// 高亮规则列表
 final highlightRuleListProvider = AsyncNotifierProvider<
@@ -54,7 +55,7 @@ class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
   /// 用户只会觉得"高亮没生效"，无从排查。
   Future<String?> save(HighlightRule rule) async {
     if (!rule.isValid()) {
-      return AppI18n.tFormat('highlight_rule_invalid', [rule.displayName]);
+      return I18nFmt.highlightRuleInvalid(rule.displayName);
     }
     if (rule.id == 0) {
       await _dao.insertRule(rule);

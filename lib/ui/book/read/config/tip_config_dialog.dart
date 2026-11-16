@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +8,6 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/read_tip_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/font/font_select_dialog.dart';
 
@@ -1074,7 +1074,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
         context: context,
         builder: (ctx) {
           return AlertDialog(
-            title: Text(AppI18n.tFormat('select_tip_type', [label])),
+            title: Text(I18nFmt.selectTipType(label)),
             content: SizedBox(
               width: double.maxFinite,
               child: ListView.builder(

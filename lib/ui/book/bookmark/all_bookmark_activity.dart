@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +12,6 @@ import 'package:legava/view_models/read_book.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'all_bookmark_view_model.dart';
 import 'bookmark_adapter.dart';
@@ -60,7 +60,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(AppI18n.tFormat('error_arg', [state.error])),
+                  Text(I18nFmt.errorArg(state.error)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
@@ -128,7 +128,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+            SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
           );
         }
       }
@@ -202,7 +202,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('jump_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.jumpFailedArg(e))),
       );
     }
   }

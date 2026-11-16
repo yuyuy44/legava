@@ -1,6 +1,6 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/entities/search_book.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
 /// 换源列表项 - 对应原 Android 项目的 item_change_source.xml
@@ -128,9 +128,7 @@ class ChangeSourceAdapter extends StatelessWidget {
                   if (searchBook.respondTime >= 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      AppI18n.tFormat('response_time_arg', [
-                        searchBook.respondTime,
-                      ]),
+                      I18nFmt.responseTimeArg(searchBook.respondTime,),
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).hintColor,

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -391,10 +392,8 @@ class _RetryableMangaImageState extends State<_RetryableMangaImage> {
               const SizedBox(height: 8),
               if (_retryCount < MangaAdapter.maxRetryCount)
                 Text(
-                  AppI18n.tFormat('load_failed_retrying_arg', [
-                    _retryCount + 1,
-                    MangaAdapter.maxRetryCount,
-                  ]),
+                  I18nFmt.loadFailedRetryingArg(_retryCount + 1,
+                    MangaAdapter.maxRetryCount,),
                   style: TextStyle(color: Colors.grey[600], fontSize: 14),
                 )
               else

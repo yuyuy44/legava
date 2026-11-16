@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +22,6 @@ import 'package:legava/ui/book/toc/toc_activity.dart';
 import 'package:legava/ui/book/audio/audio_play_view_model.dart';
 import 'package:legava/ui/book/audio/audio_lyric_view.dart';
 import 'package:legava/ui/app_router.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/throttle.dart';
 
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog

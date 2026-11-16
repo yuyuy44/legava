@@ -5,6 +5,7 @@
 /// 对应原项目: io.legado.app.ui.browser.WebViewActivity
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -610,7 +611,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (!mounted) return;
       AppToast.show(
         context,
-        AppI18n.tFormat('save_image_failed_format', [e]),
+        I18nFmt.saveImageFailedFormat(e),
         bottomMargin: 56,
       );
     }
@@ -641,7 +642,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (!mounted) return;
       AppToast.show(
         context,
-        AppI18n.tFormat('select_folder_save_image_failed_format', [e]),
+        I18nFmt.selectFolderSaveImageFailedFormat(e),
         bottomMargin: 56,
       );
     }
@@ -786,7 +787,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             if (mounted) {
               AppToast.show(
                 context,
-                AppI18n.tFormat('cannot_open_link_format', [url]),
+                I18nFmt.cannotOpenLinkFormat(url),
                 bottomMargin: 56,
               );
             }
@@ -812,7 +813,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             if (mounted) {
               AppToast.show(
                 context,
-                AppI18n.tFormat('cannot_open_url_format', [url]),
+                I18nFmt.cannotOpenUrlFormat(url),
                 bottomMargin: 56,
               );
             }
@@ -821,7 +822,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           if (mounted) {
             AppToast.show(
               context,
-              AppI18n.tFormat('open_browser_failed_format', [e]),
+              I18nFmt.openBrowserFailedFormat(e),
               bottomMargin: 56,
             );
           }
@@ -862,7 +863,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           if (mounted) {
             AppToast.show(
               context,
-              AppI18n.tFormat('disable_source_failed_format', [e]),
+              I18nFmt.disableSourceFailedFormat(e),
               bottomMargin: 56,
             );
           }
@@ -877,9 +878,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           builder: (context) => AlertDialog(
             title: Text('draw'.getString(context)),
             content: Text(
-              AppI18n.tFormat('confirm_delete_source_format', [
-                widget.sourceName,
-              ]),
+              I18nFmt.confirmDeleteSourceFormat(widget.sourceName,),
             ),
             actions: [
               TextButton(
@@ -908,7 +907,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             if (mounted) {
               AppToast.show(
                 context,
-                AppI18n.tFormat('delete_source_failed_format', [e]),
+                I18nFmt.deleteSourceFailedFormat(e),
                 bottomMargin: 56,
               );
             }
@@ -1056,7 +1055,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (mounted) {
         AppToast.show(
           context,
-          AppI18n.tFormat('auto_save_failed_format', [e]),
+          I18nFmt.autoSaveFailedFormat(e),
           bottomMargin: 56,
         );
       }

@@ -8,6 +8,7 @@
 /// - 在线导入跳转
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -129,7 +130,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = AppI18n.tFormat('cannot_open_file_format', [e]);
+        _errorMessage = I18nFmt.cannotOpenFileFormat(e);
       });
     }
   }
@@ -168,9 +169,7 @@ class _FileAssociationActivityState
 
         setState(() {
           _isLoading = false;
-          _errorMessage = AppI18n.tFormat('unsupported_file_type_format', [
-            fileName,
-          ]);
+          _errorMessage = I18nFmt.unsupportedFileTypeFormat(fileName,);
         });
       }
     } catch (e) {
@@ -178,7 +177,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = AppI18n.tFormat('process_file_failed_format', [e]);
+        _errorMessage = I18nFmt.processFileFailedFormat(e);
       });
     }
   }
@@ -235,7 +234,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = AppI18n.tFormat('import_json_failed_format', [e]);
+        _errorMessage = I18nFmt.importJsonFailedFormat(e);
       });
     }
   }
@@ -284,7 +283,7 @@ class _FileAssociationActivityState
       // 显示成功提示
       _showSuccessDialog(
         AppI18n.t('success'),
-        AppI18n.tFormat('book_imported_format', [book.name]),
+        I18nFmt.bookImportedFormat(book.name),
       );
 
       // 延迟关闭对话框并跳转到书籍详情页
@@ -302,7 +301,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
-        _errorMessage = AppI18n.tFormat('import_book_failed_format', [e]);
+        _errorMessage = I18nFmt.importBookFailedFormat(e);
       });
     }
   }
@@ -361,7 +360,7 @@ class _FileAssociationActivityState
         // 不支持的类型，显示错误提示
         _showErrorDialog(
           AppI18n.t('error'),
-          AppI18n.tFormat('unsupported_import_type_format', [type]),
+          I18nFmt.unsupportedImportTypeFormat(type),
         );
         return;
     }

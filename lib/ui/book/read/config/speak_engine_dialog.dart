@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -280,7 +281,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.importFailedArg(e))),
         );
       }
     }
@@ -394,7 +395,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
         );
       }
     }

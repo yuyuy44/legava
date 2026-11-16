@@ -17,6 +17,7 @@
 /// - 亮度手势（系统亮度需要平台通道）、锁屏、竖屏视频识别
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -507,7 +508,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       builder: (ctx) => AlertDialog(
         title: Text(AppI18n.t('add_to_bookshelf')),
         content: Text(
-          AppI18n.tFormat('check_add_bookshelf', [book.name]),
+          I18nFmt.checkAddBookshelf(book.name),
         ),
         actions: [
           TextButton(
@@ -569,7 +570,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       AppLog().put('用其它播放器打开失败：$e', error: e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.tFormat('webdav_backup_failed_arg', [e]))),
+          SnackBar(content: Text(I18nFmt.webdavBackupFailedArg(e))),
         );
       }
     }

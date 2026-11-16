@@ -7,6 +7,7 @@
 /// - 确认导入到数据库
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -263,7 +264,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('json_parse_failed_format', [e])),
+                content: Text(I18nFmt.jsonParseFailedFormat(e)),
               ),
             );
           }
@@ -307,14 +308,10 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [
-                            selectCount,
-                            totalCount,
-                          ])
-                        : AppI18n.tFormat('select_all_format', [
-                            selectCount,
-                            totalCount,
-                          ]),
+                        ? I18nFmt.unselectAllShortFormat(selectCount,
+                            totalCount,)
+                        : I18nFmt.selectAllFormat(selectCount,
+                            totalCount,),
                   ),
                 ),
               ),

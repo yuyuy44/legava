@@ -9,6 +9,7 @@
 /// 不支持的平台退回页内小窗（见 video_mini_window.dart）。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -304,7 +305,7 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            AppI18n.tFormat('load_failed_format', [_error!]),
+            I18nFmt.loadFailedFormat(_error!),
             style: const TextStyle(color: Colors.white70),
           ),
         ),

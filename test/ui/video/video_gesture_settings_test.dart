@@ -39,8 +39,32 @@ void main() {
       'video_seek_step',
       'video_seek_step_summary',
     ]) {
-      expect(dialog.contains("'$key'"), isTrue, reason: '设置弹窗缺 $key');
-      for (final lang in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+      final camel =
+          key.split('_').first +
+          key
+              .split('_')
+              .skip(1)
+              .map(
+                (part) => part.isEmpty
+                    ? ''
+                    : part[0].toUpperCase() + part.substring(1),
+              )
+              .join();
+      expect(
+        dialog.contains("'$key'") || dialog.contains('I18nFmt.$camel('),
+        isTrue,
+        reason: '设置弹窗缺 $key（t / I18nFmt 均可）',
+      );
+      for (final lang in [
+        'zh',
+        'en',
+        'zh_TW',
+        'zh_HK',
+        'ja',
+        'pt',
+        'es',
+        'vi',
+      ]) {
         expect(
           read('assets/i18n/$lang.json').contains('"$key"'),
           isTrue,

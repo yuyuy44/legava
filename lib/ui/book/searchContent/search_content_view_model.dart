@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -164,7 +165,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('init_failed_arg', [e.toString()]),
+        error: I18nFmt.initFailedArg(e.toString()),
       );
       AppLog().put('SearchContent: 初始化失败', error: e);
     }
@@ -405,7 +406,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       } on FormatException catch (e) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('search_failed_arg', [e.message]),
+          error: I18nFmt.searchFailedArg(e.message),
         );
         return;
       }
@@ -481,7 +482,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('search_failed_arg', [e.toString()]),
+        error: I18nFmt.searchFailedArg(e.toString()),
       );
       AppLog().put('SearchContent: 全文搜索出错', error: e);
     }

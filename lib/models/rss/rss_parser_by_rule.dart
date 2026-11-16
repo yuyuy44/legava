@@ -3,9 +3,10 @@
 /// 根据用户定义的规则解析RSS文章列表
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import '../../data/entities/rss_article.dart';
 import '../../data/entities/rss_source.dart';
-import '../../utils/app_i18n.dart'; // AppI18n
+// AppI18n
 import '../../utils/network_utils.dart';
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../analyze_rule/rule_data.dart';
@@ -40,7 +41,7 @@ class RssParserByRule {
       // 对齐原项目 RssParserByRule.kt Line 32-36：
       // NoStackTraceException(error_get_web_content)，不写控制台日志。
       throw Exception(
-        AppI18n.tFormat('error_get_web_content', [sourceUrl]),
+        I18nFmt.errorGetWebContent(sourceUrl),
       );
     }
 

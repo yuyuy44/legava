@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart' as event_bus;
@@ -101,7 +102,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('init_failed_arg', [e]),
+        error: I18nFmt.initFailedArg(e),
       );
     }
   }
@@ -165,7 +166,7 @@ class AudioPlayViewModel extends _$AudioPlayViewModel {
         state = state.copyWith(navigateToReaderBookUrl: book.bookUrl);
       } catch (e) {
         state = state.copyWith(
-          error: AppI18n.tFormat('change_source_failed_arg', [e]),
+          error: I18nFmt.changeSourceFailedArg(e),
         );
       }
       return;

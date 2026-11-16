@@ -1,12 +1,13 @@
 /// 替换规则 ViewModel - 对应原 Android 项目的 ReplaceRuleViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/data/repository/replace_rule_repository.dart';
 import 'package:legava/data/repository/repository_providers.dart';
 import 'package:legava/models/debug.dart';
-import 'package:legava/utils/app_i18n.dart'; // Debug
+// Debug
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'replace_rule_view_model.g.dart';
 
@@ -120,7 +121,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.save(rule);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('update_replace_rule_failed_arg', [e]),
+        msg: I18nFmt.updateReplaceRuleFailedArg(e),
         print: false,
       );
     }
@@ -132,7 +133,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.saveAll(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('batch_update_replace_rule_failed_arg', [e]),
+        msg: I18nFmt.batchUpdateReplaceRuleFailedArg(e),
         print: false,
       );
     }
@@ -144,7 +145,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.remove(rule);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('delete_replace_rule_failed_arg', [e]),
+        msg: I18nFmt.deleteReplaceRuleFailedArg(e),
         print: false,
       );
     }
@@ -156,7 +157,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.removeAll(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('batch_delete_replace_rule_failed_arg', [e]),
+        msg: I18nFmt.batchDeleteReplaceRuleFailedArg(e),
         print: false,
       );
     }
@@ -167,7 +168,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.moveToTop(rule);
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('top_rule_failed_arg', [e]), print: false);
+      Debug.log(msg: I18nFmt.topRuleFailedArg(e), print: false);
     }
   }
 
@@ -177,7 +178,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.moveSelectionToTop(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('top_selected_rule_failed_arg', [e]),
+        msg: I18nFmt.topSelectedRuleFailedArg(e),
         print: false,
       );
     }
@@ -189,7 +190,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.moveToBottom(rule);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('bottom_rule_failed_arg', [e]),
+        msg: I18nFmt.bottomRuleFailedArg(e),
         print: false,
       );
     }
@@ -201,7 +202,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.moveSelectionToBottom(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('bottom_selected_rule_failed_arg', [e]),
+        msg: I18nFmt.bottomSelectedRuleFailedArg(e),
         print: false,
       );
     }
@@ -212,7 +213,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.normalizeOrder();
     } catch (e) {
-      Debug.log(msg: AppI18n.tFormat('reorder_failed_arg', [e]), print: false);
+      Debug.log(msg: I18nFmt.reorderFailedArg(e), print: false);
     }
   }
 
@@ -224,7 +225,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.reorder(oldIndex, newIndex);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('drag_sort_failed_arg', [e]),
+        msg: I18nFmt.dragSortFailedArg(e),
         print: false,
       );
     }
@@ -236,7 +237,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.setEnabled(rules, enabled: true);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('enable_selected_rule_failed_arg', [e]),
+        msg: I18nFmt.enableSelectedRuleFailedArg(e),
         print: false,
       );
     }
@@ -248,7 +249,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.setEnabled(rules, enabled: false);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('disable_selected_rule_failed_arg', [e]),
+        msg: I18nFmt.disableSelectedRuleFailedArg(e),
         print: false,
       );
     }
@@ -266,7 +267,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.saveAll(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('add_group_failed_arg', [e]),
+        msg: I18nFmt.addGroupFailedArg(e),
         print: false,
       );
     }
@@ -281,7 +282,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.saveAll(rules);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('remove_group_failed_arg', [e]),
+        msg: I18nFmt.removeGroupFailedArg(e),
         print: false,
       );
     }
@@ -298,7 +299,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.assignGroupToNoGroup(group);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('add_group_failed_arg', [e]),
+        msg: I18nFmt.addGroupFailedArg(e),
         print: false,
       );
     }
@@ -310,7 +311,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.renameGroup(oldGroup, newGroup);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('update_group_failed_arg', [e]),
+        msg: I18nFmt.updateGroupFailedArg(e),
         print: false,
       );
     }
@@ -322,7 +323,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       await _repository.removeGroup(group);
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('delete_group_failed_arg', [e]),
+        msg: I18nFmt.deleteGroupFailedArg(e),
         print: false,
       );
     }
@@ -372,7 +373,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       return await _repository.allGroups();
     } catch (e) {
       Debug.log(
-        msg: AppI18n.tFormat('get_groups_failed_arg', [e]),
+        msg: I18nFmt.getGroupsFailedArg(e),
         print: false,
       );
       return [];

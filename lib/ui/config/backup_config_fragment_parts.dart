@@ -47,7 +47,7 @@ void _showWebDavRestoreErrorDialogImpl({
     builder: (dialogContext) => AlertDialog(
       title: Text('restore'.getString(context)),
       content: Text(
-        AppI18n.tFormat('webdav_error_restore_from_local_arg', [error]),
+        I18nFmt.webdavErrorRestoreFromLocalArg(error),
       ),
       actions: [
         TextButton(
@@ -115,7 +115,7 @@ Future<void> _editWebDavFieldImpl({
         ScaffoldMessenger.of(state.context).showSnackBar(
           SnackBar(
             content: Text(
-              AppI18n.tFormat('webdav_config_update_failed_arg', [e]),
+              I18nFmt.webdavConfigUpdateFailedArg(e),
             ),
           ),
         );

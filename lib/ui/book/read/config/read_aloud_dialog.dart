@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +9,6 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/view_models/read_aloud.dart';
 import 'package:legava/view_models/read_book.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
 import 'read_aloud_config_dialog.dart';
@@ -637,10 +637,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   /// 优先级：章节定时 > 分钟定时 > 未设置。
   String _timerText() {
     if (_chapterToStop > 0) {
-      return AppI18n.tFormat('sleep_timer_chapters', [_chapterToStop]);
+      return I18nFmt.sleepTimerChapters(_chapterToStop);
     }
     if (_ttsTimer > 0) {
-      return AppI18n.tFormat('timer_m', [_ttsTimer]);
+      return I18nFmt.timerM(_ttsTimer);
     }
     return 'set_timer'.getString(context);
   }

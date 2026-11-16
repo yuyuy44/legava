@@ -1,6 +1,7 @@
 /// WebView 登录组件 - 对应原 Android 项目的 WebViewLoginFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -290,7 +291,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppI18n.tFormat('login_source', [source.getTag()])),
+        title: Text(I18nFmt.loginSource(source.getTag())),
         // 关闭按钮固定在左上角，与浏览器页 / RSS 页 / 章节页统一。
         // 页面内的后退/前进/历史移至左下角按钮组。
         leading: IconButton(
@@ -317,9 +318,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     EmptyView(
-                      text: AppI18n.tFormat('load_failed_format', [
-                        _initError!,
-                      ]),
+                      text: I18nFmt.loadFailedFormat(_initError!,),
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -450,7 +449,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
       if (mounted) {
         AppToast.show(
           context,
-          AppI18n.tFormat('open_link_failed_format', [e]),
+          I18nFmt.openLinkFailedFormat(e),
           bottomMargin: 56,
         );
       }

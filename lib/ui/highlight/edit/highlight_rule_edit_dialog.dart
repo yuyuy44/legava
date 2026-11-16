@@ -7,6 +7,7 @@
 /// 却看不到高亮"。因此新建规则默认给一个预设背景色。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -842,7 +843,7 @@ class _HighlightRuleEditDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppI18n.tFormat('highlight_pill_padding_value', [percent])),
+        Text(I18nFmt.highlightPillPaddingValue(percent)),
         Slider(
           value: _pillPaddingScale,
           min: 0.25,

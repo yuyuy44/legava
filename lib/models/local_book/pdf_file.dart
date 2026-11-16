@@ -5,6 +5,7 @@
 /// 注意：原项目不提取PDF元数据，仅从文件名推断书名
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -124,7 +125,7 @@ class PdfFile implements BaseLocalBookParse {
 
       for (int i = 0; i < chapterCount; i++) {
         final chapter = BookChapter(
-          title: AppI18n.tFormat('segment_n', [i]), // 与原项目一致
+          title: I18nFmt.segmentN(i), // 与原项目一致
           url: '$i', // 使用章节索引作为URL
         );
         chapters.add(chapter);

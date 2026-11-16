@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io' show File;
 import 'dart:ui' as ui;
@@ -562,7 +563,7 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
           .take(index + 1)
           .where((element) => element.isImage)
           .length;
-      final label = AppI18n.tFormat('paragraph_image', [imageNumber]);
+      final label = I18nFmt.paragraphImage(imageNumber);
       return Semantics(
         container: true,
         image: true,

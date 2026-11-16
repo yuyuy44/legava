@@ -3,6 +3,7 @@
 /// 负责管理音频播放状态、播放控制、章节切换等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -705,7 +706,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('play_failed', [e]),
+        error: I18nFmt.playFailed(e),
       );
       postEvent(EventBus.audioState, Status.stop);
     }
@@ -728,7 +729,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       // WakeLock：暂停时释放屏幕常亮（对应原项目 wakeLock.release()）
       _updateWakeLock(false);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('pause_failed', [e]));
+      state = state.copyWith(error: I18nFmt.pauseFailed(e));
     }
   }
 
@@ -744,7 +745,7 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       // WakeLock：停止时释放屏幕常亮
       _updateWakeLock(false);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('stop_failed', [e]));
+      state = state.copyWith(error: I18nFmt.stopFailed(e));
     }
   }
 

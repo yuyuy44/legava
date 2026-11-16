@@ -3,6 +3,7 @@
 /// 负责从书源规则解析章节列表
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async'; // unawaited
 
 import '../../constants/app_pattern.dart';
@@ -34,7 +35,7 @@ class BookChapterListParser {
     if (html.isEmpty) {
       // 对齐上游：body 为空 → error_get_web_content（访问网站失败：<url>）
       throw Exception(
-        AppI18n.tFormat('error_get_web_content', [baseUrl]),
+        I18nFmt.errorGetWebContent(baseUrl),
       );
     }
 

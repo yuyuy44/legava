@@ -1,6 +1,7 @@
 /// 书源调试 ViewModel - 对应原 Android 项目的 BookSourceDebugModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/rule/explore_kind.dart';
@@ -149,7 +150,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
         // 错误进日志列表，不整页提示（addLog 同时会收起加载态）
         addLog(
           -1,
-          AppI18n.tFormat('book_source_not_exist_arg', [bookSourceUrl]),
+          I18nFmt.bookSourceNotExistArg(bookSourceUrl),
         );
         return null;
       }
@@ -161,7 +162,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       return bookSource;
     } catch (e) {
       if (!ref.mounted) return null;
-      addLog(-1, AppI18n.tFormat('init_failed_arg', [e]));
+      addLog(-1, I18nFmt.initFailedArg(e));
       return null;
     }
   }
@@ -187,7 +188,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
         final first = filteredKinds.first;
         if (first.title.startsWith('ERROR:')) {
           // 获取发现出错，添加日志（对应原项目 adapter.addItem("获取发现出错\n${it.url}")）
-          addLog(-1, AppI18n.tFormat('get_explore_error_arg', [first.url]));
+          addLog(-1, I18nFmt.getExploreErrorArg(first.url));
           if (!ref.mounted) return false;
           state = state.copyWith(exploreKinds: filteredKinds);
           return true; // 发生错误
@@ -198,7 +199,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       return false;
     } catch (e) {
       // 对应原项目 catch (e: NullPointerException) 分支
-      addLog(-1, AppI18n.tFormat('get_explore_json_error_arg', [e]));
+      addLog(-1, I18nFmt.getExploreJsonErrorArg(e));
       return true; // 发生错误
     }
   }
@@ -219,7 +220,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       state = state.copyWith(exploreKinds: [], selectedExploreIndex: 0);
       return await loadExploreKinds();
     } catch (e) {
-      addLog(-1, AppI18n.tFormat('refresh_explore_category_failed_arg', [e]));
+      addLog(-1, I18nFmt.refreshExploreCategoryFailedArg(e));
       return true;
     }
   }
@@ -316,7 +317,7 @@ class BookSourceDebugNotifier extends _$BookSourceDebugNotifier {
       Debug.cancelDebug(destroy: true, owner: _debugCallback);
       if (!ref.mounted) return;
       // 对应原项目 onError：错误经 Toast 提示，不占整页
-      error?.call(AppI18n.tFormat('debug_failed_arg', [e]));
+      error?.call(I18nFmt.debugFailedArg(e));
       state = state.copyWith(isLoading: false);
     } finally {
       // 调试流程返回即无任务在跑（Dart 版 startDebugBook 会 await 全部步骤），

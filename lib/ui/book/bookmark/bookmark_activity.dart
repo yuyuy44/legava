@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -5,7 +6,6 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/bookmark.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 import 'bookmark_view_model.dart';
 import 'bookmark_dialog.dart';
@@ -22,9 +22,7 @@ class BookmarkActivity extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          AppI18n.tFormat('all_bookmark_count_arg', [
-            bookmarkState.bookmarkList.length,
-          ]),
+          I18nFmt.allBookmarkCountArg(bookmarkState.bookmarkList.length,),
         ),
         actions: [
           PopupMenuButton<String>(
@@ -70,7 +68,7 @@ class BookmarkActivity extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(AppI18n.tFormat('error_arg', [bookmarkState.error])),
+                  Text(I18nFmt.errorArg(bookmarkState.error)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadAllBookmarks(),
@@ -96,10 +94,8 @@ class BookmarkActivity extends ConsumerWidget {
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
-                        AppI18n.tFormat('bookmark_chapter_pos_arg', [
-                          bookmark.chapterIndex + 1,
-                          bookmark.chapterPos,
-                        ]),
+                        I18nFmt.bookmarkChapterPosArg(bookmark.chapterIndex + 1,
+                          bookmark.chapterPos,),
                         style: const TextStyle(fontSize: 12),
                       ),
                       if (bookmark.content.isNotEmpty)

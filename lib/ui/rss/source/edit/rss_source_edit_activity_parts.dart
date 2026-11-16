@@ -113,7 +113,7 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
               if (!state.mounted) return;
               messenger.showSnackBar(
                 SnackBar(
-                  content: Text(AppI18n.tFormat('share_failed_with_arg', [e])),
+                  content: Text(I18nFmt.shareFailedWithArg(e)),
                 ),
               );
             }

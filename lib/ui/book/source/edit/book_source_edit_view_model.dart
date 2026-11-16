@@ -1,6 +1,7 @@
 /// 书源编辑 ViewModel - 对应原 Android 项目的 BookSourceEditViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -749,7 +750,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       }
     } catch (e) {
       CrashHandler().talker.warning(
-        AppI18n.tFormat('load_book_source_failed_arg', [e]),
+        I18nFmt.loadBookSourceFailedArg(e),
       );
     }
   }
@@ -1070,7 +1071,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage)
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.error(
-        AppI18n.tFormat('save_book_source_failed_arg', [e]),
+        I18nFmt.saveBookSourceFailedArg(e),
       );
       return null;
     }
@@ -1096,7 +1097,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.warning(
-        AppI18n.tFormat('paste_book_source_failed_arg', [e]),
+        I18nFmt.pasteBookSourceFailedArg(e),
       );
       return null;
     }
@@ -1157,7 +1158,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
       _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.warning(
-        AppI18n.tFormat('import_book_source_parse_failed_arg', [e]),
+        I18nFmt.importBookSourceParseFailedArg(e),
       );
     }
     return null;
@@ -1179,7 +1180,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
       return response.data;
     } catch (e) {
       CrashHandler().talker.warning(
-        AppI18n.tFormat('url_import_download_failed_arg', [e]),
+        I18nFmt.urlImportDownloadFailedArg(e),
       );
       return null;
     }
@@ -1189,7 +1190,7 @@ class BookSourceEditViewModel extends _$BookSourceEditViewModel {
   void clearCookie(String url) {
     try {
       cookieStore.removeCookie(url);
-      CrashHandler().talker.info(AppI18n.tFormat('clear_cookie_arg', [url]));
+      CrashHandler().talker.info(I18nFmt.clearCookieArg(url));
     } catch (e) {
       CrashHandler().talker.error('clearCookie error: $e');
     }

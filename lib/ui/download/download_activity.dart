@@ -3,6 +3,7 @@
 /// 显示下载列表和进度，支持取消下载、打开文件等操作
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -189,13 +190,11 @@ class _DownloadTaskItem extends StatelessWidget {
       case DownloadStatus.downloading:
         return '${task.progressText}  ${task.formattedDownloadedSize} / ${task.formattedTotalSize}';
       case DownloadStatus.completed:
-        return AppI18n.tFormat('download_completed_format', [
-          task.formattedTotalSize,
-        ]);
+        return I18nFmt.downloadCompletedFormat(task.formattedTotalSize,);
       case DownloadStatus.failed:
         return '${AppI18n.t('download_failed')}${task.error != null ? ': ${task.error}' : ''}';
       case DownloadStatus.paused:
-        return AppI18n.tFormat('download_paused_format', [task.progressText]);
+        return I18nFmt.downloadPausedFormat(task.progressText);
       case DownloadStatus.cancelled:
         return AppI18n.t('cancelled');
     }

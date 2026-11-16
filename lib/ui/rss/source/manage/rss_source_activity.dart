@@ -1,6 +1,7 @@
 /// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -582,7 +583,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(AppI18n.tFormat('load_help_file_failed', [e])),
+              content: Text(I18nFmt.loadHelpFileFailed(e)),
             ),
           );
         }
@@ -913,7 +914,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))),
       );
     }
   }
@@ -964,7 +965,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }
@@ -995,7 +996,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('share_failed_with_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.shareFailedWithArg(e))),
       );
     }
   }
@@ -1046,7 +1047,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('tip_import_default_source_failed_with_arg', [e]),
+            I18nFmt.tipImportDefaultSourceFailedWithArg(e),
           ),
         ),
       );

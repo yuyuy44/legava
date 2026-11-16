@@ -1,12 +1,12 @@
 /// 样式1列表书籍适配器 - 对应原 Android 项目的 style1/books/BooksAdapterList.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/image/cover_image_view.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/time_utils.dart' as legado_time;
 
 import '../../bookshelf_read_progress.dart';
@@ -265,9 +265,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                   if (showWaitUpCount && book.lastCheckCount > 0)
                     _buildInfoRow(
                       Icons.update_outlined,
-                      AppI18n.tFormat('chapters_pending_update_arg', [
-                        book.lastCheckCount,
-                      ]),
+                      I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount,),
                       color: Theme.of(context).colorScheme.error,
                     ),
                   // 阅读进度条（对应上游 BookshelfReadProgress：列表档位+百分比）

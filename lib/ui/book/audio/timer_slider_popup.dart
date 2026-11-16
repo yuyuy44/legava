@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +48,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             value: _minutes,
             max: 120,
             divisions: 24,
-            label: AppI18n.tFormat('minutes_arg', [_minutes.toInt()]),
+            label: I18nFmt.minutesArg(_minutes.toInt()),
             onChanged: (value) {
               setState(() {
                 _minutes = value;
@@ -57,9 +58,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
           Text(
             _minutes.toInt() == 0
                 ? AppI18n.t('no_timer')
-                : AppI18n.tFormat('close_after_minutes_arg', [
-                    _minutes.toInt(),
-                  ]),
+                : I18nFmt.closeAfterMinutesArg(_minutes.toInt(),),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -72,7 +73,7 @@ class AllBookmarkViewModel extends _$AllBookmarkViewModel {
       onError: (e) {
         state = state.copyWith(
           isLoading: false,
-          error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+          error: I18nFmt.loadBookmarkFailedArg(e),
         );
       },
     );
@@ -88,7 +89,7 @@ class AllBookmarkViewModel extends _$AllBookmarkViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_bookmark_failed_arg', [e]),
+        error: I18nFmt.loadBookmarkFailedArg(e),
       );
     }
   }

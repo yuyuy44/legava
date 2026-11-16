@@ -1,6 +1,7 @@
 /// 编辑替换规则 ViewModel - 对应原 Android 项目的 ReplaceEditViewModel.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/replace_rule.dart';
@@ -74,7 +75,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_data_failed_arg', [e]),
+        error: I18nFmt.loadDataFailedArg(e),
       );
     }
   }
@@ -94,7 +95,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
       // 更新状态
       state = state.copyWith(rule: rule);
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('wrong_format_arg', [e]));
+      state = state.copyWith(error: I18nFmt.wrongFormatArg(e));
     }
   }
 
@@ -115,7 +116,7 @@ class ReplaceEditViewModel extends _$ReplaceEditViewModel {
 
       return true;
     } catch (e) {
-      state = state.copyWith(error: AppI18n.tFormat('save_failed', [e]));
+      state = state.copyWith(error: I18nFmt.saveFailed(e));
       return false;
     }
   }

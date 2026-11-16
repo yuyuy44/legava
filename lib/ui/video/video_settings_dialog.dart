@@ -10,11 +10,11 @@
 /// 5. 长按倍速 `longPressSpeed`（5..60，单位 0.1x，默认 30，带「默认」按钮）
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import '../../helpers/config/video_play_config.dart';
-import '../../utils/app_i18n.dart';
 
 /// 显示视频播放设置
 Future<void> showVideoSettingsDialog(BuildContext context) {
@@ -95,18 +95,14 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
               ListTile(
                 title: Text('video_seek_step'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('video_seek_step_summary', [
-                    (_config.seekStepMs / 1000).toStringAsFixed(1),
-                  ]),
+                  I18nFmt.videoSeekStepSummary((_config.seekStepMs / 1000).toStringAsFixed(1),),
                 ),
                 onTap: _pickSeekStep,
               ),
               ListTile(
                 title: Text('press_speed'.getString(context)),
                 subtitle: Text(
-                  AppI18n.tFormat('press_speed_summary', [
-                    _config.longPressSpeedValue.toStringAsFixed(1),
-                  ]),
+                  I18nFmt.pressSpeedSummary(_config.longPressSpeedValue.toStringAsFixed(1),),
                 ),
                 onTap: _pickLongPressSpeed,
               ),

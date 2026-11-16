@@ -19,10 +19,10 @@
 /// ```
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:go_router/go_router.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 
 // Screens - 已迁移到 ui/book 模块
@@ -251,7 +251,7 @@ final GoRouter appRouter = GoRouter(
         children: [
           const Icon(Icons.error_outline, size: 64, color: Colors.red),
           const SizedBox(height: 16),
-          Text(AppI18n.tFormat('page_not_found', [state.uri.path])),
+          Text(I18nFmt.pageNotFound(state.uri.path)),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () => context.go('/'),

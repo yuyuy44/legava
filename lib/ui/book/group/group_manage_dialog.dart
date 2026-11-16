@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +65,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('load_group_failed_arg', [e])),
+                content: Text(I18nFmt.loadGroupFailedArg(e)),
               ),
             );
           }
@@ -73,7 +74,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_group_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.loadGroupFailedArg(e))),
       );
     }
   }
@@ -217,7 +218,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             if (!dialogContext.mounted) return;
             ScaffoldMessenger.of(dialogContext).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('add_group_failed_arg', [e])),
+                content: Text(I18nFmt.addGroupFailedArg(e)),
               ),
             );
           }
@@ -247,7 +248,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     SnackBar(
                       content: Text(
-                        AppI18n.tFormat('delete_group_failed_arg', [e]),
+                        I18nFmt.deleteGroupFailedArg(e),
                       ),
                     ),
                   );
@@ -268,7 +269,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             if (!dialogContext.mounted) return;
             ScaffoldMessenger.of(dialogContext).showSnackBar(
               SnackBar(
-                content: Text(AppI18n.tFormat('update_group_failed_arg', [e])),
+                content: Text(I18nFmt.updateGroupFailedArg(e)),
               ),
             );
           }
@@ -287,7 +288,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('update_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.updateFailedArg(e))),
       );
     }
   }
@@ -324,7 +325,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppI18n.tFormat('update_order_failed_arg', [e])),
+            content: Text(I18nFmt.updateOrderFailedArg(e)),
           ),
         );
       }

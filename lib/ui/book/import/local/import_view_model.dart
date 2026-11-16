@@ -1,6 +1,6 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:io';
 import 'package:legava/data/app_database.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'import_book.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'import_view_model.g.dart';
@@ -94,7 +94,7 @@ class ImportBookNotifier extends _$ImportBookNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_dir_error_arg', [e]),
+        error: I18nFmt.loadDirErrorArg(e),
       );
     }
   }

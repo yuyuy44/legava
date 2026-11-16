@@ -9,6 +9,7 @@
 /// - 支持取消下载
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -295,10 +296,8 @@ class AndroidUpdateHelper {
       // 构造进度文本（对应原项目 R.string.download_count = "已下载 %1$d/%2$d"）
       String? body;
       if (receivedBytes != null && totalBytes != null && totalBytes > 0) {
-        body = AppI18n.tFormat('download_count', [
-          receivedBytes,
-          totalBytes,
-        ]);
+        body = I18nFmt.downloadCount(receivedBytes,
+          totalBytes,);
       }
 
       // 计算进度值（flutter_local_notifications 22.x 要求 progress/maxProgress 非空 int）

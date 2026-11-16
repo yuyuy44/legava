@@ -7,6 +7,7 @@
 /// - 导入到 ThemeConfig
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../utils/json_utils.dart';
@@ -127,7 +128,7 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }
@@ -257,7 +258,7 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
       state = state.copyWith(successCount: selectedThemes.length);
     } catch (e) {
       state = state.copyWith(
-        error: AppI18n.tFormat('import_failed_format', [e]),
+        error: I18nFmt.importFailedFormat(e),
       );
     }
   }

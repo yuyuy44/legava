@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart'; // Clipboard, VoidCallback
@@ -62,7 +63,7 @@ class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
 
       await importSource(text, onSuccess, onError: onError);
     } catch (e) {
-      onError?.call(AppI18n.tFormat('read_clipboard_failed_arg', [e]));
+      onError?.call(I18nFmt.readClipboardFailedArg(e));
     }
   }
 

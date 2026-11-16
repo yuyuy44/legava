@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:legava/helpers/source/source_help.dart';
@@ -159,7 +160,7 @@ class WebViewModel extends _$WebViewModel {
       } catch (cacheError) {
         // 原项目无 AppLog 调用
       }
-      onError(AppI18n.tFormat('save_image_failed_short_format', [e]));
+      onError(I18nFmt.saveImageFailedShortFormat(e));
     }
   }
 

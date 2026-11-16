@@ -9,6 +9,7 @@
 /// 注意：原项目未实现 CodeDialog.Callback，因此不支持编辑保存功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -268,14 +269,10 @@ class _ImportTxtTocRuleDialogState
                   },
                   child: Text(
                     isSelectAll
-                        ? AppI18n.tFormat('unselect_all_short_format', [
-                            selectCount,
-                            totalCount,
-                          ])
-                        : AppI18n.tFormat('select_all_format', [
-                            selectCount,
-                            totalCount,
-                          ]),
+                        ? I18nFmt.unselectAllShortFormat(selectCount,
+                            totalCount,)
+                        : I18nFmt.selectAllFormat(selectCount,
+                            totalCount,),
                   ),
                 ),
               ),

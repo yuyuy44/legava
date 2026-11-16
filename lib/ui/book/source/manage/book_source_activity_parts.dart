@@ -140,9 +140,7 @@ void _showSourceActionsImpl({
                   builder: (context) => AlertDialog(
                     title: Text('draw'.getString(context)),
                     content: Text(
-                      AppI18n.tFormat('confirm_delete_with_name', [
-                        source.bookSourceName,
-                      ]),
+                      I18nFmt.confirmDeleteWithName(source.bookSourceName,),
                     ),
                     actions: [
                       TextButton(
@@ -253,7 +251,7 @@ Future<void> _confirmBatchDeleteImpl({
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('deleted_count_sources', [selectedSources.length]),
+          I18nFmt.deletedCountSources(selectedSources.length),
         ),
       ),
     );

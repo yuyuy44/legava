@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -60,7 +61,7 @@ class _ManualReplaceRulesDialogState
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.loadFailedArg(e))),
       );
     }
   }
@@ -156,14 +157,10 @@ class _ManualReplaceRulesDialogState
           onPressed: _candidates.isEmpty ? null : _toggleSelectAll,
           child: Text(
             allSelected
-                ? AppI18n.tFormat('select_cancel_count', [
-                    _selectedIds.length,
-                    _candidates.length,
-                  ])
-                : AppI18n.tFormat('select_all_count', [
-                    _selectedIds.length,
-                    _candidates.length,
-                  ]),
+                ? I18nFmt.selectCancelCount(_selectedIds.length,
+                    _candidates.length,)
+                : I18nFmt.selectAllCount(_selectedIds.length,
+                    _candidates.length,),
           ),
         ),
         TextButton(

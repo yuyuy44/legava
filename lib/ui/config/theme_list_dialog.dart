@@ -1,6 +1,7 @@
 /// 主题列表对话框 - 对应原 Android 项目的 ThemeListDialog.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +75,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('import_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.importFailedArg(e))),
       );
     }
   }

@@ -16,6 +16,7 @@
 /// 现在：页面本体始终是可关闭的 Scaffold，对话框参数照常传全，关闭后自动退出本页。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,6 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
-import 'package:legava/utils/app_i18n.dart';
 
 import 'source_login_dialog.dart';
 import 'source_login_v2_dialog.dart';
@@ -158,7 +158,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
         body: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            EmptyView(text: AppI18n.tFormat('load_failed_format', [error])),
+            EmptyView(text: I18nFmt.loadFailedFormat(error)),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () {
@@ -198,7 +198,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
       // 表单与登录地址都没有：明确提示，而不是弹一个空对话框
       return _buildHostPage(
         context,
-        title: AppI18n.tFormat('login_source', [source.getTag()]),
+        title: I18nFmt.loginSource(source.getTag()),
         body: EmptyView(text: 'no_login_config'.getString(context)),
       );
     }
@@ -207,7 +207,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     // 绝不能再返回 SizedBox.shrink() —— 那就是「黑屏且无法操作」。
     return _buildHostPage(
       context,
-      title: AppI18n.tFormat('login_source', [source.getTag()]),
+      title: I18nFmt.loginSource(source.getTag()),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

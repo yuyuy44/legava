@@ -3,6 +3,7 @@
 /// 负责漫画阅读的状态管理、页面加载、预加载等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -416,9 +417,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
           imageUrl: '',
           index: -1,
           chapterIndex: chapter.index,
-          chapterName: AppI18n.tFormat('manga_reading_chapter_arg', [
-            chapter.title,
-          ]),
+          chapterName: I18nFmt.mangaReadingChapterArg(chapter.title,),
         ),
       );
 
@@ -431,9 +430,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
           imageUrl: '',
           index: imageCount,
           chapterIndex: chapter.index,
-          chapterName: AppI18n.tFormat('manga_finished_chapter_arg', [
-            chapter.title,
-          ]),
+          chapterName: I18nFmt.mangaFinishedChapterArg(chapter.title,),
         ),
       );
     }
@@ -535,7 +532,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('open_manga_failed_arg', [e]),
+        error: I18nFmt.openMangaFailedArg(e),
       );
       AppLog().put('打开漫画失败', error: e);
       return null;
@@ -664,7 +661,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('open_manga_failed_arg', [e]),
+        error: I18nFmt.openMangaFailedArg(e),
       );
       AppLog().put('打开漫画失败', error: e);
     }
@@ -746,7 +743,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_next_chapter_failed_arg', [e]),
+        error: I18nFmt.loadNextChapterFailedArg(e),
       );
       AppLog().put('加载下一章失败', error: e);
     }
@@ -801,7 +798,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('load_prev_chapter_failed_arg', [e]),
+        error: I18nFmt.loadPrevChapterFailedArg(e),
       );
       AppLog().put('加载上一章失败', error: e);
     }

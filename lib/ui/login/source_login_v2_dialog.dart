@@ -3,6 +3,7 @@
 /// 当 loginUi 为 {"version":2,...} 格式时，使用此对话框渲染登录表单。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -127,7 +128,7 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
-          title: Text(AppI18n.tFormat('login_source', [source.getTag()])),
+          title: Text(I18nFmt.loginSource(source.getTag())),
           actions: [
             PopupMenuButton<String>(
               onSelected: _onMenuSelected,

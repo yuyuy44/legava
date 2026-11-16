@@ -1,6 +1,7 @@
 /// 替换规则管理页面 - 对应原 Android 项目的 ReplaceRuleActivity.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -259,10 +260,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       child: Row(
         children: [
           Text(
-            AppI18n.tFormat('selected_count_total', [
-              _selected.length,
-              ref.read(replaceRuleViewModelProvider).rules.length,
-            ]),
+            I18nFmt.selectedCountTotal(_selected.length,
+              ref.read(replaceRuleViewModelProvider).rules.length,),
           ),
           const Spacer(),
           IconButton(icon: const Icon(Icons.select_all), onPressed: _selectAll),
@@ -684,7 +683,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('file_select_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))),
       );
     }
   }
@@ -713,7 +712,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('load_help_failed', [e]))),
+        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
       );
     }
   }
@@ -809,16 +808,14 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('export_success_path_copied_arg', [
-              outputLocation.path,
-            ]),
+            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
       );
     }
   }
@@ -838,7 +835,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       context: context,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
-        content: Text(AppI18n.tFormat('confirm_delete_with_name', [rule.name])),
+        content: Text(I18nFmt.confirmDeleteWithName(rule.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

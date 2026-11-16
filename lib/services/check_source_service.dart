@@ -3,6 +3,7 @@
 /// 负责后台校验书源的可用性
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert' show jsonEncode; // 书源内容指纹
 import 'dart:io' show Socket; // 域名可达性探测
@@ -650,7 +651,7 @@ class CheckSourceService {
         Debug.updateFinalMessage(
           session,
           source.bookSourceUrl,
-          AppI18n.tFormat('check_source_failed_arg', [_errorText(e)]),
+          I18nFmt.checkSourceFailedArg(_errorText(e)),
         );
         Debug.recordCheckResult(
           session,
@@ -1373,11 +1374,11 @@ class CheckSourceService {
           : AppI18n.t('check_source_explore_label');
       if (e is ContentEmptyException) {
         source.addGroup(
-          AppI18n.tFormat('check_source_content_invalid_arg', [bookType]),
+          I18nFmt.checkSourceContentInvalidArg(bookType),
         );
       } else if (e is TocEmptyException) {
         source.addGroup(
-          AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]),
+          I18nFmt.checkSourceTocInvalidArg(bookType),
         );
       } else {
         rethrow;
@@ -1389,10 +1390,10 @@ class CheckSourceService {
         ? AppI18n.t('check_source_search_label')
         : AppI18n.t('check_source_explore_label');
     source.removeGroup(
-      AppI18n.tFormat('check_source_toc_invalid_arg', [bookType]),
+      I18nFmt.checkSourceTocInvalidArg(bookType),
     );
     source.removeGroup(
-      AppI18n.tFormat('check_source_content_invalid_arg', [bookType]),
+      I18nFmt.checkSourceContentInvalidArg(bookType),
     );
   }
 

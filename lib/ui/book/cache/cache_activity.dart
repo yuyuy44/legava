@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +16,6 @@ import 'package:legava/view_models/cache_book.dart';
 import 'package:legava/services/export_book_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/popup_action.dart';
-import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 
@@ -221,16 +221,14 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               PopupMenuItem<String>(
                 value: 'export_type',
                 child: Text(
-                  AppI18n.tFormat('export_type_arg', [_getTypeName()]),
+                  I18nFmt.exportTypeArg(_getTypeName()),
                 ),
               ),
               // menu_export_charset - 字符集选择
               PopupMenuItem<String>(
                 value: 'export_charset',
                 child: Text(
-                  AppI18n.tFormat('charset_arg', [
-                    AppConfig.instance.exportCharset,
-                  ]),
+                  I18nFmt.charsetArg(AppConfig.instance.exportCharset,),
                 ),
               ),
               // menu_log - 日志
@@ -273,7 +271,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(
-                            AppI18n.tFormat('delete_failed_arg', [e]),
+                            I18nFmt.deleteFailedArg(e),
                           ),
                         ),
                       );
@@ -337,7 +335,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(AppI18n.tFormat('error_arg', [state.error])),
+                  Text(I18nFmt.errorArg(state.error)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => notifier.loadBooks(),
@@ -373,10 +371,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       final cacheTask = cacheBookMap[book.bookUrl];
                       final isCaching = cacheTask != null && cacheTask.isRun;
                       final downloadProgress = cacheTask != null
-                          ? AppI18n.tFormat('download_wait_arg', [
-                              cacheTask.onDownloadCount,
-                              cacheTask.waitCount,
-                            ])
+                          ? I18nFmt.downloadWaitArg(cacheTask.onDownloadCount,
+                              cacheTask.waitCount,)
                           : null;
 
                       // 获取导出进度（对应原项目 exportProgress / exportMsg）
@@ -386,10 +382,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                           exportTask.book.bookUrl == book.bookUrl &&
                           exportTask.status == ExportStatus.exporting;
                       final exportMsg = isExporting
-                          ? AppI18n.tFormat('exporting_progress_arg', [
-                              exportTask.currentChapterIndex,
-                              exportTask.totalChapters,
-                            ])
+                          ? I18nFmt.exportingProgressArg(exportTask.currentChapterIndex,
+                              exportTask.totalChapters,)
                           : null;
 
                       return _buildCacheItem(
@@ -450,17 +444,15 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     ),
                     // 作者（对应原项目 tv_author）
                     Text(
-                      AppI18n.tFormat('author_arg', [book.author]),
+                      I18nFmt.authorArg(book.author),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     // 缓存进度（对应原项目 tv_download）
                     Text(
-                      AppI18n.tFormat('cache_progress_arg', [
-                        cachedCount,
-                        totalCount,
-                      ]),
+                      I18nFmt.cacheProgressArg(cachedCount,
+                        totalCount,),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall

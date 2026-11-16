@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1192,7 +1193,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('select_bg_image_failed', [e])),
+          content: Text(I18nFmt.selectBgImageFailed(e)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1254,7 +1255,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('import_failed_arg', [e])),
+          content: Text(I18nFmt.importFailedArg(e)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1304,7 +1305,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('network_import_failed_arg', [e])),
+          content: Text(I18nFmt.networkImportFailedArg(e)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1335,7 +1336,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('import_failed_arg', [e])),
+          content: Text(I18nFmt.importFailedArg(e)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1455,7 +1456,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('export_success_arg', [exportFileName]),
+            I18nFmt.exportSuccessArg(exportFileName),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -1464,7 +1465,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('export_failed_arg', [e])),
+          content: Text(I18nFmt.exportFailedArg(e)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1556,7 +1557,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         builder: (ctx) => AlertDialog(
           title: Text(AppI18n.t('delete_config')),
           content: Text(
-            AppI18n.tFormat('confirm_delete_config', [_config.name]),
+            I18nFmt.confirmDeleteConfig(_config.name),
           ),
           actions: [
             TextButton(

@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -91,7 +92,7 @@ class BookController {
       return returnData.setData(coverPath);
     } else {
       return returnData.setErrorMsg(
-        AppI18n.tFormat('cover_file_not_exist', [coverPath]),
+        I18nFmt.coverFileNotExist(coverPath),
       );
     }
   }
@@ -148,7 +149,7 @@ class BookController {
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
         if (bookSource == null) {
           return returnData.setErrorMsg(
-            AppI18n.tFormat('book_source_not_found_arg', [book.origin]),
+            I18nFmt.bookSourceNotFoundArg(book.origin),
           );
         }
 
@@ -313,7 +314,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg(AppI18n.tFormat('save_failed', [e]));
+      return returnData.setErrorMsg(I18nFmt.saveFailed(e));
     }
   }
 
@@ -338,7 +339,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg(AppI18n.tFormat('delete_failed', [e]));
+      return returnData.setErrorMsg(I18nFmt.deleteFailed(e));
     }
   }
 
@@ -411,7 +412,7 @@ class BookController {
 
       return returnData.setData('');
     } catch (e) {
-      return returnData.setErrorMsg(AppI18n.tFormat('save_progress_failed', [e]));
+      return returnData.setErrorMsg(I18nFmt.saveProgressFailed(e));
     }
   }
 
@@ -471,7 +472,7 @@ class BookController {
       return returnData.setData(true);
     } catch (e) {
       // Flutter 中没有 SecurityException，统一处理
-      return returnData.setErrorMsg(AppI18n.tFormat('save_book_error', [e]));
+      return returnData.setErrorMsg(I18nFmt.saveBookError(e));
     }
   }
 

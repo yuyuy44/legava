@@ -4,6 +4,7 @@
 /// 支持下一页加载与按需加载回复。
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -99,7 +100,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = AppI18n.tFormat('review_load_failed_arg', ['$e']);
+        _error = I18nFmt.reviewLoadFailedArg('$e');
         _loading = false;
       });
     }
@@ -131,7 +132,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
       setState(() => _loadingMore = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('review_load_failed_arg', ['$e'])),
+          content: Text(I18nFmt.reviewLoadFailedArg('$e')),
         ),
       );
     }
@@ -161,7 +162,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
       setState(() => _loadingReplies.remove(itemIndex));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppI18n.tFormat('review_load_failed_arg', ['$e'])),
+          content: Text(I18nFmt.reviewLoadFailedArg('$e')),
         ),
       );
     }
@@ -355,9 +356,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
                       label: Text(
                         _loadingReplies.contains(index)
                             ? AppI18n.t('loading')
-                            : AppI18n.tFormat('review_reply_count_arg', [
-                                '${item.replyCount}',
-                              ]),
+                            : I18nFmt.reviewReplyCountArg('${item.replyCount}',),
                       ),
                     ),
                 ],

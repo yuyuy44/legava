@@ -1,6 +1,7 @@
 /// 其他设置页面 - 对应原 Android 项目的 OtherConfigFragment.kt
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -440,9 +441,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('source_edit_text_max_line'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('source_edit_text_max_line_summary_arg', [
-              AppConfig.instance.sourceEditMaxLine,
-            ]),
+            I18nFmt.sourceEditTextMaxLineSummaryArg(AppConfig.instance.sourceEditMaxLine,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -491,9 +490,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('bitmap_cache_size'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('current_max_cache_arg', [
-              AppConfig.instance.bitmapCacheSize,
-            ]),
+            I18nFmt.currentMaxCacheArg(AppConfig.instance.bitmapCacheSize,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -513,9 +510,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('image_retain_number'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('retain_read_chapters_arg', [
-              AppConfig.instance.imageRetainNum,
-            ]),
+            I18nFmt.retainReadChaptersArg(AppConfig.instance.imageRetainNum,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -535,9 +530,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('pre_download'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('pre_download_summary_arg', [
-              AppConfig.instance.preDownloadNum,
-            ]),
+            I18nFmt.preDownloadSummaryArg(AppConfig.instance.preDownloadNum,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -658,7 +651,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('web_port'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('current_port_arg', [AppConfig.instance.webPort]),
+            I18nFmt.currentPortArg(AppConfig.instance.webPort),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -688,7 +681,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('mcp_port'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('current_port_arg', [AppConfig.instance.mcpPort]),
+            I18nFmt.currentPortArg(AppConfig.instance.mcpPort),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -739,9 +732,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('threads_num_title'.getString(context)),
           subtitle: Text(
-            AppI18n.tFormat('current_thread_count_arg', [
-              AppConfig.instance.threadCount,
-            ]),
+            I18nFmt.currentThreadCountArg(AppConfig.instance.threadCount,),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(

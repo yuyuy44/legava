@@ -1,3 +1,4 @@
+import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_memo.dart';
-import 'package:legava/utils/app_i18n.dart';
 
 /// 书籍备忘录对话框 - 对应原项目 `ui/widget/dialog/BookMemoDialog.kt`
 ///
@@ -91,9 +91,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppI18n.tFormat('book_memo_save_failed', [
-              error is StateError ? error.message : error,
-            ]),
+            I18nFmt.bookMemoSaveFailed(error is StateError ? error.message : error,),
           ),
         ),
       );
@@ -204,9 +202,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                AppI18n.tFormat('book_memo_updated', [
-                  _formatUpdated(_memo!.updatedAt),
-                ]),
+                I18nFmt.bookMemoUpdated(_formatUpdated(_memo!.updatedAt),),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.hintColor,
                 ),

@@ -3,6 +3,7 @@
 /// 负责RSS文章获取、内容解析等功能
 library;
 
+import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/data/entities/rss_article.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart'; // 添加 AnalyzeUrl
@@ -453,7 +454,7 @@ class RssNotifier extends _$RssNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: AppI18n.tFormat('get_articles_failed_arg', [e]),
+        error: I18nFmt.getArticlesFailedArg(e),
       );
     }
   }
@@ -533,7 +534,7 @@ class RssNotifier extends _$RssNotifier {
     } catch (e) {
       state = state.copyWith(
         isLoadingContent: false,
-        error: AppI18n.tFormat('get_article_content_failed_arg', [e]),
+        error: I18nFmt.getArticleContentFailedArg(e),
       );
     }
   }
