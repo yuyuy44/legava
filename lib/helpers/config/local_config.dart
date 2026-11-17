@@ -74,6 +74,22 @@ class LocalConfig {
     unawaited(prefs.setBool('${_keyPrefix}privacyPolicyOk', value));
   }
 
+  // ==================== 启动公告 ====================
+
+  /// 已展示过的启动公告 id（避免同一条公告每次启动重复弹）
+  ///
+  /// 与网络公告内容里的 `id` 字段配套；没有 id 的公告不写这里（每次都弹）。
+  /// 【有意偏离上游】本端启动公告改为网络下发，上游无此配置。
+  static String? get startupMessageId =>
+      prefs.getString('${_keyPrefix}startupMessageId');
+  static set startupMessageId(String? value) {
+    if (value == null) {
+      unawaited(prefs.remove('${_keyPrefix}startupMessageId'));
+    } else {
+      unawaited(prefs.setString('${_keyPrefix}startupMessageId', value));
+    }
+  }
+
   // ==================== 帮助版本管理 ====================
 
   /// 阅读帮助是否为最新版本

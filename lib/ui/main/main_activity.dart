@@ -35,6 +35,7 @@ import 'package:legava/services/base_read_aloud_service.dart'
 import 'package:legava/services/tts_read_aloud_service.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/http/http_helper.dart';
+import 'package:legava/helpers/startup_message.dart';
 import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/about/crash_logs_dialog.dart'; // 崩溃文件查看器
 import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
@@ -755,29 +756,40 @@ class _MainActivityState extends ConsumerState<MainActivity>
     await _showStartupMessageIfAny();
   }
 
-  /// 启动公告：从网络地址读取 Markdown，非空且有内容时弹窗
+  /// 启动公告：从网络读取内容，由内容本身决定是否弹窗
   ///
   /// 【有意偏离上游】上游是首次弹 appHelp.md、升级弹 updateLog.md 的
-  /// 本地资产方案；本端保留弹窗框架，内容改由网络下发。
+  /// 本地资产方案；本地读取能力保留在「关于」页手动查看，启动时不再主动弹。
   ///
-  /// TODO: 填入实际的启动公告地址（返回 Markdown 文本的 http(s) URL）。
-  ///       在配置之前本方法恒为 no-op；配置后若地址为空/读取失败/内容为空，
-  ///       同样静默跳过，不打断启动。
+  /// TODO: 填入实际的启动公告地址。返回内容支持两种格式：
+  ///   - JSON：{"show": true, "id": "2026-11-17", "content": "## 公告\n正文"}
+  ///     `show=false` 不弹；`id` 相同只弹一次（见 LocalConfig.startupMessageId）
+  ///   - 纯 Markdown：非空即弹（不带 id，每次启动都会弹）
+  /// 详见 [parseStartupMessage]。地址留空时本方法恒为 no-op。
   static const String _startupMessageUrl = '';
 
   Future<void> _showStartupMessageIfAny() async {
     final url = _startupMessageUrl.trim();
     if (url.isEmpty) return;
-    String text;
+    String raw;
     try {
       final response = await HttpHelper().dio.get<String>(url);
-      text = response.data?.trim() ?? '';
+      raw = response.data ?? '';
     } catch (e) {
       AppLog().put('读取启动公告失败：$e', error: e);
       return;
     }
-    if (text.isEmpty || !mounted) return;
-    await _showUpdateLogDialogImpl(context, text);
+    final message = parseStartupMessage(raw);
+    if (!message.shouldShow) return;
+    // 带 id 的公告只弹一次；没有 id 的不去重（每次启动都弹）
+    if (message.id != null && LocalConfig.startupMessageId == message.id) {
+      return;
+    }
+    if (!mounted) return;
+    await _showUpdateLogDialogImpl(context, message.content);
+    if (message.id != null) {
+      LocalConfig.startupMessageId = message.id;
+    }
   }
 
   /// 自动检查软件更新（对应原项目 MainActivity.upVersion 里的 AppUpdate 检查）
