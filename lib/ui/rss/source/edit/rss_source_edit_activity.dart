@@ -17,7 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
@@ -127,11 +126,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .initData(),
       );
-      // 对应原项目 onPostCreate（Line 88-93）:
-      // 若本地规则帮助版本号不是最新，则显示 "ruleHelp" 帮助
-      if (!LocalConfig.ruleHelpVersionIsLast) {
-        _showHelp();
-      }
+      // 【有意偏离上游】原项目 onPostCreate（Line 88-93）首次进入会弹
+      // ruleHelp；本端按产品要求删除所有界面的首次弹窗，帮助改由菜单手动打开。
     });
   }
 

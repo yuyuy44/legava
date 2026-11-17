@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_pattern.dart'; // archiveFileRegex
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
 import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
 import 'package:legava/models/remote/remote_book.dart';
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
@@ -67,10 +66,8 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     try {
       await ref.read(remoteBookProvider.notifier).initData();
       _upPath();
-      // 对应原项目 initView 中 showHelp("webDavBookHelp")
-      if (!LocalConfig.webDavBookHelpVersionIsLast) {
-        unawaited(_showHelp('webDavBookHelp'));
-      }
+      // 【有意偏离上游】原项目 initView 会首次自动弹 webDavBookHelp；
+      // 本端按产品要求删除所有界面的首次弹窗，帮助改由菜单手动打开。
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

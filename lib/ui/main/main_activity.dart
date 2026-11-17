@@ -33,6 +33,8 @@ import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/services/base_read_aloud_service.dart'
     show ReadAloudStatus;
 import 'package:legava/services/tts_read_aloud_service.dart';
+import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/about/crash_logs_dialog.dart'; // 崩溃文件查看器
 import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
@@ -745,27 +747,37 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
     if (!mounted) return;
 
-    if (LocalConfig.isFirstOpenApp) {
-      // 首次打开应用，显示帮助（对应原项目 appHelp.md）
-      String helpText;
-      try {
-        helpText = await rootBundle.loadString('assets/web/help/md/appHelp.md');
-      } catch (e) {
-        helpText = AppI18n.t('welcome_to_reading_app');
-      }
-      if (!mounted) return;
-      await _showHelpDialogImpl(context, helpText);
-    } else if (!kDebugMode) {
-      // 非 DEBUG 模式，显示更新日志（对应原项目 updateLog.md）
-      String logText;
-      try {
-        logText = await rootBundle.loadString('assets/docs/updateLog.md');
-      } catch (e) {
-        logText = AppI18n.t('no_update_log');
-      }
-      if (!mounted) return;
-      await _showUpdateLogDialogImpl(context, logText);
+    // 【有意偏离上游】原项目在首次进入弹 appHelp.md、升级后弹 updateLog.md。
+    // 本端按产品要求：保留进入应用的弹窗框架，但内容改为从网络地址读取；
+    // 不再读本地资产、不再区分首次/升级、不再分 DEBUG 与否。
+    // TODO: 配置实际的「启动公告」网络地址（Markdown 文本），目前留空，
+    //       地址为空或读取失败时不弹窗，后续需要显示消息时直接弹。
+    await _showStartupMessageIfAny();
+  }
+
+  /// 启动公告：从网络地址读取 Markdown，非空且有内容时弹窗
+  ///
+  /// 【有意偏离上游】上游是首次弹 appHelp.md、升级弹 updateLog.md 的
+  /// 本地资产方案；本端保留弹窗框架，内容改由网络下发。
+  ///
+  /// TODO: 填入实际的启动公告地址（返回 Markdown 文本的 http(s) URL）。
+  ///       在配置之前本方法恒为 no-op；配置后若地址为空/读取失败/内容为空，
+  ///       同样静默跳过，不打断启动。
+  static const String _startupMessageUrl = '';
+
+  Future<void> _showStartupMessageIfAny() async {
+    final url = _startupMessageUrl.trim();
+    if (url.isEmpty) return;
+    String text;
+    try {
+      final response = await HttpHelper().dio.get<String>(url);
+      text = response.data?.trim() ?? '';
+    } catch (e) {
+      AppLog().put('读取启动公告失败：$e', error: e);
+      return;
     }
+    if (text.isEmpty || !mounted) return;
+    await _showUpdateLogDialogImpl(context, text);
   }
 
   /// 自动检查软件更新（对应原项目 MainActivity.upVersion 里的 AppUpdate 检查）

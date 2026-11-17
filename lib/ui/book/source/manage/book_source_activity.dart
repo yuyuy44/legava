@@ -13,7 +13,6 @@ import 'package:legava/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
-import 'package:legava/helpers/config/local_config.dart'; // LocalConfig
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/source_share_passphrase.dart'; // 源分享口令编解码
 
@@ -74,12 +73,8 @@ class _BookSourceManageScreenState
     super.initState();
     // 恢复校验（对应原项目 resumeCheckSource Line 530-537）
     _resumeCheckSource();
-    // 首次帮助提示（对应原项目 Line 154-156: if (!LocalConfig.bookSourcesHelpVersionIsLast) showHelp("SourceMBookHelp")）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!LocalConfig.bookSourcesHelpVersionIsLast) {
-        unawaited(_showHelp());
-      }
-    });
+    // 【有意偏离上游】原项目 Line 154-156 首次进入会弹 SourceMBookHelp；
+    // 本端按产品要求删除所有界面的首次弹窗，帮助改由菜单手动打开。
   }
 
   @override

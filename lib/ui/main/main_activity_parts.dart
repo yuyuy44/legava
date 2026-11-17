@@ -91,20 +91,10 @@ void _showImportSuccessDialogImpl(BuildContext context) {
   ));
 }
 
-// ===================== 首次打开帮助弹窗 =====================
-// 从 _MainActivityState._upVersion 抽出的帮助文档对话框（TextDialog.Markdown）。
-Future<void> _showHelpDialogImpl(BuildContext context, String helpText) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => TextDialog(
-        title: 'help'.getString(context),
-        content: helpText,
-        mode: TextDialogMode.md,
-      ),
-    );
-
-// ===================== 更新日志弹窗 =====================
-// 从 _MainActivityState._upVersion 抽出的更新日志对话框（TextDialog.Markdown）。
+// ===================== 启动公告弹窗 =====================
+// 【有意偏离上游】原项目此处有「首次帮助」与「更新日志」两个本地资产弹窗；
+// 本端按产品要求只保留这一个 Markdown 弹窗框架，内容由网络地址下发
+// （见 _MainActivityState._showStartupMessageIfAny）。
 Future<void> _showUpdateLogDialogImpl(BuildContext context, String logText) =>
     showDialog<void>(
       context: context,

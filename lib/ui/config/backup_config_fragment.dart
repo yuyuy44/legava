@@ -81,13 +81,9 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   void initState() {
     super.initState();
     unawaited(_loadConfig());
-    // 首次 WebDav 帮助自动提示（对应原项目 BackupConfigFragment.kt Line 149-151）
-    // _isLastVersion 在首次调用时如果版本低于 lastVersion 会返回 false 并自动更新版本号
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!LocalConfig.backupHelpVersionIsLast) {
-        unawaited(_showHelp('webDavHelp'));
-      }
-    });
+    // 【有意偏离上游】原项目 BackupConfigFragment.kt Line 149-151 会在首次
+    // 进入时自动弹 webDavHelp；本端按产品要求**删除所有界面的首次进入弹窗**，
+    // 改为下方 WebDav 分组末尾的「帮助」项手动打开。审查对齐时勿当作遗漏。
   }
 
   /// 显示帮助（对应原项目 showHelp）
@@ -516,6 +512,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                     });
                   },
                 ),
+              ),
+
+              // 【有意偏离上游】帮助不再首次自动弹，改为手动入口（见 initState 注释）
+              ListTile(
+                leading: const Icon(Icons.help_outline),
+                title: Text('help'.getString(context)),
+                onTap: () => unawaited(_showHelp('webDavHelp')),
               ),
 
               // 导入后自动上传书籍（对应上游 webDavBookAutoUpload，默认关闭）
