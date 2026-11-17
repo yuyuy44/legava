@@ -274,6 +274,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
       if (_config.autoPlay) {
         unawaited(controller.play());
+        // 直接全屏播放（对应上游 ctStartFull）：必须先开 autoPlay，
+        // 且不能与「默认小窗」同时生效——全屏优先，避免启动即被 PiP 接管。
+        if (_config.startFull && !_config.defaultFloatWindow && !_isFullscreen) {
+          unawaited(_toggleFullscreen());
+        }
       }
       // 默认小窗播放（对应上游 defaultFloatWindow）
       if (_config.defaultFloatWindow) {

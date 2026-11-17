@@ -18,6 +18,19 @@ void main() {
     expect(videoSpeedLabel(0.75), '0.75X');
   });
 
+  test('startFull 死配置已接通：自动播放后真进全屏', () {
+    final source =
+        File('lib/ui/video/video_player_activity.dart').readAsStringSync();
+    expect(source.contains('_config.startFull'), isTrue);
+    expect(source.contains('_config.autoPlay'), isTrue);
+    // 不能与默认小窗同时生效，否则启动即被 PiP 接管
+    expect(
+      source.contains('_config.startFull && !_config.defaultFloatWindow'),
+      isTrue,
+    );
+    expect(source.contains('unawaited(_toggleFullscreen())'), isTrue);
+  });
+
   test('主页面与直链页都接了倍速按钮与选速方法', () {
     for (final path in [
       'lib/ui/video/video_player_activity.dart',
