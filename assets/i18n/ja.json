@@ -2314,6 +2314,7 @@
   "rss_article": "RSS 記事",
   "rss_read": "RSS 閲読",
   "rss_source": "Subscription source",
+  "rss_source_manage_desc": "購読ソースの管理・インポート/エクスポート・グループ",
   "rss_source_edit": "Edit Subscription source",
   "rss_source_empty": "Empty now!",
   "rss_source_not_exists_arg": "RSSソースが存在しません: %s",

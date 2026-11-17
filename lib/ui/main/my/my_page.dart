@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legava/ui/rss/source/manage/rss_source_activity.dart'; // RssSourceActivity
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
 import 'package:legava/ui/replace/replace_rule_activity.dart'; // ReplaceRuleActivity
 import 'package:legava/ui/dict/rule/dict_rule_activity.dart'; // DictRuleActivity
@@ -221,6 +222,18 @@ class _MyPageState extends ConsumerState<MyPage> {
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const BookSourceManageScreen()),
+          );
+        },
+      ),
+      // 订阅源管理：紧邻书源管理（上游只有书源入口，本端功能增强）
+      _MyPageItem(
+        key: 'rssSourceManage',
+        icon: Icons.rss_feed,
+        titleKey: 'rss_source',
+        subtitleKey: 'rss_source_manage_desc',
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const RssSourceActivity()),
           );
         },
       ),

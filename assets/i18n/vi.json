@@ -2314,6 +2314,7 @@
   "rss_article": "Bài viết RSS",
   "rss_read": "Đọc RSS",
   "rss_source": "Nguồn RSS",
+  "rss_source_manage_desc": "Quản lý nguồn RSS, nhập/xuất và nhóm",
   "rss_source_edit": "Sửa nguồn RSS",
   "rss_source_empty": "Hiện tại trống!",
   "rss_source_not_exists_arg": "Nguồn RSS không tồn tại: %s",

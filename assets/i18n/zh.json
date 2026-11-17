@@ -2318,6 +2318,7 @@
   "rss_article": "RSS 文章",
   "rss_read": "RSS 阅读",
   "rss_source": "订阅源",
+  "rss_source_manage_desc": "管理订阅源、导入导出与分组",
   "rss_source_edit": "编辑订阅源",
   "rss_source_empty": "RSS 源目前为空！",
   "rss_source_not_exists_arg": "订阅源不存在: %s",
