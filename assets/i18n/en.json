@@ -1025,6 +1025,7 @@
   "edit_bookmark": "Edit bookmark",
   "edit_chapter_content_hint": "Edit chapter content...",
   "edit_content": "Edit Content",
+  "please_focus_cursor_on_textbox": "Place the cursor in a text field first",
   "edit_dict_rule": "Edit dict rule",
   "edit_dict_rule_name_format": "Edit dict rule - %s",
   "edit_find": "Edit Discovery",

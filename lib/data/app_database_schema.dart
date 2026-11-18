@@ -730,6 +730,25 @@ class BookMemos extends Table {
   Set<Column> get primaryKey => {bookUrl};
 }
 
+// ==================== 书源校验状态表 ====================
+
+/// 书源本地校验状态（对应上游 `BookSourceCheckState.kt`）
+///
+/// 上游是独立 @Entity + 外键 CASCADE，并通过 DatabaseView `book_sources_part`
+/// JOIN 进 BookSourcePart。本端此前用 cache 模拟，缺 revision 乐观锁字段。
+/// 这里建表并镜像写入，读取侧暂仍以 cache 为主，逐步切换。
+class BookSourceCheckStates extends Table {
+  TextColumn get bookSourceUrl => text()();
+  TextColumn get revision => text().withDefault(const Constant(''))();
+  TextColumn get sourceRevision => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant('NEEDS_CHECK'))();
+  IntColumn get checkedAt => integer().withDefault(const Constant(0))();
+  TextColumn get detail => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {bookSourceUrl};
+}
+
 // ==================== Database Class ====================
 
 /// Legado 数据库类
@@ -840,13 +859,14 @@ class Highlights extends Table {
     Highlights,
     AutoTaskRules,
     BookMemos,
+    BookSourceCheckStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 91;
+  int get schemaVersion => 92;
 
   @override
   MigrationStrategy get migration {

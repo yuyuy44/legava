@@ -58,7 +58,7 @@ void main() {
     expect(await dao.get('https://a.com/1'), isNull);
   });
 
-  test('schemaVersion 已升到 91', () {
-  expect(db.schemaVersion, 91);
+  test('schemaVersion 已升到 92', () {
+  expect(db.schemaVersion, 92);
   });
 }

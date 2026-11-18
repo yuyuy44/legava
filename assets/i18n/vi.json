@@ -1025,6 +1025,7 @@
   "edit_bookmark": "Edit bookmark",
   "edit_chapter_content_hint": "Chỉnh sửa nội dung chương...",
   "edit_content": "Sửa nội dung",
+  "please_focus_cursor_on_textbox": "Place the cursor in a text field first",
   "edit_dict_rule": "Sửa quy tắc từ điển",
   "edit_dict_rule_name_format": "Sửa quy tắc từ điển - %s",
   "edit_find": "Sửa Khám phá",

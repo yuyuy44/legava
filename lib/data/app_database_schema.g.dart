@@ -19257,6 +19257,425 @@ class BookMemosCompanion extends UpdateCompanion<BookMemoRow> {
   }
 }
 
+class $BookSourceCheckStatesTable extends BookSourceCheckStates
+    with TableInfo<$BookSourceCheckStatesTable, BookSourceCheckState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BookSourceCheckStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bookSourceUrlMeta = const VerificationMeta(
+    'bookSourceUrl',
+  );
+  @override
+  late final GeneratedColumn<String> bookSourceUrl = GeneratedColumn<String>(
+    'book_source_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<String> revision = GeneratedColumn<String>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceRevisionMeta = const VerificationMeta(
+    'sourceRevision',
+  );
+  @override
+  late final GeneratedColumn<String> sourceRevision = GeneratedColumn<String>(
+    'source_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('NEEDS_CHECK'),
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  @override
+  late final GeneratedColumn<int> checkedAt = GeneratedColumn<int>(
+    'checked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _detailMeta = const VerificationMeta('detail');
+  @override
+  late final GeneratedColumn<String> detail = GeneratedColumn<String>(
+    'detail',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    bookSourceUrl,
+    revision,
+    sourceRevision,
+    status,
+    checkedAt,
+    detail,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'book_source_check_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookSourceCheckState> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('book_source_url')) {
+      context.handle(
+        _bookSourceUrlMeta,
+        bookSourceUrl.isAcceptableOrUnknown(
+          data['book_source_url']!,
+          _bookSourceUrlMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_bookSourceUrlMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('source_revision')) {
+      context.handle(
+        _sourceRevisionMeta,
+        sourceRevision.isAcceptableOrUnknown(
+          data['source_revision']!,
+          _sourceRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
+      );
+    }
+    if (data.containsKey('detail')) {
+      context.handle(
+        _detailMeta,
+        detail.isAcceptableOrUnknown(data['detail']!, _detailMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bookSourceUrl};
+  @override
+  BookSourceCheckState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookSourceCheckState(
+      bookSourceUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_source_url'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}revision'],
+      )!,
+      sourceRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_revision'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}checked_at'],
+      )!,
+      detail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail'],
+      )!,
+    );
+  }
+
+  @override
+  $BookSourceCheckStatesTable createAlias(String alias) {
+    return $BookSourceCheckStatesTable(attachedDatabase, alias);
+  }
+}
+
+class BookSourceCheckState extends DataClass
+    implements Insertable<BookSourceCheckState> {
+  final String bookSourceUrl;
+  final String revision;
+  final String sourceRevision;
+  final String status;
+  final int checkedAt;
+  final String detail;
+  const BookSourceCheckState({
+    required this.bookSourceUrl,
+    required this.revision,
+    required this.sourceRevision,
+    required this.status,
+    required this.checkedAt,
+    required this.detail,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['book_source_url'] = Variable<String>(bookSourceUrl);
+    map['revision'] = Variable<String>(revision);
+    map['source_revision'] = Variable<String>(sourceRevision);
+    map['status'] = Variable<String>(status);
+    map['checked_at'] = Variable<int>(checkedAt);
+    map['detail'] = Variable<String>(detail);
+    return map;
+  }
+
+  BookSourceCheckStatesCompanion toCompanion(bool nullToAbsent) {
+    return BookSourceCheckStatesCompanion(
+      bookSourceUrl: Value(bookSourceUrl),
+      revision: Value(revision),
+      sourceRevision: Value(sourceRevision),
+      status: Value(status),
+      checkedAt: Value(checkedAt),
+      detail: Value(detail),
+    );
+  }
+
+  factory BookSourceCheckState.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookSourceCheckState(
+      bookSourceUrl: serializer.fromJson<String>(json['bookSourceUrl']),
+      revision: serializer.fromJson<String>(json['revision']),
+      sourceRevision: serializer.fromJson<String>(json['sourceRevision']),
+      status: serializer.fromJson<String>(json['status']),
+      checkedAt: serializer.fromJson<int>(json['checkedAt']),
+      detail: serializer.fromJson<String>(json['detail']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bookSourceUrl': serializer.toJson<String>(bookSourceUrl),
+      'revision': serializer.toJson<String>(revision),
+      'sourceRevision': serializer.toJson<String>(sourceRevision),
+      'status': serializer.toJson<String>(status),
+      'checkedAt': serializer.toJson<int>(checkedAt),
+      'detail': serializer.toJson<String>(detail),
+    };
+  }
+
+  BookSourceCheckState copyWith({
+    String? bookSourceUrl,
+    String? revision,
+    String? sourceRevision,
+    String? status,
+    int? checkedAt,
+    String? detail,
+  }) => BookSourceCheckState(
+    bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
+    revision: revision ?? this.revision,
+    sourceRevision: sourceRevision ?? this.sourceRevision,
+    status: status ?? this.status,
+    checkedAt: checkedAt ?? this.checkedAt,
+    detail: detail ?? this.detail,
+  );
+  BookSourceCheckState copyWithCompanion(BookSourceCheckStatesCompanion data) {
+    return BookSourceCheckState(
+      bookSourceUrl: data.bookSourceUrl.present
+          ? data.bookSourceUrl.value
+          : this.bookSourceUrl,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      sourceRevision: data.sourceRevision.present
+          ? data.sourceRevision.value
+          : this.sourceRevision,
+      status: data.status.present ? data.status.value : this.status,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
+      detail: data.detail.present ? data.detail.value : this.detail,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookSourceCheckState(')
+          ..write('bookSourceUrl: $bookSourceUrl, ')
+          ..write('revision: $revision, ')
+          ..write('sourceRevision: $sourceRevision, ')
+          ..write('status: $status, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('detail: $detail')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    bookSourceUrl,
+    revision,
+    sourceRevision,
+    status,
+    checkedAt,
+    detail,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookSourceCheckState &&
+          other.bookSourceUrl == this.bookSourceUrl &&
+          other.revision == this.revision &&
+          other.sourceRevision == this.sourceRevision &&
+          other.status == this.status &&
+          other.checkedAt == this.checkedAt &&
+          other.detail == this.detail);
+}
+
+class BookSourceCheckStatesCompanion
+    extends UpdateCompanion<BookSourceCheckState> {
+  final Value<String> bookSourceUrl;
+  final Value<String> revision;
+  final Value<String> sourceRevision;
+  final Value<String> status;
+  final Value<int> checkedAt;
+  final Value<String> detail;
+  final Value<int> rowid;
+  const BookSourceCheckStatesCompanion({
+    this.bookSourceUrl = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.sourceRevision = const Value.absent(),
+    this.status = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.detail = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookSourceCheckStatesCompanion.insert({
+    required String bookSourceUrl,
+    this.revision = const Value.absent(),
+    this.sourceRevision = const Value.absent(),
+    this.status = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.detail = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : bookSourceUrl = Value(bookSourceUrl);
+  static Insertable<BookSourceCheckState> custom({
+    Expression<String>? bookSourceUrl,
+    Expression<String>? revision,
+    Expression<String>? sourceRevision,
+    Expression<String>? status,
+    Expression<int>? checkedAt,
+    Expression<String>? detail,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bookSourceUrl != null) 'book_source_url': bookSourceUrl,
+      if (revision != null) 'revision': revision,
+      if (sourceRevision != null) 'source_revision': sourceRevision,
+      if (status != null) 'status': status,
+      if (checkedAt != null) 'checked_at': checkedAt,
+      if (detail != null) 'detail': detail,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookSourceCheckStatesCompanion copyWith({
+    Value<String>? bookSourceUrl,
+    Value<String>? revision,
+    Value<String>? sourceRevision,
+    Value<String>? status,
+    Value<int>? checkedAt,
+    Value<String>? detail,
+    Value<int>? rowid,
+  }) {
+    return BookSourceCheckStatesCompanion(
+      bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
+      revision: revision ?? this.revision,
+      sourceRevision: sourceRevision ?? this.sourceRevision,
+      status: status ?? this.status,
+      checkedAt: checkedAt ?? this.checkedAt,
+      detail: detail ?? this.detail,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bookSourceUrl.present) {
+      map['book_source_url'] = Variable<String>(bookSourceUrl.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<String>(revision.value);
+    }
+    if (sourceRevision.present) {
+      map['source_revision'] = Variable<String>(sourceRevision.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<int>(checkedAt.value);
+    }
+    if (detail.present) {
+      map['detail'] = Variable<String>(detail.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookSourceCheckStatesCompanion(')
+          ..write('bookSourceUrl: $bookSourceUrl, ')
+          ..write('revision: $revision, ')
+          ..write('sourceRevision: $sourceRevision, ')
+          ..write('status: $status, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('detail: $detail, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -19287,6 +19706,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HighlightsTable highlights = $HighlightsTable(this);
   late final $AutoTaskRulesTable autoTaskRules = $AutoTaskRulesTable(this);
   late final $BookMemosTable bookMemos = $BookMemosTable(this);
+  late final $BookSourceCheckStatesTable bookSourceCheckStates =
+      $BookSourceCheckStatesTable(this);
   late final Index indexBooksNameAuthor = Index(
     'index_books_name_author',
     'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
@@ -19405,6 +19826,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     highlights,
     autoTaskRules,
     bookMemos,
+    bookSourceCheckStates,
     indexBooksNameAuthor,
     indexBooksDurChapterTime,
     indexBooksOrigin,
@@ -28624,6 +29046,260 @@ typedef $$BookMemosTableProcessedTableManager =
       BookMemoRow,
       PrefetchHooks Function()
     >;
+typedef $$BookSourceCheckStatesTableCreateCompanionBuilder =
+    BookSourceCheckStatesCompanion Function({
+      required String bookSourceUrl,
+      Value<String> revision,
+      Value<String> sourceRevision,
+      Value<String> status,
+      Value<int> checkedAt,
+      Value<String> detail,
+      Value<int> rowid,
+    });
+typedef $$BookSourceCheckStatesTableUpdateCompanionBuilder =
+    BookSourceCheckStatesCompanion Function({
+      Value<String> bookSourceUrl,
+      Value<String> revision,
+      Value<String> sourceRevision,
+      Value<String> status,
+      Value<int> checkedAt,
+      Value<String> detail,
+      Value<int> rowid,
+    });
+
+class $$BookSourceCheckStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $BookSourceCheckStatesTable> {
+  $$BookSourceCheckStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bookSourceUrl => $composableBuilder(
+    column: $table.bookSourceUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceRevision => $composableBuilder(
+    column: $table.sourceRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BookSourceCheckStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $BookSourceCheckStatesTable> {
+  $$BookSourceCheckStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bookSourceUrl => $composableBuilder(
+    column: $table.bookSourceUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceRevision => $composableBuilder(
+    column: $table.sourceRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detail => $composableBuilder(
+    column: $table.detail,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BookSourceCheckStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BookSourceCheckStatesTable> {
+  $$BookSourceCheckStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bookSourceUrl => $composableBuilder(
+    column: $table.bookSourceUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceRevision => $composableBuilder(
+    column: $table.sourceRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get detail =>
+      $composableBuilder(column: $table.detail, builder: (column) => column);
+}
+
+class $$BookSourceCheckStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BookSourceCheckStatesTable,
+          BookSourceCheckState,
+          $$BookSourceCheckStatesTableFilterComposer,
+          $$BookSourceCheckStatesTableOrderingComposer,
+          $$BookSourceCheckStatesTableAnnotationComposer,
+          $$BookSourceCheckStatesTableCreateCompanionBuilder,
+          $$BookSourceCheckStatesTableUpdateCompanionBuilder,
+          (
+            BookSourceCheckState,
+            BaseReferences<
+              _$AppDatabase,
+              $BookSourceCheckStatesTable,
+              BookSourceCheckState
+            >,
+          ),
+          BookSourceCheckState,
+          PrefetchHooks Function()
+        > {
+  $$BookSourceCheckStatesTableTableManager(
+    _$AppDatabase db,
+    $BookSourceCheckStatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BookSourceCheckStatesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$BookSourceCheckStatesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$BookSourceCheckStatesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> bookSourceUrl = const Value.absent(),
+                Value<String> revision = const Value.absent(),
+                Value<String> sourceRevision = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> checkedAt = const Value.absent(),
+                Value<String> detail = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookSourceCheckStatesCompanion(
+                bookSourceUrl: bookSourceUrl,
+                revision: revision,
+                sourceRevision: sourceRevision,
+                status: status,
+                checkedAt: checkedAt,
+                detail: detail,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bookSourceUrl,
+                Value<String> revision = const Value.absent(),
+                Value<String> sourceRevision = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> checkedAt = const Value.absent(),
+                Value<String> detail = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookSourceCheckStatesCompanion.insert(
+                bookSourceUrl: bookSourceUrl,
+                revision: revision,
+                sourceRevision: sourceRevision,
+                status: status,
+                checkedAt: checkedAt,
+                detail: detail,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $BookSourceCheckStatesTable,
+                    BookSourceCheckState
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BookSourceCheckStatesTable,
+                    BookSourceCheckState
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BookSourceCheckStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BookSourceCheckStatesTable,
+      BookSourceCheckState,
+      $$BookSourceCheckStatesTableFilterComposer,
+      $$BookSourceCheckStatesTableOrderingComposer,
+      $$BookSourceCheckStatesTableAnnotationComposer,
+      $$BookSourceCheckStatesTableCreateCompanionBuilder,
+      $$BookSourceCheckStatesTableUpdateCompanionBuilder,
+      (
+        BookSourceCheckState,
+        BaseReferences<
+          _$AppDatabase,
+          $BookSourceCheckStatesTable,
+          BookSourceCheckState
+        >,
+      ),
+      BookSourceCheckState,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -28678,4 +29354,6 @@ class $AppDatabaseManager {
       $$AutoTaskRulesTableTableManager(_db, _db.autoTaskRules);
   $$BookMemosTableTableManager get bookMemos =>
       $$BookMemosTableTableManager(_db, _db.bookMemos);
+  $$BookSourceCheckStatesTableTableManager get bookSourceCheckStates =>
+      $$BookSourceCheckStatesTableTableManager(_db, _db.bookSourceCheckStates);
 }

@@ -115,6 +115,47 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map(_mapToBookSource).toList();
   }
 
+  /// book_sources_part 视图的 SELECT 片段（对应上游 BookSourcePart.kt 的
+  /// BOOK_SOURCE_PART_VIEW）——LEFT JOIN 校验状态表补齐 7 个字段。
+  static const String _partSelect =
+      'SELECT b.book_source_url, b.book_source_name, b.book_source_group, '
+      'b.custom_order, b.enabled, b.enabled_explore, '
+      "CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> '' THEN 1 ELSE 0 END AS hasLoginUrl, "
+      'b.last_update_time, b.respond_time, b.weight, '
+      "CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> '' THEN 1 ELSE 0 END AS hasExploreUrl, "
+      "CASE WHEN b.main_js IS NOT NULL AND TRIM(b.main_js) <> '' THEN 1 ELSE 0 END AS hasJs, "
+      'b.event_listener, b.book_source_type, '
+      "COALESCE(c.status, 'NEEDS_CHECK') AS check_status, "
+      "COALESCE(c.revision, '') AS check_revision, "
+      "COALESCE(c.source_revision, '') AS source_revision, "
+      'COALESCE(c.checked_at, 0) AS checked_at, '
+      "COALESCE(c.detail, '') AS check_detail "
+      'FROM book_sources b LEFT JOIN book_source_check_states c '
+      'ON b.book_source_url = c.book_source_url ';
+
+  /// 从 customSelect 行映射 BookSourcePart（含校验状态列）
+  static BookSourcePart _partFromRow(QueryRow row) => BookSourcePart(
+    bookSourceUrl: row.read<String>('book_source_url'),
+    bookSourceName: row.read<String>('book_source_name'),
+    bookSourceGroup: row.read<String?>('book_source_group'),
+    customOrder: row.read<int>('custom_order'),
+    enabled: row.read<int>('enabled') == 1,
+    enabledExplore: row.read<int>('enabled_explore') == 1,
+    hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
+    lastUpdateTime: row.read<int>('last_update_time'),
+    respondTime: row.read<int>('respond_time'),
+    weight: row.read<int>('weight'),
+    hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
+    hasJs: row.read<int>('hasJs') == 1,
+    eventListener: row.read<int>('event_listener') == 1,
+    bookSourceType: row.read<int>('book_source_type'),
+    checkStatus: row.read<String>('check_status'),
+    checkRevision: row.read<String>('check_revision'),
+    sourceRevision: row.read<String>('source_revision'),
+    checkedAt: row.read<int>('checked_at'),
+    checkDetail: row.read<String>('check_detail'),
+  );
+
   /// 获取书源部分信息（对应原项目 getBookSourcePart）
   Future<BookSourcePart?> getBookSourcePart(String key) async {
     // 对应原项目 BookSourceDao.kt Line 249-250
@@ -122,35 +163,14 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // 使用自定义 SQL 查询，因为 Drift 视图生成有问题
     // 注意：Drift 将驼峰命名转换为下划线命名，所以 bookSourceUrl -> book_source_url
     final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
-      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
-      'FROM book_sources WHERE book_source_url = ? LIMIT 1',
+      '$_partSelect WHERE b.book_source_url = ? LIMIT 1',
       variables: [Variable.withString(key)],
       readsFrom: {bookSources},
     );
 
     final rows = await query.get();
     if (rows.isEmpty) return null;
-
-    final row = rows.first;
-    // 将查询结果映射到 BookSourcePart 实体
-    return BookSourcePart(
-      bookSourceUrl: row.read<String>('book_source_url'),
-      bookSourceName: row.read<String>('book_source_name'),
-      bookSourceGroup: row.read<String?>('book_source_group'),
-      customOrder: row.read<int>('custom_order'),
-      enabled: row.read<int>('enabled') == 1,
-      enabledExplore: row.read<int>('enabled_explore') == 1,
-      hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
-      lastUpdateTime: row.read<int>('last_update_time'),
-      respondTime: row.read<int>('respond_time'),
-      weight: row.read<int>('weight'),
-      hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
-      hasJs: row.read<int>('hasJs') == 1,
-    );
+    return _partFromRow(rows.first);
   }
 
   /// 按 URL 列表批量获取书源摘要（字段与 [getBookSourcePart] 一致）
@@ -161,34 +181,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     if (urls.isEmpty) return [];
     final placeholders = List.filled(urls.length, '?').join(',');
     final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      "CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> '' THEN 1 ELSE 0 END AS hasLoginUrl, "
-      'last_update_time, respond_time, weight, '
-      "CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> '' THEN 1 ELSE 0 END AS hasExploreUrl, "
-      "CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> '' THEN 1 ELSE 0 END AS hasJs "
-      'FROM book_sources WHERE book_source_url IN ($placeholders)',
+      '$_partSelect WHERE b.book_source_url IN ($placeholders)',
       variables: urls.map(Variable.withString).toList(),
       readsFrom: {bookSources},
     );
     final rows = await query.get();
-    return rows
-        .map(
-          (row) => BookSourcePart(
-            bookSourceUrl: row.read<String>('book_source_url'),
-            bookSourceName: row.read<String>('book_source_name'),
-            bookSourceGroup: row.read<String?>('book_source_group'),
-            customOrder: row.read<int>('custom_order'),
-            enabled: row.read<int>('enabled') == 1,
-            enabledExplore: row.read<int>('enabled_explore') == 1,
-            hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
-            lastUpdateTime: row.read<int>('last_update_time'),
-            respondTime: row.read<int>('respond_time'),
-            weight: row.read<int>('weight'),
-            hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
-            hasJs: row.read<int>('hasJs') == 1,
-          ),
-        )
-        .toList();
+    return rows.map(_partFromRow).toList();
   }
 
   /// 检查书源是否存在（对应原项目 has）

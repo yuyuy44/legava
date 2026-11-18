@@ -1022,6 +1022,7 @@
   "edit_bookmark": "编辑书签",
   "edit_chapter_content_hint": "编辑章节内容...",
   "edit_content": "编辑内容",
+  "please_focus_cursor_on_textbox": "请将光标聚焦在文本框",
   "edit_dict_rule": "编辑字典规则",
   "edit_dict_rule_name_format": "编辑字典规则 - %s",
   "edit_find": "编辑发现",

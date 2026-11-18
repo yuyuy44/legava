@@ -64,7 +64,7 @@ void main() {
 
   test('数据库 schema 升到 91 且三张表新字段齐备', () {
     final schema = read('lib/data/app_database_schema.dart');
-    expect(schema.contains('schemaVersion => 91'), isTrue);
+    expect(schema.contains('schemaVersion => 92'), isTrue);
     for (final field in [
       'TextColumn get origin => text()',
       'IntColumn get durPos => integer()',

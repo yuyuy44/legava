@@ -391,6 +391,19 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// - 开 → CodeView（CodeForge）：有高亮，但 1MB+ 会卡、lineWrap 时能滚到空白
   ///
   /// 切换时先把当前编辑内容取出再换控件，保证不丢改动。
+  /// 全屏编辑指定字段（对应上游 menu_fullscreen_edit）
+  ///
+  /// 上游通过 `window.decorView.findFocus()` 取当前聚焦 EditText；
+  /// 本端由 activity 维护 `_activeFieldKey`，传到这里按 key 找实体。
+  Future<void> openFullScreenEditor(String key) async {
+    for (final entity in widget.editEntities) {
+      if (entity.key == key) {
+        await _openHeavyEditor(entity);
+        return;
+      }
+    }
+  }
+
   Future<void> _openHeavyEditor(EditEntity editEntity) async {
     var edited = editEntity.value ?? '';
     var useCodeForge = _useCodeForge;

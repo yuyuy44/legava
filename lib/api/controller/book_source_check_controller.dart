@@ -47,6 +47,30 @@ class BookSourceCheckController {
     return session == null ? null : '$_processToken:$session';
   }
 
+  /// 构造单条校验状态（对应上游 `BookSourceCheckState` 的完整字段）
+  ///
+  /// 上游 states()/sources() 返回整个状态对象（含 revision / sourceRevision /
+  /// checkedAt / detail）。本端用 CheckSourceService 的 cache 模拟，
+  /// 这里把等价字段补齐，避免 Web 管理端拿不到失败详情与时间。
+  static Future<Map<String, dynamic>> _buildStateMap(
+    String bookSourceUrl,
+    String status,
+    int respondTime,
+  ) async {
+    final checkedAt = await CheckSourceService.getCheckStatusAt(bookSourceUrl);
+    final detail = await CheckSourceService.getCheckDetail(bookSourceUrl);
+    final sourceRevision =
+        await CheckSourceService.getCheckSourceRevision(bookSourceUrl);
+    return {
+      'bookSourceUrl': bookSourceUrl,
+      'status': status.toUpperCase(),
+      'respondTime': respondTime,
+      'checkedAt': checkedAt ?? 0,
+      'detail': detail ?? '',
+      'sourceRevision': sourceRevision ?? '',
+    };
+  }
+
   /// 校验状态 + 会话 token（对应上游 `states()`）
   static Future<ReturnData> states() async {
     final sources = await appDb.bookSourceDao.all;
@@ -56,11 +80,9 @@ class BookSourceCheckController {
         source.bookSourceUrl,
       );
       if (status == null || status.isEmpty) continue;
-      states.add({
-        'bookSourceUrl': source.bookSourceUrl,
-        'status': status.toUpperCase(),
-        'respondTime': source.respondTime,
-      });
+      states.add(
+        await _buildStateMap(source.bookSourceUrl, status, source.respondTime),
+      );
     }
     return ReturnData().setData({
       'states': states,
@@ -107,11 +129,9 @@ class BookSourceCheckController {
     for (final source in sourceList) {
       final status = statusMap[source.bookSourceUrl];
       if (status == null || status.isEmpty) continue;
-      states.add({
-        'bookSourceUrl': source.bookSourceUrl,
-        'status': status.toUpperCase(),
-        'respondTime': source.respondTime,
-      });
+      states.add(
+        await _buildStateMap(source.bookSourceUrl, status, source.respondTime),
+      );
     }
 
     return returnData.setData({'sources': sourceList, 'states': states});
@@ -189,9 +209,13 @@ class BookSourceCheckController {
 
     return returnData.setData({
       'sessionToken': '$_processToken:$session',
-      // 上游给 sourceRevision；本端 BookSourcePart 只有 lastUpdateTime
+      // 上游 start() 返回本次待校验书源的内容指纹（sourceRevision），
+      // 用于识别校验结果对应哪一版规则；此前错用 lastUpdateTime 时间戳。
       'sourceRevisions': {
-        for (final part in parts) part.bookSourceUrl: part.lastUpdateTime,
+        for (final part in parts)
+          part.bookSourceUrl: CheckSourceService.checkContentOf(
+            submitted[part.bookSourceUrl]!,
+          ),
       },
     });
   }

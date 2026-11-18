@@ -221,6 +221,10 @@ class DatabaseMigrations {
         break;
       case 90:
         await _migration_90_91(db);
+        await _migration_91_92(db);
+        break;
+      case 91:
+        await _migration_91_92(db);
         break;
 
       default:
@@ -1563,5 +1567,24 @@ class DatabaseMigrations {
     await addColumn('rule_subs', 'source_url', "TEXT NOT NULL DEFAULT ''");
 
     AppLog().put('数据库迁移 90 → 91 完成');
+  }
+
+  /// 91 → 92：新建书源校验状态表（上游 book_source_check_states）
+  ///
+  /// 上游用这张表存 revision（乐观锁）、sourceRevision（规则指纹）、
+  /// checkedAt、detail；本端此前只用 cache 模拟，缺 revision。
+  static Future<void> _migration_91_92(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 91 → 92: 新建书源校验状态表');
+    await db.customStatement('''
+      CREATE TABLE IF NOT EXISTS book_source_check_states (
+        book_source_url TEXT NOT NULL PRIMARY KEY,
+        revision TEXT NOT NULL DEFAULT '',
+        source_revision TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'NEEDS_CHECK',
+        checked_at INTEGER NOT NULL DEFAULT 0,
+        detail TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    AppLog().put('数据库迁移 91 → 92 完成');
   }
 }

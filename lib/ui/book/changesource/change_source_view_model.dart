@@ -94,6 +94,10 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   /// family 参数（见 build）
   late final String _bookUrl;
 
+  /// 相对字数过滤无参考值时的警告只弹一次
+  /// （对应上游 relativeFilterWarningShown）
+  bool _relativeFilterWarningShown = false;
+
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -559,6 +563,19 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
           : config.changeSourceLoadWordCount
           ? _wordCountComparator
           : _defaultComparator;
+
+      // 相对过滤需要参考字数（当前书）；取不到时过滤会静默退化。
+      // 上游 ChangeBookSourceViewModel.warnIfRelativeReferenceUnavailable
+      // 会 toast 一次，本端此前无声无息。
+      if (filterMode == ChangeSourceFilterMode.relative &&
+          !_relativeFilterWarningShown &&
+          _referenceWordCount(books) == null) {
+        _relativeFilterWarningShown = true;
+        AppLog().put(
+          AppI18n.t('change_source_relative_word_count_unavailable'),
+          toast: true,
+        );
+      }
 
       return applyChangeSourceResultOptions(
         books: books,

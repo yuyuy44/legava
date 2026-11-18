@@ -1025,6 +1025,7 @@
   "edit_bookmark": "編輯書籤",
   "edit_chapter_content_hint": "編輯章節內容...",
   "edit_content": "编辑内容",
+  "please_focus_cursor_on_textbox": "請將游標聚焦在文字方塊",
   "edit_dict_rule": "編輯字典規則",
   "edit_dict_rule_name_format": "編輯字典規則 - %s",
   "edit_find": "編輯發現",

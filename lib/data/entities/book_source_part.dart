@@ -62,6 +62,23 @@ class BookSourcePart {
   @JsonKey(name: 'has_js', defaultValue: false)
   bool hasJs;
 
+  // ===== 校验状态（对应上游 DatabaseView book_sources_part 的 JOIN 列）=====
+
+  @JsonKey(name: 'event_listener', defaultValue: false)
+  bool eventListener;
+  @JsonKey(name: 'book_source_type', defaultValue: 0)
+  int bookSourceType;
+  @JsonKey(name: 'check_status', defaultValue: 'NEEDS_CHECK')
+  String checkStatus;
+  @JsonKey(name: 'check_revision', defaultValue: '')
+  String checkRevision;
+  @JsonKey(name: 'source_revision', defaultValue: '')
+  String sourceRevision;
+  @JsonKey(name: 'checked_at', defaultValue: 0)
+  int checkedAt;
+  @JsonKey(name: 'check_detail', defaultValue: '')
+  String checkDetail;
+
   BookSourcePart({
     this.bookSourceUrl = '',
     this.bookSourceName = '',
@@ -75,6 +92,13 @@ class BookSourcePart {
     this.weight = 0,
     this.hasExploreUrl = false,
     this.hasJs = false,
+    this.eventListener = false,
+    this.bookSourceType = 0,
+    this.checkStatus = 'NEEDS_CHECK',
+    this.checkRevision = '',
+    this.sourceRevision = '',
+    this.checkedAt = 0,
+    this.checkDetail = '',
   });
 
   factory BookSourcePart.fromJson(Map<String, dynamic> json) =>

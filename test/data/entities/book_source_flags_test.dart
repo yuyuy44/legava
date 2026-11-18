@@ -57,10 +57,10 @@ void main() {
   });
 
   group('数据库列与迁移', () {
-    test('schema 版本为 91 且书源表声明两列', () {
+    test('schema 版本为 92 且书源表声明两列', () {
       final schema = File('lib/data/app_database_schema.dart')
           .readAsStringSync();
-      expect(schema.contains('int get schemaVersion => 91'), isTrue);
+      expect(schema.contains('int get schemaVersion => 92'), isTrue);
       expect(schema.contains('IntColumn get eventListener'), isTrue);
       expect(schema.contains('IntColumn get customButton'), isTrue);
       expect(schema.contains("integer().withDefault(const Constant(0))()"),

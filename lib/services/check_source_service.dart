@@ -6,11 +6,12 @@ library;
 import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert' show jsonEncode; // 书源内容指纹
+import 'dart:math' show Random;
 import 'dart:io' show Socket; // 域名可达性探测
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
-import 'package:drift/drift.dart' show Value; // Value
+import 'package:drift/drift.dart' show InsertMode, Value; // Value
 
 import '../utils/md5_utils.dart'; // MD5Utils（内容指纹）
 import '../../data/entities/book_source_part.dart';
@@ -31,8 +32,9 @@ import '../../constants/book_source_type.dart';
 import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../data/app_database.dart'; // appDb
-import '../../data/app_database_schema.dart' show CachesCompanion; // CachesCompanion
+import '../../data/app_database.dart' show appDb, driftDb;
+import '../../data/app_database_schema.dart'
+    show BookSourceCheckStatesCompanion, CachesCompanion;
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/app_i18n.dart';
@@ -844,7 +846,7 @@ class CheckSourceService {
   /// 上次的校验结果失效。
   ///
   /// 这里只存 MD5：jsLib 可能有 1MB+，整串塞进 cache 没必要。
-  static String _checkContentOf(BookSource source) {
+  static String checkContentOf(BookSource source) {
     final json = source.toJson();
     json['custom_order'] = 0;
     json['enabled'] = true;
@@ -861,7 +863,7 @@ class CheckSourceService {
   /// `if (current.checkContent() != source.checkContent()) saveCheckStates(...)`：
   /// 只改了名称/排序/启用状态这类字段时，校验结果继续沿用。
   static bool isSameCheckContent(BookSource a, BookSource b) =>
-      _checkContentOf(a) == _checkContentOf(b);
+      checkContentOf(a) == checkContentOf(b);
 
   static String _checkSourceRevisionCacheKey(String bookSourceUrl) =>
       'sourceCheckRev_$bookSourceUrl';
@@ -911,7 +913,7 @@ class CheckSourceService {
       // 书源规则改过 → 上次的校验结果失效（对应上游 sourceRevision 机制）
       if (source != null) {
         final storedRev = await getCheckSourceRevision(bookSourceUrl);
-        if (storedRev != null && storedRev != _checkContentOf(source)) {
+        if (storedRev != null && storedRev != checkContentOf(source)) {
           lastCheckStatus.remove(bookSourceUrl);
           return null;
         }
@@ -1043,7 +1045,7 @@ class CheckSourceService {
         await appDb.cacheDao.insert(
           cache: CachesCompanion.insert(
             key: _checkSourceRevisionCacheKey(bookSourceUrl),
-            value: Value(_checkContentOf(source)),
+            value: Value(checkContentOf(source)),
             deadline: 0,
           ),
         );
@@ -1058,6 +1060,24 @@ class CheckSourceService {
           ),
         );
       }
+
+      // 镜像写入上游的 book_source_check_states 表：
+      // cache 仍是读取主存储（避免一次改动切换两条链路），但表结构与
+      // revision 乐观锁字段在此保持同步，供 DAO 视图 JOIN 与 API 使用。
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await driftDb.into(driftDb.bookSourceCheckStates).insert(
+        BookSourceCheckStatesCompanion.insert(
+          bookSourceUrl: bookSourceUrl,
+          revision: Value('$now-${Random.secure().nextInt(1 << 30)}'),
+          sourceRevision: Value(
+            source == null ? '' : checkContentOf(source),
+          ),
+          status: Value(resolvedState.toUpperCase()),
+          checkedAt: Value(now),
+          detail: Value(detail ?? ''),
+        ),
+        mode: InsertMode.insertOrReplace,
+      );
     } catch (_) {
       // 状态持久化失败不影响校验流程
     }

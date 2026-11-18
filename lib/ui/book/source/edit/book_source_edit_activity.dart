@@ -19,6 +19,7 @@ import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
+import 'package:legava/constants/app_log.dart' as app_log;
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/dialog/url_option_dialog.dart';
@@ -123,6 +124,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
               icon: const Icon(Icons.save),
               onPressed: () => _saveSource(notifier),
               tooltip: 'action_save'.getString(context),
+            ),
+            // 全屏编辑当前聚焦字段（对应上游 menu_fullscreen_edit，showAsAction=always）
+            IconButton(
+              icon: const Icon(Icons.edit_note),
+              onPressed: () => _handleMenuAction('fullscreen_edit', notifier),
+              tooltip: 'edit_content'.getString(context),
             ),
             // 调试书源按钮（对应原项目 menu_debug_source，showAsAction="always"）
             IconButton(
@@ -453,6 +460,19 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     BookSourceEditViewModel notifier,
   ) async {
     switch (action) {
+      // 全屏编辑当前聚焦字段（对应上游 menu_fullscreen_edit）
+      case 'fullscreen_edit':
+        final key = _activeFieldKey;
+        if (key == null || key.isEmpty) {
+          app_log.AppLog().put(
+            AppI18n.t('please_focus_cursor_on_textbox'),
+            toast: true,
+          );
+          break;
+        }
+        final adapter = _adapterKeys[_tabController.index].currentState;
+        await adapter?.openFullScreenEditor(key);
+        break;
       // 登录（对应原项目 menu_login）
       case 'login':
         final source = await notifier.save();

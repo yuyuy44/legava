@@ -20,6 +20,13 @@ BookSourcePart _$BookSourcePartFromJson(Map<String, dynamic> json) =>
       weight: (json['weight'] as num?)?.toInt() ?? 0,
       hasExploreUrl: json['has_explore_url'] as bool? ?? false,
       hasJs: json['has_js'] as bool? ?? false,
+      eventListener: json['event_listener'] as bool? ?? false,
+      bookSourceType: (json['book_source_type'] as num?)?.toInt() ?? 0,
+      checkStatus: json['check_status'] as String? ?? 'NEEDS_CHECK',
+      checkRevision: json['check_revision'] as String? ?? '',
+      sourceRevision: json['source_revision'] as String? ?? '',
+      checkedAt: (json['checked_at'] as num?)?.toInt() ?? 0,
+      checkDetail: json['check_detail'] as String? ?? '',
     );
 
 Map<String, dynamic> _$BookSourcePartToJson(BookSourcePart instance) =>
@@ -36,4 +43,11 @@ Map<String, dynamic> _$BookSourcePartToJson(BookSourcePart instance) =>
       'weight': instance.weight,
       'has_explore_url': instance.hasExploreUrl,
       'has_js': instance.hasJs,
+      'event_listener': instance.eventListener,
+      'book_source_type': instance.bookSourceType,
+      'check_status': instance.checkStatus,
+      'check_revision': instance.checkRevision,
+      'source_revision': instance.sourceRevision,
+      'checked_at': instance.checkedAt,
+      'check_detail': instance.checkDetail,
     };
