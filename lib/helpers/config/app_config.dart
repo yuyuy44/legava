@@ -1074,22 +1074,22 @@ class AppConfig {
   }
 
   /// 全文搜索范围：0 全书 / 1 向下 / 2 向上（记住上次选择）
-  int get contentSearchScope => prefs.getInt('contentSearchScope') ?? 0;
+  int get contentSearchScope => prefs.getInt(PreferKey.contentSearchScope) ?? 0;
   set contentSearchScope(int value) {
-    unawaited(prefs.setInt('contentSearchScope', value));
+    unawaited(prefs.setInt(PreferKey.contentSearchScope, value));
   }
 
   /// 全文搜索是否启用替换净化（默认关，与改造前一致）
   bool get contentSearchReplace =>
-      prefs.getBool('contentSearchReplace') ?? false;
+      prefs.getBool(PreferKey.contentSearchReplace) ?? false;
   set contentSearchReplace(bool value) {
-    unawaited(prefs.setBool('contentSearchReplace', value));
+    unawaited(prefs.setBool(PreferKey.contentSearchReplace, value));
   }
 
   /// 全文搜索是否按正则匹配（默认关）
-  bool get contentSearchRegex => prefs.getBool('contentSearchRegex') ?? false;
+  bool get contentSearchRegex => prefs.getBool(PreferKey.contentSearchRegex) ?? false;
   set contentSearchRegex(bool value) {
-    unawaited(prefs.setBool('contentSearchRegex', value));
+    unawaited(prefs.setBool(PreferKey.contentSearchRegex, value));
   }
 
   /// 是否同步书籍进度（对应原项目 AppConfig.syncBookProgress）
@@ -1837,11 +1837,22 @@ class AppConfig {
   set changeSourceLoadToc(bool value) =>
       prefs.setBool('changeSourceLoadToc', value);
 
-  /// 换源时加载字数（对应原项目 AppConfig.changeSourceLoadWordCount）
+  /// 换源时加载字数（对应上游 AppConfig.changeSourceLoadWordCount）
+  ///
+  /// 上游 getter 会在「按响应时间排序」或「字数过滤非关闭」时强制视为开启，
+  /// 否则这两种模式拿不到测量值。关闭时联动归零这两项（ setter 语义）。
   bool get changeSourceLoadWordCount =>
-      prefs.getBool('changeSourceLoadWordCount') ?? false;
-  set changeSourceLoadWordCount(bool value) =>
-      prefs.setBool('changeSourceLoadWordCount', value);
+      (prefs.getBool(PreferKey.changeSourceLoadWordCount) ?? false) ||
+      changeSourceSortRespondTime ||
+      changeSourceWordCountFilterMode != 0;
+
+  set changeSourceLoadWordCount(bool value) {
+    unawaited(prefs.setBool(PreferKey.changeSourceLoadWordCount, value));
+    if (!value) {
+      changeSourceSortRespondTime = false;
+      changeSourceWordCountFilterMode = 0;
+    }
+  }
 
   /// 换源结果按响应时间排序（对应原项目 AppConfig.changeSourceSortRespondTime）
   ///

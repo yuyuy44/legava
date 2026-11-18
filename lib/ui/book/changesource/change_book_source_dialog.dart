@@ -576,6 +576,40 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
             const Divider(),
 
+            // 顶部/底部快速滚动（对应上游 ivTop / ivBottom）
+            if (state.searchResults.isNotEmpty)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.vertical_align_top, size: 20),
+                    tooltip: 'to_top'.getString(context),
+                    onPressed: () {
+                      if (_scrollController.hasClients) {
+                        _scrollController.animateTo(
+                          0,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                        );
+                      }
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.vertical_align_bottom, size: 20),
+                    tooltip: 'to_bottom'.getString(context),
+                    onPressed: () {
+                      if (_scrollController.hasClients) {
+                        _scrollController.animateTo(
+                          _scrollController.position.maxScrollExtent,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+
             // 搜索结果列表
             Expanded(
               child: state.isLoading && state.searchResults.isEmpty
@@ -976,10 +1010,16 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   //         callBack?.changeTo(source, book, toc)
                   //     }
                   // }
-                  await notifier.deleteSource(searchBook);
-                  if (!mounted) return;
-                  // 删除的是当前正在使用的源时，自动换源
-                  if (widget.currentBook.bookUrl == searchBook.bookUrl) {
+                  // 上游 changeSourceCompletion.success()：删除当前源时必须
+                  // 等自动换源成功后才删，否则换源失败会连源带书一起丢。
+                  final isCurrentSource =
+                      widget.currentBook.bookUrl == searchBook.bookUrl;
+                  if (!isCurrentSource) {
+                    await notifier.deleteSource(searchBook);
+                    if (!mounted) return;
+                  }
+                  // 删除的是当前正在使用的源时，先自动换源
+                  if (isCurrentSource) {
                     // 提前捕获本地化字符串，避免 async 后使用 BuildContext
                     final noSourceMsg = 'no_available_same_type_source'
                         .getString(this.context);
@@ -1002,6 +1042,10 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         newBook,
                         toc,
                       );
+                      // 换源成功后才删旧源（对应上游 SourceChangeCompletion）
+                      if (isCurrentSource) {
+                        await notifier.deleteSource(searchBook);
+                      }
                       if (!mounted) return;
                       navigator.pop(true);
                     } else {

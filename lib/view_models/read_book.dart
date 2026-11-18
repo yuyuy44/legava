@@ -826,6 +826,24 @@ class ReadBookNotifier extends _$ReadBookNotifier
     return (url != null && url.isNotEmpty) ? url : null;
   }
 
+  /// 换源前保存阅读记录快照（对应上游 saveReadRecordSnapshot）
+  ///
+  /// elapsedMs=0 只刷新快照字段，不累计额外时长；随后请求封面快照。
+  @override
+  Future<void> _saveReadRecordOnSourceChange() async {
+    final record = _currentReadRecord;
+    if (record == null) return;
+    try {
+      await _readRecordDao.saveReadRecordDelta(record, 0);
+      ReadRecordCoverCache.request(
+        record,
+        sourceOrigin: state.book?.getCoverSourceOrigin(),
+      );
+    } catch (e) {
+      AppLog().put('换源前保存阅读记录快照失败', error: e);
+    }
+  }
+
   /// 保存阅读记录到数据库（增量语义，对应原项目 saveWithCover）
   Future<void> _saveReadRecord(int elapsedMs) async {
     final record = _currentReadRecord;

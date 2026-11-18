@@ -3351,5 +3351,7 @@
   "persist_network_covers": "Save network covers locally",
   "update_book_info_toc": "Update details and TOC",
   "update_book_info_toc_submitted": "Submitted details and TOC update requests for %1$d books",
-  "create_book_update_task": "Create book update task"
+  "create_book_update_task": "Create book update task",
+  "toc_search_match_count": "Matched %1$d/%2$d chapters",
+  "toc_volume_title_match": "Volume name match"
 }

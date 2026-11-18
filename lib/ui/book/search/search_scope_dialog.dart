@@ -27,6 +27,7 @@ class SearchScopeDialog extends StatefulWidget {
 class _SearchScopeDialogState extends State<SearchScopeDialog> {
   List<String> _groups = [];
   List<BookSourcePart> _sources = [];
+  String _sourceSearchText = '';
   Set<String> _selectedGroups = {};
   BookSourcePart? _selectedSource;
   bool _isSourceMode = false; // false=分组模式, true=书源模式
@@ -53,6 +54,16 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
       _parseCurrentScope();
     } catch (e) {
       debugPrint('加载搜索范围数据失败: $e');
+    }
+  }
+
+  /// 书源模式空输入时加载全部启用书源（对应上游 flowAll 分支）
+  Future<void> _loadAllSources() async {
+    try {
+      final sources = await appDb.bookSourceDao.flowEnabled().first;
+      if (mounted) setState(() => _sources = sources);
+    } catch (e) {
+      debugPrint('加载全部书源失败: $e');
     }
   }
 
@@ -95,10 +106,9 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
 
   /// 搜索书源
   Future<void> _searchSources(String searchText) async {
-    if (searchText.isEmpty) {
-      setState(() {
-        _sources = [];
-      });
+    _sourceSearchText = searchText;
+    if (searchText.trim().isEmpty) {
+      await _loadAllSources();
       return;
     }
 
@@ -131,6 +141,10 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
                   _selectedSource = null;
                 }
               });
+              // 上游 SearchScopeDialog:128-138：书源模式空输入时展示全部书源
+              if (_isSourceMode && _sourceSearchText.trim().isEmpty) {
+                unawaited(_loadAllSources());
+              }
             },
             tooltip: _isSourceMode
                 ? 'switch_to_group'.getString(context)

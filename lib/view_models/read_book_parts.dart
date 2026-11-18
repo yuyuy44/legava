@@ -412,6 +412,9 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
 
   void upMsg(String? message);
 
+  /// 换源前把当前阅读进度快照写入阅读记录（由母类实现）
+  Future<void> _saveReadRecordOnSourceChange();
+
   Future<void> loadContentAwait(
     int index, {
     bool upContent,
@@ -625,12 +628,13 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
       await BookHelp.updateCacheFolder(oldBook, book);
       if (myCompleter.isCompleted) return;
 
-      // 4. 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）
-      await appDb.bookDao.deleteBook(book: oldBook);
-      if (myCompleter.isCompleted) return;
+      // 4. 换源前保存阅读记录快照（对应上游 oldBook.saveReadRecordSnapshot()）
+      await _saveReadRecordOnSourceChange();
 
-      // 5. 插入新书籍和章节（对应原项目 appDb.bookDao.insert(book) + appDb.bookChapterDao.insert）
-      await appDb.bookDao.insertBook(book: book);
+      // 5. 事务内原子替换（对应上游 replaceBookAfterSourceChange）：
+      //    deleteBook + insertBook 非原子，中途失败会丢书；replaceBook
+      //    在事务里同时迁移备忘录，避免换源连带删掉用户笔记。
+      await appDb.bookDao.replaceBook(oldBook, book);
       if (myCompleter.isCompleted) return;
       await appDb.bookChapterDao.insertChapter(chaptersList: toc);
       if (myCompleter.isCompleted) return;

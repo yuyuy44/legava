@@ -52,14 +52,19 @@ class _TocScreenState extends ConsumerState<TocScreen>
     super.dispose();
   }
 
-  /// 搜索匹配数量（对应上游 2026/07/15：搜索时显示匹配数量）
+  /// 搜索匹配数量（对应上游 toc_search_match_count）
   ///
-  /// 仅在章节列表页且有查询词时显示，格式 `(N)`。
+  /// 上游格式为「匹配 N/总章 章」，本端此前只显示硬编码 `(N)`，
+  /// 既不本地化也缺少总量上下文。
   String? _searchMatchCount(BuildContext context, TocState tocState) {
     if (_tabController.index != 0) return null;
     final query = _searchController.text.trim();
     if (query.isEmpty) return null;
-    return '(${tocState.chapterList.length})';
+    final total = tocState.book?.totalChapterNum ?? tocState.chapterList.length;
+    return I18nFmt.tocSearchMatchCount(
+      tocState.chapterList.length,
+      total,
+    );
   }
 
   @override

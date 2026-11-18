@@ -299,6 +299,10 @@ class PreferKey {
   static const String enableReview = 'enableReview';
   static const String searchScope = 'searchScope';
   static const String searchGroup = 'searchGroup';
+  /// 全文搜索配置（对应上游 PreferKey.contentSearchScope/Replace/Regex）
+  static const String contentSearchScope = 'contentSearchScope';
+  static const String contentSearchReplace = 'contentSearchReplace';
+  static const String contentSearchRegex = 'contentSearchRegex';
 
   // ==================== 书籍导入导出 ====================
   static const String bookExportFileName = 'bookExportFileName';

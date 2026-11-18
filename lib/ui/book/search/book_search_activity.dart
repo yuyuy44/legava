@@ -767,6 +767,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// - menu_group_2：未选中的分组 + "全部书源"（单选，点击选中即替换当前范围）
   List<PopupMenuEntry<String>> _buildGroupMenuItems() {
     final items = <PopupMenuEntry<String>>[];
+
+    // 上游 SearchActivity.onMenuOpened:130-166：保存的范围指向已删除的
+    // 分组/书源时自动回退到「全部书源」，避免继续用失效范围搜索。
+    final currentNames = _searchScope.displayNames;
+    if (currentNames.isNotEmpty &&
+        !currentNames.any((name) => _groups.contains(name)) &&
+        !_searchScope.isSource()) {
+      _searchScope.update('');
+    }
+
     final searchScopeNames = _searchScope.displayNames;
 
     // menu_group_1：已选中的分组（对应原项目 onMenuOpened Line 122-127）

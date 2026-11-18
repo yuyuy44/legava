@@ -586,6 +586,8 @@ class Book with RuleDataInterface, BaseBook {
     newBook.group = group;
     newBook.order = order;
     newBook.customCoverUrl = customCoverUrl;
+    // 上游 Book.kt:458：本地固化封面随换源迁移，否则历史封面丢失
+    newBook.persistedCoverUrl = persistedCoverUrl;
     newBook.customIntro = customIntro;
     newBook.customTag = customTag;
     newBook.canUpdate = canUpdate;

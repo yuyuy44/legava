@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：501
+// 格式模板数：502
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -1788,6 +1788,10 @@ class I18nFmt {
 
   /// `目录：%s`
   static String tocS(Object? arg0) => AppI18n.tFormat('toc_s', [arg0]);
+
+  /// `匹配 %1$d/%2$d 章`
+  static String tocSearchMatchCount(Object? arg0, Object? arg1) =>
+      AppI18n.tFormat('toc_search_match_count', [arg0, arg1]);
 
   /// `置顶失败: %s`
   static String topBookFailedArg(Object? arg0) =>

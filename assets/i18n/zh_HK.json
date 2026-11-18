@@ -3351,5 +3351,7 @@
   "persist_network_covers": "保存网络封面到本地",
   "update_book_info_toc": "更新详情和目录",
   "update_book_info_toc_submitted": "已提交 %1$d 本书的详情和目录更新请求",
-  "create_book_update_task": "生成书籍更新任务"
+  "create_book_update_task": "生成书籍更新任务",
+  "toc_search_match_count": "匹配 %1$d/%2$d 章",
+  "toc_volume_title_match": "卷名匹配"
 }
