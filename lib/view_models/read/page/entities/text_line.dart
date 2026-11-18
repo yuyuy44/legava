@@ -1012,6 +1012,11 @@ class TextLine {
     final cfg = ReadBookConfig.instance;
     final mode = cfg.underlineMode;
     if (mode <= 0) return;
+    // 这两个开关上游同样只作为配置字段存在（没有设置 UI），供书源/迁移使用。
+    // 此前本端只序列化不读取，导致关掉后正文/标题下划线仍然显示。
+    if (isTitle ? !cfg.underlineTitleEnabled : !cfg.underlineBodyEnabled) {
+      return;
+    }
 
     final underline = HighlightUnderline(
       kind: switch (mode) {
