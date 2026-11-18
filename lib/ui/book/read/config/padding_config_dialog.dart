@@ -478,7 +478,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
 
   /// 切换大号调节控件（对应上游长按分区按钮切换 readPaddingLargeControls）
   ///
-  /// 尺寸立即变化（−/+ 从 24 放大到 36），不需要额外提示文案。
+  /// 尺寸立即变化（−/+ 从 28 放大到 48，对齐上游），不需要额外提示文案。
   void _toggleLargeControls() {
     setState(() {
       AppConfig.instance.readPaddingLargeControls =
@@ -489,7 +489,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
   /// 构建滑块（对应原项目 DetailSeekBar）
   ///
   /// 上游用 `readPaddingLargeControls` 切换调节按钮尺寸（长按分区按钮）；
-  /// 本端没有分区按钮，改为长按分区标题切换，−/+ 在 24 / 36 之间放大。
+  /// 本端没有分区按钮，改为长按分区标题切换，−/+ 在 28 / 48 之间放大。
   Widget _buildSeekBar({
     required String title,
     required double value,
@@ -498,8 +498,11 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     required ValueChanged<double> onChanged,
   }) {
     final large = AppConfig.instance.readPaddingLargeControls;
-    final buttonSize = large ? 36.0 : 24.0;
-    final iconSize = large ? 22.0 : 16.0;
+    // 上游 PaddingConfigDialog.updateControlSizes：按钮 28→48dp。
+    // 图标按 Flutter IconButton 的绘制方式取略小于按钮的值（Android 的
+    // iconSize 是 ImageView 边界，图标本身还带内置 padding）。
+    final buttonSize = large ? 48.0 : 28.0;
+    final iconSize = large ? 26.0 : 16.0;
 
     void step(int delta) {
       final next = (value.toInt() + delta).clamp(0, max.toInt()).toDouble();

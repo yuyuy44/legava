@@ -29,6 +29,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/services/paragraph_speech_queue.dart';
+import 'package:legava/services/paragraph_prefetch_state.dart';
 import 'package:legava/ui/book/read/paragraph/paragraph_item.dart';
 import 'base_read_aloud_service.dart' show BaseReadAloudController;
 
@@ -45,6 +46,15 @@ class HttpReadAloudService extends BaseReadAloudController {
   // ==================== 播放器 ====================
 
   /// just_audio 播放器实例
+  /// 段落预取状态（对应上游 paragraphPrefetchState）
+  ///
+  /// key 由「当前章节 + TTS 配置」组成：同一请求只预取一次，
+  /// 换章/换音色/换流式开关才重新 arm。
+  final ParagraphPrefetchState<
+    ({String bookUrl, int index, String ttsUrl, int rate, bool stream})
+  >
+  _paragraphPrefetchState = ParagraphPrefetchState();
+
   AudioPlayer? _audioPlayer;
   // 保存音频流订阅引用，便于 dispose 时取消（避免事件回调在 player 销毁后仍触发）
   StreamSubscription? _playerStateSub;
@@ -199,6 +209,8 @@ class HttpReadAloudService extends BaseReadAloudController {
   Future<void> playStop() async {
     await _audioPlayer?.stop();
     _progressUpdateTimer?.cancel();
+    // 对应上游 cancelParagraphPrefetch：停止朗读后不再保留预取令牌
+    _paragraphPrefetchState.clear();
   }
 
   /// 暂停朗读（对应原项目 HttpReadAloudService.pauseReadAloud Line 447-453）
@@ -661,12 +673,29 @@ class HttpReadAloudService extends BaseReadAloudController {
     try {
       final nextTextChapter = notifier.nextTextChapter;
       if (nextTextChapter == null || _httpTTS == null) return;
+      final current = textChapter;
+      if (current == null) return;
+
+      // 对应上游 armParagraphPrefetch：同一朗读请求只预取一次，
+      // 换章/换音色/换流式开关才重新 arm。
+      final requestKey = (
+        bookUrl: current.chapter.bookUrl as String,
+        index: current.chapter.index as int,
+        ttsUrl: _httpTTS!.url,
+        rate: _speechRate,
+        stream: AppConfig.instance.streamReadAloudAudio,
+      );
+      _paragraphPrefetchState.arm(requestKey);
 
       final List<String> contentList;
       if (paragraphMode) {
         // 按显示项分块，缓存名才与实际播放的 chunk 文本一致；未排版完的
-        // 下一章没有段落坐标则跳过，每次建播放列表都会重试。
+        // 下一章没有段落坐标则跳过。本端沿用阅读器的相邻章节预取，
+        // 不另起 TTS 专用的 lookahead 加载（上游 claimLoad 那条路）。
         if (!nextTextChapter.isCompleted) return;
+        // 对应上游 tryStartParagraphPrefetch 的 claimAttempt：
+        // 同一目标只真正发起一次预取，避免每次重建播放列表都重跑。
+        if (!_paragraphPrefetchState.claimAttempt(requestKey)) return;
         contentList = ParagraphSpeechQueue.buildPrefetch(
           buildParagraphItems(nextTextChapter),
           BaseReadAloudController.paragraphSpeechLimit,
@@ -946,6 +975,7 @@ class HttpReadAloudService extends BaseReadAloudController {
   /// 释放资源
   Future<void> disposeService() async {
     await dispose();
+    _paragraphPrefetchState.clear();
     // 先取消流订阅，避免 player dispose 后回调仍触发
     await _playerStateSub?.cancel();
     await _processingStateSub?.cancel();

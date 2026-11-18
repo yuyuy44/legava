@@ -21,9 +21,9 @@ void main() {
   test('滑块提供 −/+ 步进并按配置放大', () {
     final source = read('lib/ui/book/read/config/padding_config_dialog.dart');
     expect(source.contains('_toggleLargeControls'), isTrue);
-    // 上游：大控件 48dp 按钮 / 24dp 图标；本端按比例取 36 / 22
-    expect(source.contains('large ? 36.0 : 24.0'), isTrue);
-    expect(source.contains('large ? 22.0 : 16.0'), isTrue);
+    // 上游 updateControlSizes：按钮 28→48dp；图标按 Flutter 绘制方式略小于按钮
+    expect(source.contains('large ? 48.0 : 28.0'), isTrue);
+    expect(source.contains('large ? 26.0 : 16.0'), isTrue);
     expect(source.contains('Icons.remove'), isTrue);
     expect(source.contains('Icons.add'), isTrue);
     // 步进必须夹在 0..max 内，不能越界
