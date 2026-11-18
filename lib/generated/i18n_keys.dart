@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：499
+// 格式模板数：500
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -1407,6 +1407,10 @@ class I18nFmt {
   /// `段评按钮被点击 (%s 条评论)`
   static String reviewButtonClickedArg(Object? arg0) =>
       AppI18n.tFormat('review_button_clicked_arg', [arg0]);
+
+  /// `模板 %1$d`
+  static String reviewIconTemplateDefaultName(Object? arg0) =>
+      AppI18n.tFormat('review_icon_template_default_name', [arg0]);
 
   /// `加载失败：%s`
   static String reviewLoadFailedArg(Object? arg0) =>

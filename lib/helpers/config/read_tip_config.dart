@@ -13,6 +13,10 @@ import '../../utils/app_i18n.dart';
 class ReadTipConfig {
   // ==================== 提示类型常量 ====================
 
+  /// 提示字号范围（对应上游 ReadTipConfig.min/maxTextSize）
+  static const int minTextSize = 5;
+  static const int maxTextSize = 50;
+
   /// 无提示
   static const int none = 0;
 
@@ -169,6 +173,16 @@ class ReadTipConfig {
   // ==================== 颜色配置 ====================
 
   /// 提示文字颜色
+  /// 页眉页脚提示字号（带 clamp，对应上游 ReadTipConfig.tipTextSize）
+  static int get tipTextSize => ReadBookConfig.instance.config.tipTextSize
+      .clamp(minTextSize, maxTextSize);
+  static set tipTextSize(int value) {
+    ReadBookConfig.instance.config.tipTextSize = value.clamp(
+      minTextSize,
+      maxTextSize,
+    );
+  }
+
   static int get tipColor => ReadBookConfig.instance.config.tipColor;
   static set tipColor(int value) {
     ReadBookConfig.instance.config.tipColor = value;

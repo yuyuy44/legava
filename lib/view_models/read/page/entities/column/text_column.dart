@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart'; // Colors, Canvas, Paint
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 
@@ -59,9 +58,11 @@ class TextColumn extends BaseColumn {
 
     // 获取文字颜色（对应原项目 Line 51-55）
     // 朗读/搜索结果用强调色，编号行用编号色，标题行用标题色，其余用正文色。
+    // 上游 TextColumn 用阅读配置内的强调色（而非主题强调色）
+    final config = ReadBookConfig();
     final int textColor = isSearchResult
-        ? ThemeConfig.getAccentColor()
-        : textLine.resolvedTextColor(ReadBookConfig());
+        ? config.textAccentColor
+        : textLine.resolvedTextColor(config);
 
     // 计算 Y 坐标
     // Flutter 的 TextPainter.paint() 使用左上角作为偏移点，而非基线

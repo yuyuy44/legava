@@ -112,7 +112,7 @@ void main() {
     expect(source.contains('textLine.effectivePaint'), isTrue);
     expect(source.contains('textLine.effectiveFontMetrics'), isTrue);
     expect(
-      source.contains('textLine.resolvedTextColor(ReadBookConfig())'),
+      source.contains('textLine.resolvedTextColor(config)'),
       isTrue,
     );
   });

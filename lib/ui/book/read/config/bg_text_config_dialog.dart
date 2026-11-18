@@ -11,6 +11,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'package:legava/constants/event_bus.dart';
+import 'package:legava/constants/app_log.dart' as app_log;
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/http/http_helper.dart';
@@ -310,6 +311,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
                                 const SizedBox(height: 8),
 
+                                // 强调文字颜色（对应原项目 tvTextAccentColor）
+                                _buildAccentColorRow(dialogTextColor),
+
+                                const SizedBox(height: 8),
+
                                 // 背景颜色选择（对应原项目 tvBgColor）
                                 _buildBgColorRow(dialogTextColor),
 
@@ -499,6 +505,16 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           style: TextStyle(color: textColor, fontSize: 13),
         ),
         const SizedBox(height: 4),
+        // SVG 模板库（对应上游 BgTextConfigDialog.showReviewIconTemplates）
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _showReviewIconTemplates,
+            icon: const Icon(Icons.collections_outlined, size: 18),
+            label: Text(AppI18n.t('review_icon_templates_title')),
+          ),
+        ),
+        const SizedBox(height: 4),
         TextField(
           controller: _reviewIconSvgController,
           maxLines: 3,
@@ -540,6 +556,127 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         ),
       ],
     );
+  }
+
+  /// 段评 SVG 模板库（对应上游 showReviewIconTemplates）
+  ///
+  /// 点击套用、长按删除，底部按钮把当前 SVG 另存为命名模板。
+  Future<void> _showReviewIconTemplates() async {
+    final config = ReadBookConfig();
+    final templates = List<ReviewIconSvgTemplate>.from(
+      config.reviewIconSvgTemplates,
+    );
+    if (!mounted) return;
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('review_icon_templates_title')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: templates.isEmpty
+              ? Text(AppI18n.t('review_icon_template_no_svg'))
+              : GridView.builder(
+                  shrinkWrap: true,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisExtent: 72,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: templates.length,
+                  itemBuilder: (context, index) {
+                    final template = templates[index];
+                    return InkWell(
+                      onTap: () => Navigator.of(ctx).pop('apply:$index'),
+                      onLongPress: () => Navigator.of(ctx).pop('delete:$index'),
+                      child: Card(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(
+                              template.name.isEmpty
+                                  ? AppI18n.t('review_icon_template_unnamed')
+                                  : template.name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('cancel'),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('save'),
+            child: Text(AppI18n.t('review_icon_template_save')),
+          ),
+        ],
+      ),
+    );
+
+    if (action == null || !mounted) return;
+    if (action.startsWith('apply:')) {
+      final index = int.tryParse(action.substring(6));
+      if (index == null || index >= templates.length) return;
+      final svg = templates[index].svg;
+      _reviewIconSvgController.text = svg;
+      _saveReviewIconSvg();
+    } else if (action.startsWith('delete:')) {
+      final index = int.tryParse(action.substring(7));
+      if (index == null || index >= templates.length) return;
+      config.removeReviewIconSvgTemplate(templates[index].svg);
+      unawaited(ReadBookConfig.saveConfigList());
+      _notifyConfigChanged([6, 9, 11]);
+    } else if (action == 'save') {
+      final svg = _reviewIconSvgController.text.trim();
+      if (svg.isEmpty) {
+        app_log.AppLog().put(
+          AppI18n.t('review_icon_template_no_svg'),
+          toast: true,
+        );
+        return;
+      }
+      final nameController = TextEditingController(
+        text: AppI18n.t('review_icon_template_default_name').replaceFirst(
+          '%1\$d',
+          '${config.reviewIconSvgTemplates.length + 1}',
+        ),
+      );
+      final name = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(AppI18n.t('review_icon_template_name')),
+          content: TextField(
+            controller: nameController,
+            decoration: InputDecoration(
+              labelText: AppI18n.t('review_icon_template_name'),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(nameController.text.trim()),
+              child: Text(AppI18n.t('ok')),
+            ),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty || !mounted) return;
+      config.putReviewIconSvgTemplate(name, svg);
+      unawaited(ReadBookConfig.saveConfigList());
+      _notifyConfigChanged([6, 9, 11]);
+    }
   }
 
   void _saveReviewIconSvg() {
@@ -775,6 +912,49 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 强调文字颜色（朗读中/搜索结果高亮，对应上游 tvTextAccentColor）
+  Widget _buildAccentColorRow(Color textColor) {
+    final curColor = Color(ReadBookConfig().textAccentColor);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Text(
+            AppI18n.t('accent_color'),
+            style: TextStyle(color: textColor, fontSize: 13),
+          ),
+          const Spacer(),
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: curColor,
+              border: Border.all(color: textColor.withValues(alpha: 0.3)),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.color_lens, size: 16),
+            label: Text(AppI18n.t('custom_color')),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textColor,
+              side: BorderSide(color: textColor.withValues(alpha: 0.3)),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
+            onPressed: () => _showCustomColorPicker(curColor, (color) {
+              ReadBookConfig.durConfig.setCurTextAccentColor(
+                color.toARGB32(),
+              );
+              unawaited(ReadBookConfig.saveConfigList());
+              _notifyConfigChanged([6, 9, 11]);
+            }),
+          ),
+        ],
+      ),
     );
   }
 

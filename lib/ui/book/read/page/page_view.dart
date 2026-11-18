@@ -728,7 +728,7 @@ class PageViewState extends ConsumerState<PageView> {
     // 用 build 时暴露的 DefaultTextStyle 基准（含字体族/行高/字距），
     // 保证与 HorizontalPageDelegate.drawFullPage 的手绘完全一致
     var style = (tipDefaultStyle ?? const TextStyle()).merge(
-      TextStyle(fontSize: 12, color: tipColor),
+      TextStyle(fontSize: ReadTipConfig.tipTextSize.toDouble(), color: tipColor),
     );
     // Text 会自动应用系统「粗体文本」开关；这里显式合并一次，
     // 使手绘侧（delegate）用同一份样式时结果一致（合并是幂等的）

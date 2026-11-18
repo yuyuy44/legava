@@ -42,7 +42,9 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// 动画起停切换图层时文字会跳一下（真机反馈的页眉页脚抖动）。
   TextStyle get _tipTextStyle {
     final base = readView.curPage?.tipDefaultStyle ?? const TextStyle();
-    var style = base.merge(const TextStyle(fontSize: 12));
+    var style = base.merge(
+      TextStyle(fontSize: ReadTipConfig.tipTextSize.toDouble()),
+    );
     // Text 会自动应用系统「粗体文本」开关，手绘侧必须一样
     if (readView.curPage?.tipBoldText == true) {
       style = style.merge(const TextStyle(fontWeight: FontWeight.bold));

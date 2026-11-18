@@ -9,6 +9,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/reader_menu_config.dart';
 import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'config/reader_menu_config_dialog.dart'; // 阅读器全部功能配置
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -1622,6 +1623,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           value: 'reimport_source',
           child: Text('reimport_source'.getString(context)),
         ),
+        // 阅读器全部功能（对应上游 menu_reader_all_features）
+        PopupMenuItem(
+          value: 'reader_all_features',
+          child: Text('reader_menu_config'.getString(context)),
+        ),
       ]);
     }
 
@@ -1797,6 +1803,12 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         break;
       case 'reimport_source':
         widget.onReimportSource?.call();
+        break;
+      // 阅读器全部功能（对应上游 menu_reader_all_features）
+      case 'reader_all_features':
+        if (mounted) {
+          unawaited(showReaderMenuConfigDialog(context));
+        }
         break;
       case 'download':
         widget.onDownload?.call();

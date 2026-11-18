@@ -445,6 +445,9 @@ class ReadBookConfig {
   /// Kotlin 中为只读 val，始终从 durConfig 读取
   int get textColor => durConfig.curTextColor();
 
+  /// 强调文字颜色（朗读中/搜索结果高亮，对应上游 ReadBookConfig.textAccentColor）
+  int get textAccentColor => durConfig.curTextAccentColor();
+
   /// 底部内边距（对应原项目 ReadBookConfig.paddingBottom Line 336-340）
   ///
   /// 代理到 config.paddingBottom
@@ -831,6 +834,10 @@ class ReadBookConfig {
   int get tipColor => _prefs.getInt('tipColor') ?? 0;
   set tipColor(int value) => _prefs.setInt('tipColor', value);
 
+  /// 页眉页脚提示字号（对应上游 Config.tipTextSize = 12）
+  int get tipTextSize => _prefs.getInt('tipTextSize') ?? 12;
+  set tipTextSize(int value) => _prefs.setInt('tipTextSize', value);
+
   /// 提示分割线颜色（对应原项目 Config.tipDividerColor = -1）
   int get tipDividerColor => _prefs.getInt('tipDividerColor') ?? -1;
   set tipDividerColor(int value) => _prefs.setInt('tipDividerColor', value);
@@ -1070,6 +1077,10 @@ class ReadBookConfig {
       exportConfig.tipFooterMiddle = shareConfig!.tipFooterMiddle;
       exportConfig.tipFooterRight = shareConfig!.tipFooterRight;
       exportConfig.tipColor = shareConfig!.tipColor;
+      exportConfig.tipTextSize = shareConfig!.tipTextSize;
+      exportConfig.textAccentColor = shareConfig!.textAccentColor;
+      exportConfig.textAccentColorNight = shareConfig!.textAccentColorNight;
+      exportConfig.textAccentColorEInk = shareConfig!.textAccentColorEInk;
       exportConfig.headerMode = shareConfig!.headerMode;
       exportConfig.footerMode = shareConfig!.footerMode;
     }
@@ -1541,6 +1552,11 @@ class Config {
   /// EInk 文字颜色
   String textColorEInk;
 
+  /// 强调文字颜色（朗读中/搜索结果高亮，对应上游 Config.textAccentColor）
+  String textAccentColor;
+  String textAccentColorNight;
+  String textAccentColorEInk;
+
   /// 翻页动画 (白天)
   int pageAnim;
 
@@ -1724,6 +1740,9 @@ class Config {
   /// 提示颜色
   int tipColor;
 
+  /// 页眉页脚提示字号（对应上游 Config.tipTextSize = 12）
+  int tipTextSize;
+
   // ===== 页眉页脚自定义模板（对应上游 Config.tip*Template）=====
   //
   // null = 按上面的类型渲染（时间/电量/章节名…）；
@@ -1772,6 +1791,9 @@ class Config {
     this.textColor = '#3E3D3B',
     this.textColorNight = '#ADADAD',
     this.textColorEInk = '#000000',
+    this.textAccentColor = '#E53935',
+    this.textAccentColorNight = '#FE4D55',
+    this.textAccentColorEInk = '#000000',
     this.pageAnim = 0,
     this.pageAnimEInk = 4,
     this.textFont = '',
@@ -1835,6 +1857,7 @@ class Config {
     this.tipFooterMiddle = 0, // ReadTipConfig.none
     this.tipFooterRight = 6, // ReadTipConfig.pageAndTotal
     this.tipColor = 0,
+    this.tipTextSize = 12,
     this.tipDividerColor = -1,
     this.headerMode = 0,
     this.footerMode = 0,
@@ -1857,6 +1880,10 @@ class Config {
       textColor: json['textColor'] as String? ?? '#3E3D3B',
       textColorNight: json['textColorNight'] as String? ?? '#ADADAD',
       textColorEInk: json['textColorEInk'] as String? ?? '#000000',
+      textAccentColor: json['textAccentColor'] as String? ?? '#E53935',
+      textAccentColorNight:
+          json['textAccentColorNight'] as String? ?? '#FE4D55',
+      textAccentColorEInk: json['textAccentColorEInk'] as String? ?? '#000000',
       pageAnim: json['pageAnim'] as int? ?? 0,
       pageAnimEInk: json['pageAnimEInk'] as int? ?? 4,
       textFont: json['textFont'] as String? ?? '',
@@ -1928,6 +1955,7 @@ class Config {
       tipFooterMiddle: json['tipFooterMiddle'] as int? ?? 0,
       tipFooterRight: json['tipFooterRight'] as int? ?? 6,
       tipColor: json['tipColor'] as int? ?? 0,
+      tipTextSize: json['tipTextSize'] as int? ?? 12,
       tipDividerColor: json['tipDividerColor'] as int? ?? -1,
       headerMode: json['headerMode'] as int? ?? 0,
       footerMode: json['footerMode'] as int? ?? 0,
@@ -1953,6 +1981,9 @@ class Config {
       'textColor': textColor,
       'textColorNight': textColorNight,
       'textColorEInk': textColorEInk,
+      'textAccentColor': textAccentColor,
+      'textAccentColorNight': textAccentColorNight,
+      'textAccentColorEInk': textAccentColorEInk,
       'pageAnim': pageAnim,
       'pageAnimEInk': pageAnimEInk,
       'textFont': textFont,
@@ -2018,6 +2049,7 @@ class Config {
       'tipFooterMiddle': tipFooterMiddle,
       'tipFooterRight': tipFooterRight,
       'tipColor': tipColor,
+      'tipTextSize': tipTextSize,
       'tipDividerColor': tipDividerColor,
       'headerMode': headerMode,
       'footerMode': footerMode,
@@ -2040,6 +2072,9 @@ class Config {
     String? textColor,
     String? textColorNight,
     String? textColorEInk,
+    String? textAccentColor,
+    String? textAccentColorNight,
+    String? textAccentColorEInk,
     int? pageAnim,
     int? pageAnimEInk,
     String? textFont,
@@ -2102,6 +2137,7 @@ class Config {
     int? tipFooterMiddle,
     int? tipFooterRight,
     int? tipColor,
+    int? tipTextSize,
     int? tipDividerColor,
     int? headerMode,
     int? footerMode,
@@ -2121,6 +2157,10 @@ class Config {
       textColor: textColor ?? this.textColor,
       textColorNight: textColorNight ?? this.textColorNight,
       textColorEInk: textColorEInk ?? this.textColorEInk,
+      textAccentColor: textAccentColor ?? this.textAccentColor,
+      textAccentColorNight:
+          textAccentColorNight ?? this.textAccentColorNight,
+      textAccentColorEInk: textAccentColorEInk ?? this.textAccentColorEInk,
       pageAnim: pageAnim ?? this.pageAnim,
       pageAnimEInk: pageAnimEInk ?? this.pageAnimEInk,
       textFont: textFont ?? this.textFont,
@@ -2193,6 +2233,7 @@ class Config {
       tipFooterMiddle: tipFooterMiddle ?? this.tipFooterMiddle,
       tipFooterRight: tipFooterRight ?? this.tipFooterRight,
       tipColor: tipColor ?? this.tipColor,
+      tipTextSize: tipTextSize ?? this.tipTextSize,
       tipDividerColor: tipDividerColor ?? this.tipDividerColor,
       headerMode: headerMode ?? this.headerMode,
       footerMode: footerMode ?? this.footerMode,
@@ -2294,6 +2335,9 @@ class Config {
 
   /// 白天文字颜色 int 缓存
   int _textColorInt = -1;
+  int _accentColorIntEInk = -1;
+  int _accentColorIntNight = -1;
+  int _accentColorInt = -1;
 
   /// 是否已初始化颜色缓存
   bool _initColorInt = false;
@@ -2305,6 +2349,9 @@ class Config {
     _textColorIntEInk = _parseColor(textColorEInk);
     _textColorIntNight = _parseColor(textColorNight);
     _textColorInt = _parseColor(textColor);
+    _accentColorIntEInk = _parseColor(textAccentColorEInk);
+    _accentColorIntNight = _parseColor(textAccentColorNight);
+    _accentColorInt = _parseColor(textAccentColor);
     _initColorInt = true;
   }
 
@@ -2322,6 +2369,35 @@ class Config {
       return _textColorIntNight;
     } else {
       return _textColorInt;
+    }
+  }
+
+  /// 当前强调文字颜色（朗读中/搜索结果高亮，对应上游 curTextAccentColor）
+  int curTextAccentColor() {
+    if (!_initColorInt) {
+      _initColorIntCache();
+    }
+    if (AppConfig.instance.isEInkMode) {
+      return _accentColorIntEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return _accentColorIntNight;
+    } else {
+      return _accentColorInt;
+    }
+  }
+
+  /// 设置当前主题的强调文字颜色（对应上游 setCurTextAccentColor）
+  void setCurTextAccentColor(int color) {
+    final hexColor = _colorToHex(color);
+    if (AppConfig.instance.isEInkMode) {
+      textAccentColorEInk = hexColor;
+      _accentColorIntEInk = color;
+    } else if (AppConfig.instance.isNightTheme) {
+      textAccentColorNight = hexColor;
+      _accentColorIntNight = color;
+    } else {
+      textAccentColor = hexColor;
+      _accentColorInt = color;
     }
   }
 

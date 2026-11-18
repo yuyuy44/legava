@@ -45,11 +45,52 @@ class _ReaderMenuConfigDialogState extends State<ReaderMenuConfigDialog> {
     });
   }
 
+  /// 批量操作（对应上游 reader_menu_config.xml 三项菜单）
+  void _onBatchAction(String value) {
+    setState(() {
+      switch (value) {
+        case 'select_all':
+          _primaryKeys.addAll(_orderedKeys);
+          break;
+        case 'select_none':
+          _primaryKeys.clear();
+          break;
+        case 'reset':
+          final defaults = ReaderMenuConfig.defaultConfig();
+          _orderedKeys = [...defaults.primary, ...defaults.more];
+          _primaryKeys = defaults.primary.toSet();
+          break;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text('reader_menu_config'.getString(context)),
+      title: Row(
+        children: [
+          Expanded(child: Text('reader_menu_config'.getString(context))),
+          PopupMenuButton<String>(
+            iconColor: theme.colorScheme.onSurface,
+            onSelected: _onBatchAction,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'select_all',
+                child: Text('reader_menu_select_all'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'select_none',
+                child: Text('reader_menu_select_none'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'reset',
+                child: Text('restore_default'.getString(context)),
+              ),
+            ],
+          ),
+        ],
+      ),
       contentPadding: const EdgeInsets.only(top: 12),
       content: SizedBox(
         width: double.maxFinite,

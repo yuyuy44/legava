@@ -1357,9 +1357,7 @@
   "image_style": "图片样式",
   "image_type": "图片",
   "video_type": "视频",
-
   "video_url_empty": "视频地址为空",
-
   "js_error_detail": "JS 错误详情",
   "js_error_detail_summary": "书源 JS 执行失败时，额外输出现位置与缺失的函数（排错用，默认关闭）",
   "float_window": "画中画",
@@ -2172,7 +2170,6 @@
   "record_heap_dump_s": "当应用发生OOM崩溃时保存堆转储",
   "record_heap_dump_t": "记录堆转储",
   "record_log": "记录日志",
-
   "record_http_log": "记录 HTTP 请求",
   "reduce": "减",
   "refresh": "刷新",
@@ -2578,14 +2575,12 @@
   "show_brightness_view": "显示亮度调节控件",
   "show_default_book_icon": "显示默认书籍图标",
   "show_discovery": "显示发现",
-
   "show_discovery_fast_scroller": "发现页显示快速滚动条",
   "show_hide": "显示/隐藏",
   "show_icon": "显示图标",
   "show_last_update_time": "显示上次更新时间",
   "show_login_header": "查看登录头",
   "show_manga_ui": "漫画浏览",
-
   "config_settings": "配置",
   "video_setting": "视频设置",
   "auto_play": "自动播放",
@@ -3327,5 +3322,26 @@
   "help_search_prev": "上一个匹配项",
   "help_search_next": "下一个匹配项",
   "content_search_anchor_unavailable": "正文处理后无法可靠定位当前阅读位置。请返回阅读页重试，或切换为全局搜索。",
-  "content_search_result_unavailable": "无法在阅读正文中可靠定位此结果。请检查替换净化和标题设置后重新搜索。"
+  "content_search_result_unavailable": "无法在阅读正文中可靠定位此结果。请检查替换净化和标题设置后重新搜索。",
+  "reader_menu_select_all": "全部显示",
+  "reader_menu_select_none": "全部移至更多",
+  "review_icon_color_reset": "段评图标颜色已恢复跟随主题",
+  "review_icon_color_title": "段评图标颜色",
+  "review_icon_size_hint": "输入 50-200，100 为默认大小",
+  "review_icon_size_invalid": "请输入 50-200 之间的整数",
+  "review_icon_size_title": "图标大小",
+  "review_icon_svg_edit": "编辑当前 SVG",
+  "review_icon_svg_hint": "<svg ...> 使用 {{count}} 作为数量占位符",
+  "review_icon_svg_invalid": "SVG 无效，请检查语法和尺寸定义",
+  "review_icon_svg_title": "SVG 图标",
+  "review_icon_template_default_name": "模板 %1$d",
+  "review_icon_template_deleted": "模板已删除",
+  "review_icon_template_name": "模板名称",
+  "review_icon_template_name_empty": "模板名称不能为空",
+  "review_icon_template_no_svg": "请先设置有效的 SVG 再保存为模板",
+  "review_icon_template_renamed": "模板已重命名",
+  "review_icon_template_save": "保存当前 SVG",
+  "review_icon_template_saved": "模板已保存",
+  "review_icon_template_unnamed": "未命名模板",
+  "review_icon_templates_title": "SVG 模板"
 }

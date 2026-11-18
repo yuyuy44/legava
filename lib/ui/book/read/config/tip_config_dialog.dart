@@ -70,6 +70,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   late int _tipColor;
   late int _tipDividerColor;
 
+  /// 页眉页脚提示字号（对应上游 ReadTipConfig.tipTextSize）
+  late int _tipTextSize;
+
   // ==================== 预设颜色 ====================
 
   /// 提示文字颜色预设（0=跟随文字颜色）
@@ -180,6 +183,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _tipFooterRight = config.tipFooterRight;
     _tipColor = config.tipColor;
     _tipDividerColor = config.tipDividerColor;
+    _tipTextSize = ReadTipConfig.tipTextSize;
   }
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
@@ -339,6 +343,22 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                                 ReadBookConfig.durConfig.titleNumberSpacing =
                                     _titleNumberSpacing;
                                 _saveTitleConfig();
+                              },
+                            ),
+                            // 页眉页脚提示字号（对应上游 dsbTipTextSize）
+                            _buildSliderRow(
+                              label: 'text_size'.getString(context),
+                              value: _tipTextSize.toDouble(),
+                              min: ReadTipConfig.minTextSize.toDouble(),
+                              max: ReadTipConfig.maxTextSize.toDouble(),
+                              valueText: '$_tipTextSize',
+                              textColor: textColor,
+                              onChanged: (value) {
+                                setState(
+                                  () => _tipTextSize = value.toInt(),
+                                );
+                                ReadTipConfig.tipTextSize = _tipTextSize;
+                                _saveConfig();
                               },
                             ),
                             _buildColorRow(
