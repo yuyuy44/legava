@@ -462,8 +462,17 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
                           )
                         : TextField(
                             controller: textController,
-                            maxLines: null,
-                            expands: true,
+                            // 上游把 AppConfig.sourceEditMaxLine 设为列表内联
+                            // EditText 的 maxLines。本端多行字段是「预览 + 弹窗
+                            // 编辑」形态（避免 8 个 CodeForge 实例拖慢首屏），
+                            // 所以这个上限落在弹窗的大文本框上：默认无限
+                            // （expands），设置具体值时按配置限高。
+                            maxLines: AppConfig.instance.sourceEditMaxLine <
+                                    0x7FFFFFFF
+                                ? AppConfig.instance.sourceEditMaxLine
+                                : null,
+                            expands: AppConfig.instance.sourceEditMaxLine >=
+                                0x7FFFFFFF,
                             textAlignVertical: TextAlignVertical.top,
                             style: const TextStyle(
                               fontFamily: 'monospace',
