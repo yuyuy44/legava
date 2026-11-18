@@ -166,6 +166,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelUpdateReadActionBarListener;
   void Function()? _cancelUpSeekBarListener;
   void Function()? _cancelUpBookTocListener;
+
+  /// 书源 java.refreshBookToc() / java.refreshContent() 的刷新订阅
+  void Function()? _cancelRefreshBookTocListener;
+  void Function()? _cancelRefreshContentListener;
   void Function()? _cancelAloudControlsRevealListener;
   // 时间变化和电量变化事件监听取消函数（对应原项目 observeEvent TIME_CHANGED / BATTERY_CHANGED）
   void Function()? _cancelTimeChangedListener;
@@ -323,6 +327,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpdateReadActionBarListener?.call();
     _cancelUpSeekBarListener?.call();
     _cancelUpBookTocListener?.call();
+    _cancelRefreshBookTocListener?.call();
+    _cancelRefreshContentListener?.call();
     _cancelAloudControlsRevealListener?.call();
     _cancelSourceReimportListener?.call();
     _cancelTimeChangedListener?.call();

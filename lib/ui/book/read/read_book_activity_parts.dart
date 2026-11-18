@@ -2709,6 +2709,40 @@ void _registerEventListenersImpl({
       unawaited(state._readNotifier.loadChapterList(currentBook.bookUrl));
     }
   });
+
+  // 书源脚本请求刷新目录/正文（对应上游 REFRESH_BOOK_TOC / REFRESH_CONTENT）。
+  // 事件 data 是 sourceKey（postRefresh 取 jsExt.source.key），空键按当前书处理。
+  bool matchesCurrentSource(dynamic data) {
+    final book = state._readState.book;
+    if (book == null) return false;
+    final key = data is String ? data.trim() : '';
+    return key.isEmpty || book.origin.isEmpty || key == book.origin;
+  }
+
+  state._cancelRefreshBookTocListener = observeEvent(
+    EventBus.refreshBookToc,
+    (data) {
+      if (!state.mounted || !matchesCurrentSource(data)) return;
+      final book = state._readState.book!;
+      unawaited(state._readNotifier.loadChapterList(book.bookUrl));
+    },
+  );
+  state._cancelRefreshContentListener = observeEvent(
+    EventBus.refreshContent,
+    (data) {
+      if (!state.mounted || !state._readState.isInitFinish) return;
+      if (!matchesCurrentSource(data)) return;
+      // forceReload 跳过 in-flight 去重；与 upConfig case 5 的 loadContent 一致
+      unawaited(
+        state._readNotifier.loadContentAwait(
+          state._readState.durChapterIndex,
+          upContent: true,
+          resetPageOffset: false,
+          forceReload: true,
+        ),
+      );
+    },
+  );
   // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
   // 注意: 不调用 Activity setState，readView.upTime() 内部已通过自身 setState 重建阅读视图，
   // 对齐原项目仅刷新 readView 的精细度，避免整页重建（原项目 ReadBookActivity 无 recreate 调用）。
