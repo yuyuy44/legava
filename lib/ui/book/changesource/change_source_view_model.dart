@@ -13,6 +13,7 @@ import 'package:legava/helpers/concurrent_rate_limiter.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/ui/book/changesource/change_source_result_options.dart';
+import 'package:legava/ui/book/changesource/change_source_operation_state.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:legava/constants/app_log.dart';
@@ -107,8 +108,18 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   BookSourceDao get bookSourceDao => _appDb.bookSourceDao;
   final searchBookDao = SearchBookRepository();
 
-  /// 是否已停止搜索
+  /// 是否已停止搜索（快速中断标识，供循环内检查）
   bool _isStopped = false;
+
+  /// 换源操作状态机（对应上游 operationState）：generation 隔离旧任务、
+  /// 挂起搜索中触发的字数刷新，避免 stale 结果写回与刷新丢失。
+  final ChangeSourceOperationState _operationState =
+      ChangeSourceOperationState();
+
+  /// 相对过滤的参考字数缓存（对应上游 referenceWordCount）
+  ///
+  /// 在每次搜索/刷新的准备阶段从本地章节内容算一次，避免每次排序都读磁盘。
+  int? _cachedReferenceWordCount;
 
   /// 搜索完成回调（对应原项目 searchFinishCallback）
   Function(bool isEmpty)? searchFinishCallback;
@@ -196,6 +207,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     final bookName = book.name;
     final bookAuthor = book.author;
 
+    final operation = _operationState.reserveOperation();
     _isStopped = false;
 
     state = state.copyWith(
@@ -231,6 +243,10 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         }
       }
       if (!_canUpdateState) return;
+      // 准备阶段结束后若已被新操作取代，直接放弃（对应上游 runIfCurrent）
+      if (!_operationState.runIfCurrent(operation, () {})) return;
+      // 相对过滤参考字数在准备阶段算一次（对应上游 getCachedReferenceWordCount）
+      await _refreshCachedReferenceWordCount(book);
 
       // 排除当前书源
       final otherSources = sources
@@ -247,6 +263,9 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       }
 
       state = state.copyWith(totalSourceCount: otherSources.length);
+
+      // 启动执行阶段（对应上游 startTaskIfCurrent）
+      if (!_operationState.startTaskIfCurrent(operation, () {})) return;
 
       // 3. 并行搜索书源（对应原项目 flow.mapParallel(threadCount)）
       final threadCount = AppConfig.instance.threadCount;
@@ -322,6 +341,18 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         );
       }
       AppLog().put('换源搜索出错\n${e.toString()}', error: e);
+    } finally {
+      // 任务结束：若有挂起的字数刷新则补跑（对应上游 finishTask → startRefreshList）
+      final followUp = _operationState.finishTask(operation) ??
+          _operationState.finishPreparation(operation);
+      if (followUp != null) {
+        unawaited(
+          startRefreshList(
+            onlyRefreshNoWordCountBook: true,
+            operation: followUp,
+          ),
+        );
+      }
     }
   }
 
@@ -596,11 +627,53 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
   ///
   /// 取不到（未加载字数）时返回 null，此时相对过滤退化为不过滤。
   int? _referenceWordCount(List<SearchBook> books) {
+    // 上游优先用准备阶段从本地章节算出的参考字数；取不到再退回到
+    // 「固定首项」的已测字数（本端原有的等价兜底）。
+    final cached = _cachedReferenceWordCount;
+    if (cached != null && cached > 0) return cached;
     final pinnedUrl = _pinnedBookUrl();
     if (pinnedUrl == null) return null;
     final pinned = books.where((b) => b.bookUrl == pinnedUrl).firstOrNull;
     if (pinned == null || pinned.chapterWordCount <= 0) return null;
     return pinned.chapterWordCount;
+  }
+
+  /// 从本地缓存章节内容计算参考字数（对应上游 getCachedReferenceWordCount）
+  ///
+  /// 仅相对过滤模式需要。取当前阅读章（阅读页进入）或最后一章（详情页进入）
+  /// 的本地内容，经替换规则处理后取长度。
+  Future<void> _refreshCachedReferenceWordCount(Book? book) async {
+    _cachedReferenceWordCount = null;
+    if (book == null) return;
+    if (AppConfig.instance.changeSourceWordCountFilterMode !=
+        ChangeSourceFilterMode.relative.index + 1) {
+      return;
+    }
+    try {
+      final chapterIndex = book.durChapterIndex >= 0
+          ? book.durChapterIndex
+          : book.totalChapterNum - 1;
+      if (chapterIndex < 0) return;
+      final chapter = await _appDb.bookChapterDao.getChapterByIndex(
+        book.bookUrl,
+        chapterIndex,
+      );
+      if (chapter == null) return;
+      final content = await BookHelp.getContent(book, chapter);
+      if (content == null) return;
+      final bookContent = await ContentProcessor.get(book).getContent(
+        book,
+        chapter,
+        content,
+        includeTitle: false,
+      );
+      final processed = bookContent.toString();
+      if (processed.isNotEmpty) {
+        _cachedReferenceWordCount = processed.length;
+      }
+    } catch (e) {
+      AppLog().put('计算换源参考字数失败', error: e);
+    }
   }
 
   /// 当前书源固定首项的 bookUrl（未开启时返回 null）
@@ -670,7 +743,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
 
   /// 开始或停止搜索（对应原项目 startOrStopSearch）
   void startOrStopSearch() {
-    if (state.isLoading) {
+    if (_operationState.isRunning() || state.isLoading) {
       stopSearch();
     } else {
       final book = state.book;
@@ -680,9 +753,10 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     }
   }
 
-  /// 停止搜索（对应原项目 stopSearch）
+  /// 停止搜索（对应原项目 stopSearch → operationState.cancel）
   void stopSearch() {
     _isStopped = true;
+    _operationState.cancel(() {});
     // 弹窗关闭时 provider 已 dispose，这里不能再碰 state
     if (ref.mounted) {
       state = state.copyWith(isLoading: false);
@@ -1014,26 +1088,30 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
 
   /// 搜索指定书源（对应原项目 startSearch(origin: String)）
   Future<void> searchByOrigin(String origin) async {
-    _isStopped = false;
+    // 上游 startSearch(origin)：reserveOperation + runIfCurrent(stopCurrentTask)
+    final operation = _operationState.reserveOperation();
+    _operationState.runIfCurrent(operation, () {
+      _isStopped = false;
+    });
 
     try {
-      stopSearch();
-
       // 移除该源的旧搜索结果
       _searchBooks.removeWhere((s) => s.origin == origin);
 
       final source = await bookSourceDao.getBookSource(origin);
       if (source == null) return;
 
+      if (!_operationState.runIfCurrent(operation, () {})) return;
       final book = state.book;
       if (book == null) return;
 
       state = state.copyWith(isLoading: true);
+      _operationState.startTaskIfCurrent(operation, () {});
 
       await _searchSource(source, book.name, book.author);
 
       final sorted = _sortSearchResults(_searchBooks);
-      if (_canUpdateState) {
+      if (_canUpdateState && _operationState.isCurrent(operation)) {
         state = state.copyWith(isLoading: false, searchResults: sorted);
       }
     } catch (e) {
@@ -1043,15 +1121,30 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
           error: I18nFmt.searchFailedArg(e.toString()),
         );
       }
+    } finally {
+      final followUp = _operationState.finishTask(operation) ??
+          _operationState.finishPreparation(operation);
+      if (followUp != null) {
+        unawaited(
+          startRefreshList(
+            onlyRefreshNoWordCountBook: true,
+            operation: followUp,
+          ),
+        );
+      }
     }
   }
 
   /// 刷新列表（对应原项目 startRefreshList）
   Future<void> startRefreshList({
     bool onlyRefreshNoWordCountBook = false,
+    int? operation,
   }) async {
+    final op = operation ?? _operationState.reserveOperation();
     _isStopped = false;
 
+    if (!_operationState.runIfCurrent(op, () {})) return;
+    await _refreshCachedReferenceWordCount(state.book);
     final searchBookList = <SearchBook>[];
     if (onlyRefreshNoWordCountBook) {
       searchBookList.addAll(
@@ -1091,8 +1184,18 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     await Future.wait(futures);
 
     final finalSorted = _sortSearchResults(_searchBooks);
-    if (_canUpdateState) {
+    if (_canUpdateState && _operationState.isCurrent(op)) {
       state = state.copyWith(isLoading: false, searchResults: finalSorted);
+    }
+    final followUp = _operationState.finishTask(op) ??
+        _operationState.finishPreparation(op);
+    if (followUp != null) {
+      unawaited(
+        startRefreshList(
+          onlyRefreshNoWordCountBook: true,
+          operation: followUp,
+        ),
+      );
     }
   }
 
@@ -1113,9 +1216,19 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     }
   }
 
-  /// 字数加载开关变更（对应原项目 onLoadWordCountChecked）
+  /// 字数加载开关变更（对应上游 onLoadWordCountChecked → refreshResultMeasurements）
+  ///
+  /// 搜索进行中触发时通过 reserveMeasurementRefresh 挂起，等搜索结束
+  /// 由 finishTask/finishPreparation 补跑，避免刷新丢失。
   Future<void> onLoadWordCountChecked(bool isChecked) async {
-    if (isChecked) {
+    final op = _operationState.reserveMeasurementRefresh(
+      enabled: AppConfig.instance.changeSourceLoadWordCount,
+      hasResults: _searchBooks.isNotEmpty,
+    );
+    if (op != null) {
+      await startRefreshList(onlyRefreshNoWordCountBook: true, operation: op);
+    } else if (isChecked && !_operationState.hasPendingMeasurementRefresh()) {
+      // 无待补任务时直接刷新一次（对应上游 upAdapter/直接分支）
       await startRefreshList(onlyRefreshNoWordCountBook: true);
     }
   }

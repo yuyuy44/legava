@@ -223,6 +223,18 @@ class _ChangeChapterSourceDialogState
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // 批量缓存选中章节（对应上游 startBatchCaching）
+                  if (state.selectedTocIndexes.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.playlist_add_check, size: 20),
+                      tooltip: 'change_source_batch'.getString(context),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      onPressed: () => unawaited(notifier.startBatchCache()),
+                    ),
                   // 隐藏 TOC 面板按钮（对应原项目 ivHideToc）
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
@@ -252,7 +264,12 @@ class _ChangeChapterSourceDialogState
                         return ChangeChapterTocAdapter(
                           chapter: chapter,
                           isCurrentChapter: isCurrentChapter,
-                          onTap: () => _onTocChapterClick(chapter, state),
+                          isSelected: state.selectedTocIndexes.contains(index),
+                          onTap: state.selectedTocIndexes.isEmpty
+                              ? () => _onTocChapterClick(chapter, state)
+                              : () => notifier.toggleTocSelection(index),
+                          onLongPress: () =>
+                              notifier.toggleTocSelection(index),
                         );
                       },
                     ),

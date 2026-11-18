@@ -13,6 +13,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/view_models/web_book.dart';
+import 'package:legava/ui/book/changesource/chapter_source_automation.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -45,6 +46,12 @@ class ChangeChapterSourceState {
   final bool loadingToc;
   final SearchBook? selectedSearchBook;
 
+  /// 批量换源自动化状态（对应上游 automationState）
+  final ChapterSourceAutomationState automation;
+
+  /// TOC 面板多选的目标章节索引（对应上游 targetPositions）
+  final Set<int> selectedTocIndexes;
+
   const ChangeChapterSourceState({
     this.book,
     this.searchResults = const [],
@@ -63,6 +70,8 @@ class ChangeChapterSourceState {
     this.durChapterIndex = 0,
     this.loadingToc = false,
     this.selectedSearchBook,
+    this.automation = const ChapterAutomationIdle(),
+    this.selectedTocIndexes = const {},
   });
 
   /// 获取当前源名称
@@ -89,6 +98,8 @@ class ChangeChapterSourceState {
     int? durChapterIndex,
     bool? loadingToc,
     SearchBook? selectedSearchBook,
+    ChapterSourceAutomationState? automation,
+    Set<int>? selectedTocIndexes,
   }) {
     return ChangeChapterSourceState(
       book: book ?? this.book,
@@ -108,6 +119,8 @@ class ChangeChapterSourceState {
       durChapterIndex: durChapterIndex ?? this.durChapterIndex,
       loadingToc: loadingToc ?? this.loadingToc,
       selectedSearchBook: selectedSearchBook ?? this.selectedSearchBook,
+      automation: automation ?? this.automation,
+      selectedTocIndexes: selectedTocIndexes ?? this.selectedTocIndexes,
     );
   }
 }
@@ -951,6 +964,133 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       );
       AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
+  }
+
+  // ==================== 批量换源自动化（对应上游 ChapterSourceAutomation）====================
+
+  /// 切换 TOC 面板中目标章节的多选状态
+  void toggleTocSelection(int index) {
+    final selected = Set<int>.from(state.selectedTocIndexes);
+    if (!selected.add(index)) {
+      selected.remove(index);
+    }
+    state = state.copyWith(selectedTocIndexes: selected);
+  }
+
+  /// 开始批量缓存选中章节（对应上游 startBatchCaching）
+  ///
+  /// 并发抓取多个目标章节，按目标顺序合并正文后保存到当前章缓存；
+  /// 任一步失败则进入 Paused，可由用户重试或跳过。
+  Future<void> startBatchCache() async {
+    final searchBook = state.selectedSearchBook;
+    final currentBook = state.book;
+    final currentChapter = state.currentChapter;
+    final targets = state.selectedTocIndexes.toList()..sort();
+    if (searchBook == null ||
+        currentBook == null ||
+        currentChapter == null ||
+        targets.isEmpty) {
+      return;
+    }
+
+    final sessionId = DateTime.now().millisecondsSinceEpoch;
+    state = state.copyWith(
+      automation: ChapterAutomationCaching(
+        sessionId: sessionId,
+        chapterIndex: currentChapter.index,
+        position: 0,
+        total: targets.length,
+        targetPositions: targets,
+      ),
+    );
+
+    try {
+      final toc = state.tocList;
+      final targetBook = searchBook.toBook();
+      // Future.wait 保持输入顺序，无需额外重排
+      final contents = await Future.wait<String>(
+        targets.map<Future<String>>((pos) async {
+          if (pos < 0 || pos >= toc.length) return '';
+          final chapter = toc[pos];
+          final nextUrl = toc[pos + 1 < toc.length ? pos + 1 : pos].url;
+          try {
+            return await getContent(targetBook, chapter, nextUrl) ?? '';
+          } catch (_) {
+            return '';
+          }
+        }),
+      );
+
+      for (var i = 0; i < contents.length; i++) {
+        if (contents[i].isEmpty) {
+          state = state.copyWith(
+            automation: ChapterAutomationPaused(
+              sessionId: sessionId,
+              chapterIndex: currentChapter.index,
+              position: i,
+              total: targets.length,
+              reason: ChapterSourceAutomationPause.contentError,
+              targetPositions: targets,
+            ),
+          );
+          return;
+        }
+      }
+
+      await replaceContent(mergeChapterSourceContents(contents));
+      state = state.copyWith(
+        automation: ChapterAutomationFinished(total: targets.length),
+        selectedTocIndexes: const {},
+      );
+    } catch (e) {
+      state = state.copyWith(
+        automation: ChapterAutomationPaused(
+          sessionId: sessionId,
+          chapterIndex: currentChapter.index,
+          position: 0,
+          total: targets.length,
+          reason: ChapterSourceAutomationPause.contentError,
+          targetPositions: targets,
+          message: e.toString(),
+        ),
+      );
+    }
+  }
+
+  /// 暂停后重试当前批次（对应上游 cacheAutomationSelection）
+  Future<void> retryAutomation() async {
+    final automation = state.automation;
+    if (automation is! ChapterAutomationPaused) return;
+    state = state.copyWith(
+      selectedTocIndexes: automation.targetPositions.toSet(),
+    );
+    await startBatchCache();
+  }
+
+  /// 暂停后跳过失败项继续（对应上游 skipAutomationChapter）
+  Future<void> skipAutomation() async {
+    final automation = state.automation;
+    if (automation is! ChapterAutomationPaused) return;
+    final remaining = automation.targetPositions
+        .where((pos) => pos != automation.position)
+        .toList();
+    if (remaining.isEmpty) {
+      state = state.copyWith(
+        automation: ChapterAutomationFinished(total: automation.total),
+        selectedTocIndexes: const {},
+      );
+      return;
+    }
+    state = state.copyWith(
+      automation: ChapterAutomationReady(
+        sessionId: automation.sessionId,
+        chapterIndex: automation.chapterIndex,
+        position: automation.position + 1,
+        total: automation.total,
+      ),
+      selectedTocIndexes: remaining.toSet(),
+    );
+    await startBatchCache();
   }
 
   /// 设置书源评分（对应原项目 setBookScore）

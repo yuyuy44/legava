@@ -7,19 +7,26 @@ import 'package:legava/utils/color_utils.dart';
 class ChangeChapterTocAdapter extends StatelessWidget {
   final BookChapter chapter;
   final bool isCurrentChapter;
+
+  /// 批量换源多选态（对应上游 targetPositions）
+  final bool isSelected;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   const ChangeChapterTocAdapter({
     super.key,
     required this.chapter,
     required this.isCurrentChapter,
+    this.isSelected = false,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
@@ -73,7 +80,14 @@ class ChangeChapterTocAdapter extends StatelessWidget {
               ),
             ),
 
-            // 右侧：选中标记（对应原项目 Line 54-55）
+            // 右侧：批量多选标记（对应上游 targetPositions 选择态）
+            if (isSelected && !isCurrentChapter)
+              Icon(
+                Icons.check_box,
+                color: Color(ThemeConfig.getAccentColor()),
+                size: 20,
+              ),
+            // 当前章标记（对应原项目 Line 54-55）
             if (isCurrentChapter)
               Icon(
                 Icons.check,
