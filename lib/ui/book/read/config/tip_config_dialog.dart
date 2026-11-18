@@ -43,6 +43,17 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   /// 标题行距偏移，单位 0.1，范围 -20..30（对应原项目 titleLineSpacingExtra）
   late int _titleLineSpacingExtra;
 
+  // ==================== 章节编号样式（上游同在 TipConfigDialog）====================
+
+  /// 编号字号偏移，相对正文字号，范围 0..20（对应上游 dsb_title_number_size）
+  late int _titleNumberSize;
+
+  /// 编号颜色，0 = 跟随正文色（对应上游 titleNumberColor）
+  late int _titleNumberColor;
+
+  /// 编号行下边距，范围 -50..100（对应上游 dsb_title_number_spacing）
+  late int _titleNumberSpacing;
+
   // ==================== 页眉设置 ====================
   late int _headerMode;
   late int _tipHeaderLeft;
@@ -100,6 +111,11 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     MapEntry('color_brown', 0xFF8B4513),
   ];
 
+  /// 章节编号颜色预设：首项 0 = 跟随正文色（对应上游 tipColorNames 首项「跟随内容」）
+  /// 其余色值与提示文字共用同一套预设。
+  static const List<MapEntry<String, int>> _titleNumberColorPresets =
+      _tipColorPresets;
+
   // ==================== 标题位置选项 ====================
   /// key 存储 i18n key，运行时通过 key.getString(context) 解析
   static const List<MapEntry<String, int>> _titleModeOptions = [
@@ -151,6 +167,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _titleFont = ReadBookConfig().titleFont;
     _titleBold = ReadBookConfig().titleBold;
     _titleLineSpacingExtra = ReadBookConfig().titleLineSpacingExtra;
+    _titleNumberSize = config.titleNumberSize;
+    _titleNumberColor = config.titleNumberColor;
+    _titleNumberSpacing = config.titleNumberSpacing;
     _headerMode = config.headerMode;
     _tipHeaderLeft = config.tipHeaderLeft;
     _tipHeaderMiddle = config.tipHeaderMiddle;
@@ -286,6 +305,55 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                               _saveConfig();
                             },
                           ),
+                          // 章节编号样式：与上游 llTitleNumberStyle 一样，仅在
+                          // 「章节编号与标题分行」开启时显示（开关在背景文字设置页）。
+                          if (ReadBookConfig.durConfig.splitChapterTitle) ...[
+                            _buildDivider(),
+                            _buildSliderRow(
+                              label: 'title_number_font_size'.getString(context),
+                              value: _titleNumberSize.toDouble(),
+                              min: 0,
+                              max: 20,
+                              valueText: _titleNumberSize.toString(),
+                              textColor: textColor,
+                              onChanged: (value) {
+                                setState(
+                                  () => _titleNumberSize = value.toInt(),
+                                );
+                                ReadBookConfig.durConfig.titleNumberSize =
+                                    _titleNumberSize;
+                                _saveTitleConfig();
+                              },
+                            ),
+                            _buildSliderRow(
+                              label: 'title_number_spacing'.getString(context),
+                              value: _titleNumberSpacing.toDouble(),
+                              min: -50,
+                              max: 100,
+                              valueText: _titleNumberSpacing.toString(),
+                              textColor: textColor,
+                              onChanged: (value) {
+                                setState(
+                                  () => _titleNumberSpacing = value.toInt(),
+                                );
+                                ReadBookConfig.durConfig.titleNumberSpacing =
+                                    _titleNumberSpacing;
+                                _saveTitleConfig();
+                              },
+                            ),
+                            _buildColorRow(
+                              label: 'title_number_color'.getString(context),
+                              presets: _titleNumberColorPresets,
+                              currentValue: _titleNumberColor,
+                              textColor: textColor,
+                              onChanged: (value) {
+                                setState(() => _titleNumberColor = value);
+                                ReadBookConfig.durConfig.titleNumberColor =
+                                    value;
+                                _saveTitleConfig();
+                              },
+                            ),
+                          ],
                           _buildDivider(),
                           // 页眉设置
                           _buildSectionLabel(

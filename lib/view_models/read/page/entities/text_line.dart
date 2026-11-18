@@ -53,6 +53,12 @@ class TextLine {
 
   int pagePosition;
   bool isTitle;
+
+  /// 是否为章节编号行（splitChapterTitle 开启时的第一段）
+  ///
+  /// 对应上游 TextLine.isTitleNumber：编号行复用标题的字体/字重，
+  /// 但字号、颜色、行距都走独立的 titleNumber* 配置。
+  bool isTitleNumber;
   bool isParagraphEnd;
   bool isImage;
   double startX;
@@ -83,6 +89,34 @@ class TextLine {
 
   double get height => lineBottom - lineTop;
 
+  /// 当前行实际使用的画笔：编号 > 标题 > 正文
+  TextPainter? get effectivePaint => isTitleNumber
+      ? ChapterProvider.titleNumberPaint
+      : isTitle
+          ? ChapterProvider.titlePaint
+          : ChapterProvider.contentPaint;
+
+  /// 当前行实际使用的字体度量
+  FontMetrics? get effectiveFontMetrics => isTitleNumber
+      ? ChapterProvider.titleNumberPaintFontMetrics
+      : isTitle
+          ? ChapterProvider.titlePaintFontMetrics
+          : ChapterProvider.contentPaintFontMetrics;
+
+  /// 当前行文字颜色（强调色 > 编号色 > 标题色 > 正文色）
+  ///
+  /// 上游 TextLine.textColor：编号色为 0 时跟随正文色（不是标题色）。
+  int resolvedTextColor(ReadBookConfig cfg) {
+    if (isReadAloud || searchResultColumnCount > 0) {
+      return ThemeConfig.getAccentColor();
+    }
+    if (isTitleNumber) {
+      return cfg.titleNumberColor != 0 ? cfg.titleNumberColor : cfg.textColor;
+    }
+    if (isTitle && cfg.titleColor != 0) return cfg.titleColor;
+    return cfg.textColor;
+  }
+
   bool isReadAloud = false;
   TextPage textPage = TextPage.emptyTextPage;
   bool isLeftLine = true;
@@ -100,6 +134,7 @@ class TextLine {
     this.chapterPosition = 0,
     this.pagePosition = 0,
     this.isTitle = false,
+    this.isTitleNumber = false,
     this.isParagraphEnd = false,
     this.isImage = false,
     this.startX = 0.0,
@@ -367,19 +402,8 @@ class TextLine {
 
   /// 与 TextColumn.draw 完全一致的文本样式，保证宽度与位置对得上
   TextSpan _spanFor(String text) {
-    final textPainter = isTitle
-        ? ChapterProvider.titlePaint
-        : ChapterProvider.contentPaint;
-    final int textColor;
-    if (isReadAloud || searchResultColumnCount > 0) {
-      textColor = ThemeConfig.getAccentColor();
-    } else {
-      // 标题行且配置了 titleColor（非 0）时用标题色，否则跟随正文色
-      final cfg = ReadBookConfig();
-      textColor = isTitle && cfg.titleColor != 0
-          ? cfg.titleColor
-          : cfg.textColor;
-    }
+    final textPainter = effectivePaint;
+    final textColor = resolvedTextColor(ReadBookConfig());
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     return TextSpan(
       text: text,
@@ -394,30 +418,16 @@ class TextLine {
 
   /// 文本在行内的顶部偏移（与 TextColumn.draw 的 y 计算一致）
   double _columnTextTop() {
-    final fontMetrics = isTitle
-        ? ChapterProvider.titlePaintFontMetrics
-        : ChapterProvider.contentPaintFontMetrics;
+    final fontMetrics = effectiveFontMetrics;
     return (lineBase - lineTop) + (fontMetrics?.ascent ?? 0);
   }
 
   void fastDrawTextLine(dynamic view, Canvas canvas) {
     // 获取文字颜色（对应原项目 Line 186-190）
-    final int textColor;
-    if (isReadAloud) {
-      // 对应原项目 ThemeStore.accentColor
-      textColor = ThemeConfig.getAccentColor();
-    } else {
-      // 对应原项目 ReadBookConfig.textColor；标题行配置了 titleColor 则覆盖
-      final cfg = ReadBookConfig.instance;
-      textColor = isTitle && cfg.titleColor != 0
-          ? cfg.titleColor
-          : cfg.textColor;
-    }
+    final textColor = resolvedTextColor(ReadBookConfig.instance);
 
     // 获取字体度量（对应原项目 Line 181-185）
-    final fontMetrics = isTitle
-        ? ChapterProvider.titlePaintFontMetrics
-        : ChapterProvider.contentPaintFontMetrics;
+    final fontMetrics = effectiveFontMetrics;
 
     // 计算 Y 坐标（与 TextColumn.draw 一致）
     final y = (lineBase - lineTop) + (fontMetrics?.ascent ?? 0);
@@ -431,9 +441,7 @@ class TextLine {
     final drawText = indentSize < text.length ? text.substring(indentSize) : '';
     if (drawText.isNotEmpty) {
       final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
-      final fontSize = isTitle
-          ? ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0
-          : ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0;
+      final fontSize = effectivePaint?.text?.style?.fontSize ?? 16.0;
       final textBold = ReadBookConfig.instance.config.textBold;
       // 字重/字体统一走 ChapterProvider 的静态入口：排版侧（_calculateTextHeight）
       // 与绘制侧必须同源，否则会出现「量的是粗体、画的是细体」错位。
@@ -1088,6 +1096,7 @@ class TextLine {
       chapterPosition: chapterPosition,
       pagePosition: pagePosition,
       isTitle: isTitle,
+      isTitleNumber: isTitleNumber,
       isParagraphEnd: isParagraphEnd,
       isImage: isImage,
       startX: startX,

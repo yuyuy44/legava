@@ -631,11 +631,11 @@ class ReadBookConfig {
   int get titleColor => config.titleColor;
   set titleColor(int value) => config.titleColor = value;
 
-  /// 章节编号字号（0 = 跟随标题字号）
+  /// 章节编号字号（相对正文字号的偏移，0 = 与正文同号；对应上游 titleNumberSize）
   int get titleNumberSize => config.titleNumberSize;
   set titleNumberSize(int value) => config.titleNumberSize = value;
 
-  /// 章节编号颜色（0 = 跟随标题颜色）
+  /// 章节编号颜色（0 = 跟随正文颜色；对应上游 titleNumberTextColor）
   int get titleNumberColor => config.titleNumberColor;
   set titleNumberColor(int value) => config.titleNumberColor = value;
 
@@ -1451,10 +1451,10 @@ class Config {
   /// 标题颜色（0 = 跟随主题/正文颜色；对应上游 Config.titleColor）
   int titleColor;
 
-  /// 章节编号字号（0 = 跟随标题字号；对应上游 Config.titleNumberSize）
+  /// 章节编号字号（相对正文字号的偏移；对应上游 Config.titleNumberSize）
   int titleNumberSize;
 
-  /// 章节编号颜色（0 = 跟随标题颜色；对应上游 Config.titleNumberColor）
+  /// 章节编号颜色（0 = 跟随正文颜色；对应上游 Config.titleNumberColor）
   int titleNumberColor;
 
   /// 章节编号与标题文字的间距（对应上游 Config.titleNumberSpacing）

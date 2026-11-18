@@ -191,6 +191,11 @@ class ChapterProvider {
   static int titleTopSpacing = 0;
   static int titleBottomSpacing = 0;
 
+  /// 章节编号行下边距（对应上游 ReadBookConfig.titleNumberSpacing.dpToPx()）
+  ///
+  /// 只在「章节编号与标题分行」开启、且当前行为编号行时追加。
+  static int titleNumberSpacing = 0;
+
   // 缩进字符宽度
   static double indentCharWidth = 0.0;
 
@@ -208,6 +213,13 @@ class ChapterProvider {
   // TextMeasure - 用于标题字符宽度测量
   static TextMeasure? titleTextMeasure;
 
+  // ===== 章节编号（第三套样式，对应上游 ChapterProvider.titleNumberPaint）=====
+  // 上游用 TextPaint(titlePaint) 复制标题画笔，再覆盖颜色与字号；
+  // Flutter 这里同样复用标题的字体/字重，只把字号与颜色换成编号专用值。
+  static double titleNumberPaintTextHeight = 0.0;
+  static FontMetrics? titleNumberPaintFontMetrics;
+  static TextMeasure? titleNumberTextMeasure;
+
   /// 标点墨迹边界测量器（离屏渲染 + 像素扫描）
   ///
   /// 字体变化后由 [_measureInkBounds] 重建并预热，排版时同步读缓存。
@@ -220,6 +232,9 @@ class ChapterProvider {
   static TextPainter? titlePaint;
   static TextPainter? contentPaint;
   static TextPainter? reviewPaint;
+
+  /// 章节编号画笔（对应上游 ChapterProvider.titleNumberPaint）
+  static TextPainter? titleNumberPaint;
 
   // ==================== 自定义字体 ====================
 
@@ -487,6 +502,7 @@ class ChapterProvider {
     final config = ReadBookConfig.shareConfig;
     titleTopSpacing = config?.titleTopSpacing ?? 0;
     titleBottomSpacing = config?.titleBottomSpacing ?? 0;
+    titleNumberSpacing = config?.titleNumberSpacing ?? 0;
 
     final bodyIndent = ReadBookConfig().paragraphIndent;
     indentCharWidth = bodyIndent.isNotEmpty
@@ -677,6 +693,12 @@ class ChapterProvider {
       textAlign: TextAlign.left,
     );
 
+    // 章节编号 TextPainter（对应上游 TextPaint(titlePaint)）
+    titleNumberPaint = TextPainter(
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.left,
+    );
+
     // 评论按钮 TextPainter
     reviewPaint = TextPainter(
       textDirection: TextDirection.ltr,
@@ -698,6 +720,15 @@ class ChapterProvider {
         _platformScaleFactor;
     final titleFontSize =
         (textSize + titleSize * textScaleFactor * _platformScaleFactor)
+            .toInt()
+            .toDouble();
+    // 章节编号字号：上游 titleNumberPaint.textSize = textSize + titleNumberSize
+    // （相对正文字号的 sp 偏移），不是相对标题字号。
+    final titleNumberFontSize =
+        (textSize +
+                (ReadBookConfig.shareConfig?.titleNumberSize ?? 0) *
+                    textScaleFactor *
+                    _platformScaleFactor)
             .toInt()
             .toDouble();
 
@@ -758,6 +789,31 @@ class ChapterProvider {
         );
       } else {
         titlePaintFontMetrics = FontMetrics();
+      }
+    }
+
+    // 章节编号：复制标题的字体/字重，只替换字号（对应上游 TextPaint(titlePaint)）
+    if (titleNumberPaint != null) {
+      final numberStyle = TextStyle(
+        fontSize: titleNumberFontSize,
+        fontWeight: titleFontWeight,
+        fontFamily: titleFamily,
+        letterSpacing: letterSpacing,
+      );
+      titleNumberTextMeasure = TextMeasure(numberStyle);
+      titleNumberPaint!.text = TextSpan(text: '测', style: numberStyle);
+      titleNumberPaint!.layout();
+      titleNumberPaintTextHeight = titleNumberPaint!.preferredLineHeight;
+      final numberMetrics = titleNumberPaint!.computeLineMetrics();
+      if (numberMetrics.isNotEmpty) {
+        titleNumberPaintFontMetrics = FontMetrics(
+          ascent: -numberMetrics.first.ascent,
+          descent: numberMetrics.first.descent,
+          top: -numberMetrics.first.ascent,
+          bottom: numberMetrics.first.descent,
+        );
+      } else {
+        titleNumberPaintFontMetrics = FontMetrics();
       }
     }
 
@@ -1035,9 +1091,18 @@ class ChapterProvider {
     // chapterPosition 与整章文本下标是同一坐标系，两者可以直接对上。
     var titleLength = 0;
     if (titleMode != 2 || bookChapter.isVolume) {
+      // 章节编号与标题分行时，编号段用第三套样式（对应上游
+      // TextChapterLayout 的 `listOf(it.first to true, it.second to false)`）。
       final titles = splitTitle == null
-          ? displayTitle.split('\n').where((t) => t.trim().isNotEmpty).toList()
-          : <String>[splitTitle.prefix, splitTitle.name];
+          ? displayTitle
+              .split('\n')
+              .where((t) => t.trim().isNotEmpty)
+              .map((t) => (text: t, isTitleNumber: false))
+              .toList()
+          : <({String text, bool isTitleNumber})>[
+              (text: splitTitle.prefix, isTitleNumber: true),
+              (text: splitTitle.name, isTitleNumber: false),
+            ];
 
       for (final title in titles) {
         final result = await _setTypeText(
@@ -1046,19 +1111,28 @@ class ChapterProvider {
           x: absStartX,
           y: durY,
           // 段评评论列不再内嵌在文本中，改为段尾追加（对应上游新版 TextChapterLayout）
-          text: title,
+          text: title.text,
           textPages: textPages,
           stringBuilder: stringBuilder,
           isTitle: true,
+          isTitleNumber: title.isTitleNumber,
           emptyContent: contents.isEmpty,
           isVolumeTitle: bookChapter.isVolume,
-          textHeight: titlePaintTextHeight,
-          fontMetrics: titlePaintFontMetrics,
-          measureForLayout: titleTextMeasure,
+          textHeight: title.isTitleNumber
+              ? titleNumberPaintTextHeight
+              : titlePaintTextHeight,
+          fontMetrics: title.isTitleNumber
+              ? titleNumberPaintFontMetrics
+              : titlePaintFontMetrics,
+          measureForLayout: title.isTitleNumber
+              ? titleNumberTextMeasure
+              : titleTextMeasure,
         );
 
         absStartX = result.$1;
         durY = result.$2;
+        // 上游 TextChapterLayout Line 423：编号行之后追加 titleNumberSpacing。
+        if (title.isTitleNumber) durY += titleNumberSpacing;
       }
 
       if (textPages.last.lines.isNotEmpty) {
@@ -1420,6 +1494,9 @@ class ChapterProvider {
     required List<TextPage> textPages,
     required StringBuffer stringBuilder,
     required bool isTitle,
+
+    /// 是否为「章节编号」行（splitChapterTitle 开启时的第一段）
+    bool isTitleNumber = false,
     bool emptyContent = false,
     bool isVolumeTitle = false,
     List<String>? srcList,
@@ -1432,8 +1509,9 @@ class ChapterProvider {
     final effectiveTextHeight = textHeight ?? contentPaintTextHeight;
     final effectiveFontMetrics = fontMetrics ?? contentPaintFontMetrics;
     final effectiveMeasure = measureForLayout ?? textMeasure;
-    // 标题行使用独立的行距系数（见 [_setTypeText] 里 durY 推进处）
-    final effectiveLineSpacing = isTitle
+    // 标题行使用独立的行距系数；编号行虽然 isTitle=true，但上游按正文行距处理
+    // （TextChapterLayout Line 1149: if (isTitle && !isTitleNumber) ... else ...）
+    final effectiveLineSpacing = isTitle && !isTitleNumber
         ? titleLineSpacingFactor
         : lineSpacingExtra;
 
@@ -1498,7 +1576,11 @@ class ChapterProvider {
         : _layoutWithTextPainter(
             text,
             visibleWidth.toDouble(),
-            isTitle ? titlePaint! : contentPaint!,
+            isTitleNumber
+                ? titleNumberPaint!
+                : isTitle
+                    ? titlePaint!
+                    : contentPaint!,
             widths: widths,
           );
 
@@ -1541,7 +1623,10 @@ class ChapterProvider {
 
     // 逐行处理（对应原项目 Line 519-609）
     for (var lineIndex = 0; lineIndex < layout.length; lineIndex++) {
-      final textLine = TextLine(isTitle: isTitle);
+      final textLine = TextLine(
+        isTitle: isTitle,
+        isTitleNumber: isTitleNumber,
+      );
       final breakResult = layout[lineIndex];
 
       // 检查是否需要换页（对应原项目 Line 521-542）
@@ -1719,8 +1804,8 @@ class ChapterProvider {
       // 加上下划线的预留高度：既撑开了行间距，也让页面断行判定留出空间，
       // 否则最后一行仍会被裁（线画在行盒边界上，一半在盒外）
       //
-      // 标题行用 titleLineSpacingFactor（默认 1.0），正文用 lineSpacingExtra
-      // （默认 1.2）——对应原项目 TextChapterLayout Line 1083-1087 的
+      // 标题行用 titleLineSpacingFactor（默认 1.0），正文与章节编号行用
+      // lineSpacingExtra（默认 1.2）——对应原项目 TextChapterLayout 的
       // `val lineSpacing = if (isTitle && !isTitleNumber) titleLineSpacingExtra
       //  else lineSpacingExtra`。
       durY += effectiveTextHeight * effectiveLineSpacing + lineReserve;

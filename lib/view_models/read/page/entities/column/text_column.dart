@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart'; // Colors, Canvas, Paint
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legava/helpers/paint_pool.dart'; // PaintPool
-import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 
 /// 文本列实体 - 对应原 Android 项目的 TextColumn.kt
@@ -53,23 +52,16 @@ class TextColumn extends BaseColumn {
   void draw(dynamic view, dynamic canvas) {
     if (canvas is! Canvas) return;
 
-    // 获取画笔（对应原项目 Line 46-50）
-    final textPainter = textLine.isTitle
-        ? ChapterProvider.titlePaint
-        : ChapterProvider.contentPaint;
+    // 获取画笔（对应原项目 Line 46-50）：编号 > 标题 > 正文
+    final textPainter = textLine.effectivePaint;
 
     if (textPainter == null) return;
 
     // 获取文字颜色（对应原项目 Line 51-55）
-    // 如果是朗读模式或搜索结果，使用强调色；否则使用普通文字颜色
-    final int textColor;
-    if (textLine.isReadAloud || isSearchResult) {
-      // 对应原项目 ThemeStore.accentColor
-      textColor = ThemeConfig.getAccentColor();
-    } else {
-      // 对应原项目 ReadBookConfig.textColor
-      textColor = ReadBookConfig().textColor;
-    }
+    // 朗读/搜索结果用强调色，编号行用编号色，标题行用标题色，其余用正文色。
+    final int textColor = isSearchResult
+        ? ThemeConfig.getAccentColor()
+        : textLine.resolvedTextColor(ReadBookConfig());
 
     // 计算 Y 坐标
     // Flutter 的 TextPainter.paint() 使用左上角作为偏移点，而非基线
@@ -81,9 +73,7 @@ class TextColumn extends BaseColumn {
     // 所以 (lineBase - lineTop) = textHeight - descent = preferredLineHeight - descent
     // y = preferredLineHeight - descent - ascent ≈ 0
     // 实际使用 +ascent 是因为 lineBase 计算中 descent 的处理方式
-    final fontMetrics = textLine.isTitle
-        ? ChapterProvider.titlePaintFontMetrics
-        : ChapterProvider.contentPaintFontMetrics;
+    final fontMetrics = textLine.effectiveFontMetrics;
     final y =
         (textLine.lineBase - textLine.lineTop) + (fontMetrics?.ascent ?? 0);
 

@@ -1491,6 +1491,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       exportConfig.paragraphSpacing = shareConfig.paragraphSpacing;
       exportConfig.titleMode = shareConfig.titleMode;
       exportConfig.titleSize = shareConfig.titleSize;
+      exportConfig.titleColor = shareConfig.titleColor;
+      exportConfig.splitChapterTitle = shareConfig.splitChapterTitle;
+      exportConfig.titleNumberSize = shareConfig.titleNumberSize;
+      exportConfig.titleNumberColor = shareConfig.titleNumberColor;
+      exportConfig.titleNumberSpacing = shareConfig.titleNumberSpacing;
       exportConfig.titleTopSpacing = shareConfig.titleTopSpacing;
       exportConfig.titleBottomSpacing = shareConfig.titleBottomSpacing;
       exportConfig.paddingBottom = shareConfig.paddingBottom;
