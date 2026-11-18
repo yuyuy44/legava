@@ -67,7 +67,7 @@ final class RssSortViewModelProvider
   }
 }
 
-String _$rssSortViewModelHash() => r'894dd96110cb17baca4817646f6b6de80a60e2d0';
+String _$rssSortViewModelHash() => r'e17c3ff9801ffec47aece5493839d6c2982d970a';
 
 /// RSS 排序 ViewModel
 /// 改为 family：以源地址为 key，每个订阅源一份独立实例与 state，

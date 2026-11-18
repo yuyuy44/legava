@@ -27,6 +27,7 @@ import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 
 // Screens - 已迁移到 ui/book 模块
 import 'main/main_activity.dart'; // 主界面（4个标签页）
+import '../ui/association/on_line_import_activity.dart'; // 在线导入（订阅自动更新）
 import 'book/search/book_search_activity.dart'; // 导出 SearchScreen
 import 'book/info/book_info_activity.dart';
 import 'book/import/local/import_local_activity.dart'; // 导出 ImportBookScreen
@@ -110,6 +111,16 @@ final GoRouter appRouter = GoRouter(
       path: '/import',
       name: 'import',
       builder: (context, state) => const ImportBookScreen(),
+    ),
+
+    // 在线导入（书源/订阅源/替换规则，对应原项目 OnLineImportActivity）
+    // 规则订阅自动更新发现新内容时由此打开
+    GoRoute(
+      path: '/onLineImport',
+      name: 'onLineImport',
+      builder: (context, state) => OnLineImportActivity(
+        url: state.uri.queryParameters['url'] ?? '',
+      ),
     ),
 
     // 文件关联导入（对应原项目 OnLineImportActivity 里 "bookshelf" 分支启动的

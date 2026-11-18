@@ -44,7 +44,7 @@ final class WebBookNotifierProvider
   }
 }
 
-String _$webBookNotifierHash() => r'1e077972b3f3b1590af1c7973ff99a39c43191f3';
+String _$webBookNotifierHash() => r'0f04ac743622b708b4cb446cbe779b8a6b49328a';
 
 /// 网络书籍Notifier
 

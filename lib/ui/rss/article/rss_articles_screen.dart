@@ -287,7 +287,16 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     unawaited(
       ref
           .read(rssReadRecordProvider.notifier)
-          .readArticle(link: rssArticle.link, title: rssArticle.title),
+          .readArticle(
+            link: rssArticle.link,
+            title: rssArticle.title,
+            origin: rssArticle.origin,
+            sort: rssArticle.sort,
+            image: rssArticle.image,
+            type: rssArticle.type,
+            durPos: rssArticle.durPos,
+            pubDate: rssArticle.pubDate,
+          ),
     );
 
     // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）

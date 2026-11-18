@@ -44,7 +44,7 @@ final class ReadMangaNotifierProvider
   }
 }
 
-String _$readMangaNotifierHash() => r'9850b3fc388ac621fd7c6f7cd8c6fc2a36498814';
+String _$readMangaNotifierHash() => r'6fd7e2bfd89ecf202b6b628374610fa2456aff84';
 
 /// 漫画阅读器Notifier
 

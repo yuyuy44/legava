@@ -7,6 +7,8 @@
 /// - 导入到数据库
 library;
 
+import 'dart:convert';
+
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
@@ -16,6 +18,9 @@ import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
+import '../../utils/json_utils.dart'; // JsonUtils
+import '../../models/source_import_candidate.dart'
+    show applySourceImportReplacement, matchesSourceImport;
 import 'association_import_helper.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -27,16 +32,26 @@ class RssSourceAdapter {
   final RssSource? existingSource;
   bool isSelected;
 
+  /// 命中的替换规则 id（对应上游 ReplaceRule.matchesSourceImport）
+  final List<int> appliedRuleIds;
+
+  /// 替换失败原因；非空时不应导入半成品（对齐书源导入 canImport 语义）
+  final String? replacementError;
+
   RssSourceAdapter({
     required this.source,
     this.existingSource,
     this.isSelected = true,
+    this.appliedRuleIds = const [],
+    this.replacementError,
   });
 
   bool get isNew => existingSource == null;
   bool get isUpdate =>
       existingSource != null &&
       (existingSource?.lastUpdateTime ?? 0) < source.lastUpdateTime;
+
+  bool get hasReplacement => appliedRuleIds.isNotEmpty;
 }
 
 /// 导入订阅源状态
@@ -223,18 +238,64 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
   Future<void> _comparisonSource(List<RssSource> newSources) async {
     final items = <RssSourceAdapter>[];
 
+    // 上游 RssSourceImport.kt:63-134 在对比前按 ReplaceRule.matchesSourceImport
+    // 应用替换。本端书源导入已有同一套底层能力，这里复用（此前 RSS 侧没接）。
+    final useReplacement = AppConfig.instance.importReplaceSource;
+    final rules = useReplacement ? await _appDb.replaceRuleDao.allEnabled : <dynamic>[];
+
+    // 一次批量查询取代逐条 getByKey（对齐上游 RssSourceImportComparison 的分块查库）
+    final existingSources = await _appDb.rssSourceDao.getRssSources(
+      newSources.map((s) => s.sourceUrl).toList(),
+    );
+    final existingByUrl = {
+      for (final source in existingSources) source.sourceUrl: source,
+    };
+
     for (final source in newSources) {
-      // 使用 appDb.rssSourceDao 符合 DAO 规范
-      final existing = await _appDb.rssSourceDao.getByKey(source.sourceUrl);
+      final existing = existingByUrl[source.sourceUrl];
 
       final shouldSelect =
           existing == null || existing.lastUpdateTime < source.lastUpdateTime;
 
+      final appliedRuleIds = <int>[];
+      String? replacementError;
+      var candidate = source;
+      if (useReplacement) {
+        try {
+          var jsonText = jsonEncode(source.toJson());
+          final matching = rules
+              .where(
+                (r) =>
+                    r.pattern.isNotEmpty &&
+                    matchesSourceImport(r, source.sourceName, source.sourceUrl),
+              )
+              .toList()
+            ..sort((a, b) => a.order.compareTo(b.order));
+          for (final rule in matching) {
+            final next = applySourceImportReplacement(jsonText, rule);
+            if (next != jsonText) appliedRuleIds.add(rule.id);
+            jsonText = next;
+          }
+          if (appliedRuleIds.isNotEmpty) {
+            candidate = RssSource.fromJson(
+              JsonUtils.camelToSnakeKeys(
+                jsonDecode(jsonText) as Map<String, dynamic>,
+              ),
+            );
+          }
+        } catch (e) {
+          replacementError = e.toString();
+        }
+      }
+
       items.add(
         RssSourceAdapter(
-          source: source,
+          source: candidate,
           existingSource: existing,
-          isSelected: shouldSelect, // 默认选中新增和更新的
+          // 替换失败不选中，避免导入半成品（对齐书源导入 canImport）
+          isSelected: shouldSelect && replacementError == null,
+          appliedRuleIds: appliedRuleIds,
+          replacementError: replacementError,
         ),
       );
     }

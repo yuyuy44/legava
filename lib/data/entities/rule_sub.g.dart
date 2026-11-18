@@ -14,6 +14,11 @@ RuleSub _$RuleSubFromJson(Map<String, dynamic> json) => RuleSub(
   customOrder: (json['custom_order'] as num?)?.toInt() ?? 0,
   autoUpdate: json['auto_update'] as bool? ?? false,
   update: (json['update'] as num?)?.toInt(),
+  updateInterval: (json['update_interval'] as num?)?.toInt() ?? 0,
+  silentUpdate: json['silent_update'] as bool? ?? false,
+  js: json['js'] as String? ?? '',
+  showRule: json['show_rule'] as String?,
+  sourceUrl: json['source_url'] as String? ?? '',
 );
 
 Map<String, dynamic> _$RuleSubToJson(RuleSub instance) => <String, dynamic>{
@@ -24,4 +29,9 @@ Map<String, dynamic> _$RuleSubToJson(RuleSub instance) => <String, dynamic>{
   'custom_order': instance.customOrder,
   'auto_update': instance.autoUpdate,
   'update': instance.update,
+  'update_interval': instance.updateInterval,
+  'silent_update': instance.silentUpdate,
+  'js': instance.js,
+  'show_rule': instance.showRule,
+  'source_url': instance.sourceUrl,
 };

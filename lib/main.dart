@@ -47,6 +47,7 @@ import 'services/web_service.dart'; // WebService, WebServiceConfig
 import 'services/auto_task_scheduler.dart'; // AutoTaskScheduler
 import 'services/auto_task_runner.dart'; // AutoTaskRunner
 import 'services/quick_actions_service.dart'; // QuickActionsService（主屏幕快捷方式）
+import 'services/rule_update_service.dart'; // RuleUpdateService（规则订阅自动更新）
 import 'view_models/read_aloud.dart'; // 朗读服务
 import 'view_models/audio_play.dart'; // 音频播放
 import 'view_models/read_book.dart'; // 阅读器核心
@@ -222,6 +223,10 @@ void main() async {
   // 主屏幕快捷方式（对应上游 ReaderProvider.onCreate -> ShortCuts.buildShortCuts）
   // 内部自行跳过 Windows 平台。
   unawaited(QuickActionsService.register());
+  // 规则订阅自动更新（对应上游 MainActivity.postDelayed(1000) { ruleSubsUp() }）
+  Timer(const Duration(seconds: 1), () {
+    unawaited(RuleUpdateService.ruleSubsUp(appDb));
+  });
   // iOS 文件 URL 不走 app_links，需要单独从 AppDelegate 接收
   IosFileReceiver.register();
 

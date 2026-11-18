@@ -25,6 +25,9 @@ import 'package:legava/services/download_service.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_dialog.dart';
+import 'package:legava/ui/rss/article/read_record_dialog.dart';
+import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
+import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:legava/ui/rss/read/read_rss_view_model.dart';
@@ -363,6 +366,22 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               // 未设置时图标用默认色（黑），与同排其它按钮（白）不一致。
               iconColor: Theme.of(context).appBarTheme.foregroundColor,
               itemBuilder: (context) => [
+                // 阅读记录（对应上游 ReadRssActivity.kt:315，按当前源筛选）
+                PopupMenuItem(
+                  value: 'read_record',
+                  child: Text('read_record'.getString(context)),
+                ),
+                // 编辑源（对应上游 Line 309-313）
+                if (getSource()?.sourceUrl.isNotEmpty == true)
+                  PopupMenuItem(
+                    value: 'edit_source',
+                    child: Text('edit_source'.getString(context)),
+                  ),
+                // 日志（对应上游 Line 314）
+                PopupMenuItem(
+                  value: 'log',
+                  child: Text('log'.getString(context)),
+                ),
                 // 浏览器打开（对应原项目 Line 164-167）
                 PopupMenuItem(
                   value: 'open_in_browser',
@@ -377,6 +396,33 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ],
               onSelected: (value) async {
                 switch (value) {
+                  case 'read_record':
+                    await showDialog<void>(
+                      context: context,
+                      builder: (_) => ReadRecordDialog(
+                        origin: getSource()?.sourceUrl ?? '',
+                      ),
+                    );
+                    break;
+                  case 'edit_source':
+                    final sourceUrl = getSource()?.sourceUrl;
+                    if (sourceUrl != null && sourceUrl.isNotEmpty && mounted) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => RssSourceEditActivity(
+                            sourceUrl: sourceUrl,
+                          ),
+                        ),
+                      );
+                    }
+                    break;
+                  case 'log':
+                    await showDialog<void>(
+                      context: context,
+                      builder: (_) => const AppLogDialog(),
+                    );
+                    break;
                   case 'open_in_browser':
                     // 浏览器打开（对应原项目 Line 164-167）
                     // 原项目逻辑：优先取 binding.webView.url

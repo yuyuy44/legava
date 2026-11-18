@@ -27,6 +27,7 @@ class _LegavaAppState extends State<LegavaApp> {
   /// 订阅原项目 RECREATE 事件（对应 Activity.recreate()）
   void Function()? _recreateSubscription;
   void Function()? _reLoginSubscription;
+  void Function()? _ruleSubImportSubscription;
 
   @override
   void initState() {
@@ -79,6 +80,18 @@ class _LegavaAppState extends State<LegavaApp> {
         ),
       );
     });
+
+    // 规则订阅自动更新发现新内容：打开在线导入页（上游 openImportUi）。
+    // 事件带 type/url，但导入页会自行解析 URL 内容并弹出对应类型的导入对话框。
+    _ruleSubImportSubscription = observeEvent(EventBus.ruleSubImport, (data) {
+      final url = data is Map ? data['url']?.toString() ?? '' : '';
+      if (url.isEmpty) return;
+      unawaited(
+        appRouter.push(
+          '/onLineImport?url=${Uri.encodeComponent(url)}',
+        ),
+      );
+    });
   }
 
   @override
@@ -88,6 +101,7 @@ class _LegavaAppState extends State<LegavaApp> {
     AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);
     _recreateSubscription?.call();
     _reLoginSubscription?.call();
+    _ruleSubImportSubscription?.call();
     super.dispose();
   }
 

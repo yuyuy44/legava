@@ -45,7 +45,7 @@ final class ImportRssSourceViewModelProvider
 }
 
 String _$importRssSourceViewModelHash() =>
-    r'5cb353a9e4d0c2fedcdf80aa79105d85cfce56cc';
+    r'6dbc00399db0020763f7d758b21de89a1c8ae58d';
 
 /// 导入订阅源 Notifier
 

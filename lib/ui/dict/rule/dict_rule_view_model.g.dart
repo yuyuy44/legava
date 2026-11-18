@@ -44,7 +44,7 @@ final class DictRuleViewModelProvider
   }
 }
 
-String _$dictRuleViewModelHash() => r'd1c5624a46ab4a6a185b0a892f51863f845fc24d';
+String _$dictRuleViewModelHash() => r'2327a096c979b6a72e9fd0f0c5c1aa1dc5f3ae26';
 
 /// 词典规则 ViewModel
 

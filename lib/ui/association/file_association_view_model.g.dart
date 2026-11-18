@@ -45,7 +45,7 @@ final class FileAssociationViewModelProvider
 }
 
 String _$fileAssociationViewModelHash() =>
-    r'3f3d2a901be05115b26b671ee6f9bcd78a299b3e';
+    r'c3f8ba8704ca8538b94772ec4e62e3bcebf31eef';
 
 /// 文件关联 ViewModel
 

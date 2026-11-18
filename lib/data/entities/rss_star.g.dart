@@ -18,6 +18,8 @@ RssStar _$RssStarFromJson(Map<String, dynamic> json) => RssStar(
   image: json['image'] as String?,
   group: json['group'] as String? ?? '默认分组',
   variable: json['variable'] as String?,
+  type: (json['type'] as num?)?.toInt() ?? 0,
+  durPos: (json['dur_pos'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$RssStarToJson(RssStar instance) => <String, dynamic>{
@@ -32,4 +34,6 @@ Map<String, dynamic> _$RssStarToJson(RssStar instance) => <String, dynamic>{
   'image': instance.image,
   'group': instance.group,
   'variable': instance.variable,
+  'type': instance.type,
+  'dur_pos': instance.durPos,
 };

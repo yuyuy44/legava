@@ -36,6 +36,25 @@ class RuleSub {
   @JsonKey(name: 'update')
   int update;
 
+  // ===== 对齐上游 RuleSub.kt:16-24（原缺 5 字段）=====
+  /// 更新间隔
+  @JsonKey(name: 'update_interval', defaultValue: 0)
+  int updateInterval;
+
+  /// 静默更新：有更新时不弹导入界面
+  @JsonKey(name: 'silent_update', defaultValue: false)
+  bool silentUpdate;
+
+  @JsonKey(name: 'js', defaultValue: '')
+  String js;
+
+  /// 显示规则
+  @JsonKey(name: 'show_rule')
+  String? showRule;
+
+  @JsonKey(name: 'source_url', defaultValue: '')
+  String sourceUrl;
+
   RuleSub({
     int? id,
     this.name = '',
@@ -44,6 +63,11 @@ class RuleSub {
     this.customOrder = 0,
     this.autoUpdate = false,
     int? update,
+    this.updateInterval = 0,
+    this.silentUpdate = false,
+    this.js = '',
+    this.showRule,
+    this.sourceUrl = '',
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch,
        update = update ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -69,6 +93,11 @@ class RuleSub {
     int? customOrder,
     bool? autoUpdate,
     int? update,
+    int? updateInterval,
+    bool? silentUpdate,
+    String? js,
+    String? showRule,
+    String? sourceUrl,
   }) {
     return RuleSub(
       id: id ?? this.id,
@@ -78,6 +107,11 @@ class RuleSub {
       customOrder: customOrder ?? this.customOrder,
       autoUpdate: autoUpdate ?? this.autoUpdate,
       update: update ?? this.update,
+      updateInterval: updateInterval ?? this.updateInterval,
+      silentUpdate: silentUpdate ?? this.silentUpdate,
+      js: js ?? this.js,
+      showRule: showRule ?? this.showRule,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
     );
   }
 }

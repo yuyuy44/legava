@@ -29,10 +29,19 @@ class RssReadRecordNotifier extends _$RssReadRecordNotifier {
   @override
   int build() => 0;
 
-  /// 记录阅读历史（对应原项目 RssSortViewModel.read Line 50-59）
+  /// 记录阅读历史（对应上游 RssArticle.toRecord()）
+  ///
+  /// 必须带齐 origin / sort / image / type / durPos / pubDate，
+  /// 否则记录对话框无法按源筛选，点记录项也无法还原文章。
   Future<void> readArticle({
     required String link,
     required String title,
+    String origin = '',
+    String sort = '',
+    String? image,
+    int type = 0,
+    int durPos = 0,
+    String? pubDate,
   }) async {
     // 全局开关关闭时不写历史（对应上游 RssJsExtensions / ReadRss 的判断）
     if (!AppConfig.instance.enableRssReadRecord) return;
@@ -41,6 +50,12 @@ class RssReadRecordNotifier extends _$RssReadRecordNotifier {
         record: link,
         title: title,
         readTime: DateTime.now().millisecondsSinceEpoch,
+        origin: origin,
+        sort: sort,
+        image: image,
+        type: type,
+        durPos: durPos,
+        pubDate: pubDate,
       );
       await _appDb.rssReadRecordDao.insertRecord(record: record);
     } catch (e) {
@@ -48,30 +63,38 @@ class RssReadRecordNotifier extends _$RssReadRecordNotifier {
     }
   }
 
-  /// 获取阅读记录列表
-  Future<List<RssReadRecord>> getRecords() async {
+  /// 获取阅读记录列表（[origin] 非空时按源筛选，对应上游 getRecordsByOrigin）
+  Future<List<RssReadRecord>> getRecords({String origin = ''}) async {
     try {
-      return await _appDb.rssReadRecordDao.getRecords();
+      return origin.isEmpty
+          ? await _appDb.rssReadRecordDao.getRecords()
+          : await _appDb.rssReadRecordDao.getRecordsByOrigin(origin);
     } catch (e) {
       Debug.log(msg: '获取阅读记录失败: $e', print: false);
       return [];
     }
   }
 
-  /// 统计阅读记录数
-  Future<int> countRecords() async {
+  /// 统计阅读记录数（[origin] 非空时按源筛选，对应上游 countRecordsByOrigin）
+  Future<int> countRecords({String origin = ''}) async {
     try {
-      return await _appDb.rssReadRecordDao.countRecords;
+      return origin.isEmpty
+          ? await _appDb.rssReadRecordDao.countRecords
+          : await _appDb.rssReadRecordDao.countRecordsByOrigin(origin);
     } catch (e) {
       Debug.log(msg: '统计阅读记录失败: $e', print: false);
       return 0;
     }
   }
 
-  /// 删除所有阅读记录
-  Future<void> deleteAllRecords() async {
+  /// 删除阅读记录（[origin] 非空时只删该源，避免误删其它源——上游 #1400 语义）
+  Future<void> deleteAllRecords({String origin = ''}) async {
     try {
-      await _appDb.rssReadRecordDao.deleteAllRecord();
+      if (origin.isEmpty) {
+        await _appDb.rssReadRecordDao.deleteAllRecord();
+      } else {
+        await _appDb.rssReadRecordDao.deleteRecordsByOrigin(origin);
+      }
     } catch (e) {
       Debug.log(msg: '删除阅读记录失败: $e', print: false);
     }

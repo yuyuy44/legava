@@ -27,6 +27,23 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssReadRecord(row)).toList();
   }
 
+  /// 获取指定来源的阅读记录（对应原项目 getRecordsByOrigin）
+  Future<List<rrr.RssReadRecord>> getRecordsByOrigin(String origin) async {
+    final rows = await (select(rssReadRecords)
+          ..where((t) => t.origin.equals(origin))
+          ..orderBy([(t) => OrderingTerm.desc(t.readTime)]))
+        .get();
+    return rows.map((row) => _mapToRssReadRecord(row)).toList();
+  }
+
+  /// 获取单条记录（对应原项目 getRecord(record, origin)）
+  Future<rrr.RssReadRecord?> getRecord(String record, String origin) async {
+    final row = await (select(rssReadRecords)
+          ..where((t) => t.record.equals(record) & t.origin.equals(origin)))
+        .getSingleOrNull();
+    return row == null ? null : _mapToRssReadRecord(row);
+  }
+
   /// 获取 RSS 阅读记录数量
   ///对应原项目 RssReadRecordDao.kt - val countRecords:Int
   Future<int> get countRecords async {
@@ -35,6 +52,16 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
       readsFrom: {rssReadRecords},
     ).getSingle();
 
+    return result.data['count'] as int? ?? 0;
+  }
+
+  /// 指定来源的记录数（对应原项目 countRecordsByOrigin）
+  Future<int> countRecordsByOrigin(String origin) async {
+    final result = await customSelect(
+      'SELECT COUNT(1) as count FROM rssReadRecords WHERE origin = ?',
+      variables: [Variable<String>(origin)],
+      readsFrom: {rssReadRecords},
+    ).getSingle();
     return result.data['count'] as int? ?? 0;
   }
 
@@ -78,6 +105,11 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
     await delete(rssReadRecords).go();
   }
 
+  /// 删除指定来源的记录（对应原项目 deleteRecordsByOrigin）
+  Future<void> deleteRecordsByOrigin(String origin) async {
+    await (delete(rssReadRecords)..where((t) => t.origin.equals(origin))).go();
+  }
+
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssReadRecord 实体
@@ -93,6 +125,12 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
       title: title is String ? title : null,
       readTime: readTime is int ? readTime : null,
       read: read is! int || read == 1,
+      origin: row.origin is String ? row.origin : '',
+      sort: row.sort is String ? row.sort : '',
+      image: row.image is String ? row.image : null,
+      type: row.type is int ? row.type : 0,
+      durPos: row.durPos is int ? row.durPos : 0,
+      pubDate: row.pubDate is String ? row.pubDate : null,
     );
   }
 
@@ -103,6 +141,12 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
       title: Value(record.title),
       readTime: Value(record.readTime),
       read: Value(record.read ? 1 : 0),
+      origin: Value(record.origin),
+      sort: Value(record.sort),
+      image: Value(record.image),
+      type: Value(record.type),
+      durPos: Value(record.durPos),
+      pubDate: Value(record.pubDate),
     );
   }
 }

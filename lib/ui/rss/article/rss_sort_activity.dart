@@ -14,6 +14,7 @@ import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/rss/article/rss_articles_screen.dart';
 import 'package:legava/ui/rss/article/rss_sort_view_model.dart';
 import 'package:legava/ui/rss/article/read_record_dialog.dart';
+import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
@@ -373,12 +374,27 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         break;
 
       case 'read_record':
-        // 阅读记录（对应原项目 Line 94-96: showDialogFragment<ReadRecordDialog>()）
+        // 阅读记录（对应上游 showDialogFragment(ReadRecordDialog(sourceUrl))）
+        // 传 origin 后只显示/清空本源记录，避免误删其它源。
         if (!mounted) return;
         unawaited(
           showDialog(
             context: context,
-            builder: (_) => const ReadRecordDialog(),
+            builder: (_) => ReadRecordDialog(
+              origin: state.rssSource?.sourceUrl ?? '',
+              onRecordTap: (record) {
+                final article = record.toRssArticle();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ReadRssActivity(
+                      origin: article.origin,
+                      link: article.link,
+                      title: article.title,
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         );
         break;

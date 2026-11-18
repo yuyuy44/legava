@@ -169,6 +169,11 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
     final customOrder = row.customOrder;
     final autoUpdate = row.autoUpdate;
     final update = row.update;
+    final updateInterval = row.updateInterval;
+    final silentUpdate = row.silentUpdate;
+    final js = row.js;
+    final showRule = row.showRule;
+    final sourceUrl = row.sourceUrl;
 
     return rs.RuleSub(
       id: id is int ? id : 0,
@@ -178,6 +183,11 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       customOrder: customOrder is int ? customOrder : 0,
       autoUpdate: autoUpdate is int && autoUpdate == 1,
       update: update is int ? update : DateTime.now().millisecondsSinceEpoch,
+      updateInterval: updateInterval is int ? updateInterval : 0,
+      silentUpdate: silentUpdate is int && silentUpdate == 1,
+      js: js is String ? js : '',
+      showRule: showRule is String ? showRule : null,
+      sourceUrl: sourceUrl is String ? sourceUrl : '',
     );
   }
 
@@ -191,6 +201,11 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       customOrder: Value(ruleSub.customOrder),
       autoUpdate: Value(ruleSub.autoUpdate ? 1 : 0),
       update: Value(ruleSub.update),
+      updateInterval: Value(ruleSub.updateInterval),
+      silentUpdate: Value(ruleSub.silentUpdate ? 1 : 0),
+      js: Value(ruleSub.js),
+      showRule: Value(ruleSub.showRule),
+      sourceUrl: Value(ruleSub.sourceUrl),
     );
   }
 }

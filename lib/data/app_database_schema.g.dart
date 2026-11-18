@@ -11268,8 +11268,79 @@ class $RssReadRecordsTable extends RssReadRecords
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
   @override
-  List<GeneratedColumn> get $columns => [record, title, readTime, read];
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sortMeta = const VerificationMeta('sort');
+  @override
+  late final GeneratedColumn<String> sort = GeneratedColumn<String>(
+    'sort',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _imageMeta = const VerificationMeta('image');
+  @override
+  late final GeneratedColumn<String> image = GeneratedColumn<String>(
+    'image',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<int> type = GeneratedColumn<int>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _durPosMeta = const VerificationMeta('durPos');
+  @override
+  late final GeneratedColumn<int> durPos = GeneratedColumn<int>(
+    'dur_pos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pubDateMeta = const VerificationMeta(
+    'pubDate',
+  );
+  @override
+  late final GeneratedColumn<String> pubDate = GeneratedColumn<String>(
+    'pub_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    record,
+    title,
+    readTime,
+    read,
+    origin,
+    sort,
+    image,
+    type,
+    durPos,
+    pubDate,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -11310,6 +11381,42 @@ class $RssReadRecordsTable extends RssReadRecords
     } else if (isInserting) {
       context.missing(_readMeta);
     }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    }
+    if (data.containsKey('sort')) {
+      context.handle(
+        _sortMeta,
+        sort.isAcceptableOrUnknown(data['sort']!, _sortMeta),
+      );
+    }
+    if (data.containsKey('image')) {
+      context.handle(
+        _imageMeta,
+        image.isAcceptableOrUnknown(data['image']!, _imageMeta),
+      );
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('dur_pos')) {
+      context.handle(
+        _durPosMeta,
+        durPos.isAcceptableOrUnknown(data['dur_pos']!, _durPosMeta),
+      );
+    }
+    if (data.containsKey('pub_date')) {
+      context.handle(
+        _pubDateMeta,
+        pubDate.isAcceptableOrUnknown(data['pub_date']!, _pubDateMeta),
+      );
+    }
     return context;
   }
 
@@ -11335,6 +11442,30 @@ class $RssReadRecordsTable extends RssReadRecords
         DriftSqlType.int,
         data['${effectivePrefix}read'],
       )!,
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      )!,
+      sort: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sort'],
+      )!,
+      image: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image'],
+      ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}type'],
+      )!,
+      durPos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dur_pos'],
+      )!,
+      pubDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pub_date'],
+      ),
     );
   }
 
@@ -11349,11 +11480,31 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
   final String? title;
   final int? readTime;
   final int read;
+
+  /// 来源订阅源 URL，用于按源筛选（=0 时上游显示 menu_more）
+  final String origin;
+
+  /// 分类
+  final String sort;
+  final String? image;
+
+  /// 0 网页 / 1 图片 / 2 视频
+  final int type;
+
+  /// 阅读进度
+  final int durPos;
+  final String? pubDate;
   const RssReadRecord({
     required this.record,
     this.title,
     this.readTime,
     required this.read,
+    required this.origin,
+    required this.sort,
+    this.image,
+    required this.type,
+    required this.durPos,
+    this.pubDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11366,6 +11517,16 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
       map['read_time'] = Variable<int>(readTime);
     }
     map['read'] = Variable<int>(read);
+    map['origin'] = Variable<String>(origin);
+    map['sort'] = Variable<String>(sort);
+    if (!nullToAbsent || image != null) {
+      map['image'] = Variable<String>(image);
+    }
+    map['type'] = Variable<int>(type);
+    map['dur_pos'] = Variable<int>(durPos);
+    if (!nullToAbsent || pubDate != null) {
+      map['pub_date'] = Variable<String>(pubDate);
+    }
     return map;
   }
 
@@ -11379,6 +11540,16 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
           ? const Value.absent()
           : Value(readTime),
       read: Value(read),
+      origin: Value(origin),
+      sort: Value(sort),
+      image: image == null && nullToAbsent
+          ? const Value.absent()
+          : Value(image),
+      type: Value(type),
+      durPos: Value(durPos),
+      pubDate: pubDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pubDate),
     );
   }
 
@@ -11392,6 +11563,12 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
       title: serializer.fromJson<String?>(json['title']),
       readTime: serializer.fromJson<int?>(json['readTime']),
       read: serializer.fromJson<int>(json['read']),
+      origin: serializer.fromJson<String>(json['origin']),
+      sort: serializer.fromJson<String>(json['sort']),
+      image: serializer.fromJson<String?>(json['image']),
+      type: serializer.fromJson<int>(json['type']),
+      durPos: serializer.fromJson<int>(json['durPos']),
+      pubDate: serializer.fromJson<String?>(json['pubDate']),
     );
   }
   @override
@@ -11402,6 +11579,12 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
       'title': serializer.toJson<String?>(title),
       'readTime': serializer.toJson<int?>(readTime),
       'read': serializer.toJson<int>(read),
+      'origin': serializer.toJson<String>(origin),
+      'sort': serializer.toJson<String>(sort),
+      'image': serializer.toJson<String?>(image),
+      'type': serializer.toJson<int>(type),
+      'durPos': serializer.toJson<int>(durPos),
+      'pubDate': serializer.toJson<String?>(pubDate),
     };
   }
 
@@ -11410,11 +11593,23 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
     Value<String?> title = const Value.absent(),
     Value<int?> readTime = const Value.absent(),
     int? read,
+    String? origin,
+    String? sort,
+    Value<String?> image = const Value.absent(),
+    int? type,
+    int? durPos,
+    Value<String?> pubDate = const Value.absent(),
   }) => RssReadRecord(
     record: record ?? this.record,
     title: title.present ? title.value : this.title,
     readTime: readTime.present ? readTime.value : this.readTime,
     read: read ?? this.read,
+    origin: origin ?? this.origin,
+    sort: sort ?? this.sort,
+    image: image.present ? image.value : this.image,
+    type: type ?? this.type,
+    durPos: durPos ?? this.durPos,
+    pubDate: pubDate.present ? pubDate.value : this.pubDate,
   );
   RssReadRecord copyWithCompanion(RssReadRecordsCompanion data) {
     return RssReadRecord(
@@ -11422,6 +11617,12 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
       title: data.title.present ? data.title.value : this.title,
       readTime: data.readTime.present ? data.readTime.value : this.readTime,
       read: data.read.present ? data.read.value : this.read,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      sort: data.sort.present ? data.sort.value : this.sort,
+      image: data.image.present ? data.image.value : this.image,
+      type: data.type.present ? data.type.value : this.type,
+      durPos: data.durPos.present ? data.durPos.value : this.durPos,
+      pubDate: data.pubDate.present ? data.pubDate.value : this.pubDate,
     );
   }
 
@@ -11431,13 +11632,30 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
           ..write('record: $record, ')
           ..write('title: $title, ')
           ..write('readTime: $readTime, ')
-          ..write('read: $read')
+          ..write('read: $read, ')
+          ..write('origin: $origin, ')
+          ..write('sort: $sort, ')
+          ..write('image: $image, ')
+          ..write('type: $type, ')
+          ..write('durPos: $durPos, ')
+          ..write('pubDate: $pubDate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(record, title, readTime, read);
+  int get hashCode => Object.hash(
+    record,
+    title,
+    readTime,
+    read,
+    origin,
+    sort,
+    image,
+    type,
+    durPos,
+    pubDate,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11445,7 +11663,13 @@ class RssReadRecord extends DataClass implements Insertable<RssReadRecord> {
           other.record == this.record &&
           other.title == this.title &&
           other.readTime == this.readTime &&
-          other.read == this.read);
+          other.read == this.read &&
+          other.origin == this.origin &&
+          other.sort == this.sort &&
+          other.image == this.image &&
+          other.type == this.type &&
+          other.durPos == this.durPos &&
+          other.pubDate == this.pubDate);
 }
 
 class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
@@ -11453,12 +11677,24 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
   final Value<String?> title;
   final Value<int?> readTime;
   final Value<int> read;
+  final Value<String> origin;
+  final Value<String> sort;
+  final Value<String?> image;
+  final Value<int> type;
+  final Value<int> durPos;
+  final Value<String?> pubDate;
   final Value<int> rowid;
   const RssReadRecordsCompanion({
     this.record = const Value.absent(),
     this.title = const Value.absent(),
     this.readTime = const Value.absent(),
     this.read = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.image = const Value.absent(),
+    this.type = const Value.absent(),
+    this.durPos = const Value.absent(),
+    this.pubDate = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RssReadRecordsCompanion.insert({
@@ -11466,6 +11702,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
     this.title = const Value.absent(),
     this.readTime = const Value.absent(),
     required int read,
+    this.origin = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.image = const Value.absent(),
+    this.type = const Value.absent(),
+    this.durPos = const Value.absent(),
+    this.pubDate = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : record = Value(record),
        read = Value(read);
@@ -11474,6 +11716,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
     Expression<String>? title,
     Expression<int>? readTime,
     Expression<int>? read,
+    Expression<String>? origin,
+    Expression<String>? sort,
+    Expression<String>? image,
+    Expression<int>? type,
+    Expression<int>? durPos,
+    Expression<String>? pubDate,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11481,6 +11729,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
       if (title != null) 'title': title,
       if (readTime != null) 'read_time': readTime,
       if (read != null) 'read': read,
+      if (origin != null) 'origin': origin,
+      if (sort != null) 'sort': sort,
+      if (image != null) 'image': image,
+      if (type != null) 'type': type,
+      if (durPos != null) 'dur_pos': durPos,
+      if (pubDate != null) 'pub_date': pubDate,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11490,6 +11744,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
     Value<String?>? title,
     Value<int?>? readTime,
     Value<int>? read,
+    Value<String>? origin,
+    Value<String>? sort,
+    Value<String?>? image,
+    Value<int>? type,
+    Value<int>? durPos,
+    Value<String?>? pubDate,
     Value<int>? rowid,
   }) {
     return RssReadRecordsCompanion(
@@ -11497,6 +11757,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
       title: title ?? this.title,
       readTime: readTime ?? this.readTime,
       read: read ?? this.read,
+      origin: origin ?? this.origin,
+      sort: sort ?? this.sort,
+      image: image ?? this.image,
+      type: type ?? this.type,
+      durPos: durPos ?? this.durPos,
+      pubDate: pubDate ?? this.pubDate,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11516,6 +11782,24 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
     if (read.present) {
       map['read'] = Variable<int>(read.value);
     }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (sort.present) {
+      map['sort'] = Variable<String>(sort.value);
+    }
+    if (image.present) {
+      map['image'] = Variable<String>(image.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<int>(type.value);
+    }
+    if (durPos.present) {
+      map['dur_pos'] = Variable<int>(durPos.value);
+    }
+    if (pubDate.present) {
+      map['pub_date'] = Variable<String>(pubDate.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11529,6 +11813,12 @@ class RssReadRecordsCompanion extends UpdateCompanion<RssReadRecord> {
           ..write('title: $title, ')
           ..write('readTime: $readTime, ')
           ..write('read: $read, ')
+          ..write('origin: $origin, ')
+          ..write('sort: $sort, ')
+          ..write('image: $image, ')
+          ..write('type: $type, ')
+          ..write('durPos: $durPos, ')
+          ..write('pubDate: $pubDate, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11650,6 +11940,26 @@ class $RssStarsTable extends RssStars with TableInfo<$RssStarsTable, RssStar> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<int> type = GeneratedColumn<int>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _durPosMeta = const VerificationMeta('durPos');
+  @override
+  late final GeneratedColumn<int> durPos = GeneratedColumn<int>(
+    'dur_pos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     origin,
@@ -11663,6 +11973,8 @@ class $RssStarsTable extends RssStars with TableInfo<$RssStarsTable, RssStar> {
     image,
     group,
     variable,
+    type,
+    durPos,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11755,6 +12067,18 @@ class $RssStarsTable extends RssStars with TableInfo<$RssStarsTable, RssStar> {
         variable.isAcceptableOrUnknown(data['variable']!, _variableMeta),
       );
     }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('dur_pos')) {
+      context.handle(
+        _durPosMeta,
+        durPos.isAcceptableOrUnknown(data['dur_pos']!, _durPosMeta),
+      );
+    }
     return context;
   }
 
@@ -11808,6 +12132,14 @@ class $RssStarsTable extends RssStars with TableInfo<$RssStarsTable, RssStar> {
         DriftSqlType.string,
         data['${effectivePrefix}variable'],
       ),
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}type'],
+      )!,
+      durPos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dur_pos'],
+      )!,
     );
   }
 
@@ -11829,6 +12161,12 @@ class RssStar extends DataClass implements Insertable<RssStar> {
   final String? image;
   final String group;
   final String? variable;
+
+  /// 0 网页 / 1 图片 / 2 视频（对齐上游 RssStar.kt:28-33）
+  final int type;
+
+  /// 阅读进度
+  final int durPos;
   const RssStar({
     required this.origin,
     required this.sort,
@@ -11841,6 +12179,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
     this.image,
     required this.group,
     this.variable,
+    required this.type,
+    required this.durPos,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11866,6 +12206,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
     if (!nullToAbsent || variable != null) {
       map['variable'] = Variable<String>(variable);
     }
+    map['type'] = Variable<int>(type);
+    map['dur_pos'] = Variable<int>(durPos);
     return map;
   }
 
@@ -11892,6 +12234,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
       variable: variable == null && nullToAbsent
           ? const Value.absent()
           : Value(variable),
+      type: Value(type),
+      durPos: Value(durPos),
     );
   }
 
@@ -11912,6 +12256,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
       image: serializer.fromJson<String?>(json['image']),
       group: serializer.fromJson<String>(json['group']),
       variable: serializer.fromJson<String?>(json['variable']),
+      type: serializer.fromJson<int>(json['type']),
+      durPos: serializer.fromJson<int>(json['durPos']),
     );
   }
   @override
@@ -11929,6 +12275,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
       'image': serializer.toJson<String?>(image),
       'group': serializer.toJson<String>(group),
       'variable': serializer.toJson<String?>(variable),
+      'type': serializer.toJson<int>(type),
+      'durPos': serializer.toJson<int>(durPos),
     };
   }
 
@@ -11944,6 +12292,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
     Value<String?> image = const Value.absent(),
     String? group,
     Value<String?> variable = const Value.absent(),
+    int? type,
+    int? durPos,
   }) => RssStar(
     origin: origin ?? this.origin,
     sort: sort ?? this.sort,
@@ -11956,6 +12306,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
     image: image.present ? image.value : this.image,
     group: group ?? this.group,
     variable: variable.present ? variable.value : this.variable,
+    type: type ?? this.type,
+    durPos: durPos ?? this.durPos,
   );
   RssStar copyWithCompanion(RssStarsCompanion data) {
     return RssStar(
@@ -11972,6 +12324,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
       image: data.image.present ? data.image.value : this.image,
       group: data.group.present ? data.group.value : this.group,
       variable: data.variable.present ? data.variable.value : this.variable,
+      type: data.type.present ? data.type.value : this.type,
+      durPos: data.durPos.present ? data.durPos.value : this.durPos,
     );
   }
 
@@ -11988,7 +12342,9 @@ class RssStar extends DataClass implements Insertable<RssStar> {
           ..write('content: $content, ')
           ..write('image: $image, ')
           ..write('group: $group, ')
-          ..write('variable: $variable')
+          ..write('variable: $variable, ')
+          ..write('type: $type, ')
+          ..write('durPos: $durPos')
           ..write(')'))
         .toString();
   }
@@ -12006,6 +12362,8 @@ class RssStar extends DataClass implements Insertable<RssStar> {
     image,
     group,
     variable,
+    type,
+    durPos,
   );
   @override
   bool operator ==(Object other) =>
@@ -12021,7 +12379,9 @@ class RssStar extends DataClass implements Insertable<RssStar> {
           other.content == this.content &&
           other.image == this.image &&
           other.group == this.group &&
-          other.variable == this.variable);
+          other.variable == this.variable &&
+          other.type == this.type &&
+          other.durPos == this.durPos);
 }
 
 class RssStarsCompanion extends UpdateCompanion<RssStar> {
@@ -12036,6 +12396,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
   final Value<String?> image;
   final Value<String> group;
   final Value<String?> variable;
+  final Value<int> type;
+  final Value<int> durPos;
   final Value<int> rowid;
   const RssStarsCompanion({
     this.origin = const Value.absent(),
@@ -12049,6 +12411,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
     this.image = const Value.absent(),
     this.group = const Value.absent(),
     this.variable = const Value.absent(),
+    this.type = const Value.absent(),
+    this.durPos = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RssStarsCompanion.insert({
@@ -12063,6 +12427,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
     this.image = const Value.absent(),
     this.group = const Value.absent(),
     this.variable = const Value.absent(),
+    this.type = const Value.absent(),
+    this.durPos = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : origin = Value(origin),
        sort = Value(sort),
@@ -12081,6 +12447,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
     Expression<String>? image,
     Expression<String>? group,
     Expression<String>? variable,
+    Expression<int>? type,
+    Expression<int>? durPos,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12095,6 +12463,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
       if (image != null) 'image': image,
       if (group != null) 'group': group,
       if (variable != null) 'variable': variable,
+      if (type != null) 'type': type,
+      if (durPos != null) 'dur_pos': durPos,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12111,6 +12481,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
     Value<String?>? image,
     Value<String>? group,
     Value<String?>? variable,
+    Value<int>? type,
+    Value<int>? durPos,
     Value<int>? rowid,
   }) {
     return RssStarsCompanion(
@@ -12125,6 +12497,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
       image: image ?? this.image,
       group: group ?? this.group,
       variable: variable ?? this.variable,
+      type: type ?? this.type,
+      durPos: durPos ?? this.durPos,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12165,6 +12539,12 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
     if (variable.present) {
       map['variable'] = Variable<String>(variable.value);
     }
+    if (type.present) {
+      map['type'] = Variable<int>(type.value);
+    }
+    if (durPos.present) {
+      map['dur_pos'] = Variable<int>(durPos.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12185,6 +12565,8 @@ class RssStarsCompanion extends UpdateCompanion<RssStar> {
           ..write('image: $image, ')
           ..write('group: $group, ')
           ..write('variable: $variable, ')
+          ..write('type: $type, ')
+          ..write('durPos: $durPos, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14494,6 +14876,63 @@ class $RuleSubsTable extends RuleSubs with TableInfo<$RuleSubsTable, RuleSub> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _updateIntervalMeta = const VerificationMeta(
+    'updateInterval',
+  );
+  @override
+  late final GeneratedColumn<int> updateInterval = GeneratedColumn<int>(
+    'update_interval',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _silentUpdateMeta = const VerificationMeta(
+    'silentUpdate',
+  );
+  @override
+  late final GeneratedColumn<int> silentUpdate = GeneratedColumn<int>(
+    'silent_update',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _jsMeta = const VerificationMeta('js');
+  @override
+  late final GeneratedColumn<String> js = GeneratedColumn<String>(
+    'js',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _showRuleMeta = const VerificationMeta(
+    'showRule',
+  );
+  @override
+  late final GeneratedColumn<String> showRule = GeneratedColumn<String>(
+    'show_rule',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceUrlMeta = const VerificationMeta(
+    'sourceUrl',
+  );
+  @override
+  late final GeneratedColumn<String> sourceUrl = GeneratedColumn<String>(
+    'source_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -14503,6 +14942,11 @@ class $RuleSubsTable extends RuleSubs with TableInfo<$RuleSubsTable, RuleSub> {
     customOrder,
     autoUpdate,
     update,
+    updateInterval,
+    silentUpdate,
+    js,
+    showRule,
+    sourceUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -14570,6 +15014,39 @@ class $RuleSubsTable extends RuleSubs with TableInfo<$RuleSubsTable, RuleSub> {
     } else if (isInserting) {
       context.missing(_updateMeta);
     }
+    if (data.containsKey('update_interval')) {
+      context.handle(
+        _updateIntervalMeta,
+        updateInterval.isAcceptableOrUnknown(
+          data['update_interval']!,
+          _updateIntervalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('silent_update')) {
+      context.handle(
+        _silentUpdateMeta,
+        silentUpdate.isAcceptableOrUnknown(
+          data['silent_update']!,
+          _silentUpdateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('js')) {
+      context.handle(_jsMeta, js.isAcceptableOrUnknown(data['js']!, _jsMeta));
+    }
+    if (data.containsKey('show_rule')) {
+      context.handle(
+        _showRuleMeta,
+        showRule.isAcceptableOrUnknown(data['show_rule']!, _showRuleMeta),
+      );
+    }
+    if (data.containsKey('source_url')) {
+      context.handle(
+        _sourceUrlMeta,
+        sourceUrl.isAcceptableOrUnknown(data['source_url']!, _sourceUrlMeta),
+      );
+    }
     return context;
   }
 
@@ -14607,6 +15084,26 @@ class $RuleSubsTable extends RuleSubs with TableInfo<$RuleSubsTable, RuleSub> {
         DriftSqlType.int,
         data['${effectivePrefix}update'],
       )!,
+      updateInterval: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}update_interval'],
+      )!,
+      silentUpdate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}silent_update'],
+      )!,
+      js: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}js'],
+      )!,
+      showRule: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}show_rule'],
+      ),
+      sourceUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_url'],
+      )!,
     );
   }
 
@@ -14624,6 +15121,15 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
   final int customOrder;
   final int autoUpdate;
   final int update;
+
+  /// 更新间隔
+  final int updateInterval;
+
+  /// 静默更新（不弹导入界面）
+  final int silentUpdate;
+  final String js;
+  final String? showRule;
+  final String sourceUrl;
   const RuleSub({
     required this.id,
     required this.name,
@@ -14632,6 +15138,11 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
     required this.customOrder,
     required this.autoUpdate,
     required this.update,
+    required this.updateInterval,
+    required this.silentUpdate,
+    required this.js,
+    this.showRule,
+    required this.sourceUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14643,6 +15154,13 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
     map['custom_order'] = Variable<int>(customOrder);
     map['auto_update'] = Variable<int>(autoUpdate);
     map['update'] = Variable<int>(update);
+    map['update_interval'] = Variable<int>(updateInterval);
+    map['silent_update'] = Variable<int>(silentUpdate);
+    map['js'] = Variable<String>(js);
+    if (!nullToAbsent || showRule != null) {
+      map['show_rule'] = Variable<String>(showRule);
+    }
+    map['source_url'] = Variable<String>(sourceUrl);
     return map;
   }
 
@@ -14655,6 +15173,13 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
       customOrder: Value(customOrder),
       autoUpdate: Value(autoUpdate),
       update: Value(update),
+      updateInterval: Value(updateInterval),
+      silentUpdate: Value(silentUpdate),
+      js: Value(js),
+      showRule: showRule == null && nullToAbsent
+          ? const Value.absent()
+          : Value(showRule),
+      sourceUrl: Value(sourceUrl),
     );
   }
 
@@ -14671,6 +15196,11 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
       customOrder: serializer.fromJson<int>(json['customOrder']),
       autoUpdate: serializer.fromJson<int>(json['autoUpdate']),
       update: serializer.fromJson<int>(json['update']),
+      updateInterval: serializer.fromJson<int>(json['updateInterval']),
+      silentUpdate: serializer.fromJson<int>(json['silentUpdate']),
+      js: serializer.fromJson<String>(json['js']),
+      showRule: serializer.fromJson<String?>(json['showRule']),
+      sourceUrl: serializer.fromJson<String>(json['sourceUrl']),
     );
   }
   @override
@@ -14684,6 +15214,11 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
       'customOrder': serializer.toJson<int>(customOrder),
       'autoUpdate': serializer.toJson<int>(autoUpdate),
       'update': serializer.toJson<int>(update),
+      'updateInterval': serializer.toJson<int>(updateInterval),
+      'silentUpdate': serializer.toJson<int>(silentUpdate),
+      'js': serializer.toJson<String>(js),
+      'showRule': serializer.toJson<String?>(showRule),
+      'sourceUrl': serializer.toJson<String>(sourceUrl),
     };
   }
 
@@ -14695,6 +15230,11 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
     int? customOrder,
     int? autoUpdate,
     int? update,
+    int? updateInterval,
+    int? silentUpdate,
+    String? js,
+    Value<String?> showRule = const Value.absent(),
+    String? sourceUrl,
   }) => RuleSub(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -14703,6 +15243,11 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
     customOrder: customOrder ?? this.customOrder,
     autoUpdate: autoUpdate ?? this.autoUpdate,
     update: update ?? this.update,
+    updateInterval: updateInterval ?? this.updateInterval,
+    silentUpdate: silentUpdate ?? this.silentUpdate,
+    js: js ?? this.js,
+    showRule: showRule.present ? showRule.value : this.showRule,
+    sourceUrl: sourceUrl ?? this.sourceUrl,
   );
   RuleSub copyWithCompanion(RuleSubsCompanion data) {
     return RuleSub(
@@ -14717,6 +15262,15 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
           ? data.autoUpdate.value
           : this.autoUpdate,
       update: data.update.present ? data.update.value : this.update,
+      updateInterval: data.updateInterval.present
+          ? data.updateInterval.value
+          : this.updateInterval,
+      silentUpdate: data.silentUpdate.present
+          ? data.silentUpdate.value
+          : this.silentUpdate,
+      js: data.js.present ? data.js.value : this.js,
+      showRule: data.showRule.present ? data.showRule.value : this.showRule,
+      sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
     );
   }
 
@@ -14729,14 +15283,31 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
           ..write('type: $type, ')
           ..write('customOrder: $customOrder, ')
           ..write('autoUpdate: $autoUpdate, ')
-          ..write('update: $update')
+          ..write('update: $update, ')
+          ..write('updateInterval: $updateInterval, ')
+          ..write('silentUpdate: $silentUpdate, ')
+          ..write('js: $js, ')
+          ..write('showRule: $showRule, ')
+          ..write('sourceUrl: $sourceUrl')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, url, type, customOrder, autoUpdate, update);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    url,
+    type,
+    customOrder,
+    autoUpdate,
+    update,
+    updateInterval,
+    silentUpdate,
+    js,
+    showRule,
+    sourceUrl,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -14747,7 +15318,12 @@ class RuleSub extends DataClass implements Insertable<RuleSub> {
           other.type == this.type &&
           other.customOrder == this.customOrder &&
           other.autoUpdate == this.autoUpdate &&
-          other.update == this.update);
+          other.update == this.update &&
+          other.updateInterval == this.updateInterval &&
+          other.silentUpdate == this.silentUpdate &&
+          other.js == this.js &&
+          other.showRule == this.showRule &&
+          other.sourceUrl == this.sourceUrl);
 }
 
 class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
@@ -14758,6 +15334,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
   final Value<int> customOrder;
   final Value<int> autoUpdate;
   final Value<int> update;
+  final Value<int> updateInterval;
+  final Value<int> silentUpdate;
+  final Value<String> js;
+  final Value<String?> showRule;
+  final Value<String> sourceUrl;
   const RuleSubsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -14766,6 +15347,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
     this.customOrder = const Value.absent(),
     this.autoUpdate = const Value.absent(),
     this.update = const Value.absent(),
+    this.updateInterval = const Value.absent(),
+    this.silentUpdate = const Value.absent(),
+    this.js = const Value.absent(),
+    this.showRule = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
   });
   RuleSubsCompanion.insert({
     this.id = const Value.absent(),
@@ -14775,6 +15361,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
     required int customOrder,
     required int autoUpdate,
     required int update,
+    this.updateInterval = const Value.absent(),
+    this.silentUpdate = const Value.absent(),
+    this.js = const Value.absent(),
+    this.showRule = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
   }) : name = Value(name),
        url = Value(url),
        type = Value(type),
@@ -14789,6 +15380,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
     Expression<int>? customOrder,
     Expression<int>? autoUpdate,
     Expression<int>? update,
+    Expression<int>? updateInterval,
+    Expression<int>? silentUpdate,
+    Expression<String>? js,
+    Expression<String>? showRule,
+    Expression<String>? sourceUrl,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -14798,6 +15394,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
       if (customOrder != null) 'custom_order': customOrder,
       if (autoUpdate != null) 'auto_update': autoUpdate,
       if (update != null) 'update': update,
+      if (updateInterval != null) 'update_interval': updateInterval,
+      if (silentUpdate != null) 'silent_update': silentUpdate,
+      if (js != null) 'js': js,
+      if (showRule != null) 'show_rule': showRule,
+      if (sourceUrl != null) 'source_url': sourceUrl,
     });
   }
 
@@ -14809,6 +15410,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
     Value<int>? customOrder,
     Value<int>? autoUpdate,
     Value<int>? update,
+    Value<int>? updateInterval,
+    Value<int>? silentUpdate,
+    Value<String>? js,
+    Value<String?>? showRule,
+    Value<String>? sourceUrl,
   }) {
     return RuleSubsCompanion(
       id: id ?? this.id,
@@ -14818,6 +15424,11 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
       customOrder: customOrder ?? this.customOrder,
       autoUpdate: autoUpdate ?? this.autoUpdate,
       update: update ?? this.update,
+      updateInterval: updateInterval ?? this.updateInterval,
+      silentUpdate: silentUpdate ?? this.silentUpdate,
+      js: js ?? this.js,
+      showRule: showRule ?? this.showRule,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
     );
   }
 
@@ -14845,6 +15456,21 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
     if (update.present) {
       map['update'] = Variable<int>(update.value);
     }
+    if (updateInterval.present) {
+      map['update_interval'] = Variable<int>(updateInterval.value);
+    }
+    if (silentUpdate.present) {
+      map['silent_update'] = Variable<int>(silentUpdate.value);
+    }
+    if (js.present) {
+      map['js'] = Variable<String>(js.value);
+    }
+    if (showRule.present) {
+      map['show_rule'] = Variable<String>(showRule.value);
+    }
+    if (sourceUrl.present) {
+      map['source_url'] = Variable<String>(sourceUrl.value);
+    }
     return map;
   }
 
@@ -14857,7 +15483,12 @@ class RuleSubsCompanion extends UpdateCompanion<RuleSub> {
           ..write('type: $type, ')
           ..write('customOrder: $customOrder, ')
           ..write('autoUpdate: $autoUpdate, ')
-          ..write('update: $update')
+          ..write('update: $update, ')
+          ..write('updateInterval: $updateInterval, ')
+          ..write('silentUpdate: $silentUpdate, ')
+          ..write('js: $js, ')
+          ..write('showRule: $showRule, ')
+          ..write('sourceUrl: $sourceUrl')
           ..write(')'))
         .toString();
   }
@@ -23913,6 +24544,12 @@ typedef $$RssReadRecordsTableCreateCompanionBuilder =
       Value<String?> title,
       Value<int?> readTime,
       required int read,
+      Value<String> origin,
+      Value<String> sort,
+      Value<String?> image,
+      Value<int> type,
+      Value<int> durPos,
+      Value<String?> pubDate,
       Value<int> rowid,
     });
 typedef $$RssReadRecordsTableUpdateCompanionBuilder =
@@ -23921,6 +24558,12 @@ typedef $$RssReadRecordsTableUpdateCompanionBuilder =
       Value<String?> title,
       Value<int?> readTime,
       Value<int> read,
+      Value<String> origin,
+      Value<String> sort,
+      Value<String?> image,
+      Value<int> type,
+      Value<int> durPos,
+      Value<String?> pubDate,
       Value<int> rowid,
     });
 
@@ -23950,6 +24593,36 @@ class $$RssReadRecordsTableFilterComposer
 
   ColumnFilters<int> get read => $composableBuilder(
     column: $table.read,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durPos => $composableBuilder(
+    column: $table.durPos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pubDate => $composableBuilder(
+    column: $table.pubDate,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -23982,6 +24655,36 @@ class $$RssReadRecordsTableOrderingComposer
     column: $table.read,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durPos => $composableBuilder(
+    column: $table.durPos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pubDate => $composableBuilder(
+    column: $table.pubDate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RssReadRecordsTableAnnotationComposer
@@ -24004,6 +24707,24 @@ class $$RssReadRecordsTableAnnotationComposer
 
   GeneratedColumn<int> get read =>
       $composableBuilder(column: $table.read, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<String> get sort =>
+      $composableBuilder(column: $table.sort, builder: (column) => column);
+
+  GeneratedColumn<String> get image =>
+      $composableBuilder(column: $table.image, builder: (column) => column);
+
+  GeneratedColumn<int> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get durPos =>
+      $composableBuilder(column: $table.durPos, builder: (column) => column);
+
+  GeneratedColumn<String> get pubDate =>
+      $composableBuilder(column: $table.pubDate, builder: (column) => column);
 }
 
 class $$RssReadRecordsTableTableManager
@@ -24043,12 +24764,24 @@ class $$RssReadRecordsTableTableManager
                 Value<String?> title = const Value.absent(),
                 Value<int?> readTime = const Value.absent(),
                 Value<int> read = const Value.absent(),
+                Value<String> origin = const Value.absent(),
+                Value<String> sort = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
+                Value<String?> pubDate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssReadRecordsCompanion(
                 record: record,
                 title: title,
                 readTime: readTime,
                 read: read,
+                origin: origin,
+                sort: sort,
+                image: image,
+                type: type,
+                durPos: durPos,
+                pubDate: pubDate,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24057,12 +24790,24 @@ class $$RssReadRecordsTableTableManager
                 Value<String?> title = const Value.absent(),
                 Value<int?> readTime = const Value.absent(),
                 required int read,
+                Value<String> origin = const Value.absent(),
+                Value<String> sort = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
+                Value<String?> pubDate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssReadRecordsCompanion.insert(
                 record: record,
                 title: title,
                 readTime: readTime,
                 read: read,
+                origin: origin,
+                sort: sort,
+                image: image,
+                type: type,
+                durPos: durPos,
+                pubDate: pubDate,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -24111,6 +24856,8 @@ typedef $$RssStarsTableCreateCompanionBuilder = RssStarsCompanion Function({
   Value<String?> image,
   Value<String> group,
   Value<String?> variable,
+  Value<int> type,
+  Value<int> durPos,
   Value<int> rowid,
 });
 typedef $$RssStarsTableUpdateCompanionBuilder = RssStarsCompanion Function({
@@ -24125,6 +24872,8 @@ typedef $$RssStarsTableUpdateCompanionBuilder = RssStarsCompanion Function({
   Value<String?> image,
   Value<String> group,
   Value<String?> variable,
+  Value<int> type,
+  Value<int> durPos,
   Value<int> rowid,
 });
 
@@ -24189,6 +24938,16 @@ class $$RssStarsTableFilterComposer
 
   ColumnFilters<String> get variable => $composableBuilder(
     column: $table.variable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durPos => $composableBuilder(
+    column: $table.durPos,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -24256,6 +25015,16 @@ class $$RssStarsTableOrderingComposer
     column: $table.variable,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durPos => $composableBuilder(
+    column: $table.durPos,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RssStarsTableAnnotationComposer
@@ -24301,6 +25070,12 @@ class $$RssStarsTableAnnotationComposer
 
   GeneratedColumn<String> get variable =>
       $composableBuilder(column: $table.variable, builder: (column) => column);
+
+  GeneratedColumn<int> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<int> get durPos =>
+      $composableBuilder(column: $table.durPos, builder: (column) => column);
 }
 
 class $$RssStarsTableTableManager
@@ -24342,6 +25117,8 @@ class $$RssStarsTableTableManager
                 Value<String?> image = const Value.absent(),
                 Value<String> group = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssStarsCompanion(
                 origin: origin,
@@ -24355,6 +25132,8 @@ class $$RssStarsTableTableManager
                 image: image,
                 group: group,
                 variable: variable,
+                type: type,
+                durPos: durPos,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24370,6 +25149,8 @@ class $$RssStarsTableTableManager
                 Value<String?> image = const Value.absent(),
                 Value<String> group = const Value.absent(),
                 Value<String?> variable = const Value.absent(),
+                Value<int> type = const Value.absent(),
+                Value<int> durPos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RssStarsCompanion.insert(
                 origin: origin,
@@ -24383,6 +25164,8 @@ class $$RssStarsTableTableManager
                 image: image,
                 group: group,
                 variable: variable,
+                type: type,
+                durPos: durPos,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -25548,6 +26331,11 @@ typedef $$RuleSubsTableCreateCompanionBuilder = RuleSubsCompanion Function({
   required int customOrder,
   required int autoUpdate,
   required int update,
+  Value<int> updateInterval,
+  Value<int> silentUpdate,
+  Value<String> js,
+  Value<String?> showRule,
+  Value<String> sourceUrl,
 });
 typedef $$RuleSubsTableUpdateCompanionBuilder = RuleSubsCompanion Function({
   Value<int> id,
@@ -25557,6 +26345,11 @@ typedef $$RuleSubsTableUpdateCompanionBuilder = RuleSubsCompanion Function({
   Value<int> customOrder,
   Value<int> autoUpdate,
   Value<int> update,
+  Value<int> updateInterval,
+  Value<int> silentUpdate,
+  Value<String> js,
+  Value<String?> showRule,
+  Value<String> sourceUrl,
 });
 
 class $$RuleSubsTableFilterComposer
@@ -25600,6 +26393,31 @@ class $$RuleSubsTableFilterComposer
 
   ColumnFilters<int> get update => $composableBuilder(
     column: $table.update,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updateInterval => $composableBuilder(
+    column: $table.updateInterval,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get silentUpdate => $composableBuilder(
+    column: $table.silentUpdate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get js => $composableBuilder(
+    column: $table.js,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get showRule => $composableBuilder(
+    column: $table.showRule,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -25647,6 +26465,31 @@ class $$RuleSubsTableOrderingComposer
     column: $table.update,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get updateInterval => $composableBuilder(
+    column: $table.updateInterval,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get silentUpdate => $composableBuilder(
+    column: $table.silentUpdate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get js => $composableBuilder(
+    column: $table.js,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get showRule => $composableBuilder(
+    column: $table.showRule,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RuleSubsTableAnnotationComposer
@@ -25682,6 +26525,25 @@ class $$RuleSubsTableAnnotationComposer
 
   GeneratedColumn<int> get update =>
       $composableBuilder(column: $table.update, builder: (column) => column);
+
+  GeneratedColumn<int> get updateInterval => $composableBuilder(
+    column: $table.updateInterval,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get silentUpdate => $composableBuilder(
+    column: $table.silentUpdate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get js =>
+      $composableBuilder(column: $table.js, builder: (column) => column);
+
+  GeneratedColumn<String> get showRule =>
+      $composableBuilder(column: $table.showRule, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceUrl =>
+      $composableBuilder(column: $table.sourceUrl, builder: (column) => column);
 }
 
 class $$RuleSubsTableTableManager
@@ -25719,6 +26581,11 @@ class $$RuleSubsTableTableManager
                 Value<int> customOrder = const Value.absent(),
                 Value<int> autoUpdate = const Value.absent(),
                 Value<int> update = const Value.absent(),
+                Value<int> updateInterval = const Value.absent(),
+                Value<int> silentUpdate = const Value.absent(),
+                Value<String> js = const Value.absent(),
+                Value<String?> showRule = const Value.absent(),
+                Value<String> sourceUrl = const Value.absent(),
               }) => RuleSubsCompanion(
                 id: id,
                 name: name,
@@ -25727,6 +26594,11 @@ class $$RuleSubsTableTableManager
                 customOrder: customOrder,
                 autoUpdate: autoUpdate,
                 update: update,
+                updateInterval: updateInterval,
+                silentUpdate: silentUpdate,
+                js: js,
+                showRule: showRule,
+                sourceUrl: sourceUrl,
               ),
           createCompanionCallback:
               ({
@@ -25737,6 +26609,11 @@ class $$RuleSubsTableTableManager
                 required int customOrder,
                 required int autoUpdate,
                 required int update,
+                Value<int> updateInterval = const Value.absent(),
+                Value<int> silentUpdate = const Value.absent(),
+                Value<String> js = const Value.absent(),
+                Value<String?> showRule = const Value.absent(),
+                Value<String> sourceUrl = const Value.absent(),
               }) => RuleSubsCompanion.insert(
                 id: id,
                 name: name,
@@ -25745,6 +26622,11 @@ class $$RuleSubsTableTableManager
                 customOrder: customOrder,
                 autoUpdate: autoUpdate,
                 update: update,
+                updateInterval: updateInterval,
+                silentUpdate: silentUpdate,
+                js: js,
+                showRule: showRule,
+                sourceUrl: sourceUrl,
               ),
           withReferenceMapper: (p0) => p0
               .map(

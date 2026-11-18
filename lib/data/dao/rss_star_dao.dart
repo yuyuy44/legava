@@ -218,6 +218,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     final image = row.image;
     final group = row.group;
     final variable = row.variable;
+    final type = row.type;
+    final durPos = row.durPos;
 
     return rs.RssStar(
       origin: origin is String ? origin : '',
@@ -231,6 +233,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       image: image is String ? image : null,
       group: group is String ? group : '默认分组',
       variable: variable is String ? variable : null,
+      type: type is int ? type : 0,
+      durPos: durPos is int ? durPos : 0,
     );
   }
 
@@ -248,6 +252,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       image: row.data['image'] as String?,
       group: row.data['group'] as String? ?? '默认分组',
       variable: row.data['variable'] as String?,
+      type: row.data['type'] as int? ?? 0,
+      durPos: row.data['dur_pos'] as int? ?? 0,
     );
   }
 
@@ -265,6 +271,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       image: Value(star.image),
       group: Value(star.group),
       variable: Value(star.variable),
+      type: Value(star.type),
+      durPos: Value(star.durPos),
     );
   }
 }

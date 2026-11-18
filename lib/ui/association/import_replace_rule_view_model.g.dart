@@ -47,7 +47,7 @@ final class ImportReplaceRuleViewModelProvider
 }
 
 String _$importReplaceRuleViewModelHash() =>
-    r'5d209635a9477a66fec9d2eaf13e63373a23e287';
+    r'6c798ebd83c26bebd98548759da616ae50986162';
 
 /// 导入替换规则 Notifier
 

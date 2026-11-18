@@ -1368,9 +1368,10 @@ class AppConfig {
   ///
   /// 上游把「按源开关」改成了全局开关：RSS 源数量多，逐源配置成本高，
   /// 且用户的心智是「要不要记阅读历史」而不是「哪个源要记」。
-  bool get enableRssReadRecord => prefs.getBool('enableRssReadRecord') ?? true;
+  bool get enableRssReadRecord =>
+      prefs.getBool(PreferKey.enableRssReadRecord) ?? true;
   set enableRssReadRecord(bool value) {
-    unawaited(prefs.setBool('enableRssReadRecord', value));
+    unawaited(prefs.setBool(PreferKey.enableRssReadRecord, value));
   }
 
   /// 漫画横向阅读时从右往左翻页（对应上游 mangaRightToLeft，默认关）

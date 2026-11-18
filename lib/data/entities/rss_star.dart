@@ -4,6 +4,7 @@ import '../../helpers/rule_big_data_help.dart';
 import '../../utils/json_extensions.dart';
 import '../../utils/json_utils.dart';
 import 'rss_article.dart';
+import 'rss_read_record.dart';
 
 part 'rss_star.g.dart';
 
@@ -60,6 +61,14 @@ class RssStar {
   @JsonKey(name: 'variable')
   String? variable;
 
+  /// 0 网页 / 1 图片 / 2 视频（对齐上游 RssStar.kt:28-33）
+  @JsonKey(name: 'type', defaultValue: 0)
+  int type;
+
+  /// 阅读进度
+  @JsonKey(name: 'dur_pos', defaultValue: 0)
+  int durPos;
+
   RssStar({
     this.origin = '',
     this.sort = '',
@@ -72,12 +81,27 @@ class RssStar {
     this.image,
     this.group = '默认分组',
     this.variable,
+    this.type = 0,
+    this.durPos = 0,
   });
 
   factory RssStar.fromJson(Map<String, dynamic> json) =>
       _$RssStarFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssStarToJson(this);
+
+  /// 转换为阅读记录（对应上游 RssStar.toRecord()）
+  RssReadRecord toRecord() => RssReadRecord(
+        record: link,
+        title: title,
+        readTime: DateTime.now().millisecondsSinceEpoch,
+        origin: origin,
+        sort: sort,
+        image: image,
+        type: type,
+        durPos: durPos,
+        pubDate: pubDate,
+      );
 
   /// 变量映射表缓存（懒加载，对应原项目 variableMap by lazy）
   Map<String, String>? _variableMap;
@@ -189,6 +213,8 @@ class RssStar {
     String? image,
     String? group,
     String? variable,
+    int? type,
+    int? durPos,
   }) {
     return RssStar(
       origin: origin ?? this.origin,
@@ -202,6 +228,8 @@ class RssStar {
       image: image ?? this.image,
       group: group ?? this.group,
       variable: variable ?? this.variable,
+      type: type ?? this.type,
+      durPos: durPos ?? this.durPos,
     );
   }
 }

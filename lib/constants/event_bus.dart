@@ -228,6 +228,9 @@ class EventBus {
   ///
   /// 载荷为 int：HTTP TTS 的 id（对应 'httpTTS:$id' 的 sourceKey）。
   static const String readAloudLoginExpired = 'readAloudLoginExpired';
+
+  /// 规则订阅自动更新发现新内容，请求打开导入界面（对应上游 openImportUi）
+  static const String ruleSubImport = 'ruleSubImport';
 }
 
 // ==================== 事件总线实现 ====================

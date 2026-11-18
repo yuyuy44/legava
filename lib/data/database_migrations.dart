@@ -219,6 +219,9 @@ class DatabaseMigrations {
       case 89:
         await _migration_89_90(db);
         break;
+      case 90:
+        await _migration_90_91(db);
+        break;
 
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
@@ -1518,5 +1521,47 @@ class DatabaseMigrations {
       )
     ''');
     AppLog().put('数据库迁移 89 → 90 完成');
+  }
+
+  /// Migration 90 → 91: RSS 实体字段补齐（对齐上游 RssReadRecord/RssStar/RuleSub）
+  ///
+  /// 上游这几张表比本端多若干列：阅读记录缺 origin/sort/image/type/durPos/pubDate，
+  /// 收藏缺 type/durPos，规则订阅缺 updateInterval/silentUpdate/js/showRule/sourceUrl。
+  /// 缺列会导致「记录无法按源筛选 / 清空误删其它源」「订阅自动更新配置存不下」。
+  static Future<void> _migration_90_91(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 90 → 91: 补齐 RSS 实体字段');
+
+    Future<void> addColumn(String table, String name, String definition) async {
+      final rows = await db
+          .customSelect("PRAGMA table_info('$table')")
+          .get();
+      final exists = rows.any((row) => row.data['name'] == name);
+      if (exists) return;
+      await db.customStatement(
+        'ALTER TABLE $table ADD COLUMN $name $definition',
+      );
+    }
+
+    // rssReadRecords（drift 生成列名 snake_case）
+    await addColumn('rssReadRecords', 'origin', "TEXT NOT NULL DEFAULT ''");
+    await addColumn('rssReadRecords', 'sort', "TEXT NOT NULL DEFAULT ''");
+    await addColumn('rssReadRecords', 'image', 'TEXT NULL');
+    await addColumn('rssReadRecords', 'type', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn('rssReadRecords', 'dur_pos', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn('rssReadRecords', 'pub_date', 'TEXT NULL');
+
+    // rssStars
+    await addColumn('rssStars', 'type', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn('rssStars', 'dur_pos', 'INTEGER NOT NULL DEFAULT 0');
+
+    // ruleSubs
+    // drift 为 RuleSubs 生成的表名是 snake_case：rule_subs
+    await addColumn('rule_subs', 'update_interval', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn('rule_subs', 'silent_update', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn('rule_subs', 'js', "TEXT NOT NULL DEFAULT ''");
+    await addColumn('rule_subs', 'show_rule', 'TEXT NULL');
+    await addColumn('rule_subs', 'source_url', "TEXT NOT NULL DEFAULT ''");
+
+    AppLog().put('数据库迁移 90 → 91 完成');
   }
 }

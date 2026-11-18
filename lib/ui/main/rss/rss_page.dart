@@ -19,6 +19,7 @@ import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/read/rss_single_url_page.dart';
 import 'package:legava/ui/rss/article/rss_sort_activity.dart';
+import 'package:legava/ui/rss/article/read_record_dialog.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
 import 'package:legava/ui/browser/browser_home_page.dart';
@@ -190,6 +191,17 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ),
         actions: [
+          // 阅读记录（对应原项目 main_rss.xml: menu_read_record）
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'read_record'.getString(context),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const ReadRecordDialog(),
+              );
+            },
+          ),
           // 收藏按钮（对应原项目 menu_rss_star: ic_star, showAsAction=always）
           IconButton(
             icon: const Icon(Icons.star),

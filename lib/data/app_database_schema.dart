@@ -433,6 +433,18 @@ class RssReadRecords extends Table {
   IntColumn? get readTime => integer().nullable()(); // 阅读时间
   IntColumn get read => integer()(); // 是否已读
 
+  // ===== 对齐上游 RssReadRecord.kt:15-26（原缺 6 列）=====
+  /// 来源订阅源 URL，用于按源筛选（=0 时上游显示 menu_more）
+  TextColumn get origin => text().withDefault(const Constant(''))();
+  /// 分类
+  TextColumn get sort => text().withDefault(const Constant(''))();
+  TextColumn? get image => text().nullable()();
+  /// 0 网页 / 1 图片 / 2 视频
+  IntColumn get type => integer().withDefault(const Constant(0))();
+  /// 阅读进度
+  IntColumn get durPos => integer().withDefault(const Constant(0))();
+  TextColumn? get pubDate => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {record};
 }
@@ -463,6 +475,10 @@ class RssStars extends Table {
   TextColumn? get image => text().nullable()(); // 图片
   TextColumn get group => text().withDefault(const Constant('默认分组'))(); // 分组
   TextColumn? get variable => text().nullable()(); // 变量
+  /// 0 网页 / 1 图片 / 2 视频（对齐上游 RssStar.kt:28-33）
+  IntColumn get type => integer().withDefault(const Constant(0))();
+  /// 阅读进度
+  IntColumn get durPos => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {origin, link};
@@ -637,6 +653,15 @@ class RuleSubs extends Table {
   IntColumn get customOrder => integer()(); // 自定义排序
   IntColumn get autoUpdate => integer()(); // 是否自动更新
   IntColumn get update => integer()(); // 更新
+
+  // ===== 对齐上游 RuleSub.kt:16-24（原缺 4 列）=====
+  /// 更新间隔
+  IntColumn get updateInterval => integer().withDefault(const Constant(0))();
+  /// 静默更新（不弹导入界面）
+  IntColumn get silentUpdate => integer().withDefault(const Constant(0))();
+  TextColumn get js => text().withDefault(const Constant(''))();
+  TextColumn? get showRule => text().nullable()();
+  TextColumn get sourceUrl => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -821,7 +846,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 90;
+  int get schemaVersion => 91;
 
   @override
   MigrationStrategy get migration {

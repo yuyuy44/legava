@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
+import '../../helpers/rule_big_data_help.dart'; // RuleBigDataHelp（大变量）
 import '../../models/analyze_rule/rule_data_interface.dart'; // 添加 RuleDataInterface
 import '../../utils/json_utils.dart';
 import 'rss_star.dart';
@@ -119,6 +120,8 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
       image: image,
       group: group,
       variable: variable,
+      type: type,
+      durPos: durPos,
     );
   }
 
@@ -181,17 +184,19 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
     return variableMap[key] ?? '';
   }
 
-  /// 保存大变量（对应原项目 putBigVariable）
+  /// 保存大变量（对应上游 BaseRssArticle.putBigVariable）
+  ///
+  /// 此前是空实现，与 RssStar 的 RuleBigDataHelp 实现不对称，
+  /// 导致书源规则在文章对象上写的大变量读不回来。
   @override
   void putBigVariable(String key, String? value) {
-    // RSS 文章不需要大变量存储
+    RuleBigDataHelp.putRssVariable(origin, link, key, value);
   }
 
-  /// 获取大变量（对应原项目 getBigVariable）
+  /// 获取大变量（对应上游 BaseRssArticle.getBigVariable）
   @override
   String? getBigVariable(String key) {
-    // RSS 文章不需要大变量存储
-    return null;
+    return RuleBigDataHelp.getRssVariable(origin, link, key);
   }
 
   // ==================== RuleDataInterface 实现 ====================

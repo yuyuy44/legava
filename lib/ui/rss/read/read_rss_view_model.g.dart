@@ -76,7 +76,7 @@ final class ReadRssViewModelProvider
   }
 }
 
-String _$readRssViewModelHash() => r'be86542feacf80b42bb6516c115afaf95d43641e';
+String _$readRssViewModelHash() => r'3a2c1ed9883a6c6d8c1e63c965561da1cec3025c';
 
 /// RSS 阅读 ViewModel
 ///
