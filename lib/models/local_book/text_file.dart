@@ -78,8 +78,14 @@ class TextFile implements BaseLocalBookParse {
   TextFile._(this._book);
 
   /// 获取或创建TextFile实例（单例，对应原项目 getTextFile）
-  static TextFile _getTextFile(Book book) {
-    if (_instance == null || _instance!._book.bookUrl != book.bookUrl) {
+  ///
+  /// 上游判定条件：`textFile == null || bookUrl 不同 || book.isLocalModified()`。
+  /// 本端此前缺第三项，同 bookUrl 的文件内容被覆盖更新后仍复用旧解析器，
+  /// 目录规则会按旧文件重跑（上游 #1407）。
+  static Future<TextFile> _getTextFile(Book book) async {
+    if (_instance == null ||
+        _instance!._book.bookUrl != book.bookUrl ||
+        await book.isLocalModified()) {
       _instance = TextFile._(book);
       return _instance!;
     }
@@ -89,12 +95,12 @@ class TextFile implements BaseLocalBookParse {
 
   /// 获取章节列表（静态方法，对应原项目 TextFile.getChapterList）
   static Future<List<BookChapter>> parseChapterList(Book book) async {
-    return _getTextFile(book)._getChapterList();
+    return (await _getTextFile(book))._getChapterList();
   }
 
   /// 获取章节内容（静态方法，对应原项目 TextFile.getContent）
   static Future<String?> parseContent(Book book, BookChapter chapter) async {
-    return _getTextFile(book)._getContent(chapter);
+    return (await _getTextFile(book))._getContent(chapter);
   }
 
   /// 清除缓存（对应原项目 TextFile.clear）

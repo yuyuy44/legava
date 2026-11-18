@@ -164,5 +164,33 @@ void main() {
       expect(titles.any((t) => t.contains('第一章')), isTrue);
       expect(titles.any((t) => t.contains('第二章')), isTrue);
     });
+
+    test('同 bookUrl 文件内容更新后重建解析器（上游 #1407）', () async {
+      final file = await writeTempTxt(
+        '第一章 旧标题\n旧正文内容。\n',
+      );
+      // latestChapterTime=0 让 isLocalModified() 恒为 true，
+      // 等价于「导入时重置时间以触发缓存失效」的上游写法。
+      final book = localBook(file.path).copyWith(latestChapterTime: 0);
+      expect(await book.isLocalModified(), isTrue);
+
+      final before = await TextFile.parseChapterList(book);
+      expect(before.length, 1);
+      final beforeContent = await TextFile.parseContent(book, before.first);
+      expect(beforeContent, contains('旧正文内容'));
+
+      // 覆盖同一文件的内容与目录规则。每章正文要够长，否则自动探测
+      // 会因「相邻标题间距太短」而判定规则不可用（上游同样的启发式）。
+      final longBody = '新正文内容。' * 250;
+      await file.writeAsString(
+        '第一章 新标题\n$longBody\n'
+        '第二章 新增章节\n$longBody\n'
+        '第三章 再来一章\n$longBody\n',
+      );
+      final after = await TextFile.parseChapterList(book);
+      expect(after.length, 3);
+      final afterContent = await TextFile.parseContent(book, after.first);
+      expect(afterContent, contains('新正文内容'));
+    });
   });
 }

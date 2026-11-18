@@ -107,6 +107,9 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           // 所有平台统一限高：不要再出现「占满整页」。
           // 内容超过这个高度时由内部 SingleChildScrollView 滚动。
           constraints: BoxConstraints(
+            // 上游 setLayout(0.9f, WRAP_CONTENT)：宽度限定为屏幕 90%，
+            // 高度仍保留本端的 85% 上限（避免占满整页）。
+            maxWidth: MediaQuery.of(context).size.width * 0.9,
             maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
           child: Material(
@@ -526,7 +529,14 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
         children: [
           Row(
             children: [
-              Text(title, style: TextStyle(color: textColor, fontSize: 13)),
+              // 面板宽度收窄到 0.9 屏宽后，长标题要能省略而不是溢出
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(color: textColor, fontSize: 13),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               const Spacer(),
               Text(
                 value.toInt().toString(),

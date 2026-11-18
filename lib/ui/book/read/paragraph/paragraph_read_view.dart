@@ -433,6 +433,14 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
     final baseColor = Color(
       ReadBookConfig.bgMeanColor != 0 ? ReadBookConfig.bgMeanColor : 0xFFFFFFFF,
     );
+    // 上游 ParagraphReadView.upBackground() 给背景 drawable 设置
+    // alpha = bgAlpha/100*255，再叠在 bgMeanColor 上；底色不透明、图片层透明。
+    // DecorationImage 没有 opacity，用 dstIn 的 ColorFilter 做等价合成。
+    final alpha = (ReadBookConfig.instance.config.bgAlpha / 100).clamp(0.0, 1.0);
+    final alphaFilter = ColorFilter.mode(
+      Color.fromRGBO(0, 0, 0, alpha),
+      BlendMode.dstIn,
+    );
     DecorationImage? image;
     final targetWidth = (screenWidth * MediaQuery.devicePixelRatioOf(context))
         .round();
@@ -443,16 +451,19 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
           width: targetWidth,
         ),
         fit: BoxFit.cover,
+        colorFilter: alphaFilter,
       );
     } else if (bg.isImage) {
       image = DecorationImage(
         image: ResizeImage(FileImage(File(bg.imagePath!)), width: targetWidth),
         fit: BoxFit.cover,
+        colorFilter: alphaFilter,
       );
     } else if (bg.isNetwork) {
       image = DecorationImage(
         image: ResizeImage(NetworkImage(bg.networkUrl!), width: targetWidth),
         fit: BoxFit.cover,
+        colorFilter: alphaFilter,
       );
     }
     return BoxDecoration(color: baseColor, image: image);

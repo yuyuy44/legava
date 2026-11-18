@@ -45,6 +45,13 @@ void main() {
     expect(panel.height, lessThanOrEqualTo(surface.height * 0.85 + 0.5));
   });
 
+  testWidgets('面板宽度不超过屏幕的 90%（上游 setLayout(0.9f)）', (tester) async {
+    const surface = Size(400, 800);
+    await pump(tester, surface);
+    final panel = tester.getSize(find.byType(SingleChildScrollView));
+    expect(panel.width, lessThanOrEqualTo(surface.width * 0.9 + 0.5));
+  });
+
   testWidgets('点关闭按钮会退出', (tester) async {
     await pump(tester, const Size(400, 800));
     await tester.tap(find.byIcon(Icons.close));
