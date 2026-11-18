@@ -16,6 +16,7 @@ import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask
+import 'package:legava/ui/auto_task/auto_task_edit_page.dart'; // AutoTaskEditPage
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/app_webdav.dart';
@@ -1282,9 +1283,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 生成单书目录更新任务（对应上游 menu_auto_task_refresh）
+  /// 打开单书目录更新任务（对应上游 BookInfoActivity.openBookUpdateTask）
   ///
-  /// 已存在同名更新任务则刷新 Cron；否则新建默认 Cron 任务。
+  /// 上游：已有任务直接跳 AutoTaskEditActivity；否则弹 ImportAutoTaskDialog
+  /// 让用户确认预填任务。本端用 AutoTaskEditPage 同时覆盖两种场景——
+  /// 传入预填 task 走新建（用户点保存才入库），已有任务则编辑。
   Future<void> _generateAutoTask(Book book) async {
     final existing = await appDb.autoTaskDao.all;
     final found = AutoTask.findBookUpdateTask(existing, book);
@@ -1294,15 +1297,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           book,
           book.name.isEmpty ? book.bookUrl : book.name,
         );
-    await AutoTask.upsert(task);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          found != null
-              ? AppI18n.t('auto_task_generated_exists')
-              : AppI18n.t('auto_task_generated'),
-        ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AutoTaskEditPage(task: task),
       ),
     );
   }

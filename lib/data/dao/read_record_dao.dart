@@ -322,6 +322,28 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// 仅当封面仍是 [expected] 时才替换为本地快照路径
+  ///
+  /// 对应上游 `ReadRecordDao.updateCoverIfUnchanged`：下载期间用户可能
+  /// 改了封面或删了记录，条件更新避免把过期快照写回去。
+  Future<int> updateCoverIfUnchanged({
+    required String deviceId,
+    required String bookName,
+    required String author,
+    required String expected,
+    required String coverUrl,
+  }) async {
+    final result = await (update(readRecords)..where(
+          (t) =>
+              t.deviceId.equals(deviceId) &
+              t.bookName.equals(bookName) &
+              t.author.equals(author) &
+              t.coverUrl.equals(expected),
+        ))
+        .write(ReadRecordsCompanion(coverUrl: Value(coverUrl)));
+    return result;
+  }
+
   /// 更新阅读记录（对应原项目 update）
   ///
   /// 支持值类型三种重载：

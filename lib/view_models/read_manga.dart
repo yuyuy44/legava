@@ -17,6 +17,7 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_progress.dart'; // BookProgress
 import 'package:legava/data/entities/read_record.dart'; // ReadRecord
 import 'package:legava/data/app_database.dart';
+import 'package:legava/services/read_record_cover_cache.dart'; // 阅读记录封面快照
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
@@ -1060,6 +1061,7 @@ class ReadMangaNotifier extends _$ReadMangaNotifier {
 
     try {
       await appDb.readRecordDao.saveReadRecordDelta(record, elapsedMs);
+      ReadRecordCoverCache.request(record);
     } catch (e) {
       AppLog().put('保存漫画阅读记录出错', error: e);
     }

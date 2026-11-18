@@ -14,6 +14,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/constants/constants.dart';
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legava/helpers/source/source_call_back.dart'; // 书源事件回调
+import 'package:legava/services/read_record_cover_cache.dart'; // 阅读记录封面快照
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart'; // 相邻章预取阈值
 import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/data/app_database.dart';
@@ -832,6 +833,12 @@ class ReadBookNotifier extends _$ReadBookNotifier
 
     try {
       await _readRecordDao.saveReadRecordDelta(record, elapsedMs);
+      // 封面快照（对应上游 ReadRecordCoverCache.request）：异步进行，
+      // 不阻塞阅读进度落库；sourceOrigin 用于同源 Referer。
+      ReadRecordCoverCache.request(
+        record,
+        sourceOrigin: state.book?.getCoverSourceOrigin(),
+      );
     } catch (e) {
       AppLog().put('保存书籍阅读进度信息出错', error: e);
     }

@@ -27,6 +27,7 @@ import 'read_record_cover.dart';
 
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/services/read_record_cover_cache.dart';
 
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
@@ -77,6 +78,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     super.initState();
     unawaited(_loadRecords());
     unawaited(_loadStats());
+    // 清理不再被任何阅读记录引用的封面快照（对应上游 prune）
+    unawaited(ReadRecordCoverCache.prune());
   }
 
   @override
