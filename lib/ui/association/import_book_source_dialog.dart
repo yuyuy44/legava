@@ -23,6 +23,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/config/app_config.dart';
 import '../book/source/edit/js_source_edit_page.dart'; // JsSourceEditPage
+import '../replace/replace_rule_activity.dart'; // 替换规则管理
 import 'import_book_source_view_model.dart';
 
 /// 导入书源对话框
@@ -300,9 +301,25 @@ class _ImportBookSourceDialogState
                         ? const Icon(Icons.check, size: 20)
                         : const SizedBox(width: 20),
                     const SizedBox(width: 8),
-                    const Text('使用源替换'),
+                    Text('replace_source_on_import'.getString(context)),
                   ],
                 ),
+              ),
+              // 起效的替换（对应上游 menu_effective_replaces）
+              PopupMenuItem<String>(
+                value: 'effective_replaces',
+                child: Text('effective_replaces'.getString(context)),
+              ),
+              // 手动替换（对应上游 menu_manual_replace_rule，自动替换关闭时可用）
+              if (!state.useSourceReplacement)
+                PopupMenuItem<String>(
+                  value: 'manual_replace',
+                  child: Text('manual_replace_rule'.getString(context)),
+                ),
+              // 替换规则管理（对应上游 menu_replace_rule）
+              PopupMenuItem<String>(
+                value: 'replace_rule_manage',
+                child: Text('menu_replace_rule'.getString(context)),
               ),
             ],
           ),
@@ -359,7 +376,72 @@ class _ImportBookSourceDialogState
         );
         setState(() {});
         break;
+      // 起效的替换：聚合所有候选项实际应用的规则 id（对应上游 EffectiveReplacesDialog）
+      case 'effective_replaces':
+        _showEffectiveReplaces();
+        break;
+      // 手动替换：自动替换关闭时，给选中的源单独挑规则（上游同语义）
+      case 'manual_replace':
+        _showManualReplacePicker();
+        break;
+      // 替换规则管理（对应上游跳转 ReplaceRuleActivity）
+      case 'replace_rule_manage':
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
+          ),
+        );
+        break;
     }
+  }
+
+  /// 起效的替换规则（对应上游 EffectiveReplacesDialog）
+  void _showEffectiveReplaces() {
+    final sources = ref.read(importBookSourceViewModelProvider).sources;
+    final ids = <int>{};
+    for (final item in sources) {
+      ids.addAll(item.candidate.effectiveRuleIds);
+    }
+    final sorted = ids.toList()..sort();
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('effective_replaces'.getString(ctx)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: sorted.isEmpty
+              ? Text('no_data'.getString(ctx))
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final id in sorted)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text('#$id'),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('close'.getString(ctx)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 手动替换：给当前选中的第一个源挑规则
+  void _showManualReplacePicker() {
+    final sources = ref.read(importBookSourceViewModelProvider).sources;
+    final index = sources.indexWhere((item) => item.isSelected);
+    if (index < 0 || !mounted) return;
+    unawaited(_showRulePicker(sources[index], index));
   }
 
   /// 显示自定义分组对话框

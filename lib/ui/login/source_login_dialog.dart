@@ -121,6 +121,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                   child: Text('del_login_header'.getString(context)),
                 ),
                 PopupMenuItem(
+                  value: 'clear_login_info',
+                  child: Text('clear_login_info'.getString(context)),
+                ),
+                PopupMenuItem(
                   value: 'log',
                   child: Text('log'.getString(context)),
                 ),
@@ -749,6 +753,19 @@ if(typeof login=='function'){
         break;
       case 'del_header':
         _deleteLoginHeader();
+        break;
+      // 清除登录信息（对应上游 SourceLoginDialog.kt:687-698）
+      case 'clear_login_info':
+        ref
+            .read(
+              sourceLoginViewModelProvider(
+                widget.sourceKey ?? '',
+                widget.sourceType ?? '',
+              ),
+            )
+            .source
+            ?.removeLoginInfo();
+        Navigator.of(context).pop();
         break;
       case 'log':
         // 显示日志对话框（对应原项目 Line 125）

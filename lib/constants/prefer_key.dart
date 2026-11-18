@@ -303,6 +303,12 @@ class PreferKey {
   static const String importKeepName = 'importKeepName';
   static const String importKeepGroup = 'importKeepGroup';
   static const String importKeepEnable = 'importKeepEnable';
+  /// 导入时显示注释（对应上游 PreferKey.importShowComment）
+  static const String importShowComment = 'importShowComment';
+  /// 记住上次导入分组（对应上游 PreferKey.importRememberGroup 等三项）
+  static const String importRememberGroup = 'importRememberGroup';
+  static const String importLastGroup = 'importLastGroup';
+  static const String importLastGroupAdd = 'importLastGroupAdd';
   static const String localBookImportSort = 'localBookImportSort';
   static const String defaultBookTreeUri = 'defaultBookTreeUri';
 
@@ -313,6 +319,21 @@ class PreferKey {
   static const String changeSourceLoadWordCount = 'changeSourceLoadWordCount';
   static const String autoChangeSource = 'autoChangeSource';
   static const String batchChangeSourceDelay = 'batchChangeSourceDelay';
+  static const String changeSourceSortRespondTime = 'changeSourceSortRespondTime';
+  static const String changeSourceWordCountFilterMode =
+      'changeSourceWordCountFilterMode';
+  static const String changeSourceWordCountFilterMin =
+      'changeSourceWordCountFilterMin';
+  static const String changeSourceWordCountFilterMax =
+      'changeSourceWordCountFilterMax';
+
+  // ==================== 书源展示/导航 ====================
+  /// 书源列表显示校验状态（对应上游 PreferKey.showSourceCheckStatus）
+  static const String showSourceCheckStatus = 'showSourceCheckStatus';
+  /// 书源列表显示书架书籍数（对应上游 PreferKey.showSourceBookshelfCount）
+  static const String showSourceBookshelfCount = 'showSourceBookshelfCount';
+  /// 阻止书源 URL 导航（对应上游 PreferKey.blockSourceNavigation）
+  static const String blockSourceNavigation = 'blockSourceNavigation';
 
   // ==================== 中文转换 ====================
   static const String chineseConverterType = 'chineseConverterType';

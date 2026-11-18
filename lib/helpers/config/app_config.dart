@@ -1848,29 +1848,29 @@ class AppConfig {
   /// 开启后已测响应时间的书源按快慢排在前（与字数过滤互斥，见
   /// [ChangeSourceResultOptions]）。
   bool get changeSourceSortRespondTime =>
-      prefs.getBool('changeSourceSortRespondTime') ?? false;
+      prefs.getBool(PreferKey.changeSourceSortRespondTime) ?? false;
   set changeSourceSortRespondTime(bool value) =>
-      prefs.setBool('changeSourceSortRespondTime', value);
+      prefs.setBool(PreferKey.changeSourceSortRespondTime, value);
 
   /// 换源结果字数过滤模式（对应原项目 AppConfig.changeSourceWordCountFilterMode）
   ///
   /// 0=关闭，1=绝对字数区间，2=相对当前书百分比区间。
   int get changeSourceWordCountFilterMode =>
-      prefs.getInt('changeSourceWordCountFilterMode') ?? 0;
+      prefs.getInt(PreferKey.changeSourceWordCountFilterMode) ?? 0;
   set changeSourceWordCountFilterMode(int value) =>
-      prefs.setInt('changeSourceWordCountFilterMode', value);
+      prefs.setInt(PreferKey.changeSourceWordCountFilterMode, value);
 
   /// 换源结果字数过滤下限（对应原项目 AppConfig.changeSourceWordCountFilterMin）
   int get changeSourceWordCountFilterMin =>
-      prefs.getInt('changeSourceWordCountFilterMin') ?? 0;
+      prefs.getInt(PreferKey.changeSourceWordCountFilterMin) ?? 0;
   set changeSourceWordCountFilterMin(int value) =>
-      prefs.setInt('changeSourceWordCountFilterMin', value);
+      prefs.setInt(PreferKey.changeSourceWordCountFilterMin, value);
 
   /// 换源结果字数过滤上限（对应原项目 AppConfig.changeSourceWordCountFilterMax）
   int get changeSourceWordCountFilterMax =>
-      prefs.getInt('changeSourceWordCountFilterMax') ?? 0;
+      prefs.getInt(PreferKey.changeSourceWordCountFilterMax) ?? 0;
   set changeSourceWordCountFilterMax(int value) =>
-      prefs.setInt('changeSourceWordCountFilterMax', value);
+      prefs.setInt(PreferKey.changeSourceWordCountFilterMax, value);
 
   /// 换源时把当前书源固定为首项（对应原项目 AppConfig.pinCurrentSource）
   bool get changeSourcePinCurrentSource =>
@@ -2199,9 +2199,9 @@ class AppConfig {
 
   /// 书源管理是否显示检验状态（对应上游 showSourceCheckStatus，默认关闭）
   bool get showSourceCheckStatus =>
-      prefs.getBool('showSourceCheckStatus') ?? false;
+      prefs.getBool(PreferKey.showSourceCheckStatus) ?? false;
   set showSourceCheckStatus(bool value) {
-    unawaited(prefs.setBool('showSourceCheckStatus', value));
+    unawaited(prefs.setBool(PreferKey.showSourceCheckStatus, value));
   }
 
   /// 书源管理是否显示书架使用数量（对应上游 showSourceBookshelfCount，默认关闭）
@@ -2209,9 +2209,9 @@ class AppConfig {
   /// 默认关闭：统计要扫一遍书架表，书源多时列表加载会明显变慢，
   /// 由用户按需打开。
   bool get showSourceBookshelfCount =>
-      prefs.getBool('showSourceBookshelfCount') ?? false;
+      prefs.getBool(PreferKey.showSourceBookshelfCount) ?? false;
   set showSourceBookshelfCount(bool value) {
-    unawaited(prefs.setBool('showSourceBookshelfCount', value));
+    unawaited(prefs.setBool(PreferKey.showSourceBookshelfCount, value));
   }
 
   /// 是否禁止书源网页跳转（对应上游 blockSourceNavigation，默认关闭）
@@ -2219,35 +2219,35 @@ class AppConfig {
   /// 开启后书源脚本的 startBrowser/openUrl 等网页跳转被抑制，
   /// 保留发现、订阅、手动登录和正常详情正文访问。
   bool get blockSourceNavigation =>
-      prefs.getBool('blockSourceNavigation') ?? false;
+      prefs.getBool(PreferKey.blockSourceNavigation) ?? false;
   set blockSourceNavigation(bool value) {
-    unawaited(prefs.setBool('blockSourceNavigation', value));
+    unawaited(prefs.setBool(PreferKey.blockSourceNavigation, value));
   }
 
   /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
   /// 导入预览是否显示源注释（对应上游 importShowComment，默认关闭）
-  bool get importShowComment => prefs.getBool('importShowComment') ?? false;
+  bool get importShowComment => prefs.getBool(PreferKey.importShowComment) ?? false;
   set importShowComment(bool value) {
-    unawaited(prefs.setBool('importShowComment', value));
+    unawaited(prefs.setBool(PreferKey.importShowComment, value));
   }
 
   /// 上次导入时「加入分组」是否勾选（对应上游 importLastGroupAdd）
   ///
   /// 只有「记住上次分组」打开时才参与恢复，见 [importRememberGroup]。
-  bool get importLastGroupAdd => prefs.getBool('importLastGroupAdd') ?? false;
+  bool get importLastGroupAdd => prefs.getBool(PreferKey.importLastGroupAdd) ?? false;
   set importLastGroupAdd(bool value) {
-    unawaited(prefs.setBool('importLastGroupAdd', value));
+    unawaited(prefs.setBool(PreferKey.importLastGroupAdd, value));
   }
 
-  bool get importRememberGroup => prefs.getBool('importRememberGroup') ?? false;
+  bool get importRememberGroup => prefs.getBool(PreferKey.importRememberGroup) ?? false;
   set importRememberGroup(bool value) {
-    unawaited(prefs.setBool('importRememberGroup', value));
+    unawaited(prefs.setBool(PreferKey.importRememberGroup, value));
   }
 
   /// 上次导入使用的自定义分组名
-  String get importLastGroup => prefs.getString('importLastGroup') ?? '';
+  String get importLastGroup => prefs.getString(PreferKey.importLastGroup) ?? '';
   set importLastGroup(String value) {
-    unawaited(prefs.setString('importLastGroup', value));
+    unawaited(prefs.setString(PreferKey.importLastGroup, value));
   }
 
   /// 是否记录 HTTP 日志（对应上游 PreferKey.recordHttpLog，默认关闭）

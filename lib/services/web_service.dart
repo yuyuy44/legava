@@ -47,6 +47,7 @@ import '../constants/book_type.dart'; // BookType
 import '../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
+import '../api/controller/book_source_check_controller.dart'; // BookSourceCheckController
 import '../utils/json_utils.dart'; // JsonUtils
 import '../utils/app_i18n.dart';
 import '../utils/network_utils.dart'; // 局域网地址优先级
@@ -686,6 +687,15 @@ class WebService {
     String uri,
   ) async {
     switch (uri) {
+      case '/startBookSourceCheck':
+        // 书源校验（对应上游 HttpServer.kt:83）
+        return _returnDataResponse(
+          await BookSourceCheckController.start(await request.readAsString()),
+        );
+      case '/stopBookSourceCheck':
+        return _returnDataResponse(
+          await BookSourceCheckController.stop(await request.readAsString()),
+        );
       case '/saveBookSource':
         return await _handleSaveBookSource(request);
       case '/saveJsSource':
@@ -756,6 +766,23 @@ class WebService {
         return await _handleGetBookSource(request);
       case '/getBookSources':
         return await _handleGetBookSources();
+      case '/getBookSourcesForManagement':
+        // 书源管理页（对应上游 HttpServer.kt:139）
+        return _returnDataResponse(
+          await BookSourceCheckController.sources(
+            request.url.queryParameters.map(
+              (key, value) => MapEntry(key, [value]),
+            ),
+          ),
+        );
+      case '/getBookSourceCheckStates':
+        return _returnDataResponse(await BookSourceCheckController.states());
+      case '/getJsSourceApiTokenRequired':
+        // JS 书源 API 是否需要令牌（对应上游 HttpServer.kt:141-142）
+        return _jsonResponse({
+          'isSuccess': true,
+          'data': AppConfig.instance.jsSourceApiTokenRequired,
+        });
       case '/getBookshelf':
         return await _handleGetBookshelf();
       case '/getChapterList':
@@ -1112,6 +1139,15 @@ class WebService {
         );
       };
     };
+  }
+
+  /// 把控制器返回的 ReturnData 转成统一 JSON 响应
+  shelf.Response _returnDataResponse(dynamic result) {
+    return _jsonResponse({
+      'isSuccess': result.isSuccess as bool? ?? false,
+      'errorMsg': result.errorMsg as String? ?? '',
+      'data': result.data,
+    });
   }
 
   /// JSON 响应

@@ -18,6 +18,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
+import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/dialog/url_option_dialog.dart';
@@ -191,6 +192,11 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                 PopupMenuItem<String>(
                   value: 'shareStr',
                   child: Text('text_share'.getString(context)),
+                ),
+                // 日志（对应上游 source_edit.xml: menu_log）
+                PopupMenuItem<String>(
+                  value: 'log',
+                  child: Text('log'.getString(context)),
                 ),
                 // 帮助（对应原项目 menu_help）
                 PopupMenuItem<String>(
@@ -573,6 +579,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         _shareSourceText(notifier);
 
       // 帮助（对应原项目 menu_help）
+      // 日志（对应上游 menu_log）
+      case 'log':
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (_) => const AppLogDialog(),
+        );
+
       case 'help':
         _showHelp();
     }
