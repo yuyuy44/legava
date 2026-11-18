@@ -2591,6 +2591,8 @@
   "video_gestures_summary": "双击/长按/滑动手势，关闭后只保留点按",
   "video_seek_step": "快进/快退步长",
   "video_seek_step_summary": "按钮与键盘快进 %s 秒",
+  "seek_back": "快退",
+  "seek_forward": "快进",
   "press_speed": "长按倍速",
   "playback_speed": "倍速",
   "press_speed_summary": "长按倍速 %s",

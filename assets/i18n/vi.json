@@ -2584,6 +2584,8 @@
   "video_gestures_summary": "Chạm đôi / giữ lâu / vuốt; tắt chỉ chạm",
   "video_seek_step": "Bước tua",
   "video_seek_step_summary": "Tua bằng nút/phím %s giây",
+  "seek_back": "Lùi",
+  "seek_forward": "Tiến",
   "press_speed": "Tốc độ nhấn giữ",
   "playback_speed": "Tốc độ phát",
   "press_speed_summary": "Tốc độ nhấn giữ %s",

@@ -2584,6 +2584,8 @@
   "video_gestures_summary": "Double tap / long press / swipe gestures; tap only when off",
   "video_seek_step": "Seek step",
   "video_seek_step_summary": "Button and keyboard seek of %s s",
+  "seek_back": "Seek back",
+  "seek_forward": "Seek forward",
   "press_speed": "Long-press speed",
   "playback_speed": "Playback speed",
   "press_speed_summary": "Long-press speed %s",

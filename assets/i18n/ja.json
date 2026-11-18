@@ -2584,6 +2584,8 @@
   "video_gestures_summary": "ダブルタップ/長押し/スワイプ。オフ時はタップのみ",
   "video_seek_step": "シーク步长",
   "video_seek_step_summary": "ボタンとキーボードのシーク %s 秒",
+  "seek_back": "巻き戻し",
+  "seek_forward": "早送り",
   "press_speed": "長押し倍速",
   "playback_speed": "再生速度",
   "press_speed_summary": "長押し倍速 %s",

@@ -33,6 +33,23 @@ class VideoGestureMath {
   static int percent(double value) => (value.clamp(0.0, 1.0) * 100).round();
 }
 
+/// 按配置的步长快进/快退（本端扩展，对应 `videoSeekStepMs`）
+///
+/// [direction] 为 +1 快进、-1 快退；结果钳制在 0..duration。
+/// 抽成纯函数便于单测，避免两个播放器各自写一遍 clamp 逻辑。
+Duration videoSeekByStep(
+  Duration current,
+  Duration duration,
+  int stepMs,
+  int direction,
+) {
+  final step = direction.sign * stepMs.clamp(1, 5000);
+  final target = current.inMilliseconds + step;
+  final max = duration.inMilliseconds;
+  final clamped = max <= 0 ? 0 : target.clamp(0, max);
+  return Duration(milliseconds: clamped);
+}
+
 /// 画面方向相关
 class VideoDisplay {
   const VideoDisplay._();

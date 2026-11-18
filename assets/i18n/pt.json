@@ -2584,6 +2584,8 @@
   "video_gestures_summary": "Toque duplo / pressão longa / deslizar; desativado só toque",
   "video_seek_step": "Passo de avanço",
   "video_seek_step_summary": "Avanço por botão/teclado de %s s",
+  "seek_back": "Voltar",
+  "seek_forward": "Avançar",
   "press_speed": "Velocidade ao pressionar",
   "playback_speed": "Velocidade de reprodução",
   "press_speed_summary": "Velocidade ao pressionar %s",

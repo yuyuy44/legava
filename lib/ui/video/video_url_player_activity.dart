@@ -171,6 +171,25 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
     setState(() {});
   }
 
+  /// 按设置里的步长快进/快退（让 seekStepMs 在直链页也生效）
+  void _seekByStep(int direction) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (!_config.gesturesEnabled) return;
+    final target = videoSeekByStep(
+      controller.value.position,
+      controller.value.duration,
+      _config.seekStepMs,
+      direction,
+    );
+    unawaited(controller.seekTo(target));
+    if (mounted) {
+      setState(() {
+        _gestureHint = '${_fmt(target)} / ${_fmt(controller.value.duration)}';
+      });
+    }
+  }
+
   // ==================== 手势（对齐主页面 video_player_activity.dart）====================
 
   /// 左半屏上下滑 = 应用内亮度（桌面端不支持，保持默认）
@@ -415,11 +434,21 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
           child: Row(
             children: [
               IconButton(
+                tooltip: AppI18n.t('seek_back'),
+                icon: const Icon(Icons.replay, color: Colors.white),
+                onPressed: () => _seekByStep(-1),
+              ),
+              IconButton(
                 icon: Icon(
                   value.isPlaying ? Icons.pause : Icons.play_arrow,
                   color: Colors.white,
                 ),
                 onPressed: _togglePlay,
+              ),
+              IconButton(
+                tooltip: AppI18n.t('seek_forward'),
+                icon: const Icon(Icons.forward, color: Colors.white),
+                onPressed: () => _seekByStep(1),
               ),
               Expanded(
                 child: Slider(

@@ -734,6 +734,24 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     setState(() {});
   }
 
+  /// 按设置里的步长快进/快退（本端扩展，让 seekStepMs 不再只存不用）
+  void _seekByStep(int direction) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (_locked || !_config.gesturesEnabled) return;
+    final target = videoSeekByStep(
+      controller.value.position,
+      controller.value.duration,
+      _config.seekStepMs,
+      direction,
+    );
+    unawaited(controller.seekTo(target));
+    setState(() {
+      _gestureHint =
+          '${_formatDuration(target)} / ${_formatDuration(controller.value.duration)}';
+    });
+  }
+
   void _onLongPressStart(LongPressStartDetails details) {
     if (_locked || !_config.gesturesEnabled) return;
     final controller = _controller;
@@ -1369,7 +1387,13 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                 ),
                 onPressed: hasPrev ? _playPrev : null,
               ),
-              const SizedBox(width: 24),
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: AppI18n.t('seek_back'),
+                iconSize: 32,
+                icon: const Icon(Icons.replay, color: Colors.white),
+                onPressed: () => _seekByStep(-1),
+              ),
               IconButton(
                 iconSize: 56,
                 icon: Icon(
@@ -1378,7 +1402,13 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                 ),
                 onPressed: _togglePlay,
               ),
-              const SizedBox(width: 24),
+              IconButton(
+                tooltip: AppI18n.t('seek_forward'),
+                iconSize: 32,
+                icon: const Icon(Icons.forward, color: Colors.white),
+                onPressed: () => _seekByStep(1),
+              ),
+              const SizedBox(width: 12),
               IconButton(
                 iconSize: 36,
                 icon: Icon(

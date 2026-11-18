@@ -2584,6 +2584,8 @@
   "video_gestures_summary": "Doble toque / pulsación larga / deslizar; desactivado solo toque",
   "video_seek_step": "Paso de salto",
   "video_seek_step_summary": "Salto por botón/teclado de %s s",
+  "seek_back": "Retroceder",
+  "seek_forward": "Avanzar",
   "press_speed": "Velocidad al mantener pulsado",
   "playback_speed": "Velocidad de reproducción",
   "press_speed_summary": "Velocidad al mantener pulsado %s",
