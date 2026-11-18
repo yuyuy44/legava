@@ -1676,18 +1676,18 @@ class AppConfig {
   /// - 2 书名叠加在封面底部（对应上游 item_bookshelf_grid2，带底部渐变遮罩）
   ///
   /// 只对网格生效：上游在列表布局下会把这个选项隐藏。
-  int get showBooknameLayout => prefs.getInt('showBooknameLayout') ?? 0;
+  int get showBooknameLayout => prefs.getInt(PreferKey.showBooknameLayout) ?? 0;
   set showBooknameLayout(int value) {
-    unawaited(prefs.setInt('showBooknameLayout', value));
+    unawaited(prefs.setInt(PreferKey.showBooknameLayout, value));
   }
 
   /// 书架条目边距（对应上游 bookshelfMargin，默认 12）
   ///
   /// 网格布局下每个条目四周留这么多，相邻两项间距是它的两倍；
   /// 列表布局只作用于上下。首行顶部 / 末行底部额外加 24，给顶栏和底部留白。
-  int get bookshelfMargin => prefs.getInt('bookshelfMargin') ?? 12;
+  int get bookshelfMargin => prefs.getInt(PreferKey.bookshelfMargin) ?? 12;
   set bookshelfMargin(int value) {
-    unawaited(prefs.setInt('bookshelfMargin', value));
+    unawaited(prefs.setInt(PreferKey.bookshelfMargin, value));
   }
 
   /// 书架布局样式（对应原项目 AppConfig.bookshelfLayout Line 167-170）
@@ -2178,23 +2178,23 @@ class AppConfig {
   ///
   /// 0=隐藏 1=标准(2dp) 2=增强(4dp)。默认标准。
   int get bookshelfReadProgressMode =>
-      prefs.getInt('bookshelfReadProgressMode') ?? 1;
+      prefs.getInt(PreferKey.bookshelfReadProgressMode) ?? 1;
   set bookshelfReadProgressMode(int value) {
     final mode = value.clamp(0, 2);
-    unawaited(prefs.setInt('bookshelfReadProgressMode', mode));
+    unawaited(prefs.setInt(PreferKey.bookshelfReadProgressMode, mode));
   }
 
   /// 书架是否显示「继续阅读」入口（对应上游 showBookshelfRecentReading，默认关闭）
   bool get showBookshelfRecentReading =>
-      prefs.getBool('showBookshelfRecentReading') ?? false;
+      prefs.getBool(PreferKey.showBookshelfRecentReading) ?? false;
   set showBookshelfRecentReading(bool value) {
-    unawaited(prefs.setBool('showBookshelfRecentReading', value));
+    unawaited(prefs.setBool(PreferKey.showBookshelfRecentReading, value));
   }
 
   /// 书架是否显示统计信息（对应上游 showBookshelfStats，默认关闭）
-  bool get showBookshelfStats => prefs.getBool('showBookshelfStats') ?? false;
+  bool get showBookshelfStats => prefs.getBool(PreferKey.showBookshelfStats) ?? false;
   set showBookshelfStats(bool value) {
-    unawaited(prefs.setBool('showBookshelfStats', value));
+    unawaited(prefs.setBool(PreferKey.showBookshelfStats, value));
   }
 
   /// 书源管理是否显示检验状态（对应上游 showSourceCheckStatus，默认关闭）

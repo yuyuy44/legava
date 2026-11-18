@@ -94,6 +94,10 @@ Map<String, dynamic> _$BookToJson(Book instance) => <String, dynamic>{
 
 ReadConfig _$ReadConfigFromJson(Map<String, dynamic> json) => ReadConfig(
   reverseToc: json['reverse_toc'] as bool? ?? false,
+  reverseTocDisplay: json['reverse_toc_display'] as bool? ?? false,
+  tocExpanded: json['toc_expanded'] as bool? ?? true,
+  playMode: (json['play_mode'] as num?)?.toInt() ?? 0,
+  playSpeed: (json['play_speed'] as num?)?.toDouble() ?? 1.0,
   pageAnim: (json['page_anim'] as num?)?.toInt(),
   reSegment: json['re_segment'] as bool? ?? false,
   imageStyle: json['image_style'] as String?,
@@ -115,6 +119,10 @@ ReadConfig _$ReadConfigFromJson(Map<String, dynamic> json) => ReadConfig(
 Map<String, dynamic> _$ReadConfigToJson(ReadConfig instance) =>
     <String, dynamic>{
       'reverse_toc': instance.reverseToc,
+      'reverse_toc_display': instance.reverseTocDisplay,
+      'toc_expanded': instance.tocExpanded,
+      'play_mode': instance.playMode,
+      'play_speed': instance.playSpeed,
       'page_anim': instance.pageAnim,
       're_segment': instance.reSegment,
       'image_style': instance.imageStyle,

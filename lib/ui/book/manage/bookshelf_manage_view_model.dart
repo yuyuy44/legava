@@ -149,6 +149,34 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
     return (count: count, dir: dir);
   }
 
+  /// 恢复网络封面（对应上游 restoreNetworkCovers）：清掉本地固化封面
+  Future<int> restoreNetworkCovers(List<Book> books) async {
+    final updated = books
+        .where((b) => b.persistedCoverUrl != null && b.persistedCoverUrl!.isNotEmpty)
+        .map((b) => b.copyWith(persistedCoverUrl: ''))
+        .toList();
+    if (updated.isEmpty) return 0;
+    await updateBooks(updated);
+    return updated.length;
+  }
+
+  /// 恢复书源封面（对应上游 restoreSourceCovers）：清掉固化封面与自定义封面
+  Future<int> restoreSourceCovers(List<Book> books) async {
+    final updated = books
+        .where(
+          (b) =>
+              (b.persistedCoverUrl != null && b.persistedCoverUrl!.isNotEmpty) ||
+              (b.customCoverUrl != null && b.customCoverUrl!.isNotEmpty),
+        )
+        .map(
+          (b) => b.copyWith(persistedCoverUrl: '', customCoverUrl: ''),
+        )
+        .toList();
+    if (updated.isEmpty) return 0;
+    await updateBooks(updated);
+    return updated.length;
+  }
+
   /// 下载封面字节，带书源 Referer
   Future<Uint8List?> _downloadCover(String url, String? origin) async {
     final client = HttpClient();

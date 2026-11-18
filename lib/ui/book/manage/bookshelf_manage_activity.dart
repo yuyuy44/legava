@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask
+import 'package:legava/models/auto_task/cron_schedule.dart'; // CronSchedule
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/entities/book_source.dart';
@@ -52,6 +53,8 @@ class _BookshelfManageActivityState
     extends ConsumerState<BookshelfManageActivity> {
   static const int _groupRequestCode = 22;
   static const int _addToGroupRequestCode = 34;
+  /// 批量移出分组（对应上游 removeToGroupRequestCode）
+  static const int _removeFromGroupRequestCode = 35;
   static const int _itemGroupRequestCode = 12;
 
   final TextEditingController _searchController = TextEditingController();
@@ -380,6 +383,10 @@ class _BookshelfManageActivityState
                 child: Text('add_to_group_action'.getString(context)),
               ),
               PopupMenuItem(
+                value: 'remove_to_group',
+                child: Text('remove_group'.getString(context)),
+              ),
+              PopupMenuItem(
                 value: 'change_source',
                 child: Text('change_source_batch'.getString(context)),
               ),
@@ -390,6 +397,14 @@ class _BookshelfManageActivityState
               PopupMenuItem(
                 value: 'save_cover',
                 child: Text('save_cover'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'restore_network_covers',
+                child: Text('restore_network_covers'.getString(context)),
+              ),
+              PopupMenuItem(
+                value: 'restore_source_covers',
+                child: Text('restore_source_covers'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'check_interval',
@@ -497,14 +512,55 @@ class _BookshelfManageActivityState
     );
   }
 
-  /// 批量生成目录更新任务（对应上游 buildBookUpdateTasks）
-  Future<void> _generateAutoTasks(List<Book> selection) async {
-    final existing = await appDb.autoTaskDao.all;
-    final tasks = AutoTask.buildBookUpdateTasks(
-      selection,
-      existing,
-      AutoTask.defaultCron,
+  /// 弹出 cron 输入后批量生成目录更新任务
+  /// （对应上游 showCreateBookUpdateTasksDialog 的 Cron 校验交互）
+  Future<void> _promptAndGenerateAutoTasks(List<Book> selection) async {
+    final controller = TextEditingController(text: AutoTask.defaultCron);
+    final cron = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('create_book_update_task'.getString(ctx)),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: 'auto_task_cron'.getString(ctx),
+            hintText: AutoTask.defaultCron,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('cancel'.getString(ctx)),
+          ),
+          TextButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (CronSchedule.parse(value) == null) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(
+                    content: Text('auto_task_cron_invalid'.getString(ctx)),
+                  ),
+                );
+                return;
+              }
+              Navigator.of(ctx).pop(value);
+            },
+            child: Text('ok'.getString(ctx)),
+          ),
+        ],
+      ),
     );
+    if (cron == null || !mounted) return;
+    await _generateAutoTasks(selection, cron);
+  }
+
+  /// 批量生成目录更新任务（对应上游 buildBookUpdateTasks）
+  Future<void> _generateAutoTasks(
+    List<Book> selection, [
+    String cron = AutoTask.defaultCron,
+  ]) async {
+    final existing = await appDb.autoTaskDao.all;
+    final tasks = AutoTask.buildBookUpdateTasks(selection, existing, cron);
     await appDb.autoTaskDao.insertAll(tasks);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -565,6 +621,10 @@ class _BookshelfManageActivityState
       case 'add_to_group':
         unawaited(_selectGroup(_addToGroupRequestCode, 0));
         break;
+      // 批量移出分组（对应上游 menu_remove_to_group）
+      case 'remove_to_group':
+        unawaited(_selectGroup(_removeFromGroupRequestCode, 0));
+        break;
       case 'change_source':
         _showChangeSourceDialog(selection);
         break;
@@ -580,13 +640,68 @@ class _BookshelfManageActivityState
         _vm.checkSelectedInterval(_displayBooks);
         break;
       case 'auto_task_refresh':
-        // 批量生成目录更新任务（对应上游菜单批量生成）
-        unawaited(_generateAutoTasks(selection));
+        // 批量生成目录更新任务（对应上游菜单批量生成 + cron 输入校验）
+        unawaited(_promptAndGenerateAutoTasks(selection));
         break;
       case 'save_cover':
         unawaited(_saveSelectedCovers(selection));
         break;
+      case 'restore_network_covers':
+        unawaited(_confirmRestoreCovers(
+          selection,
+          'restore_network_covers_confirm',
+          sourceCovers: false,
+        ));
+        break;
+      case 'restore_source_covers':
+        unawaited(_confirmRestoreCovers(
+          selection,
+          'restore_source_covers_confirm',
+          sourceCovers: true,
+        ));
+        break;
     }
+  }
+
+  /// 确认后批量恢复封面（对应上游 confirmRestoreNetworkCovers/SourceCovers）
+  Future<void> _confirmRestoreCovers(
+    List<Book> selection,
+    String confirmKey, {
+    required bool sourceCovers,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          sourceCovers
+              ? 'restore_source_covers'.getString(ctx)
+              : 'restore_network_covers'.getString(ctx),
+        ),
+        content: Text(confirmKey.getString(ctx)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('cancel'.getString(ctx)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('ok'.getString(ctx)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final count = sourceCovers
+        ? await _vm.restoreSourceCovers(selection)
+        : await _vm.restoreNetworkCovers(selection);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.tFormat('save_cover_result', [count, '']),
+        ),
+      ),
+    );
   }
 
   /// 批量保存选中书籍的网络封面（对应 D12「批量保存网络封面」）
@@ -632,6 +747,13 @@ class _BookshelfManageActivityState
       case _addToGroupRequestCode:
         final updated = _selectedBooks
             .map((book) => book.copyWith(group: book.group | groupId))
+            .toList();
+        await _vm.updateBooks(updated);
+        break;
+      case _removeFromGroupRequestCode:
+        // 位掩码移除分组，保留其它分组（上游 selectGroup 的 remove 语义）
+        final updated = _selectedBooks
+            .map((book) => book.copyWith(group: book.group & ~groupId))
             .toList();
         await _vm.updateBooks(updated);
         break;

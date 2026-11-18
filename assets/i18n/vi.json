@@ -3343,5 +3343,13 @@
   "review_icon_template_save": "保存当前 SVG",
   "review_icon_template_saved": "模板已保存",
   "review_icon_template_unnamed": "未命名模板",
-  "review_icon_templates_title": "SVG 模板"
+  "review_icon_templates_title": "SVG 模板",
+  "restore_network_covers": "Restore network covers",
+  "restore_network_covers_confirm": "Clear persisted local covers of selected books and show network covers again?",
+  "restore_source_covers": "Restore source covers",
+  "restore_source_covers_confirm": "Clear persisted and custom covers of selected books and show source covers again?",
+  "persist_network_covers": "Save network covers locally",
+  "update_book_info_toc": "Update details and TOC",
+  "update_book_info_toc_submitted": "Submitted details and TOC update requests for %1$d books",
+  "create_book_update_task": "Create book update task"
 }

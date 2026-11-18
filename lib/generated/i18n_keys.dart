@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：500
+// 格式模板数：501
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -1844,6 +1844,10 @@ class I18nFmt {
   /// `更新书籍失败: %s`
   static String updateBookFailedArg(Object? arg0) =>
       AppI18n.tFormat('update_book_failed_arg', [arg0]);
+
+  /// `已提交 %1$d 本书的详情和目录更新请求`
+  static String updateBookInfoTocSubmitted(Object? arg0) =>
+      AppI18n.tFormat('update_book_info_toc_submitted', [arg0]);
 
   /// `更新封面失败: %s`
   static String updateCoverFailedArg(Object? arg0) =>

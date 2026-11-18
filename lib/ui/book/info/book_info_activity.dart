@@ -215,7 +215,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         : BlurCoverView(
             key: _blurKey,
             url: book.getDisplayCover(),
-            sourceOrigin: book.origin,
+            sourceOrigin: book.getCoverSourceOrigin(),
           );
     // 对应原项目 BookInfoActivity.kt:160-162
     // arcView.setBgColor(backgroundColor); llInfo.setBackgroundColor(backgroundColor)
@@ -383,11 +383,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             value: 'clear_cache',
                             child: Text('clear_cache'.getString(context)),
                           ),
-                          // 生成目录更新任务（对应上游 menu_auto_task_refresh）
-                          PopupMenuItem(
-                            value: 'auto_task_refresh',
-                            child: Text('auto_task_refresh'.getString(context)),
-                          ),
+                          // 生成目录更新任务（对应上游 menu_create_book_update_task：
+                          // 仅在书架内、有书源、非本地、可更新时显示）
+                          if (state.inBookshelf &&
+                              state.bookSource != null &&
+                              !book.isLocal &&
+                              book.canUpdate)
+                            PopupMenuItem(
+                              value: 'auto_task_refresh',
+                              child: Text(
+                                'auto_task_refresh'.getString(context),
+                              ),
+                            ),
                           // 日志（对应原项目 menu_log）
                           PopupMenuItem(
                             value: 'log',
@@ -767,7 +774,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               imageUrl: book.getDisplayCover(),
                               name: book.name,
                               author: book.author,
-                              sourceOrigin: book.origin,
+                              sourceOrigin: book.getCoverSourceOrigin(),
                               // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
                               // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
                               width: 110,

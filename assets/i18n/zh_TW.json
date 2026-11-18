@@ -3343,5 +3343,13 @@
   "review_icon_template_save": "保存当前 SVG",
   "review_icon_template_saved": "模板已保存",
   "review_icon_template_unnamed": "未命名模板",
-  "review_icon_templates_title": "SVG 模板"
+  "review_icon_templates_title": "SVG 模板",
+  "restore_network_covers": "恢复网络封面",
+  "restore_network_covers_confirm": "清除所选书籍的本地固化封面并重新显示网络封面？",
+  "restore_source_covers": "恢复书源封面",
+  "restore_source_covers_confirm": "清除所选书籍的本地固化封面和自定义封面并重新显示书源封面？",
+  "persist_network_covers": "保存网络封面到本地",
+  "update_book_info_toc": "更新详情和目录",
+  "update_book_info_toc_submitted": "已提交 %1$d 本书的详情和目录更新请求",
+  "create_book_update_task": "生成书籍更新任务"
 }

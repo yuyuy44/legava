@@ -49,6 +49,8 @@ class BookGroup {
   static const int idAudio = -3;
   static const int idNetNone = -4;
   static const int idLocalNone = -5;
+  /// 视频分组（上游 BookGroup.IdVideo = -6）
+  static const int idVideo = -6;
   static const int idError = -11;
 
   BookGroup({
@@ -100,6 +102,8 @@ class BookGroup {
         return '$groupName(${AppI18n.t('net_no_group')})';
       case idLocalNone:
         return '$groupName(${AppI18n.t('local_no_group')})';
+      case idVideo:
+        return '$groupName(${AppI18n.t('video_type')})';
       case idError:
         return '$groupName(${AppI18n.t('update_book_fail')})';
       default:

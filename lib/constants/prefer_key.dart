@@ -122,6 +122,16 @@ class PreferKey {
   static const String bookshelfLayout = 'bookshelfLayout';
   static const String bookshelfSort = 'bookshelfSort';
 
+  /// 书架阅读进度/最近阅读/统计/书名布局/边距（上游 PreferKey 24-29）
+  /// 本端业务已接通但此前用裸字符串，这里补齐常量防止漂移。
+  /// showBookshelfReadProgress 上游旧布尔键由三档 mode 覆盖（mode==0 隐藏）。
+  static const String showBookshelfReadProgress = 'showBookshelfReadProgress';
+  static const String bookshelfReadProgressMode = 'bookshelfReadProgressMode';
+  static const String showBookshelfRecentReading = 'showBookshelfRecentReading';
+  static const String showBookshelfStats = 'showBookshelfStats';
+  static const String showBooknameLayout = 'showBooknameLayout';
+  static const String bookshelfMargin = 'bookshelfMargin';
+
   /// 订阅源管理布局样式（Flutter 优化：原项目无此功能，仅列表布局）
   /// 0 - 网格视图（grid，默认）
   /// 1 - 列表视图（list）

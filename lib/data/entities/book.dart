@@ -254,6 +254,18 @@ class Book with RuleDataInterface, BaseBook {
     return customIntro?.isNotEmpty == true ? customIntro : intro;
   }
 
+  /// 封面请求应使用的书源 origin（对应上游 getCoverSourceOrigin）
+  ///
+  /// 上游只在自定义封面与书源同 baseUrl 时才复用书源凭据；跨站返回 null，
+  /// 否则会把书源 Cookie/Referer 泄露给第三方图床，或被防盗链拒绝。
+  /// 本地持久化封面不走网络，也返回 null。
+  String? getCoverSourceOrigin() {
+    if (persistedCoverUrl != null && persistedCoverUrl!.isNotEmpty) {
+      return null;
+    }
+    return coverSourceOrigin(origin, customCoverUrl);
+  }
+
   /// 获取未读章节数
   int getUnreadChapterNum() {
     return (totalChapterNum - durChapterIndex - 1)
@@ -689,6 +701,18 @@ class Book with RuleDataInterface, BaseBook {
     return config.reverseToc;
   }
 
+  // 目录显示反转 / 展开（对应上游 Book.kt:214-226）
+  void setReverseTocDisplay(bool reversed) => config.reverseTocDisplay = reversed;
+  bool getReverseTocDisplay() => config.reverseTocDisplay;
+  void setTocExpanded(bool expanded) => config.tocExpanded = expanded;
+  bool getTocExpanded() => config.tocExpanded;
+
+  // 播放模式 / 倍速（对应上游 Book.kt:366-381）
+  void setPlayMode(int playMode) => config.playMode = playMode;
+  int getPlayMode() => config.playMode;
+  void setPlaySpeed(double playSpeed) => config.playSpeed = playSpeed;
+  double getPlaySpeed() => config.playSpeed;
+
   /// 设置是否使用替换规则（对应原项目 setUseReplaceRule）
   void setUseReplaceRule(bool useReplaceRule) {
     config.useReplaceRule = useReplaceRule;
@@ -1008,6 +1032,22 @@ class ReadConfig {
   @JsonKey(name: 'reverse_toc', defaultValue: false)
   bool reverseToc;
 
+  /// 目录界面显示反转（不同于 reverseToc 的正文方向，对应上游 reverseTocDisplay）
+  @JsonKey(name: 'reverse_toc_display', defaultValue: false)
+  bool reverseTocDisplay;
+
+  /// 目录展开状态（对应上游 tocExpanded）
+  @JsonKey(name: 'toc_expanded', defaultValue: true)
+  bool tocExpanded;
+
+  /// 播放模式（对应上游 playMode）
+  @JsonKey(name: 'play_mode', defaultValue: 0)
+  int playMode;
+
+  /// 播放倍速（对应上游 playSpeed）
+  @JsonKey(name: 'play_speed', defaultValue: 1.0)
+  double playSpeed;
+
   @JsonKey(name: 'page_anim')
   int? pageAnim;
 
@@ -1069,6 +1109,10 @@ class ReadConfig {
 
   ReadConfig({
     this.reverseToc = false,
+    this.reverseTocDisplay = false,
+    this.tocExpanded = true,
+    this.playMode = 0,
+    this.playSpeed = 1.0,
     this.pageAnim,
     this.reSegment = false,
     this.imageStyle,
@@ -1211,4 +1255,17 @@ extension BookExtensions on Book {
   bool readSimulating() {
     return config.readSimulating;
   }
+}
+
+/// 封面同源判定（对应上游 Book.kt:coverSourceOrigin）
+///
+/// 自定义封面与书源同 baseUrl 时才返回 origin 供 Referer 使用；
+/// 无自定义封面、或任一方不是合法 URL 时按上游口径处理。
+String? coverSourceOrigin(String origin, String? customCoverUrl) {
+  final customUrl = customCoverUrl?.trim();
+  if (customUrl == null || customUrl.isEmpty) return origin;
+  final sourceBase = NetworkUtils.getBaseUrl(origin);
+  final coverBase = NetworkUtils.getBaseUrl(customUrl);
+  if (sourceBase == null || coverBase == null) return null;
+  return sourceBase.toLowerCase() == coverBase.toLowerCase() ? origin : null;
 }
