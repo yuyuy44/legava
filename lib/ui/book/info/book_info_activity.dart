@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/book_type.dart';
+import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask
 import 'package:legava/data/entities/book.dart';
@@ -97,6 +98,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   ///（表现：之后再进详情页一直转圈、封面不出来）。
   ProviderSubscription<BookInfoState>? _bookInfoSubscription;
 
+  /// 书源 java.refreshBookInfo() / java.reGetBook() 的刷新订阅
+  void Function()? _refreshBookInfoSubscription;
+
   /// 封面 GlobalKey（功能增强：用于调用 CoverImageView.reload() 刷新封面）
   final GlobalKey<CoverImageViewState> _coverKey = GlobalKey();
 
@@ -132,11 +136,30 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         );
       }
     });
+
+    // 书源脚本请求刷新书籍详情（对应上游 BookInfoActivity 监听 REFRESH_BOOK_INFO）
+    // 事件携带 sourceKey；为避免别的书源脚本误刷本页面，键不匹配时忽略。
+    // 空键（取不到 source key 的旧脚本）按「刷新当前书」处理。
+    _refreshBookInfoSubscription = observeEvent(
+      EventBus.refreshBookInfo,
+      (data) {
+        final book = ref.read(bookInfoViewModelProvider).book;
+        if (book == null || !mounted) return;
+        final key = data is String ? data.trim() : '';
+        if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
+          return;
+        }
+        unawaited(
+          ref.read(bookInfoViewModelProvider.notifier).refreshBook(book),
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
     _bookInfoSubscription?.close();
+    _refreshBookInfoSubscription?.call();
     _introFocusNode.dispose();
     super.dispose();
   }

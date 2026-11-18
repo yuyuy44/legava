@@ -1,0 +1,34 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// 书源 java.refreshBookInfo() / java.reGetBook() 从只 post 无监听补齐
+void main() {
+  String read(String path) => File(path).readAsStringSync();
+
+  test('书籍详情页监听 refreshBookInfo 并调 refreshBook', () {
+    final source = read('lib/ui/book/info/book_info_activity.dart');
+    expect(source.contains('observeEvent('), isTrue);
+    expect(source.contains('EventBus.refreshBookInfo'), isTrue);
+    expect(source.contains('.refreshBook(book)'), isTrue);
+    expect(source.contains('_refreshBookInfoSubscription?.call()'), isTrue);
+  });
+
+  test('按 sourceKey 过滤，避免别的书源脚本误刷当前页', () {
+    final source = read('lib/ui/book/info/book_info_activity.dart');
+    final start = source.indexOf('_refreshBookInfoSubscription = observeEvent(');
+    expect(start, greaterThan(0));
+    final body = source.substring(start, start + 700);
+    expect(body.contains('book.origin'), isTrue);
+    expect(body.contains('key != book.origin'), isTrue);
+    // 空键仍需刷新（旧脚本取不到 source key）
+    expect(body.contains('key.isNotEmpty &&'), isTrue);
+  });
+
+  test('桥层两个入口都 post 该事件', () {
+    final bridge = read('lib/helpers/js_bridge.dart');
+    expect(bridge.contains('postRefresh(EventBus.refreshBookInfo)'), isTrue);
+    final stubs = read('lib/helpers/rule_context_stubs.dart');
+    expect(stubs.contains('postEvent(EventBus.refreshBookInfo, sourceUrl)'), isTrue);
+  });
+}
