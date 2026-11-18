@@ -8,7 +8,9 @@ import 'package:pip_kit/pip_kit.dart'; // iOS 系统画中画的宿主
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/app_router.dart';
+import 'package:legava/ui/login/source_login_v2_dialog.dart';
 import 'package:legava/ui/theme_adapter.dart';
+import 'package:legava/utils/app_navigator_key.dart';
 import 'package:legava/utils/localization_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:toastification/toastification.dart'; // ToastificationWrapper（全平台 Toast 支持）
@@ -24,6 +26,7 @@ class LegavaApp extends StatefulWidget {
 class _LegavaAppState extends State<LegavaApp> {
   /// 订阅原项目 RECREATE 事件（对应 Activity.recreate()）
   void Function()? _recreateSubscription;
+  void Function()? _reLoginSubscription;
 
   @override
   void initState() {
@@ -57,6 +60,25 @@ class _LegavaAppState extends State<LegavaApp> {
     _recreateSubscription = observeEvent(EventBus.recreate, (_) {
       if (mounted) setState(() {});
     });
+
+    // 书源脚本 java.reLoginView()：登录过期时弹出对应书源的登录框。
+    // 上游由 Activity 监听；本端事件可能在任意页面发出，因此在 App 根节点
+    // 用全局 navigator 打开对话框（与 java.showBrowser 的落地方式一致）。
+    _reLoginSubscription = observeEvent(EventBus.reLoginView, (data) {
+      final sourceKey = data is Map ? data['sourceKey']?.toString() ?? '' : '';
+      if (sourceKey.isEmpty) return;
+      final context = appNavigatorKey.currentContext;
+      if (context == null) return;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (_) => SourceLoginV2Dialog(
+            sourceKey: sourceKey,
+            sourceType: 'bookSource',
+          ),
+        ),
+      );
+    });
   }
 
   @override
@@ -65,6 +87,7 @@ class _LegavaAppState extends State<LegavaApp> {
     AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
     AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);
     _recreateSubscription?.call();
+    _reLoginSubscription?.call();
     super.dispose();
   }
 
