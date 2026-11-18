@@ -13,6 +13,8 @@ import 'package:legava/ui/rss/article/base_rss_articles_adapter.dart';
 import 'package:legava/ui/rss/article/rss_articles_adapter.dart';
 import 'package:legava/ui/rss/article/rss_articles_adapter1.dart';
 import 'package:legava/ui/rss/article/rss_articles_adapter2.dart';
+import 'package:legava/ui/rss/article/rss_articles_adapter3.dart';
+import 'package:legava/ui/rss/article/rss_articles_adapter4.dart';
 import 'package:legava/ui/rss/article/rss_articles_view_model.dart';
 import 'package:legava/ui/rss/article/rss_read_record_view_model.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
@@ -187,6 +189,26 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
         );
       case 2:
         return RssArticlesAdapter2(
+          articles: _articles,
+          callback: this,
+          scrollController: _scrollController,
+          loadMoreState: _loadMoreState,
+          loadMoreErrorMsg: _loadMoreErrorMsg,
+          onLoadMoreTap: _loadMore,
+        );
+      case 3:
+        // 瀑布流（对应上游 articleStyle == 3 的 StaggeredGridLayoutManager）
+        return RssArticlesAdapter3(
+          articles: _articles,
+          callback: this,
+          scrollController: _scrollController,
+          loadMoreState: _loadMoreState,
+          loadMoreErrorMsg: _loadMoreErrorMsg,
+          onLoadMoreTap: _loadMore,
+        );
+      case 4:
+        // 三列网格（对应上游 articleStyle == 4 的 GridLayoutManager(_, 3)）
+        return RssArticlesAdapter4(
           articles: _articles,
           callback: this,
           scrollController: _scrollController,

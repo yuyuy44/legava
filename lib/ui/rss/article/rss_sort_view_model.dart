@@ -87,7 +87,9 @@ class RssSortViewModel extends _$RssSortViewModel {
       final rssSource = state.rssSource;
       if (rssSource == null) return;
 
-      if (rssSource.articleStyle < 2) {
+      // 对应上游 RssSortViewModel.switchLayout：0→1→2→3→4→0
+      // 3 = 瀑布流，4 = 三列网格（此前本端只循环到 2）。
+      if (rssSource.articleStyle < 4) {
         rssSource.articleStyle += 1;
       } else {
         rssSource.articleStyle = 0;

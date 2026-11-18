@@ -34,7 +34,7 @@ import 'package:legava/view_models/read/page/entities/text_chapter.dart';
 import 'package:legava/view_models/read/page/entities/text_page.dart'; // TextPage
 import 'package:legava/view_models/read/page/entities/text_pos.dart'; // ✅ 新增 - TextPos
 
-//import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
+import 'package:legava/utils/word_boundary.dart'; // 长按选词边界（字形簇安全）
 import 'package:legava/view_models/read/page/entities/text_line.dart';
 
 import 'page_view.dart' as legado_page;
@@ -255,81 +255,6 @@ class _ReadViewState extends ConsumerState<ReadView>
   bool reverseStartCursor = false;
   bool reverseEndCursor = false;
   static const double _handleSize = 24.0;
-
-  /// 查找单词边界（对应原项目 Line 348-359: boundary.setText...boundary.next()）
-  ///
-  /// 使用 characters 包模拟 Java 的 BreakIterator.getWordInstance()
-  (int start, int end) _findWordBoundary(String text, int position) {
-    if (text.isEmpty || position < 0 || position >= text.length) {
-      return (position, position + 1);
-    }
-
-    final runes = text.runes.toList();
-    if (position >= runes.length) {
-      return (position, position);
-    }
-
-    final charAtPos = String.fromCharCode(runes[position]);
-
-    if (_isCJKChar(charAtPos)) {
-      return (position, position + 1);
-    }
-
-    if (_isWordCharacter(charAtPos)) {
-      var start = position;
-      while (start > 0) {
-        final prevChar = String.fromCharCode(runes[start - 1]);
-        if (!_isWordCharacter(prevChar) || _isCJKChar(prevChar)) break;
-        start--;
-      }
-      var end = position + 1;
-      while (end < runes.length) {
-        final nextChar = String.fromCharCode(runes[end]);
-        if (!_isWordCharacter(nextChar) || _isCJKChar(nextChar)) break;
-        end++;
-      }
-      return (start, end);
-    }
-
-    return (position, position + 1);
-  }
-
-  bool _isCJKChar(String char) {
-    if (char.isEmpty) return false;
-    final codeUnit = char.codeUnitAt(0);
-    return (codeUnit >= 0x4E00 && codeUnit <= 0x9FFF) ||
-        (codeUnit >= 0x3400 && codeUnit <= 0x4DBF) ||
-        (codeUnit >= 0x20000 && codeUnit <= 0x2A6DF) ||
-        (codeUnit >= 0x2A700 && codeUnit <= 0x2B73F) ||
-        (codeUnit >= 0xF900 && codeUnit <= 0xFAFF) ||
-        (codeUnit >= 0x2F800 && codeUnit <= 0x2FA1F) ||
-        (codeUnit >= 0x3000 && codeUnit <= 0x303F) ||
-        (codeUnit >= 0xFF00 && codeUnit <= 0xFFEF) ||
-        (codeUnit >= 0x3040 && codeUnit <= 0x309F) ||
-        (codeUnit >= 0x30A0 && codeUnit <= 0x30FF) ||
-        (codeUnit >= 0xAC00 && codeUnit <= 0xD7AF);
-  }
-
-  bool _isWordCharacter(String char) {
-    if (char.isEmpty) return false;
-
-    final codeUnit = char.codeUnitAt(0);
-
-    if ((codeUnit >= 65 && codeUnit <= 90) ||
-        (codeUnit >= 97 && codeUnit <= 122)) {
-      return true;
-    }
-
-    if (codeUnit >= 48 && codeUnit <= 57) {
-      return true;
-    }
-
-    if (codeUnit == 0x5F) {
-      return true;
-    }
-
-    return false;
-  }
 
   /// 默认滑动距离阈值
   ///
@@ -1202,7 +1127,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         final paragraphText = lines.join();
 
         // 对应原项目 Line 348-359: 使用 BreakIterator 查找单词边界
-        final (wordStart, wordEnd) = _findWordBoundary(paragraphText, cIndex);
+        final (wordStart, wordEnd) = findWordBoundary(paragraphText, cIndex);
 
         // 对应原项目 Line 360-381: 遍历行列计算 startPos 和 endPos
         var ci = 0;
