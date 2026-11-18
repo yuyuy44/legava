@@ -537,10 +537,16 @@ class AppWebDav {
     try {
       // 已按文件名倒序（最新在前）
       final names = await getBackupNames();
-      final stale = names
-          .where((name) => name.endsWith('.zip'))
-          .skip(keepCount)
-          .where((name) => name != currentFileName);
+
+      // 先把本次刚上传的文件排除，再决定删哪些历史备份。
+      // 不能直接 skip(keepCount)：PROPFIND 可能还没列出刚上传的文件
+      // （缓存/最终一致性），此时 names 里没有 currentFileName，
+      // skip(keepCount) 会把旧备份当成「最新 N 份」全留下——表现就是
+      // 「设置填了 1，却还是两份」。对应上游 AppWebDav.kt:200-209。
+      final others = names
+          .where((name) => name.endsWith('.zip') && name != currentFileName)
+          .toList();
+      final stale = others.skip(keepCount > 1 ? keepCount - 1 : 0);
       for (final name in stale) {
         try {
           await WebDav('$_rootWebDavUrl$name', auth).delete();
@@ -568,8 +574,14 @@ class AppWebDav {
       final files = await webDav.listFiles();
 
       // 过滤出以 "backup" 开头的文件并排序
+      // 对应上游 AppWebDav.kt:198：目录也要排除，否则同名目录会混进备份列表
       final backupFiles = files
-          .where((file) => file.displayName.startsWith('backup'))
+          .where(
+            (file) =>
+                !file.isDir &&
+                file.displayName.startsWith('backup') &&
+                file.displayName.endsWith('.zip'),
+          )
           .toList();
 
       // 按名称自然排序后反转（降序）

@@ -31,6 +31,17 @@ class ReadBookConfig {
   /// 共享配置文件名（对应原项目的 const val shareConfigFileName）
   static const String shareConfigFileName = 'shareReadConfig.json';
 
+  // ===== 下划线配置归一化常量（对应上游 ReadBookConfig.kt:42-55）=====
+  static const int underlineModeOff = 0;
+  static const int underlineModeDoubleDashed = 6;
+  static const int underlineConfigVersion = 1;
+  static const double defaultUnderlineWidth = 1;
+  static const double minUnderlineWidth = 0;
+  static const double maxUnderlineWidth = 10;
+  static const double defaultUnderlineDistance = 4;
+  static const double minUnderlineDistance = 0;
+  static const double maxUnderlineDistance = 30;
+
   /// 获取配置文件基础目录
   ///
   /// 全平台统一使用 [AppPaths.configDir]：
@@ -67,6 +78,11 @@ class ReadBookConfig {
 
   /// 共享配置（对应原项目的 val shareConfig）
   static Config? shareConfig;
+
+  // 归一化幂等保护（对应上游 underlineConfigInitialized / normalized*ConfigRefs）
+  static bool _underlineConfigInitialized = false;
+  static List<Config> _normalizedUnderlineConfigRefs = const [];
+  static Config? _normalizedShareConfig;
 
   /// 是否为漫画模式（对应原项目 ReadBookConfig.isComic Line 58）
   static bool isComic = false;
@@ -943,7 +959,10 @@ class ReadBookConfig {
   }
 
   /// 初始化共享配置（对应原项目的 fun initShareConfig()）
-  static Future<void> initShareConfig() async {
+  ///
+  /// [normalizeUnderline] 为 false 时跳过归一化：恢复备份流程里样式偏好随后
+  /// 才会写入，过早归一化会让旧设备的选中样式覆盖新恢复的下划线设置。
+  static Future<void> initShareConfig({bool normalizeUnderline = true}) async {
     try {
       final sharePath = await shareConfigFilePath;
       final shareFile = File(sharePath);
@@ -959,6 +978,7 @@ class ReadBookConfig {
     } catch (_) {
       shareConfig = configList.length > 5 ? configList[5] : Config();
     }
+    if (normalizeUnderline) normalizeUnderlineConfig();
   }
 
   /// 获取所有图片背景路径列表（对应原项目的 getAllPicBgStr）
@@ -1237,10 +1257,134 @@ class ReadBookConfig {
     }
   }
 
+  /// 参与下划线归一化的配置集合：configList + 独立的 shareConfig
+  static List<Config> get _underlineConfigs {
+    final configs = List<Config>.from(configList);
+    final share = shareConfig;
+    if (share != null && !configs.any((c) => identical(c, share))) {
+      configs.add(share);
+    }
+    return configs;
+  }
+
+  /// 配置对象被整体替换（如恢复备份后重新 init）时，缓存的引用需要失效
+  static bool _underlineSourcesChanged() {
+    if (_normalizedUnderlineConfigRefs.length != configList.length) return true;
+    for (var i = 0; i < configList.length; i++) {
+      if (!identical(_normalizedUnderlineConfigRefs[i], configList[i])) {
+        return true;
+      }
+    }
+    final share = shareConfig;
+    final independent =
+        share != null && !configList.any((c) => identical(c, share));
+    return !identical(_normalizedShareConfig, independent ? share : null);
+  }
+
+  /// 把选中样式（或任一具备新版本的样式）的下划线设置传播到所有样式。
+  ///
+  /// 对应上游 `ReadBookConfig.normalizeUnderlineConfigs`：下划线本来就是
+  /// 「全局一套、存进每套配置以兼容老备份」的字段。不归一化会让恢复备份后
+  /// 旧设备的选中样式继续覆盖其它样式的下划线设置（上游 #1395）。
+  static void normalizeUnderlineConfigs(
+    List<Config> configs, {
+    int legacyIndex = 0,
+  }) {
+    if (configs.isEmpty) return;
+
+    Config? preferred;
+    if (legacyIndex >= 0 && legacyIndex < configs.length) {
+      preferred = configs[legacyIndex];
+    }
+
+    Config? firstWhere(bool Function(Config) test) {
+      for (final c in configs) {
+        if (test(c)) return c;
+      }
+      return null;
+    }
+
+    // 与上游保持一致的选择顺序：优先选中样式里版本最新的，其次任一新版本，
+    // 再退到非关闭状态的样式，最后才用第一套。
+    Config? source =
+        preferred != null &&
+                preferred.underlineConfigVersion >= underlineConfigVersion
+            ? preferred
+            : null;
+    source ??= firstWhere(
+      (c) => c.underlineConfigVersion >= underlineConfigVersion,
+    );
+    source ??=
+        preferred != null && preferred.underlineMode != underlineModeOff
+            ? preferred
+            : null;
+    source ??= firstWhere((c) => c.underlineMode != underlineModeOff);
+    source ??= configs.first;
+
+    final hasNew = source.underlineConfigVersion >= underlineConfigVersion;
+    final mode = source.underlineMode
+        .clamp(underlineModeOff, underlineModeDoubleDashed)
+        .toInt();
+    final color = hasNew ? source.underlineColor : 0;
+    final colorSet = hasNew && source.underlineColorSet;
+    final width = hasNew
+        ? source.underlineWidth
+            .clamp(minUnderlineWidth, maxUnderlineWidth)
+            .toDouble()
+        : defaultUnderlineWidth;
+    final distance = hasNew
+        ? source.underlineDistance
+            .clamp(minUnderlineDistance, maxUnderlineDistance)
+            .toDouble()
+        : defaultUnderlineDistance;
+    final bodyEnabled = hasNew ? source.underlineBodyEnabled : true;
+    final titleEnabled = hasNew ? source.underlineTitleEnabled : true;
+
+    for (final config in configs) {
+      config.underlineMode = mode;
+      config.underlineColor = color;
+      config.underlineColorSet = colorSet;
+      config.underlineWidth = width;
+      config.underlineDistance = distance;
+      config.underlineBodyEnabled = bodyEnabled;
+      config.underlineTitleEnabled = titleEnabled;
+      config.underlineConfigVersion = underlineConfigVersion;
+    }
+  }
+
+  /// 幂等的归一化入口（对应上游 private normalizeUnderlineConfig）
+  static void normalizeUnderlineConfig({bool force = false}) {
+    final share = shareConfig;
+    final shareNeedsInit =
+        share != null && share.underlineConfigVersion < underlineConfigVersion;
+    if (!force &&
+        _underlineConfigInitialized &&
+        !configList.any(
+          (c) => c.underlineConfigVersion < underlineConfigVersion,
+        ) &&
+        !shareNeedsInit &&
+        !_underlineSourcesChanged()) {
+      return;
+    }
+    normalizeUnderlineConfigs(
+      _underlineConfigs,
+      legacyIndex: readStyleSelect,
+    );
+    _underlineConfigInitialized = true;
+    _normalizedUnderlineConfigRefs = List<Config>.from(configList);
+    _normalizedShareConfig = share;
+  }
+
+  /// 恢复备份、样式偏好已应用后再归一化（对应上游 #1395 的修复）
+  static void normalizeUnderlineConfigAfterRestore() {
+    normalizeUnderlineConfig(force: true);
+  }
+
   /// 保存配置列表（对应原项目 ReadBookConfig.save Line 119-132）
   ///
   /// 将 configList 和 shareConfig 保存到 JSON 文件
   static Future<void> saveConfigList() async {
+    normalizeUnderlineConfig();
     try {
       // 保存 configList
       final configPath = await configFilePath;

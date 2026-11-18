@@ -28,9 +28,14 @@ void main() {
     expect(webdav.contains('if (keepCount <= 0) return;'), isTrue);
     // 判空必须在 skip 之前
     final guard = webdav.indexOf('if (keepCount <= 0) return;');
-    final skip = webdav.indexOf('.skip(keepCount)');
+    final skip = webdav.indexOf('.skip(keepCount > 1 ? keepCount - 1 : 0)');
     expect(guard, greaterThan(0));
     expect(skip, greaterThan(guard));
+    // 上游 #1420：本次上传的文件必须先排除，PROPFIND 漏列新文件时
+    // 才能按 keep-1 正确清理历史备份
+    final filter = webdav.indexOf('name != currentFileName');
+    expect(filter, greaterThan(guard));
+    expect(filter, lessThan(skip));
   });
 
   test('设置项写明 0 的含义，避免再次疑惑', () {

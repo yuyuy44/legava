@@ -261,6 +261,13 @@ class Restore {
     ReadBookConfig.instance.autoReadSpeed =
         prefs.getInt(PreferKey.autoReadSpeed) ?? 46;
 
+    // Step 26.1: 样式偏好已就位，此时才归一化下划线配置。
+    // 对应上游 Restore.kt:609-611（#1395）：否则旧设备的 readStyleSelect
+    // 会在下一步保存时把它的下划线设置写回所有样式。
+    if (!BackupConfig.ignoreReadConfig) {
+      ReadBookConfig.normalizeUnderlineConfigAfterRestore();
+    }
+
     // Step 27: 恢复成功提示（对应原项目 Restore.kt Line 285:
     //   appCtx.toastOnUi(R.string.restore_success)
     // ）
@@ -893,8 +900,9 @@ class Restore {
         }
         await srcFile.copy(destPath);
 
-        // 初始化共享配置
-        await ReadBookConfig.initShareConfig();
+        // 初始化共享配置，但**不要**在这里归一化下划线：
+        // 恢复流程稍后才会写入 readStyleSelect，上游 #1395 正是修这个顺序问题。
+        await ReadBookConfig.initShareConfig(normalizeUnderline: false);
       }
     } catch (e) {
       AppLog().put('恢复阅读界面出错\n$e', error: e);

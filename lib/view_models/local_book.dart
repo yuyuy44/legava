@@ -707,10 +707,37 @@ class LocalBookUtils {
       // 必须打开书籍详情后才会显示。
       book = await _refreshLatestChapter(book);
 
+      // 导入后自动上传到 WebDav（对应上游 LocalBook.kt importFile/importFiles）。
+      // 所有 UI 导入路径都汇入本静态方法，上传必须挂在这里；此前只挂在
+      // LocalBookNotifier.importFiles 上，而那条链路没有 UI 调用，开关形同虚设。
+      unawaited(autoUploadToWebDav([book]));
+
       return book;
     } catch (e) {
       AppLog().put('ImportFile Error', error: e);
       rethrow;
+    }
+  }
+
+  /// 导入后自动上传到 WebDav
+  ///
+  /// 开关关闭或未配置 WebDav 时直接返回。上传失败只记日志，不影响导入结果。
+  ///
+  /// 只处理本地书：上传成功后 `origin` 会带上 `webDavTag`，仍被认作本地书，
+  /// 章节解析与阅读行为不变。这条链路让「A 机导入 → 自动上传 → B 机恢复时
+  /// 自动下载」自然成立，不必再手动点一次上传。
+  static Future<void> autoUploadToWebDav(List<Book> books) async {
+    if (books.isEmpty) return;
+    if (!AppConfig.instance.webDavBookAutoUpload) return;
+    final manager = AppWebDav().defaultBookWebDav;
+    if (manager == null) return;
+    for (final book in books) {
+      if (!book.isLocal) continue;
+      try {
+        await manager.upload(book);
+      } catch (e) {
+        AppLog().put('上传书籍到 WebDav 失败: ${book.name}\n$e', error: e);
+      }
     }
   }
 
@@ -1398,30 +1425,8 @@ class LocalBookNotifier extends _$LocalBookNotifier {
       importingFiles: [],
     );
 
-    // 导入后自动上传到 WebDav（对应上游 LocalBook.autoUploadToWebDav）
-    unawaited(_autoUploadToWebDav(importedBooks));
-  }
-
-  /// 导入后自动上传到 WebDav
-  ///
-  /// 开关关闭或未配置 WebDav 时直接返回。上传失败只记日志，不影响导入结果。
-  ///
-  /// 只处理本地书：上传成功后 `origin` 会带上 `webDavTag`，仍被认作本地书，
-  /// 章节解析与阅读行为不变。这条链路让「A 机导入 → 自动上传 → B 机恢复时
-  /// 自动下载」自然成立，不必再手动点一次上传。
-  Future<void> _autoUploadToWebDav(List<Book> books) async {
-    if (books.isEmpty) return;
-    if (!AppConfig.instance.webDavBookAutoUpload) return;
-    final manager = AppWebDav().defaultBookWebDav;
-    if (manager == null) return;
-    for (final book in books) {
-      if (!book.isLocal) continue;
-      try {
-        await manager.upload(book);
-      } catch (e) {
-        AppLog().put('上传书籍到 WebDav 失败: ${book.name}\n$e', error: e);
-      }
-    }
+    // 走与 LocalBookUtils.importFile 相同的统一上传入口，避免两处实现分叉。
+    unawaited(LocalBookUtils.autoUploadToWebDav(importedBooks));
   }
 
   /// 导入TXT文件
