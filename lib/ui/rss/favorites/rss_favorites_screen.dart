@@ -11,6 +11,9 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_star.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_adapter.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
+import 'package:legava/data/entities/rss_article.dart';
+import 'package:legava/helpers/rss/rss_video_url_resolver.dart';
+import 'package:legava/ui/video/video_player_activity.dart';
 
 /// RSS 收藏列表页面
 class RssFavoritesScreen extends ConsumerStatefulWidget {
@@ -55,6 +58,12 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
 
   @override
   void readRss(RssStar rssStar) {
+    // 上游 ReadRss.kt：收藏的视频文章（type==2）直接跳播放器
+    final article = rssStar.toRssArticle();
+    if (article.type == 2) {
+      unawaited(_openVideoArticle(article));
+      return;
+    }
     // 跳转到阅读页面（对应原项目 Line 71-75）
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -62,6 +71,34 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
           origin: rssStar.origin,
           link: rssStar.link,
           title: rssStar.title,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openVideoArticle(RssArticle article) async {
+    final directUrl = RssVideoUrlResolver.fromArticle(article);
+    if (!mounted) return;
+    if (directUrl == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ReadRssActivity(
+            origin: article.origin,
+            link: article.link,
+            title: article.title,
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerActivity(
+          bookUrl: article.link,
+          origin: article.origin,
+          record: article.link,
+          directUrl: directUrl,
+          videoTitle: article.title,
         ),
       ),
     );

@@ -18,6 +18,8 @@ import 'package:legava/ui/rss/article/rss_articles_adapter4.dart';
 import 'package:legava/ui/rss/article/rss_articles_view_model.dart';
 import 'package:legava/ui/rss/article/rss_read_record_view_model.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
+import 'package:legava/helpers/rss/rss_video_url_resolver.dart';
+import 'package:legava/ui/video/video_player_activity.dart';
 import 'package:legava/ui/widget/recycler/load_more_view.dart';
 
 /// RSS 文章列表页面
@@ -299,6 +301,12 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
           ),
     );
 
+    // 上游 ReadRss.kt:49-75：type==2 的视频文章直接跳播放器，不进阅读页
+    if (rssArticle.type == 2) {
+      unawaited(_openVideoArticle(rssArticle));
+      return;
+    }
+
     // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -306,6 +314,36 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
           title: rssArticle.title,
           origin: rssArticle.origin,
           link: rssArticle.link,
+        ),
+      ),
+    );
+  }
+
+  /// 视频文章：解析正文直链后打开 RSS 播放页（阶段1已支持 RSS 分支）
+  Future<void> _openVideoArticle(RssArticle article) async {
+    final directUrl = RssVideoUrlResolver.fromArticle(article);
+    if (!mounted) return;
+    if (directUrl == null) {
+      // 列表尚未加载正文：回退到阅读页，由正文 video 点击脚本打开播放器
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ReadRssActivity(
+            title: article.title,
+            origin: article.origin,
+            link: article.link,
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerActivity(
+          bookUrl: article.link,
+          origin: article.origin,
+          record: article.link,
+          directUrl: directUrl,
+          videoTitle: article.title,
         ),
       ),
     );
