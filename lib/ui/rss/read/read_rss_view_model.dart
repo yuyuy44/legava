@@ -450,28 +450,65 @@ class ReadRssViewModel extends _$ReadRssViewModel {
   /// [clHtml] 的纯函数实现（便于单测，不依赖 Riverpod）
   ///
   /// [sourceStyle] 订阅源自定义样式；为空时用默认样式。
+  /// 视频点击脚本：给正文里每个 <video> 加透明覆盖链接，
+  /// 点击走 legadovideo:// scheme，由阅读页导航拦截打开播放器。
+  /// 对应上游通过 JS 调用 java.openVideoPlayer 的直链播放支线。
+  static const String _videoClickScript = '''
+<script type="text/javascript">
+(function(){
+  try {
+    var videos = document.querySelectorAll('video');
+    for (var i = 0; i < videos.length; i++) {
+      var v = videos[i];
+      var src = v.getAttribute('src') || v.currentSrc || '';
+      if (!src) {
+        var s = v.querySelector('source');
+        if (s) src = s.getAttribute('src') || '';
+      }
+      if (!src) continue;
+      var wrap = v.parentNode;
+      if (!wrap) continue;
+      if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
+      var a = document.createElement('a');
+      a.href = 'legadovideo://' + encodeURIComponent(src);
+      a.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;';
+      wrap.appendChild(a);
+    }
+  } catch (e) {}
+})();
+</script>
+''';
+
   static String buildContentHtml(String content, String? sourceStyle) {
     final hasStyle = sourceStyle != null && sourceStyle.trim().isNotEmpty;
     final style = hasStyle ? sourceStyle : _defaultRssStyle;
 
-    final styleEndIndex = content.indexOf('</style>');
+    // 视频点击脚本必须最后注入，确保 video 元素已解析；
+    // 放在 </body> 前，没有则追加到末尾。
+    final bodyEnd = content.toLowerCase().lastIndexOf('</body>');
+    final withVideoClick = bodyEnd >= 0
+        ? '${content.substring(0, bodyEnd)}$_videoClickScript'
+            '${content.substring(bodyEnd)}'
+        : '$content$_videoClickScript';
+
+    final styleEndIndex = withVideoClick.indexOf('</style>');
     if (styleEndIndex >= 0) {
       // 正文自带样式：源样式必须插在它之后才有更高优先级。
       // 没有源样式时保持正文原样（上游同样只在 style 非空时插入）。
-      if (!hasStyle) return content;
+      if (!hasStyle) return withVideoClick;
       final insertAt = styleEndIndex + '</style>'.length;
-      return '${content.substring(0, insertAt)}'
+      return '${withVideoClick.substring(0, insertAt)}'
           '<style>$style</style>'
-          '${content.substring(insertAt)}';
+          '${withVideoClick.substring(insertAt)}';
     }
 
-    final headEndIndex = content.indexOf('</head>');
+    final headEndIndex = withVideoClick.indexOf('</head>');
     if (headEndIndex >= 0) {
-      return '${content.substring(0, headEndIndex)}'
+      return '${withVideoClick.substring(0, headEndIndex)}'
           '<style>$style</style>'
-          '${content.substring(headEndIndex)}';
+          '${withVideoClick.substring(headEndIndex)}';
     }
-    return '<style>$style</style>$content';
+    return '<style>$style</style>$withVideoClick';
   }
 
   /// 朗读（对应原项目 Line 345-361）

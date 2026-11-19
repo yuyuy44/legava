@@ -98,6 +98,22 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// 更新 RSS 阅读/播放进度（对应上游 RssReadRecordDao.updateDurPos）
+  ///
+  /// insertRecord 是 insertOrIgnore，重复插入不会更新 durPos，
+  /// 视频播放必须走这个显式更新。
+  Future<void> updateRecordDurPos({
+    required String record,
+    required String origin,
+    required int durPos,
+  }) async {
+    await (update(rssReadRecords)
+          ..where(
+            (t) => t.record.equals(record) & t.origin.equals(origin),
+          ))
+        .write(RssReadRecordsCompanion(durPos: Value(durPos)));
+  }
+
   /// 删除所有 RSS 阅读记录（对应原项目 deleteAllRecord）
   Future<void> deleteAllRecord() async {
     // 对应原项目 RssReadRecordDao.kt Line 18-19

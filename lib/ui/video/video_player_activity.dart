@@ -62,12 +62,26 @@ class VideoPlayerActivity extends StatefulWidget {
     super.key,
     required this.bookUrl,
     this.inBookshelf = true,
+    // RSS 视频模式（对应上游 VideoPlay.initSource 的 sourceType=rss）
+    this.origin,
+    this.record,
+    this.directUrl,
+    this.videoTitle,
   });
 
   final String bookUrl;
 
   /// 是否在书架中打开（对应上游 VideoPlay.inBookshelf）
   final bool inBookshelf;
+
+  /// RSS 源 URL（sourceType=rss 时的 sourceKey）
+  final String? origin;
+  /// RSS 记录 link（对应上游 record extra）
+  final String? record;
+  /// RSS 文章里解析出的视频直链（阶段1：已解析好直接播）
+  final String? directUrl;
+  /// RSS 视频标题
+  final String? videoTitle;
 
   @override
   State<VideoPlayerActivity> createState() => _VideoPlayerActivityState();
@@ -83,6 +97,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   /// 章节正文解析后的真实播放地址（对应上游 VideoPlay.videoUrl）
   /// 外开/复制/播放器都用它，不能用未解析的章节 URL。
   String? _resolvedPlayUrl;
+
+  /// RSS 视频模式（直链 + 源 URL 齐全）
+  bool get _isRssMode =>
+      widget.directUrl != null && widget.origin != null;
 
   List<BookChapter> _toc = const [];
   List<BookChapter> _volumes = const [];
@@ -182,8 +200,39 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   // ==================== 初始化 ====================
 
+  /// 读取 RSS 视频起始进度：优先收藏(star)，其次阅读记录(record)
+  /// （对应上游 VideoPlay.initSource 的 durPos 读取顺序）
+  Future<int> _loadRssStartPosition() async {
+    final origin = widget.origin;
+    final record = widget.record;
+    if (origin == null || record == null) return 0;
+    try {
+      final star = await appDb.rssStarDao.get(origin, record);
+      if (star != null && star.durPos > 0) return star.durPos;
+      final rec = await appDb.rssReadRecordDao.getRecord(record, origin);
+      if (rec != null && rec.durPos > 0) return rec.durPos;
+    } catch (_) {}
+    return 0;
+  }
+
   Future<void> _init() async {
     try {
+      // RSS 视频：直链播放，不读 Book/章节/选集（对应上游 sourceType=rss）
+      if (_isRssMode) {
+        final pos = await _loadRssStartPosition();
+        if (!mounted) return;
+        setState(() => _loading = false);
+        await _playChapter(
+          BookChapter(
+            index: 0,
+            title: widget.videoTitle ?? '视频',
+            url: widget.directUrl!,
+          ),
+          startPosition: pos,
+        );
+        return;
+      }
+
       final book = await appDb.bookDao.getBook(widget.bookUrl);
       if (book == null) {
         _fail(AppI18n.t('book_not_found'));
@@ -323,6 +372,16 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   /// 解析章节正文得到真实播放地址与请求头（对应上游 VideoPlay.videoUrl + headerMap）
   Future<_PlayInfo?> _resolvePlayInfo(BookChapter chapter) async {
+    // RSS 模式：直接用已解析的直链，不再走书源正文解析
+    if (_isRssMode) {
+      final source = widget.origin == null
+          ? null
+          : await appDb.rssSourceDao.getByKey(widget.origin!);
+      return _PlayInfo(
+        url: widget.directUrl!,
+        headers: source?.getHeaderMap(hasLoginHeader: true) ?? const {},
+      );
+    }
     final book = _book;
     if (book == null) return null;
     if (book.isLocal) {
@@ -404,10 +463,28 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   }
 
   Future<void> _saveProgress() async {
-    final book = _book;
     final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final position = controller.value.position.inSeconds;
+
+    // RSS 视频：进度写 rssReadRecord/rssStar，不碰 Book
+    if (_isRssMode) {
+      final origin = widget.origin;
+      final record = widget.record;
+      if (origin == null || record == null) return;
+      try {
+        await appDb.rssReadRecordDao.updateRecordDurPos(
+          record: record,
+          origin: origin,
+          durPos: position,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    final book = _book;
     final chapter = _chapter;
-    if (book == null || controller == null || chapter == null) return;
+    if (book == null || chapter == null) return;
     if (!controller.value.isInitialized) return;
     try {
       book

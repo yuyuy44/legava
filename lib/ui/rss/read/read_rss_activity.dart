@@ -33,6 +33,7 @@ import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:legava/ui/rss/read/read_rss_view_model.dart';
 import 'package:legava/ui/rss/read/rss_webview_java_bridge.dart';
 import 'package:legava/ui/rss/read/visible_web_view.dart';
+import 'package:legava/ui/video/video_player_activity.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1288,6 +1289,27 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
+    // 正文 <video> 点击（由 clHtml 注入的 legadovideo:// 链接触发）：
+    // 打开 RSS 视频播放器，按文章 origin/link 续播并回写进度。
+    if (uri.scheme == 'legadovideo') {
+      final directUrl = Uri.decodeComponent(uri.host);
+      if (directUrl.isNotEmpty) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VideoPlayerActivity(
+                bookUrl: widget.link ?? '',
+                origin: widget.origin,
+                record: widget.link ?? '',
+                directUrl: directUrl,
+                videoTitle: getSource()?.sourceName,
+              ),
+            ),
+          ),
+        );
+      }
+      return NavigationDecision.prevent;
+    }
     // 下载链接：交给下载器（替代 onDownloadStartRequest）
     if (wv.isLikelyDownloadUrl(request.url)) {
       _showDownloadMenu(request.url);

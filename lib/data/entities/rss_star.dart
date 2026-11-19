@@ -197,6 +197,10 @@ class RssStar {
       image: image,
       group: group,
       variable: variable,
+      // 上游 RssStar.kt:43-56：视频类型与进度必须带上，
+      // 否则收藏页打开视频文章会丢类型、无法续播
+      type: type,
+      durPos: durPos,
     );
   }
 

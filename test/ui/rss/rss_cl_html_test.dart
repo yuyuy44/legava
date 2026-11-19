@@ -39,7 +39,10 @@ void main() {
     test('无源样式：正文已有样式则原样返回，否则注入默认样式', () {
       const withStyle =
           '<html><head><style>p{color:red}</style></head><body>x</body></html>';
-      expect(ReadRssViewModel.buildContentHtml(withStyle, null), withStyle);
+      // 正文样式保留原样，不额外注入源样式；但视频点击脚本始终注入
+      final result = ReadRssViewModel.buildContentHtml(withStyle, null);
+      expect(result, contains(withStyle.substring(0, withStyle.indexOf('</body>'))));
+      expect(result, contains('legadovideo://'));
 
       const withoutStyle = '<html><head></head><body>x</body></html>';
       final html = ReadRssViewModel.buildContentHtml(withoutStyle, '  ');
