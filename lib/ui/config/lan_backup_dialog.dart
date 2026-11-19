@@ -128,7 +128,10 @@ class LanBackupFlow {
       receivedDir = File(received.file).parent;
 
       // 恢复前先备份当前设备（对应原项目 backupBeforeLanRestoreLocked）
-      await Backup.backupLocked();
+      // 上游显式 uploadWebDav=false 并从 contentKeys 剔除 cookie/源缓存：
+      // 这是恢复前的本地保护性快照，不应覆盖云端备份或把登录态推上云。
+      // 本端 lanTransfer 正好具备「不上传 WebDAV + 不写 Cookie/源缓存」语义。
+      await Backup.backupLocked(lanTransfer: true);
       await Restore.restore(backupFile: received.file, lanTransfer: true);
       if (context.mounted) _toast(context, AppI18n.t('restore_success'));
     } catch (e) {
@@ -234,6 +237,13 @@ class _LanBackupSendDialogState extends State<LanBackupSendDialog> {
                 ? descriptor.deviceName
                 : descriptor.hosts.first,
             style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          // 上游 lan_backup_waiting：提示会话有效期，避免用户误以为二维码常驻
+          Text(
+            AppI18n.t('lan_backup_waiting'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),

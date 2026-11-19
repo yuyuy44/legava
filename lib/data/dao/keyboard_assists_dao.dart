@@ -31,6 +31,9 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToKeyboardAssist(row)).toList();
   }
 
+  /// 清空全部（恢复备份时保证与备份完全一致，对应上游 deleteAll）
+  Future<int> deleteAll() => delete(keyboardAssists).go();
+
   /// 根据类型获取键盘辅助（对应原项目 getByType）
   Future<List<ka.KeyboardAssist>> getByType(int type) async {
     // 对应原项目 KeyboardAssistsDao.kt Line 13-14

@@ -317,17 +317,41 @@ class Restore {
       archive = ZipDecoder().decodeBytes(bytes);
     }
 
+    final root = Directory(destDir).absolute;
+    final rootPath = await root.resolveSymbolicLinks();
+
     for (final file in archive) {
-      final filename = '$destDir/${file.name}';
+      // 上游 ZipUtils.resolveArchiveEntryFile：拒绝绝对路径、盘符、
+      // 以及 canonical 后越出目标目录的 entry（防ZIP Slip路径穿越）。
+      final entryPath = _safeArchiveEntryPath(rootPath, file.name);
+      if (entryPath == null) {
+        AppLog().put('跳过不安全的备份条目: ${file.name}');
+        continue;
+      }
 
       if (file.isFile) {
-        final outFile = File(filename);
-        await outFile.create(recursive: true);
+        final outFile = File(entryPath);
+        await outFile.parent.create(recursive: true);
         await outFile.writeAsBytes(file.content as List<int>);
       } else {
-        await Directory(filename).create(recursive: true);
+        await Directory(entryPath).create(recursive: true);
       }
     }
+  }
+
+  /// 解析 ZIP entry 路径，越界或非法的返回 null（对应上游 resolveArchiveEntryFile）
+  static String? _safeArchiveEntryPath(String rootPath, String rawName) {
+    if (rawName.isEmpty) return null;
+    // Windows 盘符绝对路径（C:\ 或 C:/）
+    if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(rawName)) return null;
+    final candidate = path.normalize(path.join(rootPath, rawName));
+    final normalizedRoot = path.normalize(rootPath);
+    // normalize 后必须仍在 root 内（处理 ../ 穿越）
+    if (candidate != normalizedRoot &&
+        !candidate.startsWith('$normalizedRoot${path.separator}')) {
+      return null;
+    }
+    return candidate;
   }
 
   /// 删除目录及其内容
@@ -628,6 +652,8 @@ class Restore {
     );
     if (assists == null || assists.isEmpty) return;
 
+    // 上游恢复前先 deleteAll：保证恢复后与备份完全一致，本机独有条目不残留
+    await appDb.keyboardAssistsDao.deleteAll();
     // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
     await appDb.keyboardAssistsDao.insertKeyboardAssist(assistList: assists);
   }
@@ -645,31 +671,45 @@ class Restore {
     final deviceId = await _getDeviceId();
 
     for (final record in records) {
-      // 展示元数据取较新的一侧：旧备份没有这三列（metadataEditedAt = 0），
-      // 不会把本机已经改过的书名/作者冲掉
+      // 旧备份的 deviceId 可能为空，归一化为当前设备 ID，避免生成重复记录
+      // （对应上游 mergeRestoredReadRecord 的 androidId 归一化）。
+      final normalized = record.deviceId.isEmpty
+          ? record.copyWith(deviceId: deviceId)
+          : record;
+
       final existing = await appDb.readRecordDao.getRecord(
-        deviceId: record.deviceId,
-        bookName: record.bookName,
-        author: record.author,
+        deviceId: normalized.deviceId,
+        bookName: normalized.bookName,
+        author: normalized.author,
       );
-      final merged = record.withDisplayMetadata(existing);
 
-      // 判断是不是本机记录
-      if (record.deviceId != deviceId) {
-        // 非本机记录，直接插入
-        await appDb.readRecordDao.insertReadRecord(record: merged);
-      } else {
-        // 本机记录，比较时间
-        final existingTime = await appDb.readRecordDao.getReadTime(
-          bookName: record.bookName,
-          deviceId: record.deviceId,
-          author: record.author,
+      // 展示元数据取较新一侧（用户手改的书名/作者不被冲掉）
+      var merged = normalized.withDisplayMetadata(existing);
+      if (existing != null) {
+        // 上游 ReadRecordMerge：进度快照取 lastRead 较新一侧，
+        // 封面取非空，readTime 取最大值，resolvedAuthor 取非空。
+        final newer = normalized.lastRead > existing.lastRead
+            ? normalized
+            : existing;
+        merged = merged.copyWith(
+          lastRead: newer.lastRead,
+          lastChapterTitle: newer.lastChapterTitle,
+          lastChapterIndex: newer.lastChapterIndex,
+          lastChapterPos: newer.lastChapterPos,
+          coverUrl: normalized.coverUrl?.isNotEmpty == true
+              ? normalized.coverUrl
+              : existing.coverUrl,
+          resolvedAuthor: normalized.resolvedAuthor?.isNotEmpty == true
+              ? normalized.resolvedAuthor
+              : existing.resolvedAuthor,
+          readTime: [
+            normalized.readTime,
+            existing.readTime,
+          ].reduce((a, b) => a > b ? a : b),
         );
-
-        if (existingTime == null || existingTime < record.readTime) {
-          await appDb.readRecordDao.insertReadRecord(record: merged);
-        }
       }
+
+      await appDb.readRecordDao.insertReadRecord(record: merged);
     }
   }
 

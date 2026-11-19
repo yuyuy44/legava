@@ -1030,12 +1030,12 @@ class AppConfig {
   /// 此前下限写成 1，填 0 会被强制成 1——用户以为「不清理」，实际会把
   /// 历史备份删到只剩一份，与预期完全相反。这里改为允许 0（真的不清理）。
   int get webDavBackupKeepCount {
-    final value = prefs.getInt('webDavBackupKeepCount') ?? 3;
+    final value = prefs.getInt(PreferKey.webDavBackupKeepCount) ?? 3;
     return value < 0 ? 0 : value;
   }
 
   set webDavBackupKeepCount(int value) {
-    unawaited(prefs.setInt('webDavBackupKeepCount', value < 0 ? 0 : value));
+    unawaited(prefs.setInt(PreferKey.webDavBackupKeepCount, value < 0 ? 0 : value));
   }
 
   /// 恢复缺失的本地书（对应上游 webDavBookAutoRestore，默认关闭）
@@ -1068,9 +1068,9 @@ class AppConfig {
   /// 与「恢复缺失的本地书」配套：开启后导入即上传，另一台设备恢复备份时
   /// 能自动取回文件。默认关闭，避免在用户不知情时把整本书传上去。
   bool get webDavBookAutoUpload =>
-      prefs.getBool('webDavBookAutoUpload') ?? false;
+      prefs.getBool(PreferKey.webDavBookAutoUpload) ?? false;
   set webDavBookAutoUpload(bool value) {
-    unawaited(prefs.setBool('webDavBookAutoUpload', value));
+    unawaited(prefs.setBool(PreferKey.webDavBookAutoUpload, value));
   }
 
   /// 全文搜索范围：0 全书 / 1 向下 / 2 向上（记住上次选择）

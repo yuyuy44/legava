@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:async/async.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/app_database.dart';
@@ -231,7 +232,17 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
           final webDavUrl = book.origin.substring(
             BookType.webDavTag.length,
           );
-          await AppWebDav().deleteFile(webDavUrl);
+          try {
+            await AppWebDav().deleteFile(webDavUrl);
+          } catch (e) {
+            // 上游 delete_webdav_book_file_fail：WebDAV 删除失败单独提示，
+            // 不能再被外层统一吞成「删除书籍失败」（用户会误以为本地也没删掉）。
+            AppLog().put(
+              '${AppI18n.t('delete_webdav_book_file_fail')}: $e',
+              error: e,
+              toast: true,
+            );
+          }
         }
       }
       // 通知书架刷新

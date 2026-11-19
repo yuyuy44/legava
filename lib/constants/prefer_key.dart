@@ -379,6 +379,8 @@ class PreferKey {
   static const String onlyLatestBackup = 'onlyLatestBackup';
   static const String autoCheckNewBackup = 'autoCheckNewBackup';
   static const String shrinkDatabase = 'shrinkDatabase';
+  /// 备份内容选择（对应上游 PreferKey.backupContent）
+  static const String backupContent = 'backupContent';
 
   // ==================== WebDAV同步 ====================
   static const String webDavUrl = 'web_dav_url';
@@ -388,6 +390,10 @@ class PreferKey {
   static const String webDavDeviceName = 'webDavDeviceName';
   /// 恢复缺失的本地书（对应上游 pref_config_backup.xml webDavBookAutoRestore）
   static const String webDavBookAutoRestore = 'webDavBookAutoRestore';
+  /// WebDAV 保留份数（对应上游 PreferKey.webDavBackupKeepCount）
+  static const String webDavBackupKeepCount = 'webDavBackupKeepCount';
+  /// 导入本地书后自动上传（对应上游 PreferKey.webDavBookAutoUpload）
+  static const String webDavBookAutoUpload = 'webDavBookAutoUpload';
   /// 当前启用的底栏图集名（空串 = 默认图标）
   static const String bottomBarSkin = 'bottomBarSkin';
 

@@ -698,7 +698,9 @@ class _BookshelfManageActivityState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.tFormat('save_cover_result', [count, '']),
+          sourceCovers
+              ? I18nFmt.restoreSourceCoverResult(count)
+              : I18nFmt.restoreNetworkCoverResult(count),
         ),
       ),
     );

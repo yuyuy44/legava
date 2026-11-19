@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：502
+// 格式模板数：504
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -1391,6 +1391,14 @@ class I18nFmt {
   /// `恢复失败: %s`
   static String restoreFailedArg(Object? arg0) =>
       AppI18n.tFormat('restore_failed_arg', [arg0]);
+
+  /// `已恢复 %1$d 本书的网络封面`
+  static String restoreNetworkCoverResult(Object? arg0) =>
+      AppI18n.tFormat('restore_network_cover_result', [arg0]);
+
+  /// `已恢复 %1$d 本书的书源封面`
+  static String restoreSourceCoverResult(Object? arg0) =>
+      AppI18n.tFormat('restore_source_cover_result', [arg0]);
 
   /// `恢复朗读失败: %s`
   static String resumeAloudFailed(Object? arg0) =>

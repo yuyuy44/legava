@@ -28,7 +28,9 @@ Future<bool?> _confirmUploadImpl(BuildContext context) {
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('dialog_title'.getString(context)),
-      content: Text('confirm_upload'.getString(context)),
+      // 上游 webdav_book_exists_confirm：此确认只在已有远程 URL 时弹出，
+      // 语义就是同名覆盖，用通用「确定上传？」会丢失后果信息。
+      content: Text('webdav_book_exists_confirm'.getString(context)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),

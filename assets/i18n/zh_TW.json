@@ -3353,5 +3353,13 @@
   "update_book_info_toc_submitted": "已提交 %1$d 本书的详情和目录更新请求",
   "create_book_update_task": "生成书籍更新任务",
   "toc_search_match_count": "匹配 %1$d/%2$d 章",
-  "toc_volume_title_match": "卷名匹配"
+  "toc_volume_title_match": "卷名匹配",
+  "lan_backup_waiting": "请在接收设备扫描此二维码。临时会话五分钟后失效。",
+  "restore_network_cover_result": "已恢复 %1$d 本书的网络封面",
+  "restore_source_cover_result": "已恢复 %1$d 本书的书源封面",
+  "delete_webdav_book_file": "同时删除 WebDAV 同名文件",
+  "delete_webdav_book_file_fail": "删除 WebDAV 同名文件失败",
+  "webdav_book_exists_confirm": "WebDAV 已存在同名书籍，是否覆盖？",
+  "upload_imported_book_to_webdav": "下载后同步到 WebDAV",
+  "webdav_book_auto_upload_s": "导入本地书籍后自动上传到 WebDAV 的 books 目录，便于其它设备直接读取"
 }

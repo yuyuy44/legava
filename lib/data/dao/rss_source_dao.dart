@@ -33,13 +33,23 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据多个 URL 获取 订阅源列表（对应原项目 getRssSources）
+  ///
+  /// 上游按 RSS_SOURCE_QUERY_CHUNK_SIZE=900 分块，避开 SQLite 变量上限
+  /// （大批量导入一次性 isIn 全量会触发 "too many SQL variables"）。
+  static const int _queryChunkSize = 900;
+
   Future<List<rs.RssSource>> getRssSources(List<String> sourceUrls) async {
-    // 对应原项目 RssSourceDao.kt Line 24-25
-    // select * from rssSources where sourceUrl in (:sourceUrls)
-    final rows = await (select(
-      rssSources,
-    )..where((t) => t.sourceUrl.isIn(sourceUrls))).get();
-    return rows.map((row) => _mapToRssSource(row)).toList();
+    if (sourceUrls.isEmpty) return <rs.RssSource>[];
+    final result = <rs.RssSource>[];
+    for (var start = 0; start < sourceUrls.length; start += _queryChunkSize) {
+      final end = (start + _queryChunkSize).clamp(0, sourceUrls.length);
+      final chunk = sourceUrls.sublist(start, end);
+      final rows = await (select(
+        rssSources,
+      )..where((t) => t.sourceUrl.isIn(chunk))).get();
+      result.addAll(rows.map((row) => _mapToRssSource(row)));
+    }
+    return result;
   }
 
   /// 获取 订阅源数量
