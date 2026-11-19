@@ -21,6 +21,7 @@ import 'package:video_player/video_player.dart';
 import 'package:legava/helpers/config/video_play_config.dart';
 import 'package:legava/helpers/videoplayer/video_pip.dart';
 import 'package:legava/helpers/videoplayer/video_player_helper.dart';
+import 'package:legava/helpers/videoplayer/video_url_position_cache.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'video_interaction.dart';
@@ -103,6 +104,15 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
         await controller.dispose();
         return;
       }
+      // 同一 URL 二次进入自动续播（对应上游 VideoPlay 的 VIDEO_POS 缓存）
+      final saved = await VideoUrlPositionCache.get(widget.url);
+      if (saved != null && saved > 0 && controller.value.isInitialized) {
+        await controller.seekTo(Duration(seconds: saved));
+      }
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       setState(() {
         _controller = controller;
         _loading = false;
@@ -156,6 +166,16 @@ class _VideoUrlPlayerActivityState extends State<VideoUrlPlayerActivity> {
     _hideTimer?.cancel();
     unawaited(_pipSub?.cancel());
     final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      final pos = controller.value.position.inSeconds;
+      // 播完（或接近末尾）清进度，下次从头播；否则按 URL 存 20 天
+      final duration = controller.value.duration.inSeconds;
+      if (duration > 0 && pos >= duration - 2) {
+        unawaited(VideoUrlPositionCache.remove(widget.url));
+      } else {
+        unawaited(VideoUrlPositionCache.put(widget.url, pos));
+      }
+    }
     if (controller != null) VideoPlayerHelper.disposeController(controller);
     super.dispose();
   }
