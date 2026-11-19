@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../../constants/app_log.dart';
 import '../../data/entities/book.dart';
@@ -161,8 +160,9 @@ class AudioCacheManager {
   static Future<String> cacheChapter(
     BookSource source,
     Book book,
-    BookChapter chapter,
-  ) async {
+    BookChapter chapter, {
+    void Function(int received, int? total)? onProgress,
+  }) async {
     final playUrl = (await WebBook.getContentAwait(
       source,
       book,
@@ -178,11 +178,7 @@ class AudioCacheManager {
       baseUrl: source.bookSourceUrl,
       source: source,
     );
-    final response = await analyzeUrl.getByteArrayAwait();
-    if (response.isEmpty) throw StateError('空音频响应');
-
-    // 扩展名：优先 Content-Type；getByteArrayAwait 不返回 headers，
-    // 退化用 URL 后缀，取不到则 mp3（多数音频源）
+    // 扩展名：流式下载不返回 headers，用 URL 后缀推断，取不到则 mp3（多数音频源）
     final ext = AudioCachePolicy.detectExtension(playUrl: playUrl) ?? 'mp3';
     final revision = DateTime.now().microsecondsSinceEpoch
         .toRadixString(16)
@@ -203,8 +199,13 @@ class AudioCacheManager {
     final target = File('$folder/$name');
     final part = File('$folder/tmp_${key.value}_$revision.part');
 
-    await part.writeAsBytes(Uint8List.fromList(response), flush: true);
-    if (!AudioCachePolicy.isCompleteFile(await part.length(), response.length)) {
+    // 流式写盘：大音频不再整包进内存；downloadToFile 内部校验
+    // Content-Length 并拒绝 0 字节响应。
+    final written = await analyzeUrl.downloadToFile(
+      part.path,
+      onProgress: onProgress,
+    );
+    if (!AudioCachePolicy.isCompleteFile(written, null)) {
       await part.delete();
       throw StateError('音频缓存写入不完整');
     }

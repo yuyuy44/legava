@@ -9,6 +9,7 @@ import 'package:legava/data/entities/bookmark.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/audio/audio_cache_manager.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/view_models/local_book.dart';
@@ -171,7 +172,15 @@ class TocNotifier extends _$TocNotifier {
       if (book.isLocalTxt) {
         return {};
       }
-      return await BookHelp.getChapterFiles(book);
+      final names = await BookHelp.getChapterFiles(book);
+      // 音频书：把已缓存章节 key 也加入集合，目录页显示缓存标记
+      if (book.isAudio) {
+        names.addAll(
+          (await AudioCacheManager.listCachedChapterKeys(book.bookUrl))
+              .map((key) => key.value),
+        );
+      }
+      return names;
     } catch (e) {
       return {};
     }

@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
+import '../../constants/app_log.dart'; // AppLog
 import '../../helpers/rule_big_data_help.dart'; // RuleBigDataHelp（大变量）
 import '../../models/analyze_rule/rule_data_interface.dart'; // 添加 RuleDataInterface
 import '../../utils/json_utils.dart';
@@ -190,13 +191,23 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
   /// 导致书源规则在文章对象上写的大变量读不回来。
   @override
   void putBigVariable(String key, String? value) {
-    RuleBigDataHelp.putRssVariable(origin, link, key, value);
+    // 大变量写盘失败不能中断规则执行（同步 void 无法等待 initDirs）
+    try {
+      RuleBigDataHelp.putRssVariable(origin, link, key, value);
+    } catch (e) {
+      AppLog().put('RssArticle 写大变量失败', error: e);
+    }
   }
 
   /// 获取大变量（对应上游 BaseRssArticle.getBigVariable）
   @override
   String? getBigVariable(String key) {
-    return RuleBigDataHelp.getRssVariable(origin, link, key);
+    try {
+      return RuleBigDataHelp.getRssVariable(origin, link, key);
+    } catch (e) {
+      AppLog().put('RssArticle 读大变量失败', error: e);
+      return null;
+    }
   }
 
   // ==================== RuleDataInterface 实现 ====================

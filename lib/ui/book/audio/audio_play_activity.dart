@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/view_models/audio_play.dart';
 import 'package:legava/helpers/audio/audio_cache_manager.dart';
+import 'package:legava/services/audio_cache_service.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -348,6 +349,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                       const Icon(Icons.download_for_offline),
                       const SizedBox(width: 8),
                       Text('audio_cache_current_chapter'.getString(context)),
+                    ],
+                  ),
+                ),
+                // 批量缓存后续 10 章（阶段D：队列+取消，不做通知/前台服务）
+                PopupMenuItem<String>(
+                  value: 'cache_next_10',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.download),
+                      const SizedBox(width: 8),
+                      Text('audio_cache_range'.getString(context)),
                     ],
                   ),
                 ),
@@ -872,6 +884,40 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     }
   }
 
+  /// 批量缓存当前章之后 10 章（阶段D 简化入口）
+  Future<void> _handleCacheNextRange(dynamic audioState) async {
+    final book = audioState.book;
+    final source = audioState.bookSource;
+    final chapter = audioState.currentChapter;
+    if (book == null || source == null || chapter == null) return;
+
+    if (AudioCacheService.instance.isRunning) {
+      AudioCacheService.instance.cancel();
+      return;
+    }
+    final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+    if (chapters.isEmpty || !mounted) return;
+
+    final start = chapter.index + 1;
+    final end = start + 9;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('audio_cache_start_range'.getString(context)),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+    await AudioCacheService.instance.start(
+      AudioCacheTask(
+        book: book,
+        source: source,
+        startIndex: start,
+        endIndex: end,
+      ),
+      getChapters: () async => chapters,
+    );
+  }
+
   /// 清除当前章节缓存（对应上游 clearCurrentAudioCache）
   Future<void> _handleClearChapterCache(dynamic audioState) async {
     final book = audioState.book;
@@ -904,6 +950,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         unawaited(_handleCacheChapter(audioState));
         break;
       // 清除本章缓存（对应上游 clearCurrentAudioCache）
+      // 批量缓存后续 10 章（对应上游 showAudioCacheRange 的简化入口）
+      case 'cache_next_10':
+        unawaited(_handleCacheNextRange(audioState));
+        break;
       case 'clear_chapter_cache':
         unawaited(_handleClearChapterCache(audioState));
         break;

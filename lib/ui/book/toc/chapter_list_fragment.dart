@@ -9,6 +9,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/audio/audio_cache_key.dart';
 import 'package:legava/utils/color_utils.dart';
 
 import 'chapter_list_adapter.dart';
@@ -195,7 +196,9 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
     if (isLocalBook || chapter.isVolume) {
       return true;
     }
-    return cacheFileNames.contains(chapter.getFileName());
+    if (cacheFileNames.contains(chapter.getFileName())) return true;
+    // 音频缓存以 AudioCacheKey（章节 URL 的 MD5）标记
+    return cacheFileNames.contains(AudioCacheKey.from(chapter).value);
   }
 
   @override

@@ -315,6 +315,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
   /// 初始化 Player 流监听
   /// 本章片尾是否已经处理过（避免位置流每 200ms 重复触发）
   bool _closeCreditsHandled = false;
+  /// 本地缓存播放失败只回源自愈一次，避免坏源导致无限重试
+  bool _cachedRetryAttempted = false;
 
   /// 到达「时长 - 跳过片尾秒数」时主动切下一章
   ///
@@ -540,6 +542,8 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
 
   /// 内容加载完成后更新播放状态（对应原项目 contentLoadFinish）
   void _contentLoadFinish(BookChapter chapter, String content) {
+    // 换章或回源成功后重置自愈次数
+    _cachedRetryAttempted = false;
     if (chapter.index == state.book?.durChapterIndex) {
       state = state.copyWith(currentPlayUrl: content);
       unawaited(_upPlayUrl());
@@ -716,6 +720,21 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
       _updateAudioPlayNotification(isPlaying: true);
       _updateWakeLock(true);
     } catch (e) {
+      // 本地缓存文件播放失败：删除坏缓存并回源一次
+      // （对应上游 AudioPlay.retryAfterCachedPlaybackError）
+      final isLocalFile =
+          !playUrl.startsWith('http://') && !playUrl.startsWith('https://');
+      if (isLocalFile && !_cachedRetryAttempted) {
+        _cachedRetryAttempted = true;
+        final book = state.book;
+        final chapter = state.currentChapter;
+        if (book != null && chapter != null) {
+          await AudioCacheManager.removeCachedChapter(book.bookUrl, chapter);
+        }
+        state = state.copyWith(currentPlayUrl: null);
+        unawaited(_loadPlayUrl());
+        return;
+      }
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.playFailed(e),

@@ -2243,6 +2243,95 @@ class AnalyzeUrl {
     });
   }
 
+  /// 流式下载到文件（对应上游 AnalyzeUrl.getInputStream 的长音频场景）
+  ///
+  /// 与 [getByteArrayAwait] 同样复用 headerMap / Cookie / 代理 / JS 求值，
+  /// 但用 Dio `ResponseType.stream` 边收边写，避免把整段音频读进内存。
+  /// 返回写入字节数；[onProgress] 在收到 Content-Length 时按字节回调。
+  Future<int> downloadToFile(
+    String targetPath, {
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    await _ensureUrlAsyncEvaluated();
+    final dataUri = _getByteArrayIfDataUri();
+    if (dataUri != null) {
+      await File(targetPath).writeAsBytes(dataUri, flush: true);
+      return dataUri.length;
+    }
+
+    // Rust 单栈（TLS 指纹与 java.ajax 一致）是同步 FFI，无法流式；
+    // 保持它与 getByteArrayAwait 同栈，避免防爬站点拿到不同指纹回壳页。
+    if (HttpStackConfig.rulesUseRust) {
+      final bytes = await getByteArrayAwait();
+      await File(targetPath).writeAsBytes(bytes, flush: true);
+      onProgress?.call(bytes.length, bytes.length);
+      return bytes.length;
+    }
+
+    return await concurrentRateLimiter.withLimit(() async {
+      _setCookie();
+      final dio = proxy != null && proxy!.isNotEmpty
+          ? HttpHelper().getProxyDio(proxy)
+          : HttpHelper().dio;
+      final effectiveCallTimeout = _getEffectiveCallTimeout();
+      CancelToken? cancelToken;
+      Timer? callTimer;
+      if (effectiveCallTimeout != null) {
+        cancelToken = CancelToken();
+        callTimer = Timer(Duration(milliseconds: effectiveCallTimeout), () {
+          if (!cancelToken!.isCancelled) {
+            cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+          }
+        });
+      }
+      try {
+        final isBodyMethod =
+            method == 'POST' ||
+            method == 'PUT' ||
+            method == 'DELETE' ||
+            method == 'PATCH';
+        final response = await dio.request(
+          isBodyMethod ? urlNoQuery : url,
+          data: isBodyMethod ? (encodedForm ?? body) : null,
+          cancelToken: cancelToken,
+          options: Options(
+            method: method,
+            headers: headerMap.isEmpty ? null : headerMap,
+            responseType: ResponseType.stream,
+            followRedirects: followRedirects ?? true,
+            receiveTimeout: readTimeout != null
+                ? Duration(milliseconds: readTimeout!)
+                : null,
+          ),
+        );
+
+        final stream = response.data?.stream as Stream<List<int>>?;
+        if (stream == null) throw StateError('下载响应无数据流');
+        final totalHeader = response.headers.value('content-length');
+        final total = totalHeader == null ? null : int.tryParse(totalHeader);
+        final out = File(targetPath);
+        final sink = out.openWrite();
+        var received = 0;
+        try {
+          await for (final chunk in stream) {
+            sink.add(chunk);
+            received += chunk.length;
+            onProgress?.call(received, total);
+          }
+        } finally {
+          await sink.close();
+        }
+        if (received <= 0) throw StateError('空音频响应');
+        if (total != null && received != total) {
+          throw StateError('音频下载不完整: $received/$total');
+        }
+        return received;
+      } finally {
+        callTimer?.cancel();
+      }
+    });
+  }
+
   /// 检查是否是 data URI 并返回字节数组（对应原项目 Line 539: getByteArrayIfDataUri）
   ///
   /// 对齐上游：先判 `urlNoQuery.startsWith("data:")`，正则带 ^ 锚定。
