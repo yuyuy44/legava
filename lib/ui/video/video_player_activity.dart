@@ -46,6 +46,7 @@ import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
+import '../../utils/network_utils.dart';
 import '../../view_models/video/video_episodes.dart';
 import '../../view_models/web_book.dart';
 import 'video_interaction.dart';
@@ -78,6 +79,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   VideoPlayerController? _controller;
   Book? _book;
   BookChapter? _chapter;
+
+  /// 章节正文解析后的真实播放地址（对应上游 VideoPlay.videoUrl）
+  /// 外开/复制/播放器都用它，不能用未解析的章节 URL。
+  String? _resolvedPlayUrl;
 
   List<BookChapter> _toc = const [];
   List<BookChapter> _volumes = const [];
@@ -236,11 +241,18 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       _error = null;
     });
     try {
-      final url = await _resolveUrl(chapter);
-      if (url == null || url.isEmpty) {
+      // 切集前先保存上一集进度（对应上游 upDurIndex 先 saveRead(0)），
+      // 否则看到一半点下一集会永久丢失当前集位置。
+      if (_chapter != null && _chapter!.index != chapter.index) {
+        await _saveProgress();
+      }
+
+      final info = await _resolvePlayInfo(chapter);
+      if (info == null || info.url.isEmpty) {
         _fail(AppI18n.t('video_url_empty'));
         return;
       }
+      _resolvedPlayUrl = info.url;
 
       final old = _controller;
       if (old != null) {
@@ -249,7 +261,10 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         _controller = null;
       }
 
-      final controller = await VideoPlayerHelper.createController(url);
+      final controller = await VideoPlayerHelper.createController(
+        info.url,
+        headers: info.headers,
+      );
       controller.addListener(_onControllerChanged);
       await controller.setVolume(_volume);
       if (startPosition > 0) {
@@ -306,14 +321,24 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     });
   }
 
-  Future<String?> _resolveUrl(BookChapter chapter) async {
+  /// 解析章节正文得到真实播放地址与请求头（对应上游 VideoPlay.videoUrl + headerMap）
+  Future<_PlayInfo?> _resolvePlayInfo(BookChapter chapter) async {
     final book = _book;
     if (book == null) return null;
-    if (book.isLocal) return chapter.url;
+    if (book.isLocal) {
+      return _PlayInfo(url: chapter.url, headers: const {});
+    }
     final source = await appDb.bookSourceDao.getBookSource(book.origin);
     if (source == null) return null;
-    final content = await WebBook.getContentAwait(source, book, chapter);
-    return content.trim();
+    var url = (await WebBook.getContentAwait(source, book, chapter)).trim();
+    // 上游 VideoPlay：相对地址按书源 baseUrl 补全（DASH/相对 m3u8 必需）
+    if (url.isNotEmpty && !url.contains('://')) {
+      url = NetworkUtils.getAbsoluteURL(source.bookSourceUrl, url);
+    }
+    return _PlayInfo(
+      url: url,
+      headers: source.getHeaderMap(hasLoginHeader: true),
+    );
   }
 
   /// 下一集（跨卷按 toc 顺序推进，对应上游 moveToNextChapter）
@@ -340,7 +365,17 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
   void _playNext() {
     final next = _nextChapter();
-    if (next == null) return;
+    if (next == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppI18n.t('no_more_chapter')),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+      return;
+    }
     unawaited(_playChapter(next));
   }
 
@@ -378,7 +413,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       book
         ..durChapterIndex = chapter.index
         ..durChapterTitle = chapter.title
-        ..durChapterPos = controller.value.position.inSeconds;
+        ..durChapterPos = controller.value.position.inSeconds
+        // 上游 VideoPlay.kt:513 同步写入，否则书架「最近阅读」排序不刷新
+        ..durChapterTime = DateTime.now().millisecondsSinceEpoch;
       await appDb.bookDao.updateBook(book: book);
       // 保存观影进度（对应上游 VideoPlay.kt:523 SAVE_READ）
       unawaited(
@@ -498,6 +535,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final book = _book;
     final navigator = Navigator.of(context);
     if (book == null || widget.inBookshelf) {
+      // 上游 VideoPlayerActivity:756-760：已在书架也必须先回调 END_READ
+      // 再退出；此前这条主流路径反而漏发，书源脚本收不到结束事件。
+      if (book != null) {
+        unawaited(_notifyVideoEvent(SourceCallBack.endRead));
+      }
       navigator.maybePop();
       return;
     }
@@ -548,7 +590,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   /// 能处理该 URL 的第三方播放器（VLC / Infuse 等），是 iOS 上等价的
   /// 「选择其它应用打开」。桌面端交给系统默认应用。
   Future<void> _openWithOtherPlayer() async {
-    final url = _chapter?.url;
+    // 必须用解析后的真实播放地址（上游 VideoPlay.videoUrl），
+    // 章节原始 URL 常是网页/m3u8 文本，第三方播放器打不开。
+    final url = _resolvedPlayUrl ?? _chapter?.url;
     if (url == null || url.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -581,18 +625,6 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     }
   }
 
-  /// 当前视频的书源是否启用了定制按钮（对应上游 menuCustomBtn 可见性）
-  Future<bool> _videoSourceCustomButton() async {
-    final book = _book;
-    if (book == null) return false;
-    try {
-      final source = await appDb.bookSourceDao.getBookSource(book.origin);
-      return source?.customButton ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   /// 更多菜单（对应上游 video_play.xml 的书源相关入口）
   ///
   /// 只纳入 Flutter 端已有等价实现、且不影响播放状态的 4 项；
@@ -608,8 +640,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       12,
       0,
     );
-    // 上游 menu_custom_btn：仅 customButton 为真时显示；先算好再 showMenu
-    final showCustomButton = await _videoSourceCustomButton();
+    // 上游 menu_custom_btn/menu_login：都按书源能力决定可见性
+    final menuBook = _book;
+    final menuSource = menuBook == null
+        ? null
+        : await appDb.bookSourceDao.getBookSource(menuBook.origin);
+    final showCustomButton = menuSource?.customButton ?? false;
     if (!mounted) return;
     final value = await showMenu<String>(
       context: context,
@@ -620,7 +656,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             value: 'custom_button',
             child: Text(AppI18n.t('custom_button')),
           ),
-        PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
+        // 上游 video_play.xml：仅书源有登录配置时才显示登录入口
+        if (menuSource?.hasLogin() == true)
+          PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
         PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
         PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
         PopupMenuItem(value: 'log', child: Text(AppI18n.t('app_log'))),
@@ -660,7 +698,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       case 'copy_url':
         final controller = _controller;
         final url = controller != null && controller.value.isInitialized
-            ? _chapter?.url ?? ''
+            ? _resolvedPlayUrl ?? _chapter?.url ?? ''
             : '';
         if (url.isNotEmpty) {
           unawaited(Clipboard.setData(ClipboardData(text: url)));
@@ -1515,4 +1553,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
+}
+
+/// 解析后的播放信息（对应上游 VideoPlay.videoUrl + mapHeadData）
+class _PlayInfo {
+  const _PlayInfo({required this.url, required this.headers});
+
+  final String url;
+  final Map<String, String> headers;
 }

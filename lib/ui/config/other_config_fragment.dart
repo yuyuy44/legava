@@ -643,6 +643,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 上游：`PreferKey.videoSetting -> showDialogFragment(SettingsDialog(...))`
         ListTile(
           title: Text('video_setting'.getString(context)),
+          // 上游 video_setting_summary：说明该入口包含哪些配置
+          subtitle: Text('video_setting_summary'.getString(context)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => unawaited(showVideoSettingsDialog(context)),
         ),

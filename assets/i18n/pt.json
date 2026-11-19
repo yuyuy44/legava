@@ -3366,5 +3366,10 @@
   "audio_stop_chapters": "Stop after %1$d episodes",
   "audio_chapter_progress": "Episode %1$d of %2$d",
   "review_play_audio": "Play audio",
-  "review_pause_audio": "Pause audio"
+  "review_pause_audio": "Pause audio",
+  "video_play": "Video playback",
+  "video_setting_summary": "Auto-play, full-screen and other playback settings",
+  "float_permission_rationale": "Floating window permission is required to show the playback window",
+  "no_more_chapter": "No more chapters",
+  "screen_landscape_reversed": "Reverse landscape"
 }

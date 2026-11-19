@@ -551,4 +551,7 @@ class PreferKey {
 
   /// 浏览器页面搜索框位置（top=顶部，bottom=底部）
   static const String browserSearchBarPosition = 'browserSearchBarPosition';
+
+  /// 视频播放设置（对应上游 PreferKey.videoSetting）
+  static const String videoSetting = 'videoSetting';
 }

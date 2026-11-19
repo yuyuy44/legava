@@ -3366,5 +3366,10 @@
   "audio_stop_chapters": "听完 %1$d 集",
   "audio_chapter_progress": "第 %1$d 集 · 共 %2$d 集",
   "review_play_audio": "播放语音",
-  "review_pause_audio": "暂停语音"
+  "review_pause_audio": "暂停语音",
+  "video_play": "视频播放",
+  "video_setting_summary": "自动播放、全屏播放等配置",
+  "float_permission_rationale": "阅读需要悬浮窗权限来显示播放窗口",
+  "no_more_chapter": "没有更多章节",
+  "screen_landscape_reversed": "反向横屏"
 }

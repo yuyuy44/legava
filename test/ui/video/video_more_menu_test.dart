@@ -39,8 +39,8 @@ void main() {
   });
 
   test('定制按钮：customButton 为真才显示，点击发 clickCustomButton', () {
-    expect(source.contains('_videoSourceCustomButton()'), isTrue);
-    expect(source.contains('source?.customButton ?? false'), isTrue);
+    // 菜单构建时一次取源，同时判断 customButton 与 hasLogin
+    expect(source.contains('menuSource?.customButton ?? false'), isTrue);
     expect(source.contains('SourceCallBack.clickCustomButton'), isTrue);
     expect(source.contains('bookType: BookType.video'), isTrue);
   });

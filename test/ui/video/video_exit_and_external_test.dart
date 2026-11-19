@@ -24,7 +24,10 @@ void main() {
   });
 
   test('外部打开使用网络 URL（与上游 VideoPlay.videoUrl 一致）', () {
-    expect(source.contains('final url = _chapter?.url'), isTrue);
+    expect(
+      source.contains('final url = _resolvedPlayUrl ?? _chapter?.url'),
+      isTrue,
+    );
     expect(source.contains("AppI18n.t('no_play_url')"), isTrue);
   });
 
