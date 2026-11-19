@@ -12,6 +12,7 @@ import 'package:archive/archive_io.dart';
 import 'package:legava/data/app_database.dart';
 import '../../helpers/storage/backup_config.dart';
 import '../../helpers/config/replace_preview_config.dart';
+import '../../helpers/config/video_play_config.dart';
 import '../../helpers/storage/backup_aes.dart';
 import '../../helpers/config/local_config.dart';
 import '../../helpers/app_webdav.dart';
@@ -72,6 +73,9 @@ class Backup {
     ThemeConfig.configFileName,
     BookCover.configFileName,
     'config.xml',
+    // 上游独立视频偏好文件（5 个 key），本端虽并入默认 prefs，
+    // 但导出同名文件以兼容跨端备份恢复。
+    'videoConfig.xml',
   ];
 
   /// 获取备份路径（懒加载）
@@ -405,6 +409,8 @@ class Backup {
 
     // Step 10: 导出 SharedPreferences 配置
     await _backupConfig(bp, aes);
+    // 独立视频偏好文件（对应上游 VIDEO_PREF_NAME=video_config）
+    await _backupVideoConfig(bp);
     onProgress?.call(0.90);
 
     // Step 11: 压缩为 ZIP
@@ -620,6 +626,40 @@ class Backup {
   }
 
   /// 备份配置（对应原项目的 SharedPreferences 备份逻辑）
+  /// 导出视频偏好为独立 XML（对应上游 writePreferenceSnapshot("videoConfig")）
+  ///
+  /// 本端把 5 个视频 key 存在默认 prefs（key 与上游逐字一致），这里只挑
+  /// 这几个 key 写成上游同名文件，使跨端备份恢复能互通；本端扩展项
+  /// （gestures/seekStepMs）不写入，避免上游不认识。
+  static Future<void> _backupVideoConfig(String path) async {
+    final prefs = AppConfig.instance.prefs;
+    final keys = [
+      VideoPlayConfig.keyAutoPlay,
+      VideoPlayConfig.keyStartFull,
+      VideoPlayConfig.keyDefaultFloatWindow,
+      VideoPlayConfig.keyFullBottomProgressBar,
+      VideoPlayConfig.keyLongPressSpeed,
+    ];
+    final buffer = StringBuffer();
+    buffer.writeln('<?xml version="1.0" encoding="utf-8"?>');
+    buffer.writeln('<preferences>');
+    for (final key in keys) {
+      final value = prefs.get(key);
+      if (value == null) continue;
+      final type = value is bool
+          ? 'boolean'
+          : value is int
+          ? 'int'
+          : 'string';
+      final text = value is bool
+          ? (value ? 'true' : 'false')
+          : _escapeXml(value.toString());
+      buffer.writeln('  <item name="$key" type="$type">$text</item>');
+    }
+    buffer.writeln('</preferences>');
+    await File('$path/videoConfig.xml').writeAsString(buffer.toString());
+  }
+
   static Future<void> _backupConfig(String path, BackupAES aes) async {
     try {
       // 1. 获取所有配置项

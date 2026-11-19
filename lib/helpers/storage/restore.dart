@@ -59,6 +59,7 @@ import '../../constants/prefer_key.dart';
 import '../../utils/app_paths.dart';
 import '../../services/read_record_cover_cache.dart';
 import '../config/app_config.dart';
+import '../config/video_play_config.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
 
 /// 恢复类
@@ -224,6 +225,8 @@ class Restore {
 
     // Step 23: 恢复 SharedPreferences 配置
     await _restoreSharedPreferences(path, aes);
+    // 上游独立视频偏好文件（videoConfig.xml），跨端备份需还原
+    await _restoreVideoConfig(path);
     onProgress?.call(0.99);
 
     // Step 24: 更新最后备份时间
@@ -984,6 +987,44 @@ class Restore {
       }
     } catch (e) {
       AppLog().put('恢复阅读界面出错\n$e', error: e);
+    }
+  }
+
+  /// 恢复独立视频偏好 XML（对应上游 readPreferenceSnapshot("videoConfig")）
+  ///
+  /// 只接受 5 个已知 key，避免上游备份里的未知键污染本端配置。
+  static Future<void> _restoreVideoConfig(String dir) async {
+    try {
+      final file = File('$dir/videoConfig.xml');
+      if (!await file.exists()) return;
+      final xml = await file.readAsString();
+      final itemPattern = RegExp(
+        r'<item name="([^"]+)"\s+type="([^"]+)">(.*?)</item>',
+        multiLine: true,
+        dotAll: true,
+      );
+      final allowed = {
+        VideoPlayConfig.keyAutoPlay,
+        VideoPlayConfig.keyStartFull,
+        VideoPlayConfig.keyDefaultFloatWindow,
+        VideoPlayConfig.keyFullBottomProgressBar,
+        VideoPlayConfig.keyLongPressSpeed,
+      };
+      final prefs = AppConfig.instance.prefs;
+      for (final match in itemPattern.allMatches(xml)) {
+        final key = match.group(1);
+        final type = match.group(2);
+        final value = match.group(3)?.trim();
+        if (key == null || !allowed.contains(key) || value == null) continue;
+        if (type == 'boolean') {
+          await prefs.setBool(key, value.toLowerCase() == 'true');
+        } else if (type == 'int' || type == 'long') {
+          final parsed = int.tryParse(value);
+          if (parsed != null) await prefs.setInt(key, parsed);
+        }
+      }
+    } catch (e) {
+      AppLog().put('恢复视频配置失败', error: e);
     }
   }
 
