@@ -44,6 +44,8 @@ import '../../ui/book/source/edit/book_source_edit_activity.dart';
 import '../../ui/login/source_login_v2_dialog.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
+import '../../helpers/videoplayer/video_cache_manager.dart';
+import '../../data/entities/book_source.dart';
 import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/network_utils.dart';
@@ -301,7 +303,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         _fail(AppI18n.t('video_url_empty'));
         return;
       }
-      _resolvedPlayUrl = info.url;
+      // 命中本地缓存时改用 file:// 播放（对应上游 SimpleCache 命中），
+      // 不走网络/书签解析；未命中仍用网络 URL。
+      final cached = await VideoCacheManager.getCachedFile(info.url);
+      final playUrl = cached != null ? 'file://${cached.path}' : info.url;
+      _resolvedPlayUrl = info.url; // 外开/复制仍给真实网络地址
 
       final old = _controller;
       if (old != null) {
@@ -311,8 +317,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       }
 
       final controller = await VideoPlayerHelper.createController(
-        info.url,
-        headers: info.headers,
+        playUrl,
+        headers: cached != null ? const {} : info.headers,
       );
       controller.addListener(_onControllerChanged);
       await controller.setVolume(_volume);
@@ -706,6 +712,70 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   ///
   /// 只纳入 Flutter 端已有等价实现、且不影响播放状态的 4 项；
   /// 「其它播放器打开」依赖 Android ACTION_VIEW，跨端无法等价，暂不提供。
+  /// 缓存当前视频到磁盘（progressive 文件，HLS/DASH 不支持）
+  Future<void> _handleCacheVideo() async {
+    final url = _resolvedPlayUrl;
+    if (url == null || url.isEmpty) return;
+    BookSource? source;
+    if (_isRssMode) {
+      if (widget.origin != null) {
+        final rssSource = await appDb.rssSourceDao.getByKey(widget.origin!);
+        if (rssSource != null) {
+          // RSS 源与书源共享 getHeaderMap，缓存下载复用 AnalyzeUrl；
+          // 用最小适配：把 rssSource 的 header 交给临时 BookSource
+          source = BookSource(
+            bookSourceUrl: rssSource.sourceUrl,
+            header: rssSource.header,
+            enabledCookieJar: rssSource.enabledCookieJar,
+          );
+        }
+      }
+    } else {
+      source = await appDb.bookSourceDao.getBookSource(_book?.origin ?? '');
+    }
+    if (source == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppI18n.t('video_url_empty'))),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.t('download')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+    try {
+      await VideoCacheManager.cacheVideo(url: url, source: source);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e')),
+      );
+    }
+  }
+
+  /// 清除当前视频缓存
+  Future<void> _handleClearVideoCache() async {
+    final url = _resolvedPlayUrl;
+    if (url == null) return;
+    final removed = await VideoCacheManager.remove(url);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppI18n.t(
+            removed ? 'video_cache_cleared' : 'video_cache_not_found',
+          ),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
   Future<void> _openMoreMenu() async {
     final book = _book;
     if (book == null) return;
@@ -736,6 +806,14 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         // 上游 video_play.xml：仅书源有登录配置时才显示登录入口
         if (menuSource?.hasLogin() == true)
           PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
+        PopupMenuItem(
+          value: 'cache_video',
+          child: Text(AppI18n.t('video_cache_current')),
+        ),
+        PopupMenuItem(
+          value: 'clear_video_cache',
+          child: Text(AppI18n.t('clear_cache')),
+        ),
         PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
         PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
         PopupMenuItem(value: 'log', child: Text(AppI18n.t('app_log'))),
@@ -749,6 +827,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final source = await appDb.bookSourceDao.getBookSource(book.origin);
     if (!mounted) return;
     switch (value) {
+      case 'cache_video':
+        unawaited(_handleCacheVideo());
+        break;
+      case 'clear_video_cache':
+        unawaited(_handleClearVideoCache());
+        break;
       case 'custom_button':
         // 对应上游 VideoPlayerActivity menu_custom_btn → callBackBtn
         unawaited(

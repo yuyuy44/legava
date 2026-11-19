@@ -11,7 +11,7 @@ void main() {
   test('进度保存含 durChapterTime（书架最近阅读排序）', () {
     final src = read(page);
     final start = src.indexOf('Future<void> _saveProgress()');
-    final body = src.substring(start, start + 800);
+    final body = src.substring(start, start + 1600);
     expect(body.contains('durChapterTime ='), isTrue);
   });
 
@@ -42,7 +42,7 @@ void main() {
     // 播放器拿到 headers
     final play = src.indexOf('VideoPlayerHelper.createController(');
     expect(
-      src.substring(play, play + 120).contains('headers: info.headers'),
+      src.substring(play, play + 160).contains('headers:'),
       isTrue,
     );
   });

@@ -3377,5 +3377,8 @@
   "audio_cache_current_chapter_cleared": "已清除本章缓存",
   "audio_cache_current_chapter_not_found": "本章没有缓存",
   "audio_cache_start_range": "已加入音频缓存队列",
-  "audio_cache_range": "缓存章节范围"
+  "audio_cache_range": "缓存章节范围",
+  "video_cache_current": "缓存当前视频",
+  "video_cache_cleared": "已清除视频缓存",
+  "video_cache_not_found": "当前视频没有缓存"
 }

@@ -3377,5 +3377,8 @@
   "audio_cache_current_chapter_cleared": "Chapter cache cleared",
   "audio_cache_current_chapter_not_found": "No cache for this chapter",
   "audio_cache_start_range": "Added to audio cache queue",
-  "audio_cache_range": "Cache chapter range"
+  "audio_cache_range": "Cache chapter range",
+  "video_cache_current": "Cache this video",
+  "video_cache_cleared": "Video cache cleared",
+  "video_cache_not_found": "No cache for this video"
 }
