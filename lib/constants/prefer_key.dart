@@ -38,6 +38,9 @@ class PreferKey {
   /// 上游键名拼写如此（`Teme`），照搬以保持备份互通。
   static const String editTemeAuto = 'editTemeAuto';
 
+  /// 音频缓存目录（对应上游 PreferKey.audioCacheTreeUri）
+  /// 本端音频缓存功能尚未实现，先落常量防备份/导入导出键名漂移。
+  static const String audioCacheTreeUri = 'audioCacheTreeUri';
   /// 全局跳过片头秒数（对应上游 PreferKey.audioSkipOpenCredits，默认 0）
   static const String audioSkipOpenCredits = 'audioSkipOpenCredits';
 

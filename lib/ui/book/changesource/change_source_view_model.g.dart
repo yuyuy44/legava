@@ -62,7 +62,7 @@ final class ChangeSourceViewModelProvider
 }
 
 String _$changeSourceViewModelHash() =>
-    r'c75f5049f79332fd954f8c1c370d4462dbb27e52';
+    r'195d8dd2c33671cd76c10eea88acd1dbb91c8df0';
 
 /// 换源 Notifier（对应原项目 ChangeBookSourceViewModel）
 

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：504
+// 格式模板数：506
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -78,6 +78,10 @@ class I18nFmt {
   static String allChapterNum(Object? arg0) =>
       AppI18n.tFormat('all_chapter_num', [arg0]);
 
+  /// `第 %1$d 集 · 共 %2$d 集`
+  static String audioChapterProgress(Object? arg0, Object? arg1) =>
+      AppI18n.tFormat('audio_chapter_progress', [arg0, arg1]);
+
   /// `音频播放出错 %s`
   static String audioPlayErrorArg(Object? arg0) =>
       AppI18n.tFormat('audio_play_error_arg', [arg0]);
@@ -85,6 +89,10 @@ class I18nFmt {
   /// `定时 %s 分钟`
   static String audioPlayTimedArg(Object? arg0) =>
       AppI18n.tFormat('audio_play_timed_arg', [arg0]);
+
+  /// `听完 %1$d 集`
+  static String audioStopChapters(Object? arg0) =>
+      AppI18n.tFormat('audio_stop_chapters', [arg0]);
 
   /// `作者: %s`
   static String authorArg(Object? arg0) =>

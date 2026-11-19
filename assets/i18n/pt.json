@@ -3361,5 +3361,10 @@
   "delete_webdav_book_file_fail": "Failed to delete the WebDAV file with the same name",
   "webdav_book_exists_confirm": "A book with the same name already exists on WebDAV. Overwrite?",
   "upload_imported_book_to_webdav": "Sync to WebDAV after download",
-  "webdav_book_auto_upload_s": "Automatically upload imported local books to the WebDAV books directory so other devices can read them directly"
+  "webdav_book_auto_upload_s": "Automatically upload imported local books to the WebDAV books directory so other devices can read them directly",
+  "http_tts_pause_duration": "Pause between paragraphs (ms, 0-10000)",
+  "audio_stop_chapters": "Stop after %1$d episodes",
+  "audio_chapter_progress": "Episode %1$d of %2$d",
+  "review_play_audio": "Play audio",
+  "review_pause_audio": "Pause audio"
 }

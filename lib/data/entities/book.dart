@@ -1171,6 +1171,11 @@ class ReadConfig {
 
   ReadConfig copyWith({
     bool? reverseToc,
+    // 上一批补的 4 个字段必须进 copyWith，否则派生配置时会被静默重置
+    bool? reverseTocDisplay,
+    bool? tocExpanded,
+    int? playMode,
+    double? playSpeed,
     int? pageAnim,
     bool? reSegment,
     String? imageStyle,
@@ -1190,6 +1195,10 @@ class ReadConfig {
   }) {
     return ReadConfig(
       reverseToc: reverseToc ?? this.reverseToc,
+      reverseTocDisplay: reverseTocDisplay ?? this.reverseTocDisplay,
+      tocExpanded: tocExpanded ?? this.tocExpanded,
+      playMode: playMode ?? this.playMode,
+      playSpeed: playSpeed ?? this.playSpeed,
       pageAnim: pageAnim ?? this.pageAnim,
       reSegment: reSegment ?? this.reSegment,
       imageStyle: imageStyle ?? this.imageStyle,

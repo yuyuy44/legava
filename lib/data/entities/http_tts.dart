@@ -36,6 +36,12 @@ class HttpTTS with JsExtensions, BaseSource {
   @JsonKey(name: 'concurrentRate', defaultValue: '0')
   String? concurrentRate;
 
+  /// 引擎级段落间隔毫秒（对应上游 HttpTTS.pauseDuration）
+  /// 0 表示用全局 readAloudParagraphInterval，非 0 时覆盖全局值，
+  /// 让不同 TTS 引擎可配置各自的停顿节奏。
+  @JsonKey(name: 'pauseDuration', defaultValue: 0)
+  int pauseDuration;
+
   // 登录URL
   @override
   @JsonKey(name: 'loginUrl')
@@ -75,6 +81,7 @@ class HttpTTS with JsExtensions, BaseSource {
     this.url = '',
     this.contentType,
     this.concurrentRate = '0',
+    this.pauseDuration = 0,
     this.loginUrl,
     this.loginUi,
     this.header,
@@ -179,6 +186,7 @@ class HttpTTS with JsExtensions, BaseSource {
     String? url,
     String? contentType,
     String? concurrentRate,
+    int? pauseDuration,
     String? loginUrl,
     String? loginUi,
     String? header,
@@ -193,6 +201,7 @@ class HttpTTS with JsExtensions, BaseSource {
       url: url ?? this.url,
       contentType: contentType ?? this.contentType,
       concurrentRate: concurrentRate ?? this.concurrentRate,
+      pauseDuration: pauseDuration ?? this.pauseDuration,
       loginUrl: loginUrl ?? this.loginUrl,
       loginUi: loginUi ?? this.loginUi,
       header: header ?? this.header,

@@ -43,6 +43,34 @@ class HttpReadAloudService extends BaseReadAloudController {
   factory HttpReadAloudService() => _instance;
   HttpReadAloudService._internal();
 
+  /// 有效段落间隔：引擎级 pauseDuration 优先于全局配置
+  /// （对应上游 HttpTTS.pauseDuration，0 表示沿用全局值）
+  int _effectiveParagraphInterval() {
+    final engine = _httpTTS?.pauseDuration ?? 0;
+    return engine > 0
+        ? engine
+        : AppConfig.instance.readAloudParagraphInterval;
+  }
+
+  /// 二进制 TTS 响应是否其实是文本错误页（HTML/JSON/XML）
+  ///
+  /// 音频格式通常以固定 magic 开头（ID3 / RIFF / OggS / fLaC / 0xFFFB），
+  /// 文本错误页则以空白 + `<` 或 `{` 开头。仅在明确是文本时判为错误，
+  /// 不误伤以这些字符开头的罕见二进制。
+  static bool _looksLikeTextError(List<int> bytes) {
+    if (bytes.isEmpty) return false;
+    var i = 0;
+    while (i < bytes.length && i < 16 && _isJsonWhitespace(bytes[i])) {
+      i++;
+    }
+    if (i >= bytes.length) return false;
+    final first = bytes[i];
+    return first == 0x3C || first == 0x7B; // '<' 或 '{'
+  }
+
+  static bool _isJsonWhitespace(int byte) =>
+      byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D;
+
   // ==================== 播放器 ====================
 
   /// just_audio 播放器实例
@@ -269,7 +297,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     final audioSources = <UriAudioSource>[];
-    final intervalMs = AppConfig.instance.readAloudParagraphInterval;
+    final intervalMs = _effectiveParagraphInterval();
 
     for (int i = nowSpeak; i < contentList.length; i++) {
       var text = contentList[i];
@@ -342,7 +370,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     }
 
     final audioSources = <UriAudioSource>[];
-    final intervalMs = AppConfig.instance.readAloudParagraphInterval;
+    final intervalMs = _effectiveParagraphInterval();
 
     for (int i = nowSpeak; i < contentList.length; i++) {
       var text = contentList[i];
@@ -584,9 +612,16 @@ class HttpReadAloudService extends BaseReadAloudController {
           // 无 JS 检查规则时，直接获取二进制数据
           audioBytes = await analyzeUrl.getByteArrayAwait();
 
-          // 检查 Content-Type（对应原项目 Line 344-356）
-          // getByteArrayAwait 不返回 headers，此处跳过 Content-Type 检查
-          // 原项目中此检查也是可选的，不影响核心功能
+          // 上游 HttpReadAloudService 对二进制路径也做 Content-Type 校验；
+          // getByteArrayAwait 不返回 headers，这里改为校验响应体特征：
+          // HTML 错误页 / JSON 错误响应即便 Content-Type 配错也不能当音频播放，
+          // 否则鉴权失败会被静默写进缓存，排障时完全看不到线索。
+          if (_looksLikeTextError(audioBytes)) {
+            final preview = String.fromCharCodes(
+              audioBytes.take(200),
+            );
+            throw Exception('TTS服务器返回错误: $preview');
+          }
         }
 
         // 重置错误计数

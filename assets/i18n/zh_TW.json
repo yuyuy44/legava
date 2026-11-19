@@ -3361,5 +3361,10 @@
   "delete_webdav_book_file_fail": "删除 WebDAV 同名文件失败",
   "webdav_book_exists_confirm": "WebDAV 已存在同名书籍，是否覆盖？",
   "upload_imported_book_to_webdav": "下载后同步到 WebDAV",
-  "webdav_book_auto_upload_s": "导入本地书籍后自动上传到 WebDAV 的 books 目录，便于其它设备直接读取"
+  "webdav_book_auto_upload_s": "导入本地书籍后自动上传到 WebDAV 的 books 目录，便于其它设备直接读取",
+  "http_tts_pause_duration": "段落间隔（毫秒，0-10000）",
+  "audio_stop_chapters": "听完 %1$d 集",
+  "audio_chapter_progress": "第 %1$d 集 · 共 %2$d 集",
+  "review_play_audio": "播放语音",
+  "review_pause_audio": "暂停语音"
 }
