@@ -24,6 +24,7 @@ import '../../constants/prefer_key.dart';
 import '../../models/book_cover.dart';
 import '../../utils/string_extensions.dart';
 import '../../utils/app_paths.dart'; // AppPaths
+import '../../services/read_record_cover_cache.dart'; // ReadRecordCoverCache
 
 /// 备份类（对应原项目的 object Backup）
 class Backup {
@@ -52,6 +53,8 @@ class Backup {
     'rssStar.json',
     'replaceRule.json',
     'readRecord.json',
+    // 阅读记录封面快照：内容寻址文件名跨端一致，可安全整体搬迁
+    'readRecordCovers.json',
     'searchHistory.json',
     'sourceSub.json',
     'txtTocRule.json',
@@ -295,6 +298,8 @@ class Backup {
       'readRecord.json',
       bp,
     );
+    // 导出阅读记录封面快照（对应上游 includeReadRecordCovers）
+    await _writeCoverSnapshots(bp);
     onProgress?.call(0.40);
 
     await _writeListToJson(
@@ -504,6 +509,40 @@ class Backup {
   }
 
   /// 写入列表到 JSON 文件（对应原项目的 writeListToJson）
+  /// 导出阅读记录封面快照（对应上游 prepareReadRecordBackup 的封面部分）
+  ///
+  /// 文件名即内容 MD5，跨设备一致；以 base64 映射写入单个 JSON，
+  /// 复用现有白名单 ZIP 打包与路径穿越防护，不新增目录条目。
+  static Future<void> _writeCoverSnapshots(String path) async {
+    const fileName = 'readRecordCovers.json';
+    final contentKey = BackupConfig.contentKeyOfFile(fileName);
+    if (contentKey != null && !BackupConfig.contentIsEnabled(contentKey)) {
+      return;
+    }
+    final dir = Directory(await AppPaths.ensureSub(
+      ReadRecordCoverCache.directory,
+    ));
+    final entryMap = <String, String>{};
+    if (await dir.exists()) {
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        // 只导出内容寻址的 *.cover，跳过临时文件
+        if (!name.endsWith('.cover')) continue;
+        try {
+          final bytes = await entity.readAsBytes();
+          if (bytes.isEmpty) continue;
+          entryMap[name] = base64Encode(bytes);
+        } catch (e) {
+          AppLog().put('备份阅读记录封面失败: $name', error: e);
+        }
+      }
+    }
+    if (entryMap.isEmpty) return;
+    final file = File('$path/$fileName');
+    await file.writeAsString(jsonEncode(entryMap));
+  }
+
   static Future<void> _writeListToJson(
     List<dynamic> list,
     String fileName,

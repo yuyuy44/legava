@@ -101,6 +101,8 @@ class BackupConfig {
       case 'autoTask.json':
         return contentRules;
       case 'readRecord.json':
+      // 阅读记录封面随历史一起备份（上游 includeReadRecordCovers 条件）
+      case 'readRecordCovers.json':
       case 'searchHistory.json':
       case 'rssStar.json':
         return contentHistory;

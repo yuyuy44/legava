@@ -52,8 +52,12 @@ import '../config/theme_config.dart';
 import '../direct_link_upload.dart';
 import '../../models/book_cover.dart';
 import '../../utils/a_cache.dart'; // ACache
+import 'dart:convert';
+
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
+import '../../utils/app_paths.dart';
+import '../../services/read_record_cover_cache.dart';
 import '../config/app_config.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
 
@@ -185,6 +189,8 @@ class Restore {
 
     // Step 17: 恢复阅读记录
     await _restoreReadRecords(path);
+    // 阅读记录封面快照（对应上游 prepareRestoreReadRecord）
+    await _restoreCoverSnapshots(path);
     onProgress?.call(0.9);
 
     // Step 18: 恢复服务器配置（加密）
@@ -663,6 +669,31 @@ class Restore {
     await appDb.keyboardAssistsDao.deleteAll();
     // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
     await appDb.keyboardAssistsDao.insertKeyboardAssist(assistList: assists);
+  }
+
+  /// 恢复阅读记录封面快照（对应上游 prepareRestoreReadRecord）
+  ///
+  /// 内容是内容寻址的 *.cover，文件名 MD5 跨端一致；只接受合法文件名，
+  /// 不接受备份里伪造的路径（与 ZIP Slip 防护同理）。
+  static Future<void> _restoreCoverSnapshots(String dir) async {
+    final file = File('$dir/readRecordCovers.json');
+    if (!await file.exists()) return;
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map<String, dynamic>) return;
+      final root = await AppPaths.ensureSub(ReadRecordCoverCache.directory);
+      for (final entry in decoded.entries) {
+        final name = entry.key;
+        if (!RegExp(r'^[0-9a-fA-F]+\.cover$').hasMatch(name)) continue;
+        final value = entry.value;
+        if (value is! String) continue;
+        final bytes = base64Decode(value);
+        if (bytes.isEmpty) continue;
+        await File('$root/$name').writeAsBytes(bytes);
+      }
+    } catch (e) {
+      AppLog().put('恢复阅读记录封面失败', error: e);
+    }
   }
 
   /// 恢复阅读记录（对应原项目的 readRecord.json 恢复逻辑）
