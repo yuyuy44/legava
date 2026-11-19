@@ -21,6 +21,7 @@ ReplaceRule _$ReplaceRuleFromJson(Map<String, dynamic> json) => ReplaceRule(
   isRegex: json['is_regex'] as bool? ?? true,
   timeoutMillisecond: (json['timeout_millisecond'] as num?)?.toInt() ?? 3000,
   order: (json['order'] as num?)?.toInt() ?? -2147483648,
+  previewText: json['previewText'] as String?,
 );
 
 Map<String, dynamic> _$ReplaceRuleToJson(ReplaceRule instance) =>
@@ -39,4 +40,5 @@ Map<String, dynamic> _$ReplaceRuleToJson(ReplaceRule instance) =>
       'is_regex': instance.isRegex,
       'timeout_millisecond': instance.timeoutMillisecond,
       'order': instance.order,
+      'previewText': ?instance.previewText,
     };

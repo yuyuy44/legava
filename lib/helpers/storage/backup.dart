@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:legava/data/app_database.dart';
 import '../../helpers/storage/backup_config.dart';
+import '../../helpers/config/replace_preview_config.dart';
 import '../../helpers/storage/backup_aes.dart';
 import '../../helpers/config/local_config.dart';
 import '../../helpers/app_webdav.dart';
@@ -281,8 +282,9 @@ class Backup {
     await _writeListToJson(await appDb.rssStarDao.all, 'rssStar.json', bp);
     onProgress?.call(0.30);
 
+    // 上游 Backup.kt:289：导出时附加编辑器示例文本（本地 prefs，不入库）
     await _writeListToJson(
-      await appDb.replaceRuleDao.all,
+      await ReplacePreviewConfig.withSamples(await appDb.replaceRuleDao.all),
       'replaceRule.json',
       bp,
     );

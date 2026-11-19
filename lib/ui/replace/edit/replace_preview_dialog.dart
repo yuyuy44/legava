@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/data/entities/replace_rule.dart';
+import 'package:legava/helpers/config/replace_preview_config.dart';
 import 'package:legava/models/replace/replace_preview.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -33,13 +34,34 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
   @override
   void initState() {
     super.initState();
-    // 预填一段示例文本，降低试跑门槛
-    _sampleController.text = AppI18n.t('replace_preview_sample_default');
+    // 优先恢复上次编辑的示例（对应上游 ReplacePreviewConfig.sample），
+    // 没有才用默认样例，降低试跑门槛。
+    unawaited(_loadSample());
+  }
+
+  Future<void> _loadSample() async {
+    final saved = widget.rule.id > 0
+        ? await ReplacePreviewConfig.sample(widget.rule.id)
+        : '';
+    if (!mounted) return;
+    _sampleController.text = saved.isNotEmpty
+        ? saved
+        : AppI18n.t('replace_preview_sample_default');
     unawaited(_run());
   }
 
   @override
   void dispose() {
+    // 预览对话框里输入的样例就是该规则的持久示例（上游 previewText），
+    // 退出时保存，备份/恢复才能带上。
+    if (widget.rule.id > 0) {
+      unawaited(
+        ReplacePreviewConfig.saveSample(
+          widget.rule.id,
+          _sampleController.text,
+        ),
+      );
+    }
     _sampleController.dispose();
     super.dispose();
   }

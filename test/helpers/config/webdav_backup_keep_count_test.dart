@@ -12,7 +12,7 @@ void main() {
   test('配置允许 0；默认保持 3（本端有意区别于上游的 0）', () {
     final config = read('lib/helpers/config/app_config.dart');
     expect(
-      config.contains("prefs.getInt('webDavBackupKeepCount') ?? 3"),
+      config.contains('prefs.getInt(PreferKey.webDavBackupKeepCount) ?? 3'),
       isTrue,
     );
     // 只在本配置的代码段内断言，避免其它数量配置的同名写法误伤

@@ -72,6 +72,11 @@ class ReplaceRule {
   @JsonKey(name: 'order', defaultValue: -2147483648)
   int order;
 
+  /// 编辑器示例文本（对应上游 ReplaceRule.previewText，@Ignore 不入库）
+  /// 只在备份/导入/编辑时随 JSON 携带，实际存本地 replace_preview 偏好。
+  @JsonKey(name: 'previewText', includeIfNull: false)
+  String? previewText;
+
   ReplaceRule({
     int? id,
     this.name = '',
@@ -87,6 +92,7 @@ class ReplaceRule {
     this.isRegex = true,
     this.timeoutMillisecond = 3000,
     this.order = -2147483648,
+    this.previewText,
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch;
 
   factory ReplaceRule.fromJson(Map<String, dynamic> json) =>
@@ -230,6 +236,7 @@ class ReplaceRule {
     bool? isRegex,
     int? timeoutMillisecond,
     int? order,
+  String? previewText,
   }) {
     return ReplaceRule(
       id: id ?? this.id,
@@ -246,6 +253,8 @@ class ReplaceRule {
       isRegex: isRegex ?? this.isRegex,
       timeoutMillisecond: timeoutMillisecond ?? this.timeoutMillisecond,
       order: order ?? this.order,
+    // 排序/改组等 copyWith 不应丢掉编辑示例；清空走 RemoveSample
+    previewText: previewText ?? this.previewText,
     );
   }
 }

@@ -41,6 +41,7 @@ import '../../data/entities/cache.dart' as cache_entity;
 import '../../data/dao/cache_dao.dart'; // CacheDao（前缀白名单）
 import '../book/book_extensions.dart';
 import '../storage/backup_config.dart';
+import '../config/replace_preview_config.dart';
 import '../storage/backup_aes.dart';
 import '../storage/backup.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
@@ -573,6 +574,12 @@ class Restore {
 
     // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
     await appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: rules);
+    // 上游 Restore.kt:351：回写备份附带的编辑示例，并清掉本机失效的旧示例
+    await ReplacePreviewConfig.saveImportedSamples(
+      rules,
+      rules.map((r) => r.id).toList(),
+      clearMissing: true,
+    );
   }
 
   /// 恢复搜索历史（对应原项目的 searchHistory.json 恢复逻辑）
