@@ -3371,5 +3371,9 @@
   "video_setting_summary": "Auto-play, full-screen and other playback settings",
   "float_permission_rationale": "Floating window permission is required to show the playback window",
   "no_more_chapter": "No more chapters",
-  "screen_landscape_reversed": "Reverse landscape"
+  "screen_landscape_reversed": "Reverse landscape",
+  "audio_cache_current_chapter": "Cache this chapter",
+  "audio_cache_clear_current_chapter": "Clear this chapter cache",
+  "audio_cache_current_chapter_cleared": "Chapter cache cleared",
+  "audio_cache_current_chapter_not_found": "No cache for this chapter"
 }

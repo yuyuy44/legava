@@ -39,7 +39,9 @@ class PreferKey {
   static const String editTemeAuto = 'editTemeAuto';
 
   /// 音频缓存目录（对应上游 PreferKey.audioCacheTreeUri）
-  /// 本端音频缓存功能尚未实现，先落常量防备份/导入导出键名漂移。
+  ///
+  /// 上游是 Android SAF treeUri；本端用普通绝对路径（见 AudioCacheManager），
+  /// 备份会自动带上该键，跨端恢复时需校验路径可用性。
   static const String audioCacheTreeUri = 'audioCacheTreeUri';
   /// 全局跳过片头秒数（对应上游 PreferKey.audioSkipOpenCredits，默认 0）
   static const String audioSkipOpenCredits = 'audioSkipOpenCredits';

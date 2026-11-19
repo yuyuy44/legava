@@ -20,6 +20,7 @@ import 'package:legava/view_models/web_book.dart'; // WebBook.getContentAwait
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/helpers/audio/audio_cache_manager.dart'; // 音频缓存命中
 import 'package:legava/models/debug.dart'; // Debug
 
 part 'audio_play.g.dart';
@@ -639,6 +640,17 @@ class AudioPlayNotifier extends _$AudioPlayNotifier {
     upLoading(true);
 
     try {
+      // 命中本地缓存时直接播文件（对应上游 AudioPlay.getCachedAudio）：
+      // 不再走书源解析与网络，弱网/离线也能播，且不依赖源当前可用。
+      final cached = await AudioCacheManager.getCachedAudio(
+        book.bookUrl,
+        chapter,
+      );
+      if (cached != null) {
+        _contentLoadFinish(chapter, cached.filePath);
+        return;
+      }
+
       final content = await WebBook.getContentAwait(
         bookSource,
         book,

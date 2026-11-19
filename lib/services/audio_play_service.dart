@@ -344,6 +344,12 @@ class AudioPlayService {
     final audioPlay = _audioPlay;
     if (audioPlay == null) return null;
 
+    // 本地缓存文件不走书源解析（否则会把文件路径当 URL 请求，
+    // 也拿不到任何鉴权 Header）。media_kit 播放本地文件无需 Header。
+    if (!playUrl.startsWith('http://') && !playUrl.startsWith('https://')) {
+      return null;
+    }
+
     final book = audioPlay.currentState.book;
     final bookSource = audioPlay.currentState.bookSource;
     final chapter = audioPlay.currentState.currentChapter;

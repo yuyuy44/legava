@@ -9,6 +9,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/view_models/audio_play.dart';
+import 'package:legava/helpers/audio/audio_cache_manager.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -339,6 +340,29 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             PopupMenuButton<String>(
               onSelected: (value) => _onMenuSelected(value),
               itemBuilder: (context) => [
+                // 音频缓存：缓存/清除本章（对应上游 audio_play 缓存菜单）
+                PopupMenuItem<String>(
+                  value: 'cache_chapter',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.download_for_offline),
+                      const SizedBox(width: 8),
+                      Text('audio_cache_current_chapter'.getString(context)),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'clear_chapter_cache',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.delete_outline),
+                      const SizedBox(width: 8),
+                      Text(
+                        'audio_cache_clear_current_chapter'.getString(context),
+                      ),
+                    ],
+                  ),
+                ),
                 // 登录源（对应原项目 menu_login，当源有 loginUrl 时显示）
                 if (audioState.bookSource?.loginUrl?.isNotEmpty ?? false)
                   PopupMenuItem<String>(
@@ -825,9 +849,64 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     }
   }
 
+  /// 缓存当前章节（对应上游 AudioPlayActivity.cacheCurrentChapter）
+  Future<void> _handleCacheChapter(dynamic audioState) async {
+    final book = audioState.book;
+    final bookSource = audioState.bookSource;
+    final chapter = audioState.currentChapter;
+    if (book == null || bookSource == null || chapter == null) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('audio_cache_start_range'.getString(context)),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+    try {
+      await AudioCacheManager.cacheChapter(bookSource, book, chapter);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e')),
+      );
+    }
+  }
+
+  /// 清除当前章节缓存（对应上游 clearCurrentAudioCache）
+  Future<void> _handleClearChapterCache(dynamic audioState) async {
+    final book = audioState.book;
+    final chapter = audioState.currentChapter;
+    if (book == null || chapter == null) return;
+    final removed = await AudioCacheManager.removeCachedChapter(
+      book.bookUrl,
+      chapter,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          (
+            removed
+                ? 'audio_cache_current_chapter_cleared'
+                : 'audio_cache_current_chapter_not_found'
+          ).getString(context),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
   void _onMenuSelected(String value) {
     final audioState = ref.read(audioPlayProvider);
     switch (value) {
+      // 缓存本章（对应上游 cacheCurrentChapter）
+      case 'cache_chapter':
+        unawaited(_handleCacheChapter(audioState));
+        break;
+      // 清除本章缓存（对应上游 clearCurrentAudioCache）
+      case 'clear_chapter_cache':
+        unawaited(_handleClearChapterCache(audioState));
+        break;
       // 登录源（对应原项目 menu_login）
       case 'login':
         final bookSource = audioState.bookSource;
