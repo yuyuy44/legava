@@ -89,8 +89,15 @@ void main() {
           isFalse);
       expect(RegExp(r'^  cupertino_ui: any', multiLine: true).hasMatch(src),
           isFalse);
-      expect(src.contains('material_ui: ^1.11.0'), isTrue);
-      expect(src.contains('cupertino_ui: ^1.1.6'), isTrue);
+      // 锁定与 SDK 配套的主/次版本，patch 升级无需改断言。
+      expect(
+        RegExp(r'^  material_ui: \^1\.11\.\d+', multiLine: true).hasMatch(src),
+        isTrue,
+      );
+      expect(
+        RegExp(r'^  cupertino_ui: \^1\.1\.\d+', multiLine: true).hasMatch(src),
+        isTrue,
+      );
     });
   });
 }
