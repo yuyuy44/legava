@@ -48,11 +48,14 @@ void main() {
     expect(src.contains('_evictIfNeeded()'), isTrue);
   });
 
-  test('HLS/MPD 不走阶段1代理（清单 segment 会绕过）', () {
+  test('阶段2：segment 按 ?u= 实际URL缓存，清单走重写不缓存', () {
     final src = read(
       'lib/helpers/videoplayer/local_proxy/http_cache_proxy.dart',
     );
-    // 内核注释明确阶段2才处理，接入层需过滤
-    expect(src.contains('HLS/MPD 分段流不走此代理'), isTrue);
+    expect(src.contains('HlsPlaylistRewriter.realUrlFromProxy('), isTrue);
+    expect(src.contains('final targetUrl ='), isTrue);
+    expect(src.contains("lowerType.contains('mpegurl')"), isTrue);
+    expect(src.contains('HlsPlaylistRewriter.rewritePlaylist('), isTrue);
+    expect(src.contains("'cache-control': 'no-store'"), isTrue);
   });
 }

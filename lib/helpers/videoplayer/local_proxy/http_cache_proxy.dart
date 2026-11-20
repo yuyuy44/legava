@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:shelf/shelf.dart' as shelf;
@@ -10,6 +11,7 @@ import '../../../models/analyze_rule/analyze_url.dart';
 import '../../../utils/md5_utils.dart';
 import 'range_cache_store.dart';
 import 'range_utils.dart';
+import 'hls_playlist_rewriter.dart';
 
 /// 一个被代理的播放资源（真实 URL + 书源，用于构造 header/Cookie）
 class ProxyEntry {
@@ -70,7 +72,13 @@ class HttpCacheProxy {
     final entry = _entries[segments.last];
     if (entry == null) return shelf.Response.notFound('Unknown token');
 
-    final total = (await RangeCacheStore.readMeta(entry.url)).$1;
+    // 阶段2：清单里的 segment/key/map 带 ?u=<真实URL>，按实际资源缓存；
+    // 无 u 时（主清单/整文件）用注册时的 URL。
+    final proxyUrl = request.url;
+    final targetUrl = HlsPlaylistRewriter.realUrlFromProxy(proxyUrl)?.toString() ??
+        entry.url;
+
+    final total = (await RangeCacheStore.readMeta(targetUrl)).$1;
     final parsed = RangeUtils.parseRangeHeader(request.headers['range'], total > 0 ? total : _unknownTotalFallback);
     if (parsed.isUnsatisfiable) {
       return shelf.Response(
@@ -85,13 +93,13 @@ class HttpCacheProxy {
     if (range != null && total > 0) {
       final coverage = [ByteRange(0, total)]; // 文件已完整缓存
       if (RangeUtils.isFullyCovered(range, coverage)) {
-        final cached = await RangeCacheStore.readRange(entry.url, range);
+        final cached = await RangeCacheStore.readRange(targetUrl, range);
         if (cached != null) {
           final end = range.end > total ? total : range.end;
           return shelf.Response(
             206,
             headers: {
-              'content-type': (await RangeCacheStore.readMeta(entry.url)).$2 ??
+              'content-type': (await RangeCacheStore.readMeta(targetUrl)).$2 ??
                   'application/octet-stream',
               'content-length': '${end - range.start}',
               'content-range': RangeUtils.buildContentRange(
@@ -109,7 +117,7 @@ class HttpCacheProxy {
     // 未命中：回源（带 Range），边写缓存边透传
     try {
       final analyzeUrl = AnalyzeUrl(
-        mUrl: entry.url,
+        mUrl: targetUrl,
         baseUrl: entry.source?.bookSourceUrl ?? '',
         source: entry.source,
       );
@@ -133,10 +141,37 @@ class HttpCacheProxy {
           ? (contentLength > 0 ? contentLength : total)
           : (total > 0 ? total : contentLength);
 
+      // m3u8 清单：不缓存（会随直播滚动），读取全文后重写内部 URI
+      // 指向本代理，让 segment/key/map 都带书源 header 并走缓存。
+      final lowerType = (contentType ?? '').toLowerCase();
+      final uri = Uri.tryParse(targetUrl);
+      final isPlaylist =
+          lowerType.contains('mpegurl') ||
+          (uri != null && uri.path.toLowerCase().endsWith('.m3u8'));
+      if (isPlaylist) {
+        final text = await utf8.decodeStream(upstream);
+        final proxyBase = Uri.parse('http://127.0.0.1:${_server!.port}');
+        final rewritten = HlsPlaylistRewriter.rewritePlaylist(
+          text: text,
+          realPlaylistUri: uri ??
+              Uri.parse(targetUrl),
+          proxyBase: proxyBase,
+          token: segments.last,
+        );
+        return shelf.Response(
+          200,
+          headers: {
+            'content-type': contentType ?? 'application/vnd.apple.mpegurl',
+            'cache-control': 'no-store',
+          },
+          body: utf8.encode(rewritten),
+        );
+      }
+
       //  tee 上游流：一路写缓存，一路回播放器
       final tee = StreamController<List<int>>();
       final cacheWrite = RangeCacheStore.writeAt(
-        entry.url,
+        targetUrl,
         range?.start ?? 0,
         tee.stream,
         total: effectiveTotal > 0 ? effectiveTotal : contentLength,
