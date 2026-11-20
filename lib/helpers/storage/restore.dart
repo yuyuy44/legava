@@ -60,6 +60,7 @@ import '../../utils/app_paths.dart';
 import '../../services/read_record_cover_cache.dart';
 import '../config/app_config.dart';
 import '../config/video_play_config.dart';
+import '../storage/media_assets_backup.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
 
 /// 恢复类
@@ -217,6 +218,10 @@ class Restore {
     await _restoreCoverConfig(path);
     onProgress?.call(0.97);
 
+    // Step 22: 先落盘背景图/字体（阅读配置 initConfigs 会按 basename 在
+    // bgDir 里找文件，必须在此之前恢复），字体新路径供 Step 23 改写配置。
+    final restoredFont = await MediaAssetsBackup.restore(path);
+
     // Step 22: 恢复阅读配置
     if (!BackupConfig.ignoreReadConfig) {
       await _restoreReadConfig(path);
@@ -224,7 +229,7 @@ class Restore {
     }
 
     // Step 23: 恢复 SharedPreferences 配置
-    await _restoreSharedPreferences(path, aes);
+    await _restoreSharedPreferences(path, aes, restoredFont: restoredFont);
     // 上游独立视频偏好文件（videoConfig.xml），跨端备份需还原
     await _restoreVideoConfig(path);
     onProgress?.call(0.99);
@@ -1031,8 +1036,9 @@ class Restore {
   /// 恢复 SharedPreferences 配置（对应原项目的 config.xml 恢复逻辑）
   static Future<void> _restoreSharedPreferences(
     String dir,
-    BackupAES aes,
-  ) async {
+    BackupAES aes, {
+    String? restoredFont,
+  }) async {
     try {
       final file = File('$dir/config.xml');
       if (!await file.exists()) return;
@@ -1096,6 +1102,18 @@ class Restore {
               }
               break;
             case 'string':
+              if (key == PreferKey.coverFont) {
+                // 封面字体：优先用 mediaAssets.json 恢复出的新路径；
+                // 否则旧路径文件仍存在就保留，避免误清空用户字体。
+                if (restoredFont != null) {
+                  await prefs.setString(key, restoredFont);
+                } else if (value.isNotEmpty && await File(value).exists()) {
+                  await prefs.setString(key, value);
+                } else {
+                  await prefs.setString(key, '');
+                }
+                break;
+              }
               await prefs.setString(key, value);
               break;
           }

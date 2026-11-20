@@ -106,6 +106,9 @@ class BackupConfig {
       case 'searchHistory.json':
       case 'rssStar.json':
         return contentHistory;
+      // 背景图/字体属于阅读外观设置
+      case 'mediaAssets.json':
+        return contentSettings;
       case 'cookies.json':
         return contentCookies;
       case 'runtimeSourceCache.json':
@@ -197,6 +200,8 @@ class BackupConfig {
     PreferKey.coverShowAuthor,
     PreferKey.coverShowNameN,
     PreferKey.coverShowAuthorN,
+    // 上游 BackupConfig.kt:100-107：封面字体属于封面配置
+    PreferKey.coverFont,
   ];
 
   /// 初始化配置

@@ -144,11 +144,12 @@ void main() {
         'coverShowAuthor',
         'coverShowNameN',
         'coverShowAuthorN',
+        'coverFont',
       ]);
     });
 
-    test('has 6 elements', () {
-      expect(BackupConfig.coverPrefKeys.length, 6);
+    test('has 7 elements', () {
+      expect(BackupConfig.coverPrefKeys.length, 7);
     });
   });
 

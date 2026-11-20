@@ -13,6 +13,7 @@ import 'package:legava/data/app_database.dart';
 import '../../helpers/storage/backup_config.dart';
 import '../../helpers/config/replace_preview_config.dart';
 import '../../helpers/config/video_play_config.dart';
+import '../../helpers/storage/media_assets_backup.dart';
 import '../../helpers/storage/backup_aes.dart';
 import '../../helpers/config/local_config.dart';
 import '../../helpers/app_webdav.dart';
@@ -56,6 +57,8 @@ class Backup {
     'readRecord.json',
     // 阅读记录封面快照：内容寻址文件名跨端一致，可安全整体搬迁
     'readRecordCovers.json',
+    // 阅读背景图 / 封面字体（内容寻址映射）
+    'mediaAssets.json',
     'searchHistory.json',
     'sourceSub.json',
     'txtTocRule.json',
@@ -411,6 +414,8 @@ class Backup {
     await _backupConfig(bp, aes);
     // 独立视频偏好文件（对应上游 VIDEO_PREF_NAME=video_config）
     await _backupVideoConfig(bp);
+    // 阅读背景图 / 封面字体（内容寻址，跨端路径无关）
+    await MediaAssetsBackup.write(bp);
     onProgress?.call(0.90);
 
     // Step 11: 压缩为 ZIP
