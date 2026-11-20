@@ -174,6 +174,26 @@ void main() {
         expect(await future, 'DONE');
       });
 
+      test('不同作用域共用一个 isolate，但各自保留独立全局状态', () async {
+        const keyA = 'shared-isolate-scope-a';
+        const keyB = 'shared-isolate-scope-b';
+        final a = await WorkerJsEvaluator.forScope(keyA);
+        final b = await WorkerJsEvaluator.forScope(keyB);
+        expect(identical(a, b), isTrue, reason: '切源不应重新 spawn isolate');
+
+        await a.evaluate('var _scopeMark = "A";', scopeKey: keyA);
+        expect(await a.evaluate('_scopeMark', scopeKey: keyA), 'A');
+        expect(await b.evaluate('typeof _scopeMark', scopeKey: keyB), 'undefined');
+      });
+
+      test('启动预热可重复调用，后续作用域复用同一个 isolate', () async {
+        WorkerJsEvaluator.prewarm();
+        WorkerJsEvaluator.prewarm();
+        const scope = 'after-startup-prewarm';
+        final worker = await WorkerJsEvaluator.forScope(scope);
+        expect(await worker.evaluate('1 + 1', scopeKey: scope), '2');
+      });
+
       test('postScript 在同一 worker 求值后回传附加结果（infoMap 持久化）', () async {
         final result = await evaluator.evaluateDetailed(
           'var infoMap = {a: 1}; infoMap.b = 2; "OK";',

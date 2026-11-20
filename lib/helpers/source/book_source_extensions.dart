@@ -449,12 +449,13 @@ extension BookSourceExtensions on BookSource {
       // 「把规则 JS 搬到后台 isolate」TODO。setup 只在 worker 首次创建时
       // 注入，之后三个入口共用同一份持久全局状态。
       try {
-        final worker = await WorkerJsEvaluator.forScope(
+        final worker = await WorkerJsEvaluator.forScopeWithGrace(
           'explore:$bookSourceUrl',
           source: this,
         );
         final result = await worker.evaluateDetailed(
           '$infoAssign${normalizeArrowParams(action)}',
+          scopeKey: 'explore:$bookSourceUrl',
           setup: scope.setupScript,
           bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
           postScript: 'JSON.stringify(infoMap)',
@@ -527,12 +528,13 @@ extension BookSourceExtensions on BookSource {
       final scope = await _getExploreScope();
       if (WorkerJsEvaluator.exploreEnabled) {
         try {
-          final worker = await WorkerJsEvaluator.forScope(
+          final worker = await WorkerJsEvaluator.forScopeWithGrace(
             'explore:$bookSourceUrl',
             source: this,
           );
           final value = await worker.evaluate(
             normalizeArrowParams(js),
+            scopeKey: 'explore:$bookSourceUrl',
             setup: scope.setupScript,
             bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
           );
@@ -549,6 +551,86 @@ extension BookSourceExtensions on BookSource {
       return text.isEmpty ? null : text;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// 后台预热本书源的发现页 JS worker（不等待、不影响当前调用）
+  ///
+  /// 慢机器上 isolate 建栈 + QuickJS 初始化要几秒。展开发现分类时就
+  /// 提前启动，用户点标签时 worker 通常已经就绪；即使分类结果来自
+  /// 缓存（不会再跑 JS），预热也照样进行。重复调用安全（forScope 按
+  /// key 复用同一个 Future）。
+  void prewarmExploreWorker() {
+    unawaited(
+      WorkerJsEvaluator.forScope(
+        'explore:$bookSourceUrl',
+        source: this,
+      ).then<void>((_) {}, onError: (Object _) {}),
+    );
+  }
+
+  /// 批量求值发现页控件的 viewName（一次进入 worker / 主 isolate）
+  ///
+  /// 与逐个调用 [evalExploreUiJs] 语义一致：同一持久作用域内按顺序求值，
+  /// 单条表达式失败只让该项为 null。合并为一次求值是为了避免多控件时
+  /// 反复跨 isolate 往返——同一个 WorkerJsEvaluator 只有一条 reply 槽，
+  /// 并发 evaluate 会互相抢回复，不能靠 Future.wait 并行。
+  Future<List<String?>> evalExploreUiJsBatch(List<String> scripts) async {
+    if (scripts.isEmpty) return const <String?>[];
+    try {
+      final scope = await _getExploreScope();
+      // 必须包成 IIFE：QuickJS 对多语句脚本的 completion value 会丢失，
+      // 末尾直接写 JSON.stringify(...) 时 worker 返回值可能为 null。
+      final combined = StringBuffer('(function(){\nvar __legadoViewNames = [];\n');
+      for (final js in scripts) {
+        final expr = normalizeArrowParams(js);
+        combined.writeln(
+          'try { var __v = ($expr); '
+          '__legadoViewNames.push(__v == null ? null : String(__v).trim()); } '
+          'catch (_) { __legadoViewNames.push(null); }',
+        );
+      }
+      combined.writeln('return JSON.stringify(__legadoViewNames);\n})()');
+
+      final script = combined.toString();
+      dynamic raw;
+      if (WorkerJsEvaluator.exploreEnabled) {
+        try {
+          final worker = await WorkerJsEvaluator.forScopeWithGrace(
+            'explore:$bookSourceUrl',
+            source: this,
+          );
+          raw = await worker.evaluate(
+            script,
+            scopeKey: 'explore:$bookSourceUrl',
+            setup: scope.setupScript,
+            bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
+          );
+        } catch (_) {
+          // worker 不可用：回落下面的主 isolate 求值
+        }
+      }
+      if (raw == null) {
+        await WebViewPrerender.run(script, tag: bookSourceUrl);
+        final result = scope.engine.evaluate(script);
+        if (!result.isError) raw = result.stringResult;
+      }
+
+      final text = raw?.toString().trim();
+      if (text == null || text.isEmpty || text == 'undefined' || text == 'null') {
+        return List<String?>.filled(scripts.length, null);
+      }
+      final decoded = jsonDecode(text);
+      if (decoded is! List) {
+        return List<String?>.filled(scripts.length, null);
+      }
+      return List<String?>.generate(scripts.length, (i) {
+        if (i >= decoded.length) return null;
+        final value = decoded[i]?.toString().trim();
+        return (value == null || value.isEmpty) ? null : value;
+      });
+    } catch (_) {
+      return List<String?>.filled(scripts.length, null);
     }
   }
 
@@ -710,12 +792,13 @@ extension BookSourceExtensions on BookSource {
               // 分类脚本常常在 jsLib 里发同步 HTTP；放到 worker 后主
               // isolate 不再被这段求值占住（279e76d2 的界面冻结）。
               try {
-                final worker = await WorkerJsEvaluator.forScope(
+                final worker = await WorkerJsEvaluator.forScopeWithGrace(
                   'explore:$bookSourceUrl',
                   source: this,
                 );
                 final value = await worker.evaluate(
                   normalizeArrowParams(jsStr),
+                  scopeKey: 'explore:$bookSourceUrl',
                   setup: scope.setupScript,
                   bridgeOverrides: JsBridge.exportCallbacks(scope.engine),
                 );
@@ -913,6 +996,22 @@ extension BookSourcePartExtensions on BookSourcePart {
     final source = await getBookSource();
     if (source == null) return null;
     return source.evalExploreUiJs(js);
+  }
+
+  /// 后台预热发现页 JS worker，委托给 [BookSource.prewarmExploreWorker]
+  void prewarmExploreWorker() {
+    unawaited(
+      getBookSource().then<void>((source) {
+        source?.prewarmExploreWorker();
+      }, onError: (Object _) {}),
+    );
+  }
+
+  /// 批量求值 viewName，委托给 [BookSource.evalExploreUiJsBatch]
+  Future<List<String?>> evalExploreUiJsBatch(List<String> scripts) async {
+    final source = await getBookSource();
+    if (source == null) return List<String?>.filled(scripts.length, null);
+    return source.evalExploreUiJsBatch(scripts);
   }
 
 

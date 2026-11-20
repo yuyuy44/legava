@@ -1417,11 +1417,15 @@ class AnalyzeRule {
   ) async {
     try {
       final key = _jsScopeKeyCache ?? _debugSourceKey() ?? '';
-      final worker = await WorkerJsEvaluator.forScope(key, source: _source);
+      final worker = await WorkerJsEvaluator.forScopeWithGrace(
+        key,
+        source: _source,
+      );
       final lib = _sourceJsLibOf(_source);
       final runtime = _jsRuntime;
       final value = await worker.evaluate(
         normalizeArrowParams(wrappedScript),
+        scopeKey: key,
         setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
@@ -1430,6 +1434,14 @@ class AnalyzeRule {
         return (ok: true, value: _decodeJsStringResult(value));
       }
       return (ok: true, value: value);
+    } on TimeoutException {
+      if (kDebugMode) {
+        debugPrint(
+          '[evalJSAsync] worker 启动 ${WorkerJsEvaluator.startGrace.inSeconds}s '
+          '内未就绪，先回落主 isolate（后台继续启动）',
+        );
+      }
+      return (ok: false, value: null);
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[evalJSAsync] worker 求值失败，回落主 isolate: $e');
@@ -1450,11 +1462,15 @@ class AnalyzeRule {
   }) async {
     try {
       final key = _jsScopeKeyCache ?? _debugSourceKey() ?? '';
-      final worker = await WorkerJsEvaluator.forScope(key, source: _source);
+      final worker = await WorkerJsEvaluator.forScopeWithGrace(
+        key,
+        source: _source,
+      );
       final lib = _sourceJsLibOf(_source);
       final runtime = _jsRuntime;
       await worker.evaluate(
         normalizeArrowParams(script),
+        scopeKey: key,
         setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
@@ -1463,6 +1479,14 @@ class AnalyzeRule {
         },
       );
       return true;
+    } on TimeoutException {
+      if (kDebugMode) {
+        debugPrint(
+          '[evalJSAsync] worker 启动 ${WorkerJsEvaluator.startGrace.inSeconds}s '
+          '内未就绪，先回落主 isolate（后台继续启动）',
+        );
+      }
+      return false;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[evalJSAsync] worker 异步求值失败，回落主 isolate: $e');

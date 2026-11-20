@@ -32,8 +32,11 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_qjs_next/flutter_qjs.dart';
 
 import '../../helpers/js_bridge.dart';
@@ -111,8 +114,16 @@ class WorkerJsEvaluator {
   /// 置 false 可即时回落到主 isolate 求值（无需重启），用于对比排查。
   static bool exploreEnabled = true;
 
-  /// 按书源 key 复用 worker，避免每次求值都 spawn 一个 isolate。
-  /// 与 `SharedJsScope` 的作用域语义一致：同一书源共享 JS 全局变量。
+  /// 所有作用域共用**一个** isolate。
+  ///
+  /// 实测慢机器上 Isolate.spawn + QuickJS 引擎创建要 16~17s，而桥包装/
+  /// polyfill/Packages 加起来不到 0.1s。按书源各起一个 isolate 会让
+  /// 每次切源都白等十几秒。现在 isolate 只建一次，isolate 内部按
+  /// scopeKey 维护多份 QuickJS runtime（各自保留全局状态），切源只是
+  /// 在已有 isolate 里新建/切换 runtime，不再付 isolate 建栈成本。
+  static Future<WorkerJsEvaluator>? _shared;
+
+  /// 已登记的作用域 key（诊断用；对应的 evaluator 都是同一个 [_shared]）。
   static final Map<String, Future<WorkerJsEvaluator>> _scopes =
       <String, Future<WorkerJsEvaluator>>{};
 
@@ -125,6 +136,64 @@ class WorkerJsEvaluator {
   static final Map<String, DateTime> _failedScopes = <String, DateTime>{};
 
   static const int _maxScopes = 8;
+
+  /// 调用方等待 worker 就绪的最长时间（本端启动策略）
+  ///
+  /// 慢机器上 isolate 建栈 + QuickJS 引擎初始化本身就要几秒（实测 Windows
+  /// 上单个 isolate 约 2.5s）。旧行为让第一笔求值白等 15s 再回落，回落
+  /// 后的主 isolate 同步 HTTP 又会冻住界面。现在展开发现分类时已提前
+  /// 后台预热，这段 grace 只兜底「冷启动后立刻点击」：等 8s 仍没就绪
+  /// 才回落，[forScope] 的原始 Future 继续在后台启动，后续求值复用。
+  static const Duration startGrace = Duration(seconds: 8);
+
+  /// 在主 isolate 先加载 QuickJS 原生库，再 spawn worker。
+  ///
+  /// `flutter_qjs_next` 的 `_qjsLib` 是 isolate 级 lazy final；如果第一次
+  /// 加载恰好发生在 worker 里，DLL 映射 + 符号校验会算进 worker 的
+  /// 建栈时间。这里提前打开一次让 OS 加载器缓存住，后续 worker 直接
+  /// 复用（Android/iOS 同名库同理；iOS 静态库本来就在进程里）。
+  static void preloadNativeLibrary() {
+    try {
+      final explicit =
+          Platform.environment['FLUTTER_QJS_NEXT_LIBRARY'] ??
+          Platform.environment['FLUTTER_QJS_ES2023_LIBRARY'];
+      if (explicit != null && explicit.isNotEmpty) {
+        DynamicLibrary.open(explicit);
+      } else if (Platform.isWindows) {
+        DynamicLibrary.open('flutter_qjs_next_plugin.dll');
+      } else if (Platform.isAndroid) {
+        DynamicLibrary.open('libflutter_qjs_next.so');
+      }
+      // iOS/macOS：DynamicLibrary.process()，无需额外动作。
+    } catch (_) {
+      // 加载失败不阻断启动，worker 侧会给出更明确的错误
+    }
+  }
+
+  /// 应用启动时后台预热唯一的 isolate（不注册业务 scope）。
+  ///
+  /// 慢机器上 spawn + 引擎创建要 16s 左右；从这里开始预热，用户从启动
+  /// 走到发现页的这段时间可以重叠掉大部分成本。后续真实 scope 共用
+  /// 同一个 isolate，只是在里面新建一个 runtime（毫秒级）。
+  static void prewarm() {
+    if (_shared != null) return;
+    _shared = create(scopeKey: '__startup_prewarm__');
+    unawaited(
+      _shared!.then<void>(
+        (_) {},
+        onError: (Object _) {
+          // 预热失败不留残值，让第一次真实求值可以重新尝试
+          _shared = null;
+        },
+      ),
+    );
+  }
+
+  /// 带启动 grace 的 [forScope]。超时抛 [TimeoutException]，调用方据此回落。
+  static Future<WorkerJsEvaluator> forScopeWithGrace(
+    String key, {
+    dynamic source,
+  }) => forScope(key, source: source).timeout(startGrace);
 
   /// 当前存活的 worker 作用域数（诊断 / 测试用）。
   static int get activeScopeCount => _scopes.length;
@@ -142,18 +211,16 @@ class WorkerJsEvaluator {
         DateTime.now().difference(failedAt) < const Duration(minutes: 2)) {
       throw StateError('worker 作用域 $key 启动曾失败，直接回落主 isolate');
     }
-    while (_scopes.length >= _maxScopes) {
-      final oldest = _scopes.keys.first;
-      final stale = _scopes.remove(oldest);
-      if (stale != null) unawaited(stale.then((e) => e.dispose()));
-    }
-    final future = create(source: source);
+    // 只建一次 isolate；后面的书源共用它，由 worker 内部按 scopeKey
+    // 维护各自的 QuickJS runtime 与全局状态。
+    final future = _shared ??= create(source: source, scopeKey: key);
     _scopes[key] = future;
     unawaited(
       future.then<void>(
         (_) => _failedScopes.remove(key),
         onError: (Object error, StackTrace stack) {
-          _scopes.remove(key)?.ignore();
+          _shared = null;
+          _scopes.clear();
           _failedScopes[key] = DateTime.now();
         },
       ),
@@ -176,16 +243,17 @@ class WorkerJsEvaluator {
   /// Dart 异常、也没有崩溃日志的极小概率闪退。
   int _inFlight = 0;
 
-  /// setup 是否已下发过。发现页展开时每个标签都要求值一次，而 setup
-  ///（jsLib + Packages + java 绑定）可能几十 KB；每次都 jsonEncode 并跨
-  /// isolate 传一遍会明显拖慢展开。worker 侧也只在首次注入，重复下发
-  /// 没有意义。
-  bool _setupSent = false;
+  /// 已下发过 setup 的作用域。多个书源共用同一个 isolate，但各有自己的
+  /// QuickJS runtime / 全局状态，setup 必须按作用域记，不能全局只发一次。
+  final Set<String> _setupSentScopes = <String>{};
 
   WorkerJsEvaluator._(this._gate, this._collector);
 
   /// 创建 worker。必须在主 isolate 调用（桥回调要用主 isolate 的服务）。
-  static Future<WorkerJsEvaluator> create({dynamic source}) async {
+  static Future<WorkerJsEvaluator> create({
+    dynamic source,
+    String scopeKey = '',
+  }) async {
     final collector = _BridgeCollector();
     final bridge = JsBridge(collector, jsExt: _JsExtensionsWrapper(source));
     bridge.registerAllSync();
@@ -202,6 +270,7 @@ class WorkerJsEvaluator {
     final gate = IsolateGate();
     final addresses = gate.addresses;
     final evaluator = WorkerJsEvaluator._(gate, collector);
+    final spawnStartedAt = DateTime.now();
     final isolate = await Isolate.spawn(
       _workerMain,
       <String, dynamic>{
@@ -209,6 +278,8 @@ class WorkerJsEvaluator {
         'bridges': collector.bridges.keys.toList(growable: false),
         'polyfillScript': kJsPolyfillSource,
         'packagesScript': JsPackages.jsSource,
+        'scopeKey': scopeKey,
+        'maxScopes': _maxScopes,
       },
       errorsAreFatal: false,
     );
@@ -217,17 +288,28 @@ class WorkerJsEvaluator {
     // worker 创建 QuickJS 引擎后写 ready 槽。用**真实墙钟**计时：主
     // isolate 若正被同步桥（例如 pkgSyncAjax 的 HTTP）占住，
     // Future.delayed 的实际间隔会被拉长，按循环次数计时会误判。
-    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    //
+    // 这里放宽到 30s：调用方已经通过 [startGrace] 只等 6s 就回落，
+    // 后台继续启动不影响当前求值；给慢机器留足时间，避免 15s 直接
+    // 判死并在接下来 2 分钟都不再重试。
+    final startedAt = spawnStartedAt;
+    final deadline = startedAt.add(const Duration(seconds: 30));
     while (!gate.isReady &&
         !gate.isClosed &&
         DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 2));
     }
     if (!gate.isReady) {
+      // 带上墙钟耗时和 ready/closed，便于区分「引擎创建抛异常」与
+      // 「isolate 启动太慢被别的 isolate 挤掉 deadline」。
+      debugPrint(
+        '[WorkerJsEvaluator] 启动失败：耗时 ${DateTime.now().difference(startedAt).inMilliseconds}ms'
+        ' ready=${gate.isReady} closed=${gate.isClosed}',
+      );
       await evaluator.dispose();
       throw StateError(
         'worker JS isolate 启动失败：ready=${gate.isReady} '
-        'closed=${gate.isClosed}（15s 内未就绪）',
+        'closed=${gate.isClosed}（30s 内未就绪）',
       );
     }
     return evaluator;
@@ -249,12 +331,14 @@ class WorkerJsEvaluator {
   /// WebView 渲染的前提。
   Future<dynamic> evaluate(
     String script, {
+    String? scopeKey,
     String? setup,
     Map<String, Function>? bridgeOverrides,
     Map<String, void Function(dynamic)>? channelHandlers,
   }) async {
     final result = await evaluateDetailed(
       script,
+      scopeKey: scopeKey,
       setup: setup,
       bridgeOverrides: bridgeOverrides,
       channelHandlers: channelHandlers,
@@ -271,6 +355,7 @@ class WorkerJsEvaluator {
   /// 之后执行——另起求值会丢掉脚本刚改过的状态。
   Future<WorkerEvalResult> evaluateDetailed(
     String script, {
+    String? scopeKey,
     String? setup,
     Map<String, Function>? bridgeOverrides,
     Map<String, void Function(dynamic)>? channelHandlers,
@@ -283,12 +368,15 @@ class WorkerJsEvaluator {
     _inFlight++;
     SyncWebView.blockingRenderDepth++;
     try {
-      final setupToSend = _setupSent ? null : setup;
-      if (!_setupSent && setup != null && setup.isNotEmpty) {
-        _setupSent = true;
+      final scope = scopeKey ?? '';
+      final sentSetup = _setupSentScopes.contains(scope);
+      final setupToSend = sentSetup ? null : setup;
+      if (!sentSetup && setup != null && setup.isNotEmpty) {
+        _setupSentScopes.add(scope);
       }
       _gate.sendCommand(jsonEncode(<String, dynamic>{
         'op': 'eval',
+        'scopeKey': scope,
         'script': script,
         'setup': setupToSend,
         'postScript': postScript,
@@ -454,22 +542,21 @@ void _workerMain(Map<String, dynamic> init) {
   final readyAddress = addresses['ready']!;
   final requestsAddress = addresses['requests']!;
   final resultsAddress = addresses['results']!;
+  final polyfillScript = init['polyfillScript']?.toString();
+  final packagesScript = init['packagesScript']?.toString();
+  final firstScope = init['scopeKey'] as String? ?? '';
 
-  JavascriptRuntime runtime;
-  try {
-    runtime = createWorkerQuickJsRuntime();
-  } catch (_) {
-    IsolateGate.signalClosed(readyAddress);
-    return;
-  }
-
+  // 一个 isolate 内按 scopeKey 维护多份 QuickJS runtime：各自保留全局
+  // 状态，切换书源不再重新 spawn isolate。
+  final runtimes = <String, JavascriptRuntime>{};
+  final installedByScope = <String, Set<String>>{};
+  final setupDoneByScope = <String, bool>{};
   var nextSlot = 0;
-  final installed = <String>{};
 
   /// 安装一个桥：注册 FFI 通道 + 注入 JS 同步包装。
-  /// 创建时安装的是 `JsBridge.registerAllSync()` 的全表；求值期间还会按
-  /// 主 isolate 下发的新名字补装实例级桥。
-  void installBridge(String name, {StringBuffer? batch}) {
+  void installBridge(String scopeKey, String name, {StringBuffer? batch}) {
+    final runtime = runtimes[scopeKey]!;
+    final installed = installedByScope[scopeKey]!;
     if (!installed.add(name)) return;
     runtime.onMessage(name, (dynamic args) {
       final index = nextSlot++ % IsolateGate.slotCount;
@@ -518,49 +605,57 @@ void _workerMain(Map<String, dynamic> init) {
     }
   }
 
-  // 启动时把数百个桥包装合并成一次 evaluate。逐个 evaluate 会让 QuickJS
-  // 每次都冲刷微任务，累积可达十几秒——正是「worker JS isolate 启动超时」
-  // 与发现页展开时长时间转圈的主因。
-  final initialWrappers = StringBuffer();
-  for (final name in names) {
-    installBridge(name, batch: initialWrappers);
-  }
-  try {
-    runtime.evaluate(initialWrappers.toString());
-  } catch (_) {
-    // 合并注入失败不阻断引擎启动；后续动态补装仍会逐个注入
-  }
+  JavascriptRuntime ensureRuntime(String scopeKey) {
+    final existing = runtimes[scopeKey];
+    if (existing != null) return existing;
 
-  // 供 kJavaObjectScript 判断当前引擎是否在 worker：worker 的桥回调在
-  // 主 isolate 执行，java.ajax 若仍走同步 Rust HTTP 就会阻塞主 isolate。
-  try {
-    runtime.evaluate('var __legadoWorkerIsolate = true;');
-  } catch (_) {}
+    final runtime = createWorkerQuickJsRuntime();
+    runtimes[scopeKey] = runtime;
+    installedByScope[scopeKey] = <String>{};
+    setupDoneByScope[scopeKey] = false;
 
-  // 引擎级全局绑定，顺序与主 isolate 一致：createEngine() 注入 polyfill
-  //（Intl / structuredClone），_ensureJsEngine() 注入 Packages.java.*。
-  // 两者都必须早于任何用户脚本求值。
-  final polyfillScript = init['polyfillScript']?.toString();
-  if (polyfillScript != null && polyfillScript.isNotEmpty) {
-    try {
-      runtime.evaluate(polyfillScript);
-    } catch (_) {
-      // 幂等脚本，注入失败不该阻断引擎启动
+    // 数百个桥包装合并成一次 evaluate：逐个 evaluate 会反复冲刷微任务。
+    final wrappers = StringBuffer();
+    for (final name in names) {
+      installBridge(scopeKey, name, batch: wrappers);
     }
-  }
-  // jsSource 内部引用 pkg* 桥函数，必须晚于桥包装注入。
-  final packagesScript = init['packagesScript']?.toString();
-  if (packagesScript != null && packagesScript.isNotEmpty) {
     try {
-      runtime.evaluate(packagesScript);
+      runtime.evaluate(wrappers.toString());
     } catch (_) {
-      // 兼容层注入失败会让用到 Packages 的规则报错，但不该阻断引擎启动
+      // 合并注入失败不阻断引擎启动；后续动态补装仍会逐个注入
     }
+
+    try {
+      runtime.evaluate('var __legadoWorkerIsolate = true;');
+    } catch (_) {}
+
+    if (polyfillScript != null && polyfillScript.isNotEmpty) {
+      try {
+        runtime.evaluate(polyfillScript);
+      } catch (_) {
+        // 幂等脚本，注入失败不该阻断引擎启动
+      }
+    }
+    if (packagesScript != null && packagesScript.isNotEmpty) {
+      try {
+        runtime.evaluate(packagesScript);
+      } catch (_) {
+        // 兼容层注入失败会让用到 Packages 的规则报错，但不该阻断引擎启动
+      }
+    }
+    return runtime;
   }
 
+  // 首个 runtime 在 ready 前建好；后续作用域在首次求值时才建，
+  // 但都复用同一个 isolate（不再付 16s 的 spawn 成本）。
+  try {
+    ensureRuntime(firstScope);
+  } catch (e, st) {
+    debugPrint('[WorkerJsEvaluator] QuickJS 引擎创建失败: $e\n$st');
+    IsolateGate.signalClosed(readyAddress);
+    return;
+  }
   IsolateGate.signalReady(readyAddress);
-
-  var setupDone = false;
 
   // Timer 轮询命令而不是同步 sleep 循环：worker 的 Dart 事件循环必须保持
   // 可用，否则 JsWebApis 的 fetch / setTimeout 会全部失效。
@@ -575,29 +670,47 @@ void _workerMain(Map<String, dynamic> init) {
     }
     if (message['op'] == 'close') {
       timer.cancel();
-      try {
-        runtime.dispose();
-      } catch (_) {}
+      for (final runtime in runtimes.values) {
+        try {
+          runtime.dispose();
+        } catch (_) {}
+      }
       IsolateGate.signalClosed(readyAddress);
       return;
     }
     if (message['op'] != 'eval') return;
+
+    final scopeKey = message['scopeKey']?.toString() ?? '';
+    JavascriptRuntime runtime;
+    try {
+      runtime = ensureRuntime(scopeKey);
+    } catch (e) {
+      IsolateGate.publishReply(
+        replyAddress,
+        jsonEncode(<String, dynamic>{
+          'value': null,
+          'string': '',
+          'isError': true,
+          'error': e.toString(),
+        }),
+      );
+      return;
+    }
+
     // 主 isolate 每次求值会下发当前绑定的桥名；新出现的实例级桥在这里
     // 补装，必须在用户脚本求值之前完成。
     final extraBridges = message['bridges'];
     if (extraBridges is List) {
       for (final name in extraBridges) {
-        installBridge(name.toString());
+        installBridge(scopeKey, name.toString());
       }
     }
-    if (!setupDone) {
+    if (setupDoneByScope[scopeKey] != true) {
       final setup = message['setup']?.toString();
       if (setup != null && setup.isNotEmpty) {
         try {
           runtime.evaluate(setup);
-          // 只在真正注入后标记：首次求值时 setup 可能为空（例如规则
-          // 求值没有 jsLib），此时不能把后续发现页的 setup 挡掉。
-          setupDone = true;
+          setupDoneByScope[scopeKey] = true;
         } catch (_) {
           // jsLib 求值失败不该阻断规则求值，与主 isolate 现有行为一致
         }

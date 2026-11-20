@@ -25,7 +25,6 @@ import 'dart:typed_data';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
-import '../../constants/app_log.dart'; // AppLog（预热耗时留痕）
 import '../../utils/http_header_utils.dart';
 import '../../utils/sync_http_rust.dart';
 
@@ -128,6 +127,15 @@ class SyncHttpWorker {
   int _nextId = 1;
   bool _spawnFailed = false;
 
+  /// 扩容中的 spawn 序号与「是否正在扩容」标记
+  ///
+  /// worker 按需增长：首批 2 个够跑书源规则，封面批量请求到来时再补。
+  /// 一次性 spawn 12 个会和同期的 JS worker isolate 争抢启动时间，
+  /// 实测能把 JS worker 的 15s ready 超时（isolate build + QuickJS 引擎）
+  /// 顶爆，点击发现分类后白等十几秒。
+  int _nextSpawnIndex = 1;
+  bool _growing = false;
+
   /// worker isolate 数量
   ///
   /// 单个 worker 的主循环是「取一条消息 → 阻塞 FFI 请求 → 回包」，
@@ -139,11 +147,29 @@ class SyncHttpWorker {
   /// Rust 侧信号量是 16，这里取 12 留一点余量给书源规则请求。
   static const int _poolSize = 12;
 
+  /// 首批放行的 worker 数（本端启动策略）
+  ///
+  /// 历史两端都踩过坑：
+  /// - 等全部 12 个就绪才放行请求：慢机器（ isolate 建栈 + 加载原生符号
+  ///   很重）实测预热 29699ms，第一笔发现页请求跟着干等，条目一直转圈；
+  /// - 只等 1 个就放行：同一批封面请求全堆在唯一 worker 上，实测 12 张
+  ///   从稳态 273ms 劣化到 1567ms。
+  ///
+  /// 折中：首批 1 个就绪即放行，余下按请求压力按需扩容（翻倍到 12）。
+  ///
+  /// 慢机器上单个 isolate 建栈约 2.5s，首批 2 个要 5s；启动后立刻进
+  /// 发现页时这 5s 会直接变成白等。首批 1 个把冷启动等待减半，第二笔
+  /// 请求（封面批量加载几乎必然触发）会立刻把池扩到 2，之后继续翻倍。
+  static const int _initialWorkers = 1;
+
   /// 最近一次失败的原因（worker 内的错误串，或主侧超时）
   String? lastError;
 
   /// 是否已跑在独立 isolate 上（诊断用）
   bool get isIsolated => _workerPorts.isNotEmpty;
+
+  /// 当前已就绪的 worker 数（诊断 / 测试用）
+  int get poolSize => _workerPorts.length;
 
   Future<List<SendPort>> _ensureStarted() {
     if (_workerPorts.isNotEmpty) return Future.value(_workerPorts);
@@ -165,50 +191,134 @@ class SyncHttpWorker {
   }
 
   Future<List<SendPort>> _start() async {
+    // 分批启动：首批就绪即可发请求，余下的并行补齐。
+    //
+    // 旧的「等全部 12 个就绪」在慢机器上实测要 29699ms（isolate 建栈 +
+    // 加载原生符号），发现页第一笔书源请求跟着干等这么久，表现为条目
+    // 长时间转圈；而「只等 1 个」又会让首批封面全堆在同一 worker 上。
+    // 这里取 _initialWorkers 个作为折中，并且 worker 一就绪就加入共享
+    // 列表，后续请求立刻能分散过去。
+    final ready = Completer<List<SendPort>>();
+    final staged = <_WorkerHandle>[];
+    var joined = 0;
+    var released = false;
+
+    void addToPool(_WorkerHandle h) {
+      _isolates.add(h.isolate);
+      _workerPorts.add(h.port);
+      _inFlight.add(0);
+    }
+
+    void publishStaged() {
+      for (final h in staged) {
+        addToPool(h);
+      }
+      staged.clear();
+    }
+
+    void release() {
+      if (released) return;
+      released = true;
+      publishStaged();
+      if (!ready.isCompleted) ready.complete(_workerPorts);
+    }
+
+    void onJoined(_WorkerHandle h) {
+      staged.add(h);
+      _spawnFailed = false;
+      joined++;
+      if (released) {
+        publishStaged();
+      } else if (joined >= _initialWorkers) {
+        release();
+      }
+    }
+
+    void onSpawnError(int i, Object e) {
+      if (kDebugMode) {
+        debugPrint('[SyncHttpWorker] isolate $i 启动失败: $e');
+      }
+      // 首批只活下来一部分时不要把请求继续卡在 quorum 上
+      if (!released && joined > 0) release();
+    }
+
+    for (var i = 0; i < _initialWorkers; i++) {
+      final index = i;
+      unawaited(
+        _spawnOne(index).then(
+          onJoined,
+          onError: (Object e) => onSpawnError(index, e),
+        ),
+      );
+    }
+
+    // 一个 worker 都起不来时不能让请求永久挂在 ready.future 上；
+    // 超时后返回空列表，request() 会回落到主 isolate 阻塞调用。
+    final timer = Timer(const Duration(seconds: 15), release);
     try {
-      // 必须等 **全部** worker 就绪再放行请求。
-      //
-      // 曾改成「首个 worker 就绪即返回、其余后台补齐」，结果冷启动时
-      // 紧接着并发的十几个封面请求全部只看到 1 个 worker，被堆到同一条
-      // 队列里串行下载 —— 实测 12 张（每张 120ms）从稳态 273ms 劣化到
-      // 1567ms，真实图床单张更慢时就是「进页面转圈好几秒」。
-      // 并行 spawn 12 个 isolate 本身只要几毫秒，等它们全就绪远比
-      // 让首批请求失去并发划算。
-      final futures = <Future<_WorkerHandle>>[];
-      for (var i = 0; i < _poolSize; i++) {
-        futures.add(_spawnOne(i));
-      }
-      final handles = await Future.wait(futures);
-      for (final h in handles) {
-        _isolates.add(h.isolate);
-        _workerPorts.add(h.port);
-        _inFlight.add(0);
-      }
-      return _workerPorts;
-    } catch (e) {
-      // 部分成功也继续用（少几个 worker 只是并发度低）
-      _spawnFailed = _workerPorts.isEmpty;
-      if (kDebugMode && _workerPorts.isEmpty) {
-        debugPrint('[SyncHttpWorker] isolate 启动失败，回落为阻塞调用: $e');
-      }
-      return _workerPorts;
+      final ports = await ready.future;
+      if (ports.isEmpty) _spawnFailed = true;
+      return ports;
+    } finally {
+      timer.cancel();
     }
   }
 
-  /// 预热 worker 池（只建 isolate，不发请求）
+  /// 启动时后台预热首批 1 个 worker。
   ///
-  /// 冷启动后第一笔书源请求会顺带完成「12 个 isolate 建栈 + 各自加载
-  /// 原生库符号 + reqwest 首次建 Client（rustls 根证书）」这些一次性成本。
-  /// 放在启动阶段后台做掉，用户进发现页/搜索时就不用为它转圈。
+  /// 慢机器上单个 isolate 建栈实测约 2.5s（2 个要 5s）。之前一次性
+  /// 预热 12 个要 29.7s，而且首屏请求共用同一个 Future，反而拖慢
+  /// 发现页；现在只预热首批 1 个，冷启动后立刻点标签也只需等约
+  /// 2.5s，其余 worker 按并发压力扩容。
   Future<void> prewarm() async {
     if (_workerPorts.isNotEmpty || _spawnFailed) return;
-    final sw = Stopwatch()..start();
     await _ensureStarted();
-    final ms = sw.elapsedMilliseconds;
-    // 只在真机冷启动这类异常耗时留痕，正常启动不写日志
-    if (ms > 500) {
-      AppLog().put('HTTP worker 池预热 ${ms}ms（${_workerPorts.length} 个）');
+  }
+
+  /// 按需扩容：只在「在途数已经超过 worker 数」（即有请求排队）时补，
+  /// 且一次最多翻倍。
+  ///
+  /// 首批 1 个足够跑第一笔书源规则；第二笔请求开始排队，立刻补到 2，
+  /// 封面批量并发再快速补到 4、8、12。用 `>` 而不是 `>=` 是为了避免
+  /// 单笔请求也触发扩容，让冷启动只付 1 个 isolate 的建栈成本。
+  void _maybeGrowPool() {
+    if (_growing || _workerPorts.length >= _poolSize) return;
+    var busy = 0;
+    for (final n in _inFlight) {
+      busy += n;
     }
+    if (busy <= _workerPorts.length) return;
+
+    _growing = true;
+    var add = _poolSize - _workerPorts.length;
+    if (add > _workerPorts.length) add = _workerPorts.length;
+    final futures = <Future<void>>[];
+    for (var i = 0; i < add; i++) {
+      final index = _nextSpawnIndex++;
+      futures.add(
+        _spawnOne(index).then<void>(
+          (h) {
+            _isolates.add(h.isolate);
+            _workerPorts.add(h.port);
+            _inFlight.add(0);
+            _spawnFailed = false;
+          },
+          onError: (Object e) {
+            if (kDebugMode) {
+              debugPrint('[SyncHttpWorker] isolate $index 启动失败: $e');
+            }
+          },
+        ),
+      );
+    }
+    unawaited(
+      Future.wait(futures).whenComplete(() {
+        _growing = false;
+        // 扩容期间可能又堆积了更多请求（封面批量加载），醒来后再看
+        // 一眼在途数，必要时继续翻倍，避免池一直停在 2 个。
+        _maybeGrowPool();
+      }),
+    );
   }
 
   /// 发起请求（异步；内部在 worker 里阻塞）
@@ -252,6 +362,9 @@ class SyncHttpWorker {
     }
     _nextWorker++;
     _inFlight[workerIndex]++;
+    // 全忙才扩容：首批请求跑书源规则时不会一次拉起 10 个 isolate，
+    // 给同期的 JS worker 留出启动窗口；封面并发到来时再快速补齐。
+    _maybeGrowPool();
     final port = ports[workerIndex];
 
     final id = _nextId++;

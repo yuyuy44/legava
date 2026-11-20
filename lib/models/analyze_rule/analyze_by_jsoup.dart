@@ -4,6 +4,8 @@
 /// 对齐原项目 AnalyzeByJSoup.kt，支持 XML 解析模式
 library;
 
+import 'dart:collection';
+
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
 import 'package:xml/xml.dart' as xml;
@@ -43,6 +45,42 @@ class CssSelectorResult {
 
 /// CSS选择器解析器
 class AnalyzeByJSoup {
+  /// 选择器切分缓存。
+  ///
+  /// 书单逐字段解析时，同一个 selector 会在每本书上重复被
+  /// `RuleAnalyzer.splitRule(['&&','||','%%'])` 切一遍。这里只缓存
+  /// 「切分结果 + 组合类型」这类纯字符串派生数据，DOM 查询结果仍按
+  /// 当前 item 实时计算，不会跨书复用。
+  static const int _maxSplitCache = 256;
+  static final LinkedHashMap<
+    String,
+    ({bool isCss, List<String> rules, String elementsType})
+  >
+  _splitCache = LinkedHashMap<
+    String,
+    ({bool isCss, List<String> rules, String elementsType})
+  >();
+
+  static ({bool isCss, List<String> rules, String elementsType}) _splitSelector(
+    String selector,
+  ) {
+    final cached = _splitCache[selector];
+    if (cached != null) return cached;
+    final sourceRule = SourceRule(selector);
+    final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
+    final rules = ruleAnalyzer.splitRule(const ['&&', '||', '%%']);
+    final entry = (
+      isCss: sourceRule.isCss,
+      rules: rules,
+      elementsType: ruleAnalyzer.elementsType,
+    );
+    if (_splitCache.length >= _maxSplitCache) {
+      _splitCache.remove(_splitCache.keys.first);
+    }
+    _splitCache[selector] = entry;
+    return entry;
+  }
+
   html.Document? _document;
   html.Element? _element;
   
@@ -682,16 +720,15 @@ class AnalyzeByJSoup {
   /// [cssMode] 当从 AnalyzeRule 的 Default 模式调用时为 true
   List<String> getStringList(String selector, {bool cssMode = false}) {
     final result = <String>[];
-    final sourceRule = SourceRule(selector);
-    final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
-    final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
+    final split = _splitSelector(selector);
+    final rules = split.rules;
 
     final results = <List<String>>[];
 
     for (final ruleStr in rules) {
       List<String>? temp;
 
-      if (sourceRule.isCss || cssMode) {
+      if (split.isCss || cssMode) {
         // CSS模式：使用CSS选择器 + @属性名
         final lastIndex = ruleStr.lastIndexOf('@');
         if (lastIndex > 0) {
@@ -714,7 +751,7 @@ class AnalyzeByJSoup {
 
       if (temp != null && temp.isNotEmpty) {
         results.add(temp);
-        if (ruleAnalyzer.elementsType == '||') {
+        if (split.elementsType == '||') {
           break;
         }
       }
@@ -722,7 +759,7 @@ class AnalyzeByJSoup {
 
     if (results.isEmpty) return [];
 
-    if (ruleAnalyzer.elementsType == '%%') {
+    if (split.elementsType == '%%') {
       // 交错合并
       for (var i = 0; i < results[0].length; i++) {
         for (final temp in results) {

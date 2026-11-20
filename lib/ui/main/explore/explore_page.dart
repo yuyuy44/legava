@@ -717,6 +717,10 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       _isLoadingKinds = true;
     });
 
+    // 趁用户还在看分类，提前把本书源的 JS worker 启动起来。
+    // 分类结果即使命中缓存，这一步也照做——它服务的正是下一步点击标签。
+    widget.source.prewarmExploreWorker();
+
     try {
       final kinds = await widget.source.exploreKinds();
 
@@ -744,6 +748,9 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
   /// 单引号字面量直接取引号内文本（不执行 JS）；其余当表达式求值。
   Future<void> _resolveViewNames(List<ExploreKind> kinds) async {
     final resolved = <ExploreKind, String>{};
+    final pending = <ExploreKind>[];
+    final scripts = <String>[];
+
     for (final kind in kinds) {
       final literal = kind.literalViewName;
       if (literal != null) {
@@ -752,9 +759,20 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       }
       final js = kind.viewName;
       if (js == null || js.trim().isEmpty) continue;
-      final text = await widget.source.evalExploreUiJs(js);
-      if (text != null) resolved[kind] = text;
+      pending.add(kind);
+      scripts.add(js);
     }
+
+    // 多个动态文案合并成一次求值：worker 只有一条 reply 槽，不能并发
+    // evaluate；逐个 await 又会让控件数量线性叠加到展开耗时上。
+    if (pending.isNotEmpty) {
+      final values = await widget.source.evalExploreUiJsBatch(scripts);
+      for (var i = 0; i < pending.length; i++) {
+        final text = values[i];
+        if (text != null) resolved[pending[i]] = text;
+      }
+    }
+
     if (!mounted || resolved.isEmpty) return;
     setState(() => _viewNames.addAll(resolved));
   }

@@ -123,6 +123,23 @@ void main() {
     expect(WorkerJsEvaluator.totalEvalCount, greaterThan(1));
   });
 
+  test('批量 viewName 求值按顺序返回，单条失败不影响其它', () async {
+    final source = BookSource();
+    source.bookSourceUrl = 'https://batch-viewname.example';
+
+    final values = await source.evalExploreUiJsBatch(<String>[
+      "'线路A'",
+      '1 + 1',
+      "JSON.parse('bad')",
+      "'线路' + 'B'",
+    ]);
+
+    expect(values[0], '线路A');
+    expect(values[1], '2');
+    expect(values[2], isNull);
+    expect(values[3], '线路B');
+  });
+
   test('切换 worker 通道后重建作用域，不串用另一条路径的全局状态', () async {
     WorkerJsEvaluator.exploreEnabled = false;
     addTearDown(() => WorkerJsEvaluator.exploreEnabled = true);

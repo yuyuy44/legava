@@ -58,6 +58,14 @@ void main() {
       final list = AnalyzeByJSoup(htmlSrc).getStringList('text.第三@text');
       expect(list, contains('第三章'));
     });
+
+    test('同一 selector 的切分缓存不跨文档复用查询结果', () {
+      const selector = '.row@text';
+      final a = AnalyzeByJSoup('<p class="row">A</p>').getStringList(selector);
+      final b = AnalyzeByJSoup('<p class="row">B</p>').getStringList(selector);
+      expect(a, ['A']);
+      expect(b, ['B']);
+    });
   });
 
   // ==================== ownText 的空白语义 ====================

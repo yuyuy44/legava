@@ -32,6 +32,7 @@ import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
 import 'models/image_provider.dart'; // 图片提供者
 import 'models/shared_js_scope.dart'; // 共享 JS 作用域
+import 'utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator（启动预热）
 import 'models/analyze_rule/rss_js_actions.dart'; // RssJsActions
 import 'utils/app_navigator.dart'; // AppNavigator
 import 'utils/app_paths.dart'; // AppPaths
@@ -443,12 +444,20 @@ void _initAsyncTasks() {
       try {
         AppLog().put('开始异步初始化任务');
 
-        // 预热同步 HTTP 的 worker 池（只建 isolate，不发请求）。
+        // HTTP worker 只预热首批 1 个（后台、不阻塞启动）。
         //
-        // 冷启动后第一笔书源请求原本要顺带完成「12 个 isolate 建栈 +
-        // 各自加载原生库符号 + reqwest 首次建 Client（rustls 根证书）」，
-        // 真机实测能把首次进发现页拖成数秒转圈。这里放到后台先付掉。
+        // 之前一次性预热 12 个实测 29699ms，首屏请求还要共用同一个
+        // Future，反而拖慢发现页；现在首批只有 1 个（慢机器约 2.5s），
+        // 放到启动阶段后台做掉。余下 worker 按并发压力按需扩容。
         unawaited(SyncHttpWorker.instance.prewarm());
+
+        // 唯一的 JS worker isolate 在这里后台预热（只建一次）。
+        //
+        // 慢机器上 spawn + QuickJS 引擎创建实测 16~17s；放到启动时
+        // 后台做，用户走到发现页/点标签时通常已经就绪。各书源共用
+        // 这个 isolate，后续切源只在内部新建 runtime，不再 spawn。
+        WorkerJsEvaluator.preloadNativeLibrary();
+        WorkerJsEvaluator.prewarm();
 
         // 异步初始化任务（对应原项目 App.kt Line 81-120）
         // 注意：以下任务为非阻塞后台任务，不影响应用启动

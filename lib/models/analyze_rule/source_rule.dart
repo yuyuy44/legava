@@ -360,6 +360,12 @@ class SourceRule {
 
   /// 处理正则替换
   void _processReplaceRegex() {
+    // 书单逐字段解析时这个方法会被反复调用；绝大多数规则没有 `##`，
+    // 直接 trim 即可，避免每次都做一次字符串 split。
+    if (!rule.contains('##')) {
+      rule = rule.trim();
+      return;
+    }
     final ruleStrS = rule.split('##');
     rule = ruleStrS[0].trim();
     if (ruleStrS.length > 1) {

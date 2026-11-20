@@ -109,5 +109,14 @@ void main() {
           await _rule(_store).getElementsAsync(r'$.store.book[?(@.price<10)]');
       expect(els.length, 2);
     });
+
+    test('编译后的路径跨不同 JSON 对象复用不串数据', () async {
+      // JsonPath(path) 会被缓存；缓存只能是「编译结果」，查询结果必须
+      // 始终按当前 AnalyzeByJSonPath 的 content 计算。
+      final first = await _rule('{"n":"A"}').getStringAsync(r'$.n');
+      final second = await _rule('{"n":"B"}').getStringAsync(r'$.n');
+      expect(first, 'A');
+      expect(second, 'B');
+    });
   });
 }

@@ -3,6 +3,8 @@
 /// 使用json_path包来解析JSON数据
 library;
 
+import 'dart:collection';
+
 import '../../utils/json_extensions.dart';
 import 'package:json_path/json_path.dart';
 import './rule_analyzer.dart';
@@ -36,6 +38,30 @@ class JsonPathResult {
 
 /// JSONPath解析器
 class AnalyzeByJSonPath {
+  /// 编译后的路径缓存。
+  ///
+  /// 书单每个字段、每本书都会用同一批 JSONPath 规则；`JsonPath(path)`
+  /// 每次构造都要重新解析表达式。缓存只存编译结果，不存查询结果，
+  /// 因此不同 JSON 对象复用同一个实例是安全的。
+  static const int _maxCompiledPaths = 256;
+  static final LinkedHashMap<String, JsonPath> _compiledPaths =
+      LinkedHashMap<String, JsonPath>();
+
+  static JsonPath? _compiledPath(String path) {
+    final cached = _compiledPaths[path];
+    if (cached != null) return cached;
+    try {
+      final parsed = JsonPath(path);
+      if (_compiledPaths.length >= _maxCompiledPaths) {
+        _compiledPaths.remove(_compiledPaths.keys.first);
+      }
+      _compiledPaths[path] = parsed;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
   dynamic _jsonObject;
 
   /// 构造函数
@@ -103,7 +129,8 @@ class AnalyzeByJSonPath {
     }
 
     try {
-      final parsed = JsonPath(path);
+      final parsed = _compiledPath(path);
+      if (parsed == null) return null;
       final result = parsed.read(_jsonObject);
       return result.map((match) => match.value).toList();
     } catch (e) {
@@ -114,7 +141,8 @@ class AnalyzeByJSonPath {
   /// 用底层库读取路径，返回值列表
   List<dynamic>? _readValues(String path) {
     try {
-      final parsed = JsonPath(path);
+      final parsed = _compiledPath(path);
+      if (parsed == null) return null;
       return parsed.read(_jsonObject).map((m) => m.value).toList();
     } catch (e) {
       return null;
