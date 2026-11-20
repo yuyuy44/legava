@@ -772,7 +772,22 @@ class Backup {
       }
     }
 
-    if (paths.isEmpty) {
+    // 上游可识别的物理布局条目：bg/<name> 与 coverFont.ttf
+    final extraEntries = <String, String>{};
+    final bgDir = Directory('$sourceDir/bg');
+    if (await bgDir.exists()) {
+      await for (final entity in bgDir.list()) {
+        if (entity is File) {
+          extraEntries['bg/${entity.uri.pathSegments.last}'] = entity.path;
+        }
+      }
+    }
+    final fontFile = File('$sourceDir/coverFont.ttf');
+    if (await fontFile.exists()) {
+      extraEntries['coverFont.ttf'] = fontFile.path;
+    }
+
+    if (paths.isEmpty && extraEntries.isEmpty) {
       throw StateError('没有文件可以压缩');
     }
 
@@ -800,6 +815,10 @@ class Backup {
         // 在文件尚未写入完成时执行, 输出流关闭后仍有 addFile 写入 → errno 5。
         for (final filePath in paths) {
           await encoder.addFile(File(filePath));
+        }
+        // 物理布局条目用自定义 entry 名保留目录层级
+        for (final entry in extraEntries.entries) {
+          await encoder.addFile(File(entry.value), entry.key);
         }
       } catch (e) {
         error = e;

@@ -96,12 +96,45 @@ class MediaAssetsBackup {
     await File('$path/$fileName').writeAsString(
       jsonEncode({groupBg: bgMap, groupFont: fontMap}),
     );
+
+    // 同时写上游可识别的物理布局（bg/ 目录 + 根 coverFont.ttf），
+    // 让本端备份在上游 Legado 上恢复时背景/字体也不丢。
+    final bgOut = Directory('$path/bg');
+    if (bgMap.isNotEmpty && !await bgOut.exists()) {
+      await bgOut.create(recursive: true);
+    }
+    for (final filePath in collectBackgroundPaths([
+      for (final c in ReadBookConfig.configList) c.toJson(),
+      if (ReadBookConfig.shareConfig != null) ReadBookConfig.shareConfig!.toJson(),
+    ])) {
+      try {
+        final file = File(filePath);
+        if (!await file.exists()) continue;
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) continue;
+        await File('${bgOut.path}/${contentFileName(filePath, bytes)}')
+            .writeAsBytes(bytes);
+      } catch (_) {}
+    }
+    if (fontMap.isNotEmpty) {
+      final fontPathSrc = AppConfig.instance.prefs.getString(PreferKey.coverFont);
+      if (fontPathSrc != null && await File(fontPathSrc).exists()) {
+        try {
+          await File(fontPathSrc).copy('$path/coverFont.ttf');
+        } catch (_) {}
+      }
+    }
   }
 
   /// 恢复：把文件落到 AppPaths.bgDir / fontDir，返回字体新路径（若有）
+  ///
+  /// 优先读本端 `mediaAssets.json`；不存在时回退读上游备份包的物理布局
+  /// （`bg/` 目录 + 根 `coverFont.ttf`），实现跨端互通。
   static Future<String?> restore(String dir) async {
     final manifest = File('$dir/$fileName');
-    if (!await manifest.exists()) return null;
+    if (!await manifest.exists()) {
+      return _restoreUpstreamLayout(dir);
+    }
     Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(await manifest.readAsString()) as Map<String, dynamic>;
@@ -137,6 +170,40 @@ class MediaAssetsBackup {
       }
     }
     return restoredFont;
+  }
+
+  /// 上游物理布局兼容：读 `bg/` 目录与根 `coverFont.ttf`
+  ///
+  /// ZIP 解压时这些条目已被解到 [dir]（见 restore.dart:_extractZip），
+  /// 这里把它们安装到本端统一目录；背景配置是纯文件名，initConfigs
+  /// 会在 bgDir 里按 basename 找到，无需改写 JSON。
+  static Future<String?> _restoreUpstreamLayout(String dir) async {
+    final bgRoot = await AppPaths.bgDir;
+    final bgDir = Directory('$dir/bg');
+    if (await bgDir.exists()) {
+      await for (final entity in bgDir.list(recursive: true)) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        // 只接受安全文件名（上游是 <md5>.<ext> 或普通文件名）
+        if (!RegExp(r'^[A-Za-z0-9_\-.]+\.[a-zA-Z0-9]{2,6}$').hasMatch(name)) {
+          continue;
+        }
+        try {
+          await entity.copy('$bgRoot/$name');
+        } catch (_) {}
+      }
+    }
+
+    final fontSource = File('$dir/coverFont.ttf');
+    if (!await fontSource.exists()) return null;
+    final fontRoot = await AppPaths.fontDir;
+    final target = '$fontRoot/coverFont.ttf';
+    try {
+      await fontSource.copy(target);
+      return target;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 从备份清单里查某个背景文件名是否随包携带（供配置改写判断）
