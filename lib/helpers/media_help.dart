@@ -96,6 +96,15 @@ class MediaHelp {
     }
   }
 
+  /// 音频焦点中断事件流（来电/其它 App 抢占、耳机拔出）
+  ///
+  /// [begin]=true 表示中断开始（应暂停），false 表示中断结束（可恢复）。
+  /// 未初始化时先完成 AudioSession 配置再取流。
+  Future<Stream<AudioInterruptionEvent>> interruptionEvents() async {
+    if (_audioSession == null) await init();
+    return _audioSession!.interruptionEventStream;
+  }
+
   /// 获取音频焦点（对应原项目的 requestFocus）
   ///
   /// 返回: 是否成功获取焦点

@@ -50,6 +50,7 @@ import '../../helpers/videoplayer/mpd_temp_file.dart';
 import '../../receivers/media_button_receiver.dart';
 import '../../services/audio_service_handler.dart';
 import '../../helpers/media_help.dart';
+import 'package:audio_session/audio_session.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
@@ -107,6 +108,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   String? _resolvedPlayUrl;
   /// 当前已注册到 HLS 代理的原始 URL（切集/退出时注销）
   String? _proxyRegisteredUrl;
+  /// 音频焦点中断订阅（来电/其它 App 抢占时暂停）
+  StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
+  bool _wasPlayingBeforeInterruption = false;
 
   /// RSS 视频模式（直链 + 源 URL 齐全）
   bool get _isRssMode =>
@@ -178,9 +182,33 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   void initState() {
     super.initState();
     _registerMediaButtons();
+    unawaited(_subscribeAudioInterruptions());
     unawaited(_initPip());
     unawaited(_loadBrightness());
     unawaited(_init());
+  }
+
+  /// 订阅音频焦点中断（来电/其它 App 播放 → 暂停；结束 → 恢复）
+  Future<void> _subscribeAudioInterruptions() async {
+    try {
+      final stream = await MediaHelp().interruptionEvents();
+      _interruptionSub = stream.listen((event) {
+        if (!mounted) return;
+        final controller = _controller;
+        if (controller == null) return;
+        if (event.begin) {
+          // 仅 pause/unknown 类型暂停；duck 类型（短暂压低音量）继续播放
+          if (event.type == AudioInterruptionType.duck) return;
+          _wasPlayingBeforeInterruption = controller.value.isPlaying;
+          if (_wasPlayingBeforeInterruption) unawaited(controller.pause());
+        } else if (_wasPlayingBeforeInterruption) {
+          _wasPlayingBeforeInterruption = false;
+          unawaited(controller.play());
+        }
+      });
+    } catch (e) {
+      AppLog().put('订阅音频焦点中断失败', error: e);
+    }
   }
 
   /// 注册视频媒体按钮（通知栏/耳机按键，对应上游 VideoPlayService MediaSession）
@@ -251,6 +279,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     _hideControlsTimer?.cancel();
     unawaited(_pipSub?.cancel());
     _unregisterMediaButtons();
+    unawaited(_interruptionSub?.cancel());
     // 放弃音频焦点
     MediaHelp().abandonAudioFocus();
     // 清理 MPD 临时清单（对应上游 needClearTemp）
