@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../utils/json_utils.dart';
 import 'rss_article.dart';
+import 'rss_star.dart';
 
 part 'rss_read_record.g.dart';
 
@@ -65,6 +66,19 @@ class RssReadRecord {
       _$RssReadRecordFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssReadRecordToJson(this);
+
+  /// 转为收藏（对应上游 RssReadRecord.toStar()）
+  RssStar toStar() => RssStar(
+    origin: origin,
+    sort: sort,
+    title: title ?? '',
+    link: record,
+    image: image,
+    type: type,
+    durPos: durPos,
+    pubDate: pubDate,
+    starTime: DateTime.now().millisecondsSinceEpoch,
+  );
 
   /// 还原为文章（对应上游 RssReadRecord.toRssArticle()）
   RssArticle toRssArticle() => RssArticle(

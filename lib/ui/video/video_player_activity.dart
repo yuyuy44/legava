@@ -46,6 +46,7 @@ import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../helpers/videoplayer/video_cache_manager.dart';
 import '../../data/entities/book_source.dart';
+import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/network_utils.dart';
@@ -712,6 +713,37 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   ///
   /// 只纳入 Flutter 端已有等价实现、且不影响播放状态的 4 项；
   /// 「其它播放器打开」依赖 Android ACTION_VIEW，跨端无法等价，暂不提供。
+  /// 切换 RSS 收藏（对应上游 VideoPlayerActivity menu_rss_star）
+  Future<void> _handleToggleRssStar() async {
+    final origin = widget.origin;
+    final record = widget.record;
+    if (origin == null || record == null) return;
+    try {
+      final existing = await appDb.rssStarDao.get(origin, record);
+      if (existing != null) {
+        await appDb.rssStarDao.deleteRssStar(origin: origin, link: record);
+      } else {
+        final rec = await appDb.rssReadRecordDao.getRecord(record, origin);
+        final star = rec?.toStar() ??
+            RssStar(
+              origin: origin,
+              link: record,
+              title: widget.videoTitle ?? '',
+              type: 2,
+              durPos: _controller?.value.position.inSeconds ?? 0,
+            );
+        await appDb.rssStarDao.insertRssStar(star: star);
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppI18n.t('favorite')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
   /// 缓存当前视频到磁盘（progressive 文件，HLS/DASH 不支持）
   Future<void> _handleCacheVideo() async {
     final url = _resolvedPlayUrl;
@@ -806,6 +838,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         // 上游 video_play.xml：仅书源有登录配置时才显示登录入口
         if (menuSource?.hasLogin() == true)
           PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
+        // RSS 模式：收藏/取消收藏（对应上游 menu_rss_star）
+        if (_isRssMode)
+          PopupMenuItem(
+            value: 'toggle_rss_star',
+            child: Text(AppI18n.t('favorite')),
+          ),
         PopupMenuItem(
           value: 'cache_video',
           child: Text(AppI18n.t('video_cache_current')),
@@ -827,6 +865,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final source = await appDb.bookSourceDao.getBookSource(book.origin);
     if (!mounted) return;
     switch (value) {
+      case 'toggle_rss_star':
+        unawaited(_handleToggleRssStar());
+        break;
       case 'cache_video':
         unawaited(_handleCacheVideo());
         break;

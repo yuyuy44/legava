@@ -18,6 +18,9 @@ import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+import 'package:legava/data/entities/rss_article.dart';
+import 'package:legava/helpers/rss/rss_video_url_resolver.dart';
+import 'package:legava/ui/video/video_player_activity.dart';
 
 /// RSS 排序页面
 class RssSortActivity extends ConsumerStatefulWidget {
@@ -384,6 +387,11 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
               origin: state.rssSource?.sourceUrl ?? '',
               onRecordTap: (record) {
                 final article = record.toRssArticle();
+                // 上游 ReadRss.kt：视频历史项(type==2)直接跳播放器
+                if (article.type == 2) {
+                  unawaited(_openVideoRecord(article));
+                  return;
+                }
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => ReadRssActivity(
@@ -410,6 +418,39 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         await notifier.clearArticles();
         break;
     }
+  }
+
+  /// 视频历史项：按 ruleContent 联网解析直链后打开播放器
+  Future<void> _openVideoRecord(RssArticle article) async {
+    final source = ref.read(rssSortViewModelProvider(widget.url)).rssSource;
+    final directUrl = await RssVideoUrlResolver.resolveWithContent(
+      article,
+      source,
+    );
+    if (!mounted) return;
+    if (directUrl == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ReadRssActivity(
+            origin: article.origin,
+            link: article.link,
+            title: article.title,
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoPlayerActivity(
+          bookUrl: article.link,
+          origin: article.origin,
+          record: article.link,
+          directUrl: directUrl,
+          videoTitle: article.title,
+        ),
+      ),
+    );
   }
 }
 
