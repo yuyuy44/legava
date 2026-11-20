@@ -45,6 +45,7 @@ import '../../ui/login/source_login_v2_dialog.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../helpers/videoplayer/video_cache_manager.dart';
+import '../../helpers/videoplayer/local_proxy/http_cache_proxy.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
@@ -100,10 +101,18 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   /// 章节正文解析后的真实播放地址（对应上游 VideoPlay.videoUrl）
   /// 外开/复制/播放器都用它，不能用未解析的章节 URL。
   String? _resolvedPlayUrl;
+  /// 当前已注册到 HLS 代理的原始 URL（切集/退出时注销）
+  String? _proxyRegisteredUrl;
 
   /// RSS 视频模式（直链 + 源 URL 齐全）
   bool get _isRssMode =>
       widget.directUrl != null && widget.origin != null;
+
+  /// HLS 分段流：需走本地代理边播边缓存（progressive 走整文件缓存）
+  static bool _isHlsUrl(String url) {
+    final path = url.split('?').first.toLowerCase();
+    return path.endsWith('.m3u8') || path.endsWith('.m3u');
+  }
 
   List<BookChapter> _toc = const [];
   List<BookChapter> _volumes = const [];
@@ -188,6 +197,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   void dispose() {
     _hideControlsTimer?.cancel();
     unawaited(_pipSub?.cancel());
+    // 注销 HLS 代理注册（不关闭服务，其它页可能仍在使用）
+    if (_proxyRegisteredUrl != null) {
+      HttpCacheProxy.instance.unregister(_proxyRegisteredUrl!);
+      _proxyRegisteredUrl = null;
+    }
     unawaited(_saveProgress());
     final controller = _controller;
     if (controller != null) {
@@ -304,10 +318,34 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         _fail(AppI18n.t('video_url_empty'));
         return;
       }
-      // 命中本地缓存时改用 file:// 播放（对应上游 SimpleCache 命中），
-      // 不走网络/书签解析；未命中仍用网络 URL。
+      // progressive 命中本地缓存 → file:// 快路径；
+      // HLS(.m3u8) 无法整文件缓存 → 走本地代理边播边缓存分片。
       final cached = await VideoCacheManager.getCachedFile(info.url);
-      final playUrl = cached != null ? 'file://${cached.path}' : info.url;
+      String playUrl;
+      Map<String, String> playHeaders;
+      if (cached != null) {
+        playUrl = 'file://${cached.path}';
+        playHeaders = const {};
+      } else if (_isHlsUrl(info.url)) {
+        // 注销上一集注册，避免代理表无界增长
+        if (_proxyRegisteredUrl != null) {
+          HttpCacheProxy.instance.unregister(_proxyRegisteredUrl!);
+        }
+        // source 用于回源 header；RSS 模式无 BookSource，代理用 null 源
+        final source = _book != null
+            ? await appDb.bookSourceDao.getBookSource(_book!.origin)
+            : null;
+        playUrl = await HttpCacheProxy.instance.register(
+          info.url,
+          source,
+        );
+        _proxyRegisteredUrl = info.url;
+        // header 由代理回源时注入，播放器请求本地地址无需鉴权头
+        playHeaders = const {};
+      } else {
+        playUrl = info.url;
+        playHeaders = info.headers;
+      }
       _resolvedPlayUrl = info.url; // 外开/复制仍给真实网络地址
 
       final old = _controller;
@@ -319,7 +357,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
 
       final controller = await VideoPlayerHelper.createController(
         playUrl,
-        headers: cached != null ? const {} : info.headers,
+        headers: playHeaders,
       );
       controller.addListener(_onControllerChanged);
       await controller.setVolume(_volume);
