@@ -47,6 +47,9 @@ import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../helpers/videoplayer/video_cache_manager.dart';
 import '../../helpers/videoplayer/local_proxy/http_cache_proxy.dart';
 import '../../helpers/videoplayer/mpd_temp_file.dart';
+import '../../receivers/media_button_receiver.dart';
+import '../../services/audio_service_handler.dart';
+import '../../helpers/media_help.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
@@ -174,9 +177,58 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   @override
   void initState() {
     super.initState();
+    _registerMediaButtons();
     unawaited(_initPip());
     unawaited(_loadBrightness());
     unawaited(_init());
+  }
+
+  /// 注册视频媒体按钮（通知栏/耳机按键，对应上游 VideoPlayService MediaSession）
+  void _registerMediaButtons() {
+    MediaButtonReceiver.isVideoPlaying = () => mounted && _controller != null;
+    MediaButtonReceiver.onVideoPlayPause = () async {
+      final c = _controller;
+      if (c == null) return;
+      if (c.value.isPlaying) {
+        await c.pause();
+      } else {
+        await c.play();
+      }
+      if (mounted) setState(() {});
+    };
+    MediaButtonReceiver.onVideoPrevious = () async {
+      final prev = _prevChapter();
+      if (prev != null) await _playChapter(prev);
+    };
+    MediaButtonReceiver.onVideoNext = () async {
+      final next = _nextChapter();
+      if (next != null) await _playChapter(next);
+    };
+    MediaButtonReceiver.onVideoStop = () async {
+      if (mounted) Navigator.of(context).maybePop();
+    };
+  }
+
+  void _unregisterMediaButtons() {
+    MediaButtonReceiver.isVideoPlaying = null;
+    MediaButtonReceiver.onVideoPlayPause = null;
+    MediaButtonReceiver.onVideoPrevious = null;
+    MediaButtonReceiver.onVideoNext = null;
+    MediaButtonReceiver.onVideoStop = null;
+  }
+
+  /// 更新通知栏播放状态
+  void _updateVideoNotification() {
+    final handler = LegavaAudioHandler.instance;
+    final controller = _controller;
+    if (handler == null || controller == null) return;
+    handler.updateVideoNotification(
+      title: _chapter?.title ?? widget.videoTitle ?? AppI18n.t('video_play'),
+      artist: _book?.name ?? widget.videoTitle,
+      isPlaying: controller.value.isPlaying,
+      position: controller.value.position,
+      duration: controller.value.duration,
+    );
   }
 
   /// 初始化系统级浮窗（画中画）能力检测与状态流
@@ -198,6 +250,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   void dispose() {
     _hideControlsTimer?.cancel();
     unawaited(_pipSub?.cancel());
+    _unregisterMediaButtons();
+    // 放弃音频焦点
+    MediaHelp().abandonAudioFocus();
     // 清理 MPD 临时清单（对应上游 needClearTemp）
     unawaited(MpdTempFile.clearAll());
     // 注销 HLS 代理注册（不关闭服务，其它页可能仍在使用）
@@ -363,6 +418,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         headers: playHeaders,
       );
       controller.addListener(_onControllerChanged);
+      // 申请音频焦点（来电/其它 App 播放时让出，对齐上游 AudioFocus）
+      unawaited(MediaHelp().requestAudioFocus());
       await controller.setVolume(_volume);
       if (startPosition > 0) {
         await controller.seekTo(Duration(seconds: startPosition));
@@ -512,6 +569,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         return;
       }
     }
+    _updateVideoNotification();
     setState(() {});
   }
 

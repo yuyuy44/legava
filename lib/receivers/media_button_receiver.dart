@@ -74,6 +74,16 @@ class MediaButtonReceiver {
   /// 检查音频播放是否正在运行（由外部注入）
   static bool Function()? isAudioPlayRunning;
 
+  /// 视频播放中（媒体按钮优先分派给视频页）
+  static bool Function()? isVideoPlaying;
+  /// 视频播放/暂停切换
+  static Future<void> Function()? onVideoPlayPause;
+  /// 视频上一集/下一集
+  static Future<void> Function()? onVideoPrevious;
+  static Future<void> Function()? onVideoNext;
+  /// 视频停止（退出播放）
+  static Future<void> Function()? onVideoStop;
+
   /// 检查朗读服务是否正在播放（由外部注入）
   static bool Function()? isReadAloudPlaying;
 
@@ -85,6 +95,23 @@ class MediaButtonReceiver {
 
   /// 处理媒体按钮事件（对应原项目 handleIntent Line 39-71）
   static Future<bool> handleMediaButton(MediaButtonType type) async {
+    // 视频播放时媒体按钮优先分派给视频页（避免误触发朗读）
+    final inVideo = isVideoPlaying?.call() ?? false;
+    if (inVideo) {
+      switch (type) {
+        case MediaButtonType.previous:
+          await onVideoPrevious?.call();
+          break;
+        case MediaButtonType.next:
+          await onVideoNext?.call();
+          break;
+        case MediaButtonType.playPause:
+          await onVideoPlayPause?.call();
+          break;
+      }
+      return true;
+    }
+
     switch (type) {
       case MediaButtonType.previous:
         await _handlePreviousButton();

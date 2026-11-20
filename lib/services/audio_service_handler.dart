@@ -33,9 +33,13 @@ class LegavaAudioHandler extends BaseAudioHandler {
     AppLog().put('ReadBookNotifier 引用已设置');
   }
 
+  /// 已初始化的单例（供视频页等模块更新通知，无需重复 init）
+  static LegavaAudioHandler? _instance;
+  static LegavaAudioHandler? get instance => _instance;
+
   /// 初始化音频服务
   static Future<LegavaAudioHandler> init() async {
-    return await AudioService.init(
+    final handler = await AudioService.init(
       builder: () => LegavaAudioHandler(),
       config: AudioServiceConfig(
         androidNotificationChannelId: 'xy.legava.reader.channel.audio',
@@ -45,6 +49,8 @@ class LegavaAudioHandler extends BaseAudioHandler {
         androidStopForegroundOnPause: false, // 暂停时保持前台服务
       ),
     );
+    _instance = handler;
+    return handler;
   }
 
   @override
@@ -53,6 +59,12 @@ class LegavaAudioHandler extends BaseAudioHandler {
 
     // 更新播放状态
     updatePlaybackState(isPlaying: true);
+
+    // 视频播放中：分派给视频页恢复播放（而不是触发朗读）
+    if (MediaButtonReceiver.isVideoPlaying?.call() ?? false) {
+      await MediaButtonReceiver.onVideoPlayPause?.call();
+      return;
+    }
 
     // 调用 MediaButtonReceiver 处理播放逻辑
     await MediaButtonReceiver.readAloud(isMediaKey: false);
@@ -91,6 +103,13 @@ class LegavaAudioHandler extends BaseAudioHandler {
 
     // 更新播放状态
     updatePlaybackState();
+
+    // 视频播放中：退出视频播放（不误停 TTS）
+    if (MediaButtonReceiver.isVideoPlaying?.call() ?? false) {
+      await MediaButtonReceiver.onVideoStop?.call();
+      await super.stop();
+      return;
+    }
 
     // 停止 TTS 朗读服务（对应原项目 stopSelf()）
     final ttsService = TtsReadAloudService();
@@ -247,5 +266,34 @@ class LegavaAudioHandler extends BaseAudioHandler {
 
     // 更新播放状态
     updatePlaybackState(isPlaying: isPlaying, position: position);
+  }
+
+  /// 更新视频播放通知（对应上游 VideoPlayService 的 MediaSession/通知栏）
+  ///
+  /// 复用同一个 audio_service 前台服务：视频播放时媒体按钮会由
+  /// MediaButtonReceiver 分派给视频页，不会误触发朗读。
+  void updateVideoNotification({
+    required String title,
+    String? artist,
+    bool isPlaying = false,
+    Duration position = Duration.zero,
+    Duration duration = Duration.zero,
+  }) {
+    unawaited(
+      updateMediaItem(
+        MediaItem(
+          id: 'video_play',
+          title: title,
+          artist: artist ?? '',
+          album: AppI18n.t('video_play'),
+          duration: duration.inMilliseconds > 0 ? duration : null,
+        ),
+      ),
+    );
+    updatePlaybackState(
+      isPlaying: isPlaying,
+      position: position,
+      bufferedPosition: duration,
+    );
   }
 }
