@@ -46,6 +46,7 @@ import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../helpers/videoplayer/video_cache_manager.dart';
 import '../../helpers/videoplayer/local_proxy/http_cache_proxy.dart';
+import '../../helpers/videoplayer/mpd_temp_file.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
@@ -197,6 +198,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   void dispose() {
     _hideControlsTimer?.cancel();
     unawaited(_pipSub?.cancel());
+    // 清理 MPD 临时清单（对应上游 needClearTemp）
+    unawaited(MpdTempFile.clearAll());
     // 注销 HLS 代理注册（不关闭服务，其它页可能仍在使用）
     if (_proxyRegisteredUrl != null) {
       HttpCacheProxy.instance.unregister(_proxyRegisteredUrl!);
@@ -435,6 +438,11 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final source = await appDb.bookSourceDao.getBookSource(book.origin);
     if (source == null) return null;
     var url = (await WebBook.getContentAwait(source, book, chapter)).trim();
+    // 上游 VideoPlay.kt：正文以 `<` 开头视为 MPD 文本，落盘为临时 .mpd
+    // 再以 file:// 播放（不走网络/代理重写）。
+    if (MpdTempFile.isMpdText(url)) {
+      return _PlayInfo(url: await MpdTempFile.write(url), headers: const {});
+    }
     // 上游 VideoPlay：相对地址按书源 baseUrl 补全（DASH/相对 m3u8 必需）
     if (url.isNotEmpty && !url.contains('://')) {
       url = NetworkUtils.getAbsoluteURL(source.bookSourceUrl, url);

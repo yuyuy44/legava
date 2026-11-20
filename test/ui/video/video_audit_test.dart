@@ -35,7 +35,7 @@ void main() {
   test('播放地址解析带请求头且补全相对地址', () {
     final src = read(page);
     final start = src.indexOf('Future<_PlayInfo?> _resolvePlayInfo(');
-    final body = src.substring(start, start + 1000);
+    final body = src.substring(start, start + 1500);
     expect(body.contains('NetworkUtils.getAbsoluteURL('), isTrue);
     expect(body.contains('source.getHeaderMap('), isTrue);
     expect(body.contains('VideoPlayerHelper.createController('), isFalse);
