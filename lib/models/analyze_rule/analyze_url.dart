@@ -2332,6 +2332,57 @@ class AnalyzeUrl {
     });
   }
 
+  /// 流式 HTTP 响应（供本地缓存代理透传 Range 请求）
+  ///
+  /// 与 [downloadToFile] 复用同一套 headerMap/Cookie/代理/JS 求值，
+  /// 但不写文件、直接返回 Dio Response（statusCode/headers/data.stream）。
+  /// `validateStatus` 放宽到 <500，让 206/416 原样透传给播放器。
+  /// 剥掉 Accept-Encoding 避免拦截器解压后 Content-Length 与 Range 不一致。
+  Future<Response> getStreamResponseAwait() async {
+    await _ensureUrlAsyncEvaluated();
+    final dio = proxy != null && proxy!.isNotEmpty
+        ? HttpHelper().getProxyDio(proxy)
+        : HttpHelper().dio;
+    final effectiveCallTimeout = _getEffectiveCallTimeout();
+    CancelToken? cancelToken;
+    Timer? callTimer;
+    if (effectiveCallTimeout != null) {
+      cancelToken = CancelToken();
+      callTimer = Timer(Duration(milliseconds: effectiveCallTimeout), () {
+        if (!cancelToken!.isCancelled) {
+          cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+        }
+      });
+    }
+    try {
+      final headers = Map<String, dynamic>.from(headerMap);
+      headers.remove('Accept-Encoding');
+      headers.remove('accept-encoding');
+      final isBodyMethod =
+          method == 'POST' ||
+          method == 'PUT' ||
+          method == 'DELETE' ||
+          method == 'PATCH';
+      return await dio.request(
+        isBodyMethod ? urlNoQuery : url,
+        data: isBodyMethod ? (encodedForm ?? body) : null,
+        cancelToken: cancelToken,
+        options: Options(
+          method: method,
+          headers: headers.isEmpty ? null : headers,
+          responseType: ResponseType.stream,
+          followRedirects: followRedirects ?? true,
+          validateStatus: (status) => status != null && status < 500,
+          receiveTimeout: readTimeout != null
+              ? Duration(milliseconds: readTimeout!)
+              : null,
+        ),
+      );
+    } finally {
+      callTimer?.cancel();
+    }
+  }
+
   /// 检查是否是 data URI 并返回字节数组（对应原项目 Line 539: getByteArrayIfDataUri）
   ///
   /// 对齐上游：先判 `urlNoQuery.startsWith("data:")`，正则带 ^ 锚定。
