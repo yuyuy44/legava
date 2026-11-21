@@ -2319,6 +2319,7 @@
   "rss_article": "Artigo RSS",
   "rss_read": "Leitura RSS",
   "rss_source": "Fonte de assinatura",
+  "rss_source_manage": "Gerenciar fontes RSS",
   "rss_source_manage_desc": "Gerenciar fontes RSS, importar/exportar e grupos",
   "rss_source_edit": "Editar a fonte de assinatura",
   "rss_source_empty": "Empty now!",

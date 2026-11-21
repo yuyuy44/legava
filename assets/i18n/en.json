@@ -2319,6 +2319,7 @@
   "rss_article": "RSS Article",
   "rss_read": "RSS Reading",
   "rss_source": "RSS source",
+  "rss_source_manage": "RSS sources management",
   "rss_source_manage_desc": "Manage RSS sources, import/export and groups",
   "rss_source_edit": "Edit RSS source",
   "rss_source_empty": "Empty now!",

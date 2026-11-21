@@ -120,7 +120,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       child: Scaffold(
         appBar: AppBar(
           // 对齐原项目 app:title="@string/rss_source" (values-zh: "订阅源")
-          title: Text('rss_source'.getString(context)),
+          title: Text('rss_source_manage'.getString(context)),
           actions: [
             // 分组按钮（对应原项目 menu_group showAsAction="always"）
             PopupMenuButton<String>(

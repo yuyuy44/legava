@@ -229,7 +229,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       _MyPageItem(
         key: 'rssSourceManage',
         icon: Icons.rss_feed,
-        titleKey: 'rss_source',
+        titleKey: 'rss_source_manage',
         subtitleKey: 'rss_source_manage_desc',
         onTap: () {
           Navigator.of(context).push(
