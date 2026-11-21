@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:collection';
 
@@ -20,6 +21,7 @@ import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/read/rss_single_url_page.dart';
 import 'package:legava/ui/rss/article/rss_sort_activity.dart';
 import 'package:legava/ui/rss/article/read_record_dialog.dart';
+import 'package:legava/ui/rss/article/rss_read_record_navigator.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_activity.dart';
 import 'package:legava/ui/browser/browser_home_page.dart';
@@ -198,7 +200,9 @@ class _RssPageState extends ConsumerState<RssPage> {
             onPressed: () {
               showDialog(
                 context: context,
-                builder: (_) => const ReadRecordDialog(),
+                builder: (_) => ReadRecordDialog(
+                  onRecordTap: (record) => openRssReadRecord(context, record),
+                ),
               );
             },
           ),
@@ -524,9 +528,7 @@ class _RssPageState extends ConsumerState<RssPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('draw'.getString(context)),
-        content: Text(
-          I18nFmt.confirmDeleteWithName(source.sourceName),
-        ),
+        content: Text(I18nFmt.confirmDeleteWithName(source.sourceName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -637,17 +639,14 @@ class _RssPageState extends ConsumerState<RssPage> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.openUrlUnableArg(url)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(I18nFmt.openUrlUnableArg(url))));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.openUrlFailedArg(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.openUrlFailedArg(e))));
     }
   }
 }

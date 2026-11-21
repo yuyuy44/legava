@@ -26,6 +26,7 @@ import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/rss/favorites/rss_favorites_dialog.dart';
 import 'package:legava/ui/rss/article/read_record_dialog.dart';
+import 'package:legava/ui/rss/article/rss_read_record_navigator.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
@@ -402,6 +403,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       context: context,
                       builder: (_) => ReadRecordDialog(
                         origin: getSource()?.sourceUrl ?? '',
+                        onRecordTap: (record) =>
+                            openRssReadRecord(context, record),
                       ),
                     );
                     break;
@@ -411,9 +414,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => RssSourceEditActivity(
-                            sourceUrl: sourceUrl,
-                          ),
+                          builder: (_) =>
+                              RssSourceEditActivity(sourceUrl: sourceUrl),
                         ),
                       );
                     }

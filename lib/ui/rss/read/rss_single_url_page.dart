@@ -13,6 +13,7 @@
 library;
 
 import '../../../helpers/source/source_login_visibility.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -27,8 +28,9 @@ import '../../../utils/app_toast.dart';
 import '../../../helpers/webview/webview_utils.dart' as wv;
 import '../../../helpers/webview/webview_history.dart';
 import '../../about/app_log_dialog.dart';
-import '../../about/read_record_activity.dart';
 import '../../login/source_login_activity.dart';
+import '../article/read_record_dialog.dart';
+import '../article/rss_read_record_navigator.dart';
 import '../source/edit/rss_source_edit_activity.dart';
 import 'visible_web_view.dart';
 
@@ -389,10 +391,15 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         // 对应上游：currentWebView.url?.let { openUrl(it) }
         await _openExternal();
       case 'read_record':
-        // 对应上游 ReadRecordDialog(sourceUrl)
-        await Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const ReadRecordActivity()));
+        // 对应上游 ReadRecordDialog(viewModel.rssSource?.sourceUrl)：
+        // 是 RSS 文章阅读记录，不是「我的」页的书籍阅读统计页。
+        await showDialog<void>(
+          context: context,
+          builder: (_) => ReadRecordDialog(
+            origin: widget.source.sourceUrl,
+            onRecordTap: (record) => openRssReadRecord(context, record),
+          ),
+        );
       case 'edit_source':
         // 对应上游 editSourceResult.launch { putExtra("sourceUrl", it) }
         await Navigator.of(context).push(
