@@ -14,6 +14,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -34,6 +35,7 @@ import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/local_config.dart';
 import '../../utils/string_extensions.dart';
+import '../../utils/read_duration_format.dart';
 
 /// 阅读记录页面
 class ReadRecordActivity extends StatefulWidget {
@@ -53,10 +55,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  /// 统计快照（总时长 / 今日时长 / 已坚持天数）
+  /// 总阅读时长（毫秒，对齐上游 ReadRecord.readTime）
   int _totalTime = 0;
-  int _todayTime = 0;
-  int _activeDays = 0;
 
   /// D1：是否显示秒数（时长超过 1 小时时省略秒）
   late bool _showSeconds = AppConfig.instance.readRecordShowSeconds;
@@ -111,9 +111,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.loadFailedArg(e))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(I18nFmt.loadFailedArg(e))));
       }
     }
   }
@@ -174,20 +173,12 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     await _loadRecords();
   }
 
-  /// 加载顶部统计数据（D1）
+  /// 加载总阅读时长（上游只有这一项统计；今日/已坚持是本端臆造，已移除）
   Future<void> _loadStats() async {
     try {
-      final results = await Future.wait([
-        appDb.readRecordDao.allTime,
-        appDb.readRecordDao.todayTime,
-        appDb.readRecordDao.activeDays,
-      ]);
+      final total = await appDb.readRecordDao.allTime;
       if (!mounted) return;
-      setState(() {
-        _totalTime = results[0];
-        _todayTime = results[1];
-        _activeDays = results[2];
-      });
+      setState(() => _totalTime = total);
     } catch (e) {
       I18nFmt.loadFailedArg(e);
     }
@@ -436,14 +427,6 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                 _buildStatCell(
                   'all_read_time'.getString(context),
                   _formatDuration(_totalTime),
-                ),
-                _buildStatCell(
-                  'read_record_today'.getString(context),
-                  _formatDuration(_todayTime),
-                ),
-                _buildStatCell(
-                  'read_record_days'.getString(context),
-                  '$_activeDays',
                 ),
                 TextButton(
                   onPressed: _clearAllRecords,
@@ -758,7 +741,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       final chapter = record.lastChapterTitle;
       lines.add(
         chapter == null || chapter.isEmpty
-            ? I18nFmt.readRecordChapterIndex(record.lastChapterIndex + 1,)
+            ? I18nFmt.readRecordChapterIndex(record.lastChapterIndex + 1)
             : chapter,
       );
     }
@@ -810,9 +793,9 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.openBookFailedArg(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(I18nFmt.openBookFailedArg(e))));
       }
     }
   }
@@ -857,17 +840,14 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         unawaited(_loadStats());
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              I18nFmt.readRecordDeletedFormat(record.bookName),
-            ),
+            content: Text(I18nFmt.readRecordDeletedFormat(record.bookName)),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.deleteFailedArg(e))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(I18nFmt.deleteFailedArg(e))));
       }
     }
   }
@@ -880,40 +860,19 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     }
   }
 
-  /// 格式化时长（对应原项目 formatDuring）
-  ///
-  /// [showSeconds] 为 false 且时长超过 1 小时时省略秒，避免长文本挤占列表。
-  String _formatDuration(int seconds) {
-    if (seconds <= 0) return AppI18n.t('duration_zero');
-
-    // 按天显示（对应上游 readRecordUseDays）：关闭时小时不折算成天，
-    // 30 小时显示「30小时」而不是「1天2小时」
-    final totalHours = seconds ~/ 3600;
-    final days = _useDays ? totalHours ~/ 24 : 0;
-    final hours = _useDays ? totalHours % 24 : totalHours;
-    final minutes = (seconds % 3600) ~/ 60;
-    final secs = seconds % 60;
-
-    final parts = <String>[];
-
-    if (days > 0) {
-      parts.add(I18nFmt.durationDaysFormat(days));
-    }
-    if (hours > 0) {
-      parts.add(I18nFmt.durationHoursFormat(hours));
-    }
-    if (minutes > 0) {
-      parts.add(I18nFmt.durationMinutesFormat(minutes));
-    }
-    if (secs > 0) {
-      // D1：显示秒数关闭且时长已达小时级时省略秒；
-      // 否则沿用原项目行为，始终显示秒。
-      if (!_showSeconds && (days > 0 || hours > 0)) return parts.join();
-      parts.add(I18nFmt.durationSecondsFormat(secs));
-    }
-
-    return parts.join();
-  }
+  /// 格式化时长（对齐上游 formatDuring）：readTime 存毫秒。
+  String _formatDuration(int milliseconds) => formatReadDuration(
+    milliseconds,
+    useDays: _useDays,
+    showSeconds: _showSeconds,
+    labels: ReadDurationLabels(
+      days: I18nFmt.durationDaysFormat,
+      hours: I18nFmt.durationHoursFormat,
+      minutes: I18nFmt.durationMinutesFormat,
+      seconds: I18nFmt.durationSecondsFormat,
+      zero: AppI18n.t('duration_zero'),
+    ),
+  );
 
   /// 格式化时间（仅显示日期，对应原项目 yyyy-MM-dd 格式）
   String _formatTime(int timestamp) {
@@ -962,8 +921,6 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           setState(() {
             _records.clear();
             _totalTime = 0;
-            _todayTime = 0;
-            _activeDays = 0;
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(AppI18n.t('read_records_cleared'))),
@@ -971,9 +928,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.clearFailedArg(e))),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(I18nFmt.clearFailedArg(e))));
         }
       }
     }

@@ -39,28 +39,6 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 ReadRecordDao.kt - val allShow:List< ReadRecordShow >
   Future<List<rrs.ReadRecordShow>> get allShow async => _queryShow(null);
 
-  /// 获取今日阅读时间（对应原项目 ReadRecordDao.todayTime）
-  Future<int> get todayTime async {
-    final start = _startOfToday();
-    final result = await customSelect(
-      'SELECT COALESCE(SUM(read_time), 0) AS totalTime '
-      'FROM read_records WHERE last_read >= ?',
-      variables: [Variable.withInt(start)],
-      readsFrom: {readRecords},
-    ).getSingle();
-    return result.data['totalTime'] as int? ?? 0;
-  }
-
-  /// 获取有阅读记录的自然日天数（用于「已坚持 N 天」统计）
-  Future<int> get activeDays async {
-    final result = await customSelect(
-      'SELECT COUNT(DISTINCT date(last_read / 1000, \'unixepoch\', \'localtime\')) AS days '
-      'FROM read_records',
-      readsFrom: {readRecords},
-    ).getSingle();
-    return result.data['days'] as int? ?? 0;
-  }
-
   /// 获取总阅读时间
   ///对应原项目 ReadRecordDao.kt - val allTime:Long
   Future<int> get allTime async {
@@ -450,12 +428,6 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   }
 
   // ==================== 辅助函数 ====================
-
-  /// 今天零点的毫秒时间戳
-  static int _startOfToday() {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-  }
 
   /// 将 Drift 数据类映射到 ReadRecord 实体
   rr.ReadRecord _mapToReadRecord(dynamic row) {

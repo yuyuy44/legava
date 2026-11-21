@@ -3245,8 +3245,6 @@
   "read_record_simple_layout": "簡單佈局",
   "read_record_fixed_card": "卡片固定頂部",
   "read_record_card_layout": "卡片版面",
-  "read_record_today": "今日閱讀",
-  "read_record_days": "已持續",
   "read_record_today_label": "今天",
   "read_record_yesterday_label": "昨天",
   "read_record_chapter_index": "第 %d 章",
