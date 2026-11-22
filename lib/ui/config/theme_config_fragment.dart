@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'settings_anchor_list.dart';
 import 'bottom_bar_skin_activity.dart';
 
@@ -119,7 +120,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         ListTile(
           title: Text('navigation_bar_shadow'.getString(context)),
           subtitle: Text(
-            I18nFmt.currentElevationArg(AppConfig.instance.elevation,),
+            I18nFmt.currentElevationArg(AppConfig.instance.elevation),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showElevationDialog(),
@@ -395,9 +396,8 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     if (!mounted) return;
     theme_config_helper.ThemeConfig.applyDayNight(context);
     _requestRebuild();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppI18n.t('restore_success'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(AppI18n.t('restore_success'))));
   }
 
   /// 获取字体缩放描述
@@ -509,11 +509,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.setBgImageFailedArg(e)),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(I18nFmt.setBgImageFailedArg(e))));
       }
     }
   }
@@ -536,7 +534,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     }
     final iconInfo = LauncherIconHelp.availableIcons.firstWhere(
       (e) => e.key == launcherIcon,
-      orElse: () => const IconInfo(key: '', name: '', assetPath: ''),
+      orElse: () => const IconInfo(
+        key: '',
+        name: '',
+        assetPath: '',
+        previewColor: 0xFF000000,
+      ),
     );
     return iconInfo.name.isEmpty ? AppI18n.t('unknown') : iconInfo.name;
   }

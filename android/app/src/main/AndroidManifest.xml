@@ -153,14 +153,12 @@
         </activity>
         <!-- 备选图标 Activity-Alias（对应原项目 Launcher1~Launcher6）-->
         <!-- dynamic_app_icon_flutter_plus 通过启用/禁用这些 alias 实现换图标 -->
-        <!-- TODO: 资源文件缺失 - 原项目各 Launcher 使用独立图标 (ic_launcher1~6.xml),
-             当前所有 alias 都引用 @mipmap/ic_launcher。待补充各图标变体的 mipmap 资源后,
-             更新各 alias 的 android:icon 指向对应资源 (如 @mipmap/ic_launcher1 等)。 -->
+        <!-- 各 alias 指向上游同名 mipmap launcher1~6（adaptive icon） -->
         <activity-alias
             android:name="Launcher1"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher1"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -171,7 +169,7 @@
             android:name="Launcher2"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher2"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -182,7 +180,7 @@
             android:name="Launcher3"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher3"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -193,7 +191,7 @@
             android:name="Launcher4"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher4"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -204,7 +202,7 @@
             android:name="Launcher5"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher5"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -215,7 +213,7 @@
             android:name="Launcher6"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@mipmap/launcher6"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

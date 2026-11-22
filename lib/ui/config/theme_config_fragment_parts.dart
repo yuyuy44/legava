@@ -23,9 +23,7 @@ void _showColorPickerImpl({
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text(
-            state._getColorPickerTitle(target, isNight),
-          ),
+          title: Text(state._getColorPickerTitle(target, isNight)),
           content: SingleChildScrollView(
             child: ColorPicker(
               pickerColor: pickerColor,
@@ -250,11 +248,7 @@ Future<void> _alertSaveThemeImpl({
                 unawaited(theme_config_helper.ThemeConfig.save());
                 if (state.mounted) {
                   ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        I18nFmt.themeSavedArg(themeName),
-                      ),
-                    ),
+                    SnackBar(content: Text(I18nFmt.themeSavedArg(themeName))),
                   );
                 }
               }
@@ -363,128 +357,134 @@ void _showLauncherIconDialogImpl({
     return;
   }
 
-  final currentIcon = AppConfig.instance.launcherIcon ?? 'ic_launcher';
-
   unawaited(
     showDialog(
       context: state.context,
-      builder: (context) => AlertDialog(
-        title: Text('change_app_icon'.getString(context)),
-        content: SizedBox(
-          width: 300,
-          child: GridView.builder(
-            shrinkWrap: true,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-            ),
-            itemCount: LauncherIconHelp.availableIcons.length,
-            itemBuilder: (_, index) {
-              final iconInfo = LauncherIconHelp.availableIcons[index];
-              final isSelected = iconInfo.key == currentIcon;
-              return InkWell(
-                onTap: () async {
-                  final success = await launcherIconHelp.changeIcon(
-                    iconInfo.key,
-                  );
-                  if (!state.mounted) return;
-                  if (success) {
-                    AppConfig.instance.launcherIcon = iconInfo.key;
-                    Navigator.pop(state.context);
-                    state._requestRebuild();
-                    ScaffoldMessenger.of(state.context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          I18nFmt.iconChangedToArg(iconInfo.name,),
-                        ),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(state.context).showSnackBar(
-                      SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
-                    );
-                  }
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: isSelected
-                          ? Color(
-                              theme_config_helper.ThemeConfig.getAccentColor(),
-                            )
-                          : Colors.transparent,
-                      width: 2,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Builder(
-                        builder: (context) {
-                          final iconBgColor = iconInfo.key == 'ic_launcher'
-                              ? const Color(0xFF4D4D4D)
-                              : iconInfo.key == 'Launcher1'
-                              ? const Color(0xFFFDD835)
-                              : iconInfo.key == 'Launcher2'
-                              ? const Color(0xFFFAFAFA)
-                              : iconInfo.key == 'Launcher3'
-                              ? const Color(0xFFFFFFFF)
-                              : iconInfo.key == 'Launcher4'
-                              ? const Color(0xFF495867)
-                              : iconInfo.key == 'Launcher5'
-                              ? const Color(0xFFFAFAFA)
-                              : const Color(0xFFEFEFEF);
-                          final iconColor = ColorUtils.isColorLight(iconBgColor)
-                              ? Colors.black
-                              : Colors.white;
-                          return Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: iconBgColor,
-                            ),
-                            child: Icon(
-                              Icons.menu_book_rounded,
-                              color: iconColor,
-                              size: 24,
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        iconInfo.name,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isSelected
-                              ? Color(
-                                  theme_config_helper
-                                      .ThemeConfig.getAccentColor(),
-                                )
-                              : null,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-        ],
+      builder: (context) => _LauncherIconDialog(
+        initialIcon:
+            AppConfig.instance.launcherIcon ?? LauncherIconHelp.defaultIconKey,
+        state: state,
       ),
     ),
   );
+}
+
+/// 图标选择对话框：切换成功后即时更新选中态，预览色与各平台实际图标对齐。
+class _LauncherIconDialog extends StatefulWidget {
+  const _LauncherIconDialog({required this.initialIcon, required this.state});
+
+  final String initialIcon;
+  final _ThemeConfigFragmentState state;
+
+  @override
+  State<_LauncherIconDialog> createState() => _LauncherIconDialogState();
+}
+
+class _LauncherIconDialogState extends State<_LauncherIconDialog> {
+  late String _currentIcon = widget.initialIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    return AlertDialog(
+      title: Text('change_app_icon'.getString(context)),
+      content: SizedBox(
+        width: 300,
+        child: GridView.builder(
+          shrinkWrap: true,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+          ),
+          itemCount: LauncherIconHelp.availableIcons.length,
+          itemBuilder: (_, index) {
+            final iconInfo = LauncherIconHelp.availableIcons[index];
+            final isSelected = iconInfo.key == _currentIcon;
+            return InkWell(
+              onTap: () async {
+                final success = await LauncherIconHelp().changeIcon(
+                  iconInfo.key,
+                );
+                if (!state.mounted) return;
+                if (success) {
+                  setState(() => _currentIcon = iconInfo.key);
+                  AppConfig.instance.launcherIcon = iconInfo.key;
+                  state._requestRebuild();
+                  ScaffoldMessenger.of(state.context).showSnackBar(
+                    SnackBar(
+                      content: Text(I18nFmt.iconChangedToArg(iconInfo.name)),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(state.context).showSnackBar(
+                    SnackBar(content: Text(AppI18n.t('icon_change_failed'))),
+                  );
+                }
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: isSelected
+                        ? Color(
+                            theme_config_helper.ThemeConfig.getAccentColor(),
+                          )
+                        : Colors.transparent,
+                    width: 2,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        color: Color(iconInfo.previewColor),
+                      ),
+                      child: Icon(
+                        Icons.menu_book_rounded,
+                        color:
+                            ColorUtils.isColorLight(
+                              Color(iconInfo.previewColor),
+                            )
+                            ? Colors.black
+                            : Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      iconInfo.name,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isSelected
+                            ? Color(
+                                theme_config_helper
+                                    .ThemeConfig.getAccentColor(),
+                              )
+                            : null,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('cancel'.getString(context)),
+        ),
+      ],
+    );
+  }
 }
 
 /// 显示字体缩放设置对话框（对应原项目 ThemeConfigFragment fontScale Line 183-195）

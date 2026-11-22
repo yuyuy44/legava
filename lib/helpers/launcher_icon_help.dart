@@ -5,18 +5,22 @@
 /// 2. Windows 平台不支持，显示提示信息
 ///
 /// **平台差异说明**：
-/// - **Android**: 完整功能（需要 Android 8.0+）
-/// - **iOS**: 完整功能（需要 iOS 10.3+，首次切换需用户确认）
+/// - **Android**: 完整功能（需 Android 8.0+）；通过 manifest 中
+///   Launcher1~6 的 activity-alias 启用/禁用实现，图标资源为
+///   @mipmap/launcher1~6（与原项目对齐）
+/// - **iOS**: 完整功能（需 iOS 10.3+，首次切换需用户确认）
 /// - **Windows**: 不支持（Windows 应用图标在编译时确定）
 ///
-/// **技术实现**：
-/// - 使用 `dynamic_app_icon_flutter_plus` 库实现跨平台动态换图标
-/// - Android 通过 AndroidManifest.xml 中的 activity-alias 启用/禁用实现
-/// - iOS 通过 Info.plist 中的 CFBundleAlternateIcons 实现
+/// **OEM 启动器兼容**：Android 上 setComponentEnabledSetting 在前台执行
+/// 会让 MIUI/EMUI/OneUI/ColorOS 等启动器刷新并踢回桌面，因此用
+/// deferUntilBackground，在应用进入后台时由 LifecycleHelp 调用
+/// applyPendingIcon() 真正生效（iOS 上该参数无效，同步完成）。
 library;
 
 import 'dart:io' show Platform;
+
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
+
 import '../utils/app_i18n.dart';
 
 /// 图标信息模型
@@ -25,10 +29,14 @@ class IconInfo {
   final String name;
   final String assetPath;
 
+  /// 预览色，对齐上游各 launcher 图标的主色（见 ic_launcher1~7.xml）
+  final int previewColor;
+
   const IconInfo({
     required this.key,
     required this.name,
     required this.assetPath,
+    required this.previewColor,
   });
 }
 
@@ -49,106 +57,117 @@ class LauncherIconHelp {
   /// 默认图标键名（对应原项目 ic_launcher）
   static const String defaultIconKey = 'ic_launcher';
 
-  /// 可用的图标列表（对应原项目 arrays.xml icon_names / icons）
+  /// 可用的图标列表（对应原项目 arrays.xml icon_names + Launcher1~6）
   ///
-  /// key 对应 AndroidManifest.xml 中 activity-alias 的 android:name
-  /// key 对应 Info.plist 中 CFBundleAlternateIcons 的键名
-  ///
-  // 平台差异：资源文件缺失 - 原项目使用 Android vector drawable (ic_launcher1~7.xml) 作为
-  // 各图标变体,Flutter 中需要对应的 PNG/SVG 资源文件。当前所有图标预览都使用同一个
-  // ic_launcher.png,实际图标切换功能通过原生平台配置正常工作,仅 UI 预览显示相同图标。
-  // 待补充各图标变体的 PNG 资源文件后,更新 assetPath 指向各自文件:
-  //   assets/icons/ic_launcher.png (默认)
-  //   assets/icons/ic_launcher1.png (图标一)
-  //   assets/icons/ic_launcher2.png (图标二)
-  //   ...以此类推
-  // 同时需更新 AndroidManifest.xml 中各 activity-alias 的 android:icon 指向对应 mipmap 资源。
+  /// key 对应 AndroidManifest 中 activity-alias 的 android:name，
+  /// 也是插件 getAvailableIcons() 返回的 alias 后缀；
+  /// iOS 上对应 Info.plist 中 CFBundleAlternateIcons 的键名。
+  /// previewColor 与各平台实际图标主色一致，避免预览与切换后不符。
   static List<IconInfo> get availableIcons => [
-        IconInfo(key: 'ic_launcher', name: AppI18n.t('icon_default'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher1', name: AppI18n.t('icon_one'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher2', name: AppI18n.t('icon_two'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher3', name: AppI18n.t('icon_three'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher4', name: AppI18n.t('icon_four'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher5', name: AppI18n.t('icon_five'), assetPath: 'assets/icons/ic_launcher.png'),
-        IconInfo(key: 'Launcher6', name: AppI18n.t('icon_six'), assetPath: 'assets/icons/ic_launcher.png'),
-      ];
+    IconInfo(
+      key: defaultIconKey,
+      name: AppI18n.t('icon_default'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFF4D4D4D,
+    ),
+    IconInfo(
+      key: 'Launcher1',
+      name: AppI18n.t('icon_one'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFFFDD835,
+    ),
+    IconInfo(
+      key: 'Launcher2',
+      name: AppI18n.t('icon_two'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFFFAFAFA,
+    ),
+    IconInfo(
+      key: 'Launcher3',
+      name: AppI18n.t('icon_three'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFFFFFFFF,
+    ),
+    IconInfo(
+      key: 'Launcher4',
+      name: AppI18n.t('icon_four'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFF495867,
+    ),
+    IconInfo(
+      key: 'Launcher5',
+      name: AppI18n.t('icon_five'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFFFAFAFA,
+    ),
+    IconInfo(
+      key: 'Launcher6',
+      name: AppI18n.t('icon_six'),
+      assetPath: 'assets/icons/ic_launcher.png',
+      previewColor: 0xFFEFEFEF,
+    ),
+  ];
 
-  /// 更换启动器图标
+  /// 更换启动器图标（对应原项目 changeIcon(icon)）
   ///
-  /// 对应原项目: fun changeIcon(icon: String?)
-  ///
-  /// **参数**:
-  /// - `icon`: 图标键名（ic_launcher/Launcher1-Launcher6），null 或 ic_launcher 表示恢复默认
-  ///
-  /// **返回值**:
-  /// - `true`: 成功
-  /// - `false`: 失败或不支持
+  /// 返回 true 表示已提交更改；Android 上实际切换在应用进入后台后生效。
   Future<bool> changeIcon(String? icon) async {
-    // 检查参数，null 或空字符串或 ic_launcher 表示恢复默认
     if (icon == null || icon.isEmpty || icon == defaultIconKey) {
       return _restoreDefault();
     }
-
-    // 平台检查
-    if (!Platform.isAndroid && !Platform.isIOS) {
-      return false;
-    }
+    if (!isSupported()) return false;
 
     try {
-      final isSupported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
-      if (!isSupported) {
-        return false;
-      }
-
-      // 使用 dynamic_app_icon_flutter_plus 库更换图标
-      // 传入的 icon 名称需与 AndroidManifest.xml 中 activity-alias 的 android:name 一致
-      await DynamicAppIconFlutterPlus.setAlternateIconName(icon);
+      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) return false;
+      await DynamicAppIconFlutterPlus.setAlternateIconName(
+        icon,
+        // Android: 推迟到后台生效，避免 OEM 启动器踢回桌面；iOS 忽略此参数。
+        deferUntilBackground: Platform.isAndroid,
+      );
       return true;
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }
 
   /// 恢复默认图标
   Future<bool> _restoreDefault() async {
-    if (!Platform.isAndroid && !Platform.isIOS) {
-      return false;
-    }
-
+    if (!isSupported()) return false;
     try {
-      final isSupported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
-      if (!isSupported) {
-        return false;
-      }
-
-      await DynamicAppIconFlutterPlus.setAlternateIconName(null);
+      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) return false;
+      await DynamicAppIconFlutterPlus.setAlternateIconName(
+        null,
+        deferUntilBackground: Platform.isAndroid,
+      );
       return true;
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }
 
-  /// 获取当前图标名称
-  ///
-  /// **返回值**:
-  /// - 当前图标键名（Launcher1-Launcher6）
-  /// - null: 使用默认图标或获取失败
-  Future<String?> getCurrentIcon() async {
-    if (!Platform.isAndroid && !Platform.isIOS) {
-      return null;
-    }
-
+  /// 应用进入后台时真正应用待生效的图标切换（Android）。
+  /// 由 LifecycleHelp 在 AppLifecycleState.paused 时调用；iOS 为 no-op。
+  Future<void> applyPendingIcon() async {
+    if (!isSupported()) return;
     try {
-      return await DynamicAppIconFlutterPlus.getAlternateIconName();
-    } catch (e) {
-      return null;
+      await DynamicAppIconFlutterPlus.applyPendingIcon();
+    } catch (_) {}
+  }
+
+  /// 获取当前图标键名；默认图标返回 [defaultIconKey] 而不是 null，
+  /// 便于与 AppConfig.launcherIcon 直接比较（上游默认返回 null）。
+  Future<String> getCurrentIcon() async {
+    if (!isSupported()) return defaultIconKey;
+    try {
+      return await DynamicAppIconFlutterPlus.getAlternateIconName() ??
+          defaultIconKey;
+    } catch (_) {
+      return defaultIconKey;
     }
   }
 
   /// 检查平台是否支持动态更换图标
-  bool isSupported() {
-    return Platform.isAndroid || Platform.isIOS;
-  }
+  bool isSupported() => Platform.isAndroid || Platform.isIOS;
 
   /// 获取不支持的原因
   String getUnsupportedReason() {

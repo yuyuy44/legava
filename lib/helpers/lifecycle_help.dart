@@ -17,7 +17,11 @@
 /// - 原项目有 Service 管理，Flutter 无对应概念（已移除）
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
+import 'launcher_icon_help.dart';
 
 /// 生命周期帮助（单例 + NavigatorObserver + WidgetsBindingObserver）
 class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
@@ -87,6 +91,9 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
         _onAppFinished();
         break;
       case AppLifecycleState.paused:
+        // Android 换图标用 deferUntilBackground，进后台时真正应用，
+        // 避免 OEM 启动器在前台切换组件时把用户踢回桌面。
+        unawaited(LauncherIconHelp().applyPendingIcon());
         break;
       case AppLifecycleState.resumed:
         break;
