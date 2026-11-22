@@ -247,6 +247,11 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     subtitleKey: 'save_day_theme_summary',
     configTag: ConfigTag.themeConfig,
   ),
+  SettingsSearchEntry(
+    titleKey: 'restore_default_theme',
+    subtitleKey: 'restore_default_theme_summary',
+    configTag: ConfigTag.themeConfig,
+  ),
 
   // ==================== 备份与恢复 ====================
   SettingsSearchEntry(

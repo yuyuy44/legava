@@ -2251,6 +2251,7 @@
   "restore": "恢复",
   "restore_confirmation": "确认恢复吗？",
   "restore_default_theme": "恢复默认主题",
+  "restore_default_theme_summary": "重置主题配色、背景图与主题模式",
   "restore_fail": "恢复失败",
   "restore_failed_arg": "恢复失败: %s",
   "restore_ignore": "恢复忽略列表",

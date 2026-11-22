@@ -2249,6 +2249,7 @@
   "restore_confirmation": "確認還原嗎？",
   "restore_default": "恢復默認",
   "restore_default_theme": "還原預設主題",
+  "restore_default_theme_summary": "重設主題配色、背景圖與主題模式",
   "restore_fail": "還原失敗",
   "restore_failed_arg": "還原失敗: %s",
   "restore_ignore": "恢復忽略列表",

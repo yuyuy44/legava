@@ -2250,6 +2250,7 @@
   "restore_confirmation": "Xác nhận khôi phục",
   "restore_default": "Khôi phục mặc định",
   "restore_default_theme": "Khôi phục chủ đề mặc định",
+  "restore_default_theme_summary": "Đặt lại màu, ảnh nền và chế độ chủ đề",
   "restore_fail": "Khôi phục thất bại",
   "restore_failed_arg": "Khôi phục thất bại: %s",
   "restore_ignore": "Danh sách bỏ qua",

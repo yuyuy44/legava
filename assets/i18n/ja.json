@@ -2250,6 +2250,7 @@
   "restore_confirmation": "Restore confirmation",
   "restore_default": "Restore default",
   "restore_default_theme": "デフォルトテーマを復元",
+  "restore_default_theme_summary": "テーマの色・背景画像・モードをリセット",
   "restore_fail": "Backup failed",
   "restore_failed_arg": "Restore failed: %s",
   "restore_ignore": "Bypass list",

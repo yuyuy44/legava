@@ -2250,6 +2250,7 @@
   "restore_confirmation": "Confirmar restauración",
   "restore_default": "Restaurar valores predeterminados",
   "restore_default_theme": "Restaurar tema predeterminado",
+  "restore_default_theme_summary": "Restablecer colores, imágenes de fondo y modo del tema",
   "restore_fail": "Restauración fallida",
   "restore_failed_arg": "Restauración falló: %s",
   "restore_ignore": "Lista de descartados",

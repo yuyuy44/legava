@@ -192,6 +192,31 @@ class ThemeConfig {
     } catch (_) {}
   }
 
+  /// 恢复默认主题：只重置本页的主题配置，不碰应用图标/底部皮肤/启动页 /
+  /// 字体缩放等独立功能，也不删除用户的背景图片文件。
+  ///
+  /// 与 AppConfig 各 getter 的默认值保持一致；清掉 prefs 后读取即为默认。
+  static Future<void> resetToDefault() async {
+    final prefs = AppConfig.instance.prefs;
+    // 主题模式：跟随系统（AppConfig.themeMode 默认值）
+    await prefs.remove(PreferKey.themeMode);
+    // 日间配色（对应 theme_config.json 的「默认」主题）
+    await prefs.remove(PreferKey.cPrimary);
+    await prefs.remove(PreferKey.cAccent);
+    await prefs.remove(PreferKey.cBackground);
+    await prefs.remove(PreferKey.cBBackground);
+    // 夜间配色
+    await prefs.remove(PreferKey.cNPrimary);
+    await prefs.remove(PreferKey.cNAccent);
+    await prefs.remove(PreferKey.cNBackground);
+    await prefs.remove(PreferKey.cNBBackground);
+    // 背景图片与模糊度（不清文件，只清配置）
+    await prefs.remove(PreferKey.bgImage);
+    await prefs.remove(PreferKey.bgImageBlurring);
+    await prefs.remove(PreferKey.bgImageN);
+    await prefs.remove(PreferKey.bgImageNBlurring);
+  }
+
   // ==================== 主题应用（对应原项目的 applyDayNight）====================
 
   /// 获取当前主题（对应原项目 ThemeConfig.getTheme Line 47-51）

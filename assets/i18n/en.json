@@ -2250,6 +2250,7 @@
   "restore_confirmation": "Restore confirmation",
   "restore_default": "Restore default",
   "restore_default_theme": "Restore default theme",
+  "restore_default_theme_summary": "Reset theme colors, background images and mode",
   "restore_fail": "Backup failed",
   "restore_failed_arg": "Restore failed: %s",
   "restore_ignore": "Bypass list",

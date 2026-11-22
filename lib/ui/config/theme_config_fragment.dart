@@ -357,7 +357,46 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           trailing: const Icon(Icons.save),
           onTap: () => _alertSaveTheme(true),
         ),
+
+        const Divider(),
+
+        // 恢复默认主题（本端增强；上游无此入口）
+        ListTile(
+          title: Text('restore_default_theme'.getString(context)),
+          subtitle: Text('restore_default_theme_summary'.getString(context)),
+          trailing: const Icon(Icons.restore),
+          onTap: _confirmResetTheme,
+        ),
       ],
+    );
+  }
+
+  /// 恢复默认主题：仅重置主题配色/背景图/主题模式，二次确认后生效。
+  Future<void> _confirmResetTheme() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('restore_default_theme'.getString(dialogContext)),
+        content: Text('restore_confirmation'.getString(dialogContext)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('cancel'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('ok'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await theme_config_helper.ThemeConfig.resetToDefault();
+    if (!mounted) return;
+    theme_config_helper.ThemeConfig.applyDayNight(context);
+    _requestRebuild();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppI18n.t('restore_success'))),
     );
   }
 
