@@ -272,13 +272,11 @@ class ThemeConfig {
   /// 通知 `LegavaApp` 重建 `MaterialApp`，使 `ThemeAdapter.lightTheme/darkTheme/themeMode`
   /// 重新求值。覆盖 `applyDayNight` 与 `theme_config_fragment._upTheme` 两条调用路径。
   static void applyTheme(BuildContext context) {
-    if (AppConfig.instance.isEInkMode) {
-      // EInk 模式：白色背景，黑色强调色（对应原项目 Line 244-251）
-      AppConfig.instance.colorPrimary = 0xFFFFFFFF; // Color.WHITE
-      AppConfig.instance.colorAccent = 0xFF000000; // Color.BLACK
-      AppConfig.instance.colorBackground = 0xFFFFFFFF; // Color.WHITE
-      AppConfig.instance.colorBottomBackground = 0xFFFFFFFF; // Color.WHITE
-    } else if (AppConfig.instance.isNightTheme) {
+    // EInk 的黑白不写回用户配色：这些 setter 会落盘，一旦写入就永久
+    // 覆盖日间强调色，切回浅色/跟随系统后封面文字与边框仍是黑色。
+    // 上游用独立 ThemeStore 对象承载生效主题，不污染 PreferKey.cAccent；
+    // 本端由 getAccentColor() 与 ThemeAdapter 的 isEInk 分支派生。
+    if (AppConfig.instance.isNightTheme) {
       // 夜间模式（对应原项目 Line 253-272）
       var background = AppConfig.instance.colorBackgroundNight;
       // 对应原项目: if (ColorUtils.isColorLight(background)) { background = default; putPrefInt }

@@ -53,4 +53,23 @@ void main() {
     AppConfig.instance.themeMode = '2';
     expect(AppConfig.instance.curBottomBackgroundColor, 0xFF000000);
   });
+
+  test('EInk：背景派生为白，不改用户保存的日/夜配色', () {
+    AppConfig.instance.colorBackground = 0xFFF5F5F5;
+    AppConfig.instance.colorBackgroundNight = 0xFF212121;
+    AppConfig.instance.colorBottomBackground = 0xFFEEEEEE;
+    AppConfig.instance.colorBottomBackgroundNight = 0xFF000000;
+
+    AppConfig.instance.themeMode = '3'; // EInk
+    expect(AppConfig.instance.curBackgroundColor, 0xFFFFFFFF);
+    expect(AppConfig.instance.curBottomBackgroundColor, 0xFFFFFFFF);
+    // 用户配色保持不变：切回浅色/夜间仍能拿回原值
+    expect(AppConfig.instance.colorBackground, 0xFFF5F5F5);
+    expect(AppConfig.instance.colorBackgroundNight, 0xFF212121);
+
+    AppConfig.instance.themeMode = '1';
+    expect(AppConfig.instance.curBackgroundColor, 0xFFF5F5F5);
+    AppConfig.instance.themeMode = '2';
+    expect(AppConfig.instance.curBackgroundColor, 0xFF212121);
+  });
 }

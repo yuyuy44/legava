@@ -132,12 +132,18 @@ class AppConfig {
   /// 对应原项目 `ThemeConfig` 里的 `config.backgroundColor`（随日夜切换）。
   /// **不能直接读 [colorBackground]**：那是日间值，夜间模式下拿它当背景会出现
   /// 「浅色面板 + 白色文字」导致文字完全看不见（书籍详情页就是这个坑）。
-  int get curBackgroundColor =>
-      isNightTheme ? colorBackgroundNight : colorBackground;
+  int get curBackgroundColor {
+    // EInk 模式恒为白底：上游用生效主题对象承载，本端派生而非写回用户配色，
+    // 否则切回浅色后用户原本的配色已被永久改成白色。
+    if (isEInkMode) return 0xFFFFFFFF;
+    return isNightTheme ? colorBackgroundNight : colorBackground;
+  }
 
   /// 当前主题下的底部栏背景色（夜间取 [colorBottomBackgroundNight]）
-  int get curBottomBackgroundColor =>
-      isNightTheme ? colorBottomBackgroundNight : colorBottomBackground;
+  int get curBottomBackgroundColor {
+    if (isEInkMode) return 0xFFFFFFFF;
+    return isNightTheme ? colorBottomBackgroundNight : colorBottomBackground;
+  }
 
   /// 夜间主色调（对应原项目 AppConfig.colorPrimaryNight）
   int get colorPrimaryNight => prefs.getInt(PreferKey.cNPrimary) ?? 0xFF546E7A;
@@ -748,8 +754,7 @@ class AppConfig {
   // coverCustomFontSize 默认 false、coverHorizontal 默认 false，
   // 开启后才会走自定义字号/横排分支，避免升级后封面视觉突变。
 
-  bool get coverHorizontal =>
-      prefs.getBool(PreferKey.coverHorizontal) ?? false;
+  bool get coverHorizontal => prefs.getBool(PreferKey.coverHorizontal) ?? false;
   set coverHorizontal(bool value) =>
       prefs.setBool(PreferKey.coverHorizontal, value);
 
@@ -769,8 +774,7 @@ class AppConfig {
 
   /// 阅读底部菜单显示备忘入口（对应上游 PreferKey.showBookMemo，默认 false）
   bool get showBookMemo => prefs.getBool(PreferKey.showBookMemo) ?? false;
-  set showBookMemo(bool value) =>
-      prefs.setBool(PreferKey.showBookMemo, value);
+  set showBookMemo(bool value) => prefs.setBool(PreferKey.showBookMemo, value);
 
   /// 朗读悬浮控件贴靠左右边缘（对应上游 PreferKey.readAloudControlsDock）
   bool get readAloudControlsDock =>
@@ -780,12 +784,12 @@ class AppConfig {
 
   /// 朗读悬浮控件自动隐藏阈值（每页=100，10..500，默认 100）
   int get readAloudControlsThreshold =>
-      (prefs.getInt(PreferKey.readAloudControlsThreshold) ?? 100)
-          .clamp(10, 500);
-  set readAloudControlsThreshold(int value) => prefs.setInt(
-    PreferKey.readAloudControlsThreshold,
-    value.clamp(10, 500),
-  );
+      (prefs.getInt(PreferKey.readAloudControlsThreshold) ?? 100).clamp(
+        10,
+        500,
+      );
+  set readAloudControlsThreshold(int value) =>
+      prefs.setInt(PreferKey.readAloudControlsThreshold, value.clamp(10, 500));
 
   /// 边距面板使用大号调节控件（对应上游 AppConfig.readPaddingLargeControls）
   ///
@@ -801,8 +805,7 @@ class AppConfig {
   /// 才在夜间用 `editThemeDark`。本端此前无条件跟随 `Theme.brightness`，
   /// 与上游默认行为不一致，故补齐该开关并照搬默认值。
   bool get editTemeAuto => prefs.getBool(PreferKey.editTemeAuto) ?? false;
-  set editTemeAuto(bool value) =>
-      prefs.setBool(PreferKey.editTemeAuto, value);
+  set editTemeAuto(bool value) => prefs.setBool(PreferKey.editTemeAuto, value);
 
   /// 全局跳过片头秒数（对应上游 AppConfig.kt:835，默认 0，负数归零）
   int get audioSkipOpenCredits =>
@@ -820,9 +823,8 @@ class AppConfig {
   ///
   /// 上游存 GSON 字符串，本端同样存 JSON；缺失/损坏时回落到默认
   /// （全部动作在一级菜单），与 `loadReaderMenuConfig` 一致。
-  ReaderMenuConfig get readerMenuConfig => ReaderMenuConfig.fromJson(
-    prefs.getString(PreferKey.readerMenuConfig),
-  );
+  ReaderMenuConfig get readerMenuConfig =>
+      ReaderMenuConfig.fromJson(prefs.getString(PreferKey.readerMenuConfig));
   set readerMenuConfig(ReaderMenuConfig value) => prefs.setString(
     PreferKey.readerMenuConfig,
     value.normalized().toJsonString(),
@@ -864,14 +866,12 @@ class AppConfig {
   set autoTaskServiceEnable(bool value) =>
       prefs.setBool(PreferKey.autoTaskService, value);
 
-  bool get mcpServiceEnable =>
-      prefs.getBool(PreferKey.mcpService) ?? true;
+  bool get mcpServiceEnable => prefs.getBool(PreferKey.mcpService) ?? true;
   set mcpServiceEnable(bool value) =>
       prefs.setBool(PreferKey.mcpService, value);
 
   /// 欢迎页显示时长（ms，上游默认 500，0 = 跳过欢迎页）
-  int get welcomeShowTime =>
-      prefs.getInt(PreferKey.welcomeShowTime) ?? 500;
+  int get welcomeShowTime => prefs.getInt(PreferKey.welcomeShowTime) ?? 500;
   set welcomeShowTime(int value) =>
       prefs.setInt(PreferKey.welcomeShowTime, value);
 
@@ -1035,7 +1035,9 @@ class AppConfig {
   }
 
   set webDavBackupKeepCount(int value) {
-    unawaited(prefs.setInt(PreferKey.webDavBackupKeepCount, value < 0 ? 0 : value));
+    unawaited(
+      prefs.setInt(PreferKey.webDavBackupKeepCount, value < 0 ? 0 : value),
+    );
   }
 
   /// 恢复缺失的本地书（对应上游 webDavBookAutoRestore，默认关闭）
@@ -1050,8 +1052,7 @@ class AppConfig {
 
   /// 当前启用的底栏图集名；空串表示使用内置 Material 图标。
   /// 默认空，保持升级前后底栏外观不变。
-  String get bottomBarSkin =>
-      prefs.getString(PreferKey.bottomBarSkin) ?? '';
+  String get bottomBarSkin => prefs.getString(PreferKey.bottomBarSkin) ?? '';
   set bottomBarSkin(String value) =>
       prefs.setString(PreferKey.bottomBarSkin, value);
 
@@ -1087,7 +1088,8 @@ class AppConfig {
   }
 
   /// 全文搜索是否按正则匹配（默认关）
-  bool get contentSearchRegex => prefs.getBool(PreferKey.contentSearchRegex) ?? false;
+  bool get contentSearchRegex =>
+      prefs.getBool(PreferKey.contentSearchRegex) ?? false;
   set contentSearchRegex(bool value) {
     unawaited(prefs.setBool(PreferKey.contentSearchRegex, value));
   }
@@ -2174,6 +2176,7 @@ class AppConfig {
     // 旧版「发现」存的是 discovery，主页面消费的是 explore（AppArrays 同）。
     return value == 'discovery' ? 'explore' : value;
   }
+
   set defaultHomePage(String value) =>
       prefs.setString(PreferKey.defaultHomePage, value);
 
@@ -2203,7 +2206,8 @@ class AppConfig {
   }
 
   /// 书架是否显示统计信息（对应上游 showBookshelfStats，默认关闭）
-  bool get showBookshelfStats => prefs.getBool(PreferKey.showBookshelfStats) ?? false;
+  bool get showBookshelfStats =>
+      prefs.getBool(PreferKey.showBookshelfStats) ?? false;
   set showBookshelfStats(bool value) {
     unawaited(prefs.setBool(PreferKey.showBookshelfStats, value));
   }
@@ -2237,7 +2241,8 @@ class AppConfig {
 
   /// 导入书源/订阅源时记住上次自定义分组（对应上游默认关闭的"记住上次分组"）
   /// 导入预览是否显示源注释（对应上游 importShowComment，默认关闭）
-  bool get importShowComment => prefs.getBool(PreferKey.importShowComment) ?? false;
+  bool get importShowComment =>
+      prefs.getBool(PreferKey.importShowComment) ?? false;
   set importShowComment(bool value) {
     unawaited(prefs.setBool(PreferKey.importShowComment, value));
   }
@@ -2245,18 +2250,21 @@ class AppConfig {
   /// 上次导入时「加入分组」是否勾选（对应上游 importLastGroupAdd）
   ///
   /// 只有「记住上次分组」打开时才参与恢复，见 [importRememberGroup]。
-  bool get importLastGroupAdd => prefs.getBool(PreferKey.importLastGroupAdd) ?? false;
+  bool get importLastGroupAdd =>
+      prefs.getBool(PreferKey.importLastGroupAdd) ?? false;
   set importLastGroupAdd(bool value) {
     unawaited(prefs.setBool(PreferKey.importLastGroupAdd, value));
   }
 
-  bool get importRememberGroup => prefs.getBool(PreferKey.importRememberGroup) ?? false;
+  bool get importRememberGroup =>
+      prefs.getBool(PreferKey.importRememberGroup) ?? false;
   set importRememberGroup(bool value) {
     unawaited(prefs.setBool(PreferKey.importRememberGroup, value));
   }
 
   /// 上次导入使用的自定义分组名
-  String get importLastGroup => prefs.getString(PreferKey.importLastGroup) ?? '';
+  String get importLastGroup =>
+      prefs.getString(PreferKey.importLastGroup) ?? '';
   set importLastGroup(String value) {
     unawaited(prefs.setString(PreferKey.importLastGroup, value));
   }

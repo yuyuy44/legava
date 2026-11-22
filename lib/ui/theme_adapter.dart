@@ -19,11 +19,15 @@ class ThemeAdapter {
   /// 根据 AppConfig 生成亮色主题（对应原项目 ThemeConfig.applyTheme 日间模式）
   static ThemeData get lightTheme {
     final config = AppConfig.instance;
+    // EInk 的黑白由派生值提供，不读（也不写）用户保存的配色。
+    final isEInk = config.isEInkMode;
     return _buildTheme(
-      primaryColor: Color(config.colorPrimary),
+      primaryColor: Color(isEInk ? 0xFFFFFFFF : config.colorPrimary),
       accentColor: Color(ThemeConfig.getAccentColor()),
-      backgroundColor: Color(config.colorBackground),
-      bottomBackground: Color(config.colorBottomBackground),
+      backgroundColor: Color(isEInk ? 0xFFFFFFFF : config.colorBackground),
+      bottomBackground: Color(
+        isEInk ? 0xFFFFFFFF : config.colorBottomBackground,
+      ),
       brightness: Brightness.light,
     );
   }
