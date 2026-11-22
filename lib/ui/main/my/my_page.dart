@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -232,9 +233,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         titleKey: 'rss_source_manage',
         subtitleKey: 'rss_source_manage_desc',
         onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const RssSourceActivity()),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const RssSourceActivity()));
         },
       ),
       _MyPageItem(
@@ -603,10 +604,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       if (msg.contains('已是最新版本')) {
         _showToast(context, 'is_latest_version'.getString(context));
       } else {
-        _showToast(
-          context,
-          I18nFmt.checkUpdateFailedFormat(msg),
-        );
+        _showToast(context, I18nFmt.checkUpdateFailedFormat(msg));
       }
     }
   }
@@ -644,9 +642,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           setState(() {});
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                I18nFmt.webServiceStartedArg(webService.httpUrl,),
-              ),
+              content: Text(I18nFmt.webServiceStartedArg(webService.httpUrl)),
             ),
           );
         }
@@ -656,11 +652,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             AppConfig.instance.webServiceEnable = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.webServiceStartFailedArg(e),
-              ),
-            ),
+            SnackBar(content: Text(I18nFmt.webServiceStartFailedArg(e))),
           );
         }
       }
@@ -677,11 +669,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.webServiceStopFailedArg(e),
-              ),
-            ),
+            SnackBar(content: Text(I18nFmt.webServiceStopFailedArg(e))),
           );
         }
       }
@@ -762,12 +750,11 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 显示主题模式选择对话框（对应原项目 NameListPreference）
   void _showThemeModeDialog() {
     final currentMode = AppConfig.instance.themeMode;
-    final primaryColor = Theme.of(context).colorScheme.primary;
     unawaited(
       showDialog(
         context: context,
         builder: (dialogContext) => SimpleDialog(
-          title: Text('theme_mode'.getString(context)),
+          title: Text('theme_mode'.getString(dialogContext)),
           children: _themeOptions.map((option) {
             return SimpleDialogOption(
               onPressed: () {
@@ -776,24 +763,20 @@ class _MyPageState extends ConsumerState<MyPage> {
               },
               child: Row(
                 children: [
-                  Icon(
-                    option.icon,
-                    size: 20,
-                    color: option.key == currentMode ? primaryColor : null,
-                  ),
+                  // 选中态只用加粗 + 勾选图标，颜色走弹窗自身主题默认前景色。
+                  // 不要取外部 context 的主色硬编码：iOS 上新 Route 的配色
+                  // 与之不同，三处着色会同时失效导致选中项消失。
+                  Icon(option.icon, size: 20),
                   const SizedBox(width: 12),
                   Text(
-                    option.labelKey.getString(context),
+                    option.labelKey.getString(dialogContext),
                     style: option.key == currentMode
-                        ? TextStyle(
-                            color: primaryColor,
-                            fontWeight: FontWeight.bold,
-                          )
+                        ? const TextStyle(fontWeight: FontWeight.bold)
                         : null,
                   ),
                   const Spacer(),
                   if (option.key == currentMode)
-                    Icon(Icons.check, color: primaryColor),
+                    const Icon(Icons.check, size: 20),
                 ],
               ),
             );
@@ -843,11 +826,9 @@ class _MyPageState extends ConsumerState<MyPage> {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.loadHelpDocFailedArg(e)),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(I18nFmt.loadHelpDocFailedArg(e))));
     }
   }
 
