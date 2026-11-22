@@ -25,11 +25,7 @@ class SecondaryTextView extends StatelessWidget {
     // 对齐原项目: setTextColor(context.secondaryTextColor)
     // secondaryTextColor = getSecondaryTextColor(isDarkTheme)
     // isDarkTheme = isColorLight(primaryColor)
-    final primaryColor = Color(
-      AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorPrimaryNight
-          : AppConfig.instance.colorPrimary,
-    );
+    final primaryColor = Color(AppConfig.instance.curPrimaryColor);
     final isBackgroundLight = ColorUtils.isColorLight(primaryColor);
     final textColor = ColorUtils.getSecondaryTextColor(isBackgroundLight);
 

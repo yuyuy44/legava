@@ -71,11 +71,7 @@ class _DetailSeekBarState extends State<DetailSeekBar> {
       return Theme.of(context).textTheme.bodyLarge?.color ??
           const Color(0xDE000000);
     }
-    final bottomBg = Color(
-      AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorBottomBackgroundNight
-          : AppConfig.instance.colorBottomBackground,
-    );
+    final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
     return ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
   }
 

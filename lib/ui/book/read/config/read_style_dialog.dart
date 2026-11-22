@@ -6,6 +6,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/page_anim.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/ui/book/read/config/bg_text_config_dialog.dart';
 import 'package:legava/ui/book/read/config/draggable_sheet.dart';
@@ -187,13 +188,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 获取对话框背景色（对应原项目 requireContext().bottomBackground）
   ///
   /// 直接使用主题 bottomBackground，无沉浸式逻辑（原项目 ReadStyleDialog.kt Line 71）
-  Color _getDialogBgColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    }
-    return Color(AppConfig.instance.colorBottomBackground);
-  }
+  Color _getDialogBgColor() =>
+      Color(AppConfig.instance.curBottomBackgroundColor);
 
   /// 获取对话框文字色（对应原项目 getPrimaryTextColor(isLight)）
   ///
@@ -206,14 +202,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
   /// 对应原项目 accentColor（ThemeStore.accentColor）
-  Color _getAccentColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorAccentNight);
-    } else {
-      return Color(AppConfig.instance.colorAccent);
-    }
-  }
+  Color _getAccentColor() => Color(theme_config_helper.ThemeConfig.getAccentColor());
 
   /// 构建顶部按钮行（对应原项目第一行按钮）
   ///

@@ -53,11 +53,7 @@ class _AccentStrokeTextViewState extends State<AccentStrokeTextView> {
   @override
   Widget build(BuildContext context) {
     // 对齐原项目 Line 30: isLight = isColorLight(context.bottomBackground)
-    final bottomBg = Color(
-      AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorBottomBackgroundNight
-          : AppConfig.instance.colorBottomBackground,
-    );
+    final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
     final isLight = ColorUtils.isColorLight(bottomBg);
 
     // 对齐原项目 Line 31-39:

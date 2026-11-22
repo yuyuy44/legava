@@ -804,12 +804,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
+        return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 构建顶部标题栏

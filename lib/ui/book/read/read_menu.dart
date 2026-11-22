@@ -457,14 +457,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   }
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
-  Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
-  }
+  Color _getBottomBackgroundColor() =>
+      Color(AppConfig.instance.curBottomBackgroundColor);
 
   /// 加载当前亮度
   Future<void> _loadBrightness() async {
@@ -1902,9 +1896,7 @@ class _SourcePopupMenu extends StatelessWidget {
             child: Container(
               width: 160,
               decoration: BoxDecoration(
-                color: AppConfig.instance.isNightTheme
-                    ? Color(AppConfig.instance.colorBottomBackgroundNight)
-                    : Color(AppConfig.instance.colorBottomBackground),
+                color: Color(AppConfig.instance.curBottomBackgroundColor),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(

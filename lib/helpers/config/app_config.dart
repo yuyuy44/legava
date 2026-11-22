@@ -145,6 +145,15 @@ class AppConfig {
     return isNightTheme ? colorBottomBackgroundNight : colorBottomBackground;
   }
 
+  /// 当前主题下的主色调（EInk 派生为白色）
+  ///
+  /// 对齐上游 `context.primaryColor`：EInk 时 ThemeStore 生效主题为白底，
+  /// 对应文字色由亮度推导。widget 取当前主色一律走这里。
+  int get curPrimaryColor {
+    if (isEInkMode) return 0xFFFFFFFF;
+    return isNightTheme ? colorPrimaryNight : colorPrimary;
+  }
+
   /// 夜间主色调（对应原项目 AppConfig.colorPrimaryNight）
   int get colorPrimaryNight => prefs.getInt(PreferKey.cNPrimary) ?? 0xFF546E7A;
   set colorPrimaryNight(int value) => prefs.setInt(PreferKey.cNPrimary, value);

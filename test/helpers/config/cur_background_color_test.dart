@@ -63,6 +63,7 @@ void main() {
     AppConfig.instance.themeMode = '3'; // EInk
     expect(AppConfig.instance.curBackgroundColor, 0xFFFFFFFF);
     expect(AppConfig.instance.curBottomBackgroundColor, 0xFFFFFFFF);
+    expect(AppConfig.instance.curPrimaryColor, 0xFFFFFFFF);
     // 用户配色保持不变：切回浅色/夜间仍能拿回原值
     expect(AppConfig.instance.colorBackground, 0xFFF5F5F5);
     expect(AppConfig.instance.colorBackgroundNight, 0xFF212121);

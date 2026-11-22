@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/app_log.dart' as app_log;
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/default_data.dart';
@@ -226,23 +227,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
   /// 对应原项目 accentColor（ThemeStore.accentColor）
-  Color _getAccentColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorAccentNight);
-    } else {
-      return Color(AppConfig.instance.colorAccent);
-    }
-  }
+  Color _getAccentColor() => Color(theme_config_helper.ThemeConfig.getAccentColor());
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
+        return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   @override

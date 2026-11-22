@@ -69,11 +69,7 @@ class SelectActionBar extends StatelessWidget {
     //   bgIsLight = isColorLight(context.bottomBackground)
     //   primaryTextColor = getPrimaryTextColor(bgIsLight)
     //   disabledColor = getSecondaryDisabledTextColor(bgIsLight)
-    final bottomBg = Color(
-      AppConfig.instance.isNightTheme
-          ? AppConfig.instance.colorBottomBackgroundNight
-          : AppConfig.instance.colorBottomBackground,
-    );
+    final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
     final bgIsLight = ColorUtils.isColorLight(bottomBg);
     final primaryTextColor = ColorUtils.getPrimaryTextColor(bgIsLight);
     final disabledColor = ColorUtils.getSecondaryDisabledTextColor(bgIsLight);

@@ -213,12 +213,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
 
   /// 获取底部背景色（对应原项目 requireContext().bottomBackground）
   Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
+        return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 构建底部按钮 (对应原项目 ll_catalog/ll_main_menu/ll_auto_page_stop/ll_setting)

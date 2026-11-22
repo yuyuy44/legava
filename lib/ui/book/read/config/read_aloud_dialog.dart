@@ -196,12 +196,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
+        return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 应用透明度到背景色（A#24 背景透明度）

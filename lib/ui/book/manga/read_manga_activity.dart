@@ -1658,14 +1658,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
-  Color _getBottomBackgroundColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorBottomBackgroundNight);
-    } else {
-      return Color(AppConfig.instance.colorBottomBackground);
-    }
-  }
+  Color _getBottomBackgroundColor() =>
+      Color(AppConfig.instance.curBottomBackgroundColor);
 
   /// 打开书籍信息页面（对应原项目 titleBar.toolbar.setOnClickListener Line 171-173）
   Future<void> _openBookInfoActivity() async {

@@ -125,11 +125,7 @@ class _StrokeTextViewState extends State<StrokeTextView> {
     // 默认状态
     if (widget.isBottomBackground) {
       // 对齐原项目 Line 52-61: getPrimaryTextColor(isColorLight(bottomBackground))
-      final bottomBg = Color(
-        AppConfig.instance.isNightTheme
-            ? AppConfig.instance.colorBottomBackgroundNight
-            : AppConfig.instance.colorBottomBackground,
-      );
+      final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
       return widget.strokeColor ??
           ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
     }
@@ -154,11 +150,7 @@ class _StrokeTextViewState extends State<StrokeTextView> {
     // 默认状态
     if (widget.isBottomBackground) {
       // 对齐原项目 Line 62-68: getPrimaryTextColor(isColorLight(bottomBackground))
-      final bottomBg = Color(
-        AppConfig.instance.isNightTheme
-            ? AppConfig.instance.colorBottomBackgroundNight
-            : AppConfig.instance.colorBottomBackground,
-      );
+      final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
       return widget.textColor ??
           ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
     }
