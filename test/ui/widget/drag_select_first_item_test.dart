@@ -34,6 +34,42 @@ void main() {
     expect(comment.contains('起始项'), isTrue);
   });
 
+  test('方案A 增量选择算法对齐上游（lastReal + onSelectStart）', () {
+    final classStart = helper.indexOf(
+      'class DragSelectReorderableListViewState',
+    );
+    expect(classStart, greaterThan(0));
+    final body = helper.substring(classStart);
+
+    // 上游 mLastRealStart/mLastRealEnd 是增量算法核心状态
+    expect(body.contains('int _lastRealStart = _noPosition;'), isTrue);
+    expect(body.contains('int _lastRealEnd = _noPosition;'), isTrue);
+    expect(body.contains('_lastRealStart = newStart;'), isTrue);
+    expect(body.contains('_lastRealEnd = newEnd;'), isTrue);
+
+    // 上游 activeSelect() 调 onSelectStart(position)
+    final activate = body.indexOf('void _activeDragSelect(int position)');
+    final activateEnd = body.indexOf('void _selectFirstItem', activate);
+    expect(
+      body
+          .substring(activate, activateEnd)
+          .contains('widget.callback.onMultiSelectStart()'),
+      isTrue,
+      reason: '激活拖拽态未回调 onMultiSelectStart',
+    );
+
+    // 相邻两项特殊处理（上游 newEnd - newStart == 1）
+    expect(body.contains('newEnd - newStart == 1'), isTrue);
+    // 结束回调里重置 lastReal（上游 selectFinished）
+    final end = body.indexOf('widget.callback.onMultiSelectEnd()', activate);
+    expect(
+      body
+          .substring(activate, end + 40)
+          .contains('_lastRealStart = _noPosition'),
+      isTrue,
+    );
+  });
+
   test('长按进入多选后立即激活拖拽态（不松手可续拖）', () {
     // helper 暴露公开激活方法与公开 State（供 GlobalKey 调用）
     expect(helper.contains('void activateDragSelect(int position)'), isTrue);

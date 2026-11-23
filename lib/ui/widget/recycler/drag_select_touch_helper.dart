@@ -738,13 +738,16 @@ class DragSelectReorderableListViewState
   // dragFromSlide: 从 slide 拖拽选择（在已选中项上拖动触发）
   _SelectMode _selectMode = _SelectMode.normal;
 
-  // 对齐原项目 mStart/mEnd（Line 191-194）
-  // 用于增量反选算法 notifySelectRangeChange
-  // 注：原项目 mLastRealStart/mLastRealEnd 用于 autoChangeMode 场景，
-  // Flutter 暂未实现 autoChangeMode，故省略
+  // 对齐原项目 mStart/mEnd/mLastRealStart/mLastRealEnd（Line 191-194）
+  // 后两者是增量反选算法 notifySelectRangeChange 的核心状态：
+  // 保存上次归一化后的范围，拖拽回缩时才知道该取消哪些项。
+  // 之前误以为只服务 autoChangeMode 而省略，导致方案 A（书源/订阅源）的
+  // 范围回缩选择与上游不一致。
   static const int _noPosition = -1;
   int _start = _noPosition;
   int _end = _noPosition;
+  int _lastRealStart = _noPosition;
+  int _lastRealEnd = _noPosition;
 
   bool _isDragSelecting = false; // 是否正在拖拽多选
   Timer? _autoScrollTimer;
@@ -831,6 +834,11 @@ class DragSelectReorderableListViewState
     } else {
       _selectMode = _SelectMode.dragFromSlide;
     }
+    // 对齐上游 activeSelect()：回调 onSelectStart(position)，
+    // AdvanceCallback 借此记录 mFirstWasSelected（toggle 语义依赖它）。
+    widget.callback.onMultiSelectStart();
+    _lastRealStart = position;
+    _lastRealEnd = position;
     _selectFirstItem(position);
   }
 
@@ -846,72 +854,69 @@ class DragSelectReorderableListViewState
     }
   }
 
-  /// 更新选择范围（对应原项目 Line 274-324 updateSelectRange）
+  /// 更新选择范围（对应原项目 updateSelectedRange）
   void _updateSelectionRange(int endIndex) {
     if (_start == _noPosition) return;
     if (_end == endIndex) return;
-    final newEnd = endIndex;
-    widget.callback.onMultiSelectChange(_start, newEnd);
-    _notifySelectRangeChange(_start, _end, newEnd);
-    _end = newEnd;
+    _end = endIndex;
+    widget.callback.onMultiSelectChange(_start, endIndex);
+    _notifySelectRangeChange();
   }
 
-  /// 增量反选算法（对应原项目 Line 326-380 notifySelectRangeChange）
-  void _notifySelectRangeChange(int start, int oldEnd, int newEnd) {
-    // simple 模式（对应原项目 Mode.Simple）：仅选中范围内的项
-    // 对齐原项目：selectAndKeep/selectAndReverse/selectAndUndo 在拖拽时都选中，
-    // toggleAndKeep/toggleAndReverse/toggleAndUndo 在拖拽时都切换
+  /// 增量反选算法（对齐原项目 notifySelectRangeChange Line 585-611）
+  ///
+  /// select 类模式：范围内全部设为选中；
+  /// toggle 类模式：用 _lastRealStart/_lastRealEnd 保存的上次归一化范围，
+  /// 只通知差异部分（新增选中 / 回缩取消选中）。
+  void _notifySelectRangeChange() {
+    if (_start == _noPosition || _end == _noPosition) return;
+
+    final newStart = _start < _end ? _start : _end;
+    final newEnd = _start > _end ? _start : _end;
+
     final isSelectMode =
         widget.config.mode == DragSelectMode.selectAndKeep ||
         widget.config.mode == DragSelectMode.selectAndReverse ||
         widget.config.mode == DragSelectMode.selectAndUndo;
     if (isSelectMode) {
-      final minVal = start < newEnd ? start : newEnd;
-      final maxVal = start < newEnd ? newEnd : start;
-      for (int i = minVal; i <= maxVal; i++) {
-        if (widget.callback.isIndexSelectable(i)) {
-          widget.callback.onSelectChange(i, true);
-        }
+      // 对齐上游：相邻两项（newEnd-newStart==1）时只选起点，避免抖动误选。
+      // 本端所有页面都用简单 DragSelectCallback（设置语义），起始项已在
+      // selectFirstItem 选中，这里重复设 true 幂等。
+      if (newEnd - newStart == 1) {
+        _notifySelectChangeInRange(newStart, newStart, true);
+      } else {
+        _notifySelectChangeInRange(newStart, newEnd, true);
       }
-      return;
-    }
-
-    final realStart = start < oldEnd ? start : oldEnd;
-    final realEnd = start < oldEnd ? oldEnd : start;
-    final newRealStart = start < newEnd ? start : newEnd;
-    final newRealEnd = start < newEnd ? newEnd : start;
-
-    final unSelectRange = <int>[];
-    final selectRange = <int>[];
-
-    if (newRealStart > realStart) {
-      for (int i = realStart; i < newRealStart; i++) {
-        unSelectRange.add(i);
+    } else if (_lastRealStart == _noPosition || _lastRealEnd == _noPosition) {
+      // 首次范围更新
+      if (newEnd - newStart == 1) {
+        _notifySelectChangeInRange(newStart, newStart, true);
+      } else {
+        _notifySelectChangeInRange(newStart, newEnd, true);
       }
-    } else if (newRealStart < realStart) {
-      for (int i = newRealStart; i < realStart; i++) {
-        selectRange.add(i);
+    } else {
+      // 增量更新：起始端变化
+      if (newStart > _lastRealStart) {
+        _notifySelectChangeInRange(_lastRealStart, newStart - 1, false);
+      } else if (newStart < _lastRealStart) {
+        _notifySelectChangeInRange(newStart, _lastRealStart - 1, true);
       }
-    }
-
-    if (newRealEnd < realEnd) {
-      for (int i = newRealEnd + 1; i <= realEnd; i++) {
-        unSelectRange.add(i);
-      }
-    } else if (newRealEnd > realEnd) {
-      for (int i = realEnd + 1; i <= newRealEnd; i++) {
-        selectRange.add(i);
+      // 增量更新：结束端变化
+      if (newEnd > _lastRealEnd) {
+        _notifySelectChangeInRange(_lastRealEnd + 1, newEnd, true);
+      } else if (newEnd < _lastRealEnd) {
+        _notifySelectChangeInRange(newEnd + 1, _lastRealEnd, false);
       }
     }
+    _lastRealStart = newStart;
+    _lastRealEnd = newEnd;
+  }
 
-    for (final i in unSelectRange) {
+  /// 通知范围内每一项的选择变化（对齐原项目 notifySelectChange）
+  void _notifySelectChangeInRange(int start, int end, bool selected) {
+    for (int i = start; i <= end; i++) {
       if (widget.callback.isIndexSelectable(i)) {
-        widget.callback.onSelectChange(i, false);
-      }
-    }
-    for (final i in selectRange) {
-      if (widget.callback.isIndexSelectable(i)) {
-        widget.callback.onSelectChange(i, true);
+        widget.callback.onSelectChange(i, selected);
       }
     }
   }
@@ -922,6 +927,8 @@ class DragSelectReorderableListViewState
     _isDragSelecting = false;
     _start = _noPosition;
     _end = _noPosition;
+    _lastRealStart = _noPosition;
+    _lastRealEnd = _noPosition;
     if (_selectMode == _SelectMode.dragFromNormal) {
       _selectMode = _SelectMode.normal;
     } else if (_selectMode == _SelectMode.dragFromSlide) {
