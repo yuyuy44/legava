@@ -69,15 +69,19 @@ class RssSourceItem extends StatelessWidget {
                   ),
                 )
               else if (isDragEnabled)
-                ReorderableDelayedDragStartListener(
+                // 与书源页一致：手柄按下即拖，加宽到 64dp / 图标 28px
+                ReorderableDragStartListener(
                   index: index,
                   enabled: isDragEnabled,
                   child: Container(
-                    width: 56,
+                    width: 64,
                     alignment: Alignment.center,
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.6,
+                    ),
                     child: Icon(
                       Icons.drag_handle,
-                      size: 24,
+                      size: 28,
                       color: theme.colorScheme.outline,
                     ),
                   ),

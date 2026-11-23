@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 订阅源管理页必须复用书源管理页的拖拽多选模板：
 /// useExternalDragHandle 区域分离 + IntrinsicHeight/Row(stretch) +
-/// 左侧 56dp 手柄/复选框 + Expanded(InkWell) 其余区域，
+/// 左侧 64dp 拖拽手柄（按下即拖）/复选框 + Expanded(InkWell) 其余区域，
 /// 避免整项 listener 与多选手势争抢导致拖拽卡死/空指针。
 void main() {
   late String activity;
@@ -34,8 +34,8 @@ void main() {
     for (final token in [
       'IntrinsicHeight(',
       'CrossAxisAlignment.stretch',
-      'ReorderableDelayedDragStartListener(',
-      'width: 56',
+      'ReorderableDragStartListener(',
+      'width: 64',
       'Expanded(',
       'InkWell(',
       'onLongPress: onLongPress',

@@ -31,7 +31,7 @@ class BookSourceItem extends StatelessWidget {
   // "长按进入多选模式再显示多选框"的设计
   final bool isMultiSelectMode;
   // item 在 SliverReorderableList 中的索引，供 dragHandle 区域的
-  // ReorderableDelayedDragStartListener 使用（仅 useExternalDragHandle=true 时使用）
+  // ReorderableDragStartListener 使用（仅 useExternalDragHandle=true 时使用）
   final int index;
   final ValueChanged<bool>? onEnabledChanged;
   final ValueChanged<bool>? onSelectionChanged; // CheckBox 选中变化回调
@@ -179,15 +179,21 @@ class BookSourceItem extends StatelessWidget {
                     ),
                   )
                 else if (isDragEnabled)
-                  ReorderableDelayedDragStartListener(
+                  // 手柄专用 ReorderableDragStartListener：按下即拖，
+                  // 不用 Delayed 版本（长按 ~500ms 才响应，≡ 区域体感迟钝）。
+                  // 加宽到 64dp / 图标 28px 扩大触控目标，对齐 Material
+                  // 48dp 最小触控目标并留余量。
+                  ReorderableDragStartListener(
                     index: index,
                     enabled: isDragEnabled,
                     child: Container(
-                      width: 56,
+                      width: 64,
                       alignment: Alignment.center,
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.6),
                       child: Icon(
                         Icons.drag_handle,
-                        size: 24,
+                        size: 28,
                         color: theme.colorScheme.outline,
                       ),
                     ),
@@ -224,7 +230,7 @@ class BookSourceItem extends StatelessWidget {
                                 // 书架使用数量（对应上游书架使用数量实时显示）
                                 if (bookshelfCount > 0)
                                   Text(
-                                    I18nFmt.sourceUseCountArg(bookshelfCount,),
+                                    I18nFmt.sourceUseCountArg(bookshelfCount),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodySmall,

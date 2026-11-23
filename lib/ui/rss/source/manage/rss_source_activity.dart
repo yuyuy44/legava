@@ -436,7 +436,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   ///   cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
   ///
   /// 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作：
-  /// - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
+  /// - 按下左侧 ≡ 手柄 → ReorderableDragStartListener 立即触发排序
   /// - 在已选中项的滑动区域内拖动 → 触发区间多选
   Widget _buildSelectionListView() {
     return DragSelectReorderableListView(
