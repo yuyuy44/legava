@@ -42,20 +42,13 @@ void _shareSourceQrImpl({
           TextButton(
             onPressed: () async {
               final navigator = Navigator.of(dialogContext);
-              final messenger = ScaffoldMessenger.of(state.context);
               try {
                 final boundary =
                     qrKey.currentContext?.findRenderObject()
                         as RenderRepaintBoundary?;
                 if (boundary == null) {
                   if (!state.mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'cannot_generate_qr'.getString(state.context),
-                      ),
-                    ),
-                  );
+                  AppToast.showMessage('cannot_generate_qr'.getString(state.context),);
                   return;
                 }
                 final image = await boundary.toImage(pixelRatio: 3.0);
@@ -65,13 +58,7 @@ void _shareSourceQrImpl({
                 final pngBytes = byteData?.buffer.asUint8List();
                 if (pngBytes == null || pngBytes.isEmpty) {
                   if (!state.mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'qr_image_generate_failed'.getString(state.context),
-                      ),
-                    ),
-                  );
+                  AppToast.showMessage('qr_image_generate_failed'.getString(state.context),);
                   return;
                 }
                 final tempDir = await getTemporaryDirectory();
@@ -87,11 +74,7 @@ void _shareSourceQrImpl({
                 navigator.pop();
               } catch (e) {
                 if (!state.mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(I18nFmt.shareFailedArg(e)),
-                  ),
-                );
+                AppToast.showMessage(I18nFmt.shareFailedArg(e));
               }
             },
             child: Text('share'.getString(state.context)),
@@ -101,9 +84,7 @@ void _shareSourceQrImpl({
     ));
   } catch (e) {
     if (!state.mounted) return;
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(I18nFmt.generateQrFailedArg(e))),
-    );
+    AppToast.showMessage(I18nFmt.generateQrFailedArg(e));
   }
 }
 

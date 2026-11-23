@@ -21,6 +21,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/entities/txt_toc_rule.dart';
 import 'import_txt_toc_rule_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入 TXT 目录规则对话框
 class ImportTxtTocRuleDialog extends ConsumerStatefulWidget {
@@ -290,14 +291,9 @@ class _ImportTxtTocRuleDialogState
                 onPressed: selectCount > 0
                     ? () async {
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
                         await notifier.importSelected();
                         if (mounted) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(AppI18n.t('import_success')),
-                            ),
-                          );
+                          AppToast.showMessage(AppI18n.t('import_success'));
                           navigator.pop();
                         }
                       }

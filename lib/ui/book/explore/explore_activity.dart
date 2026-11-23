@@ -15,6 +15,7 @@ import 'package:legava/data/entities/search_book.dart';
 
 import 'explore_view_model.dart';
 import '../info/book_info_activity.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 发现页界面 - 对应原 Android 项目的 ExploreShowActivity
 class ExploreActivity extends ConsumerStatefulWidget {
@@ -144,9 +145,7 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
     final loaded = notifier.getLoadedBooks();
     if (loaded.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_loaded_books_to_add'.getString(context))),
-      );
+      AppToast.showMessage('no_loaded_books_to_add'.getString(context));
       return;
     }
 
@@ -175,16 +174,10 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity>
 
     final result = await notifier.addLoadedBooksToShelf(loaded);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'add_loaded_books_result'
+    AppToast.showMessage('add_loaded_books_result'
               .getString(context)
               .replaceAll('%1\$d', result.added.toString())
-              .replaceAll('%2\$d', result.skipped.toString()),
-        ),
-      ),
-    );
+              .replaceAll('%2\$d', result.skipped.toString()),);
   }
 
   @override

@@ -23,6 +23,7 @@ import 'package:legava/utils/qrcode_utils.dart';
 
 import 'qr_image_picker.dart';
 import 'scan_result_callback.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 当前平台是否支持摄像头扫码（mobile_scanner 仅 Android / iOS）
 bool get isQrScanSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
@@ -137,11 +138,7 @@ class _QrCodeFragmentState extends State<QrCodeFragment> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.selectImageFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.selectImageFailedFormat(e));
     }
   }
 

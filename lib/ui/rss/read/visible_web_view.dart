@@ -24,6 +24,7 @@ import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/utils/network_utils.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/helpers/download_path_helper.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 可见的 WebView 组件
 class VisibleWebView extends StatefulWidget {
@@ -601,7 +602,6 @@ class _VisibleWebViewState extends State<VisibleWebView> {
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
   Future<void> _saveImage(String webPic) async {
     try {
-      final messenger = ScaffoldMessenger.of(context);
       final directory = await DownloadPathHelper.getDownloadDir();
       if (!mounted) return;
 
@@ -618,34 +618,18 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('unsupported_image_format'.getString(context)),
-          ),
-        );
+        AppToast.showMessage('unsupported_image_format'.getString(context));
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'save_image_success_with_arg'.getStringFormat(context, [fileName]),
-          ),
-        ),
-      );
+      AppToast.showMessage('save_image_success_with_arg'.getStringFormat(context, [fileName]),);
     } catch (e) {
       AppLog().put(
         'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'save_image_failed_with_arg'.getStringFormat(context, ['$e']),
-          ),
-        ),
-      );
+      AppToast.showMessage('save_image_failed_with_arg'.getStringFormat(context, ['$e']),);
     }
   }
 

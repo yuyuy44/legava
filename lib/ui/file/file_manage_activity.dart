@@ -26,6 +26,7 @@ import 'package:open_file/open_file.dart';
 
 import 'file_manage_view_model.dart';
 import 'utils/file_picker_icon.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 文件管理页面
 class FileManageActivity extends ConsumerStatefulWidget {
@@ -670,21 +671,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
       // 检查打开结果
       if (result.type != ResultType.done) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.cannotOpenFileMsgFormat(result.message),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.cannotOpenFileMsgFormat(result.message),);
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.openFileFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.openFileFailedFormat(e));
     }
   }
 }

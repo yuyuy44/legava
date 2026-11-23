@@ -21,6 +21,7 @@ import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // Impor
 import 'package:legava/ui/highlight/highlight_group_manage_dialog.dart'; // HighlightGroupManageDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
+import 'package:legava/utils/app_toast.dart';
 
 /// 高亮规则管理页
 class HighlightRulePage extends ConsumerStatefulWidget {
@@ -41,9 +42,7 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
   Future<void> _exportRules(List<HighlightRule> rules) async {
     if (rules.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('highlight_rule_empty'))),
-      );
+      AppToast.showMessage(AppI18n.t('highlight_rule_empty'));
       return;
     }
 
@@ -63,18 +62,10 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       // 与替换规则页一致：路径进剪贴板，方便用户找到文件
       await Clipboard.setData(ClipboardData(text: location.path));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.exportSuccessPathCopiedArg(location.path),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(location.path),);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 

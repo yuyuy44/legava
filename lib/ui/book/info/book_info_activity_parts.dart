@@ -155,7 +155,6 @@ Future<void> _showShareQrDialogImpl({
         TextButton(
           onPressed: () async {
             final navigator = Navigator.of(dialogContext);
-            final messenger = ScaffoldMessenger.of(context);
             try {
               await SharePlus.instance.share(
                 ShareParams(text: data, title: title),
@@ -164,11 +163,7 @@ Future<void> _showShareQrDialogImpl({
               navigator.pop();
             } catch (e) {
               if (!state.mounted) return;
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(I18nFmt.shareFailedWithArg(e)),
-                ),
-              );
+              AppToast.showMessage(I18nFmt.shareFailedWithArg(e));
             }
           },
           child: Text('share_text'.getString(dialogContext)),
@@ -176,16 +171,13 @@ Future<void> _showShareQrDialogImpl({
         TextButton(
           onPressed: () async {
             final navigator = Navigator.of(dialogContext);
-            final messenger = ScaffoldMessenger.of(context);
             try {
               final boundary =
                   qrKey.currentContext?.findRenderObject()
                       as RenderRepaintBoundary?;
               if (boundary == null) {
                 if (!state.mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
-                );
+                AppToast.showMessage(AppI18n.t('cannot_generate_qr'));
                 return;
               }
               final image = await boundary.toImage(pixelRatio: 3.0);
@@ -195,9 +187,7 @@ Future<void> _showShareQrDialogImpl({
               final pngBytes = byteData?.buffer.asUint8List();
               if (pngBytes == null || pngBytes.isEmpty) {
                 if (!state.mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('text_too_long_for_qr'))),
-                );
+                AppToast.showMessage(AppI18n.t('text_too_long_for_qr'));
                 return;
               }
               final tempDir = await getTemporaryDirectory();
@@ -214,11 +204,7 @@ Future<void> _showShareQrDialogImpl({
               navigator.pop();
             } catch (e) {
               if (!state.mounted) return;
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(I18nFmt.shareFailedWithArg(e)),
-                ),
-              );
+              AppToast.showMessage(I18nFmt.shareFailedWithArg(e));
             }
           },
           child: Text('share_qr'.getString(dialogContext)),
@@ -360,13 +346,7 @@ Future<void> _showUnsupportedFileDialogImpl(
                     final result = await OpenFile.open(filePath);
                     if (!state.mounted) return;
                     if (result.type != ResultType.done) {
-                      ScaffoldMessenger.of(state.context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.openFailedWithArg(result.message,),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.openFailedWithArg(result.message,),);
                     }
                   },
                 );
@@ -390,9 +370,7 @@ Future<void> _showDecompressFileImportAlertImpl({
   void Function(Book)? onSuccess,
 }) async {
   if (fileNames.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('no_archive_entries'.getString(context))),
-    );
+    AppToast.showMessage('no_archive_entries'.getString(context));
     return;
   }
   await showModalBottomSheet(

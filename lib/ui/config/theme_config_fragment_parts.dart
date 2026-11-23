@@ -45,24 +45,12 @@ void _showColorPickerImpl({
                 if (target == ThemeColorTarget.background) {
                   if (!isNight) {
                     if (!state._isColorLight(pickerColor.toARGB32())) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'day_bg_not_too_dark'.getString(context),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage('day_bg_not_too_dark'.getString(context),);
                       return;
                     }
                   } else {
                     if (state._isColorLight(pickerColor.toARGB32())) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'night_bg_not_too_bright'.getString(context),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage('night_bg_not_too_bright'.getString(context),);
                       return;
                     }
                   }
@@ -247,9 +235,7 @@ Future<void> _alertSaveThemeImpl({
                 }
                 unawaited(theme_config_helper.ThemeConfig.save());
                 if (state.mounted) {
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(content: Text(I18nFmt.themeSavedArg(themeName))),
-                  );
+                  AppToast.showMessage(I18nFmt.themeSavedArg(themeName));
                 }
               }
               Navigator.pop(context);
@@ -351,9 +337,7 @@ void _showLauncherIconDialogImpl({
   final launcherIconHelp = LauncherIconHelp();
 
   if (!launcherIconHelp.isSupported()) {
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(launcherIconHelp.getUnsupportedReason())),
-    );
+    AppToast.showMessage(launcherIconHelp.getUnsupportedReason());
     return;
   }
 
@@ -411,11 +395,7 @@ class _LauncherIconDialogState extends State<_LauncherIconDialog> {
                   setState(() => _currentIcon = iconInfo.key);
                   AppConfig.instance.launcherIcon = iconInfo.key;
                   state._requestRebuild();
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(
-                      content: Text(I18nFmt.iconChangedToArg(iconInfo.name)),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.iconChangedToArg(iconInfo.name));
                 } else {
                   // 优先展示 changeIcon 的真实异常（如 iOS 系统拒绝、
                   // 备选图标未打进 bundle），没有再回落到能力诊断。
@@ -424,11 +404,7 @@ class _LauncherIconDialogState extends State<_LauncherIconDialog> {
                       ? helper.lastError
                       : await helper.diagnoseSupport();
                   if (!state.mounted) return;
-                  ScaffoldMessenger.of(state.context).showSnackBar(
-                    SnackBar(
-                      content: Text(reason ?? AppI18n.t('icon_change_failed')),
-                    ),
-                  );
+                  AppToast.showMessage(reason ?? AppI18n.t('icon_change_failed'));
                 }
               },
               borderRadius: BorderRadius.circular(8),

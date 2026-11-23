@@ -25,6 +25,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:legava/data/dao/book_chapter_dao.dart';
 import 'package:legava/data/dao/book_dao.dart';
 import 'package:legava/data/dao/bookmark_dao.dart';
+import 'package:legava/utils/app_toast.dart';
 part 'toc_view_model.g.dart';
 
 /// 目录页状态
@@ -545,9 +546,7 @@ class TocNotifier extends _$TocNotifier {
   Future<void> exportBookmarks(BuildContext context, bool asMarkdown) async {
     final book = state.book;
     if (book == null || state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('no_bookmark_to_export'))),
-      );
+      AppToast.showMessage(AppI18n.t('no_bookmark_to_export'));
       return;
     }
 
@@ -616,9 +615,7 @@ class TocNotifier extends _$TocNotifier {
     } catch (e) {
       AppLog().put('Toc: 导出书签失败', error: e, toast: true);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 

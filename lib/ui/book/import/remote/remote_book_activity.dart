@@ -23,6 +23,7 @@ import 'remote_book_adapter.dart';
 import 'remote_book_sort.dart';
 import 'remote_view_model.dart';
 import 'servers_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 远程书籍页面 - 对应原 Android 项目的 RemoteBookActivity
 class RemoteBookActivity extends BaseImportBookActivity {
@@ -70,9 +71,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       // 本端按产品要求删除所有界面的首次弹窗，帮助改由菜单手动打开。
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.initFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.initFailedArg(e));
     }
   }
 
@@ -323,9 +322,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadHelpFailed(e));
     }
   }
 
@@ -420,9 +417,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       ref.read(remoteBookProvider.notifier).toggleSelectAll();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.addFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.addFailedArg(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -463,9 +458,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         await ref.read(remoteBookProvider.notifier).addToBookshelf({book});
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.addFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.addFailedArg(e));
       } finally {
         if (mounted) {
           setState(() {
@@ -511,19 +504,11 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           );
         } else {
           // 书籍不存在，显示提示
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.bookNotFoundArg(downloadFileName),
-              ),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.bookNotFoundArg(downloadFileName),);
         }
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.openBookFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.openBookFailedArg(e));
       }
     } else {
       // 压缩文件处理逻辑（对应原项目 Line 233-244）
@@ -531,9 +516,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
       if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('config_book_storage_first'))),
-        );
+        AppToast.showMessage(AppI18n.t('config_book_storage_first'));
         return;
       }
 
@@ -625,9 +608,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
       if (bookFiles.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('no_book_in_archive'))),
-        );
+        AppToast.showMessage(AppI18n.t('no_book_in_archive'));
         return;
       }
 
@@ -645,26 +626,16 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
       if (!mounted) return;
 
       if (successCount > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.importSuccessCountArg('$successCount'),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.importSuccessCountArg('$successCount'),);
 
         // 刷新列表
         _upPath();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('book_import_failed'))),
-        );
+        AppToast.showMessage(AppI18n.t('book_import_failed'));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.extractFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.extractFailedArg(e));
     }
   }
 }

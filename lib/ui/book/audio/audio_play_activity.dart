@@ -28,6 +28,7 @@ import 'package:legava/utils/throttle.dart';
 
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import 'audio_skip_credits_dialog.dart'; // 跳过片头片尾
+import 'package:legava/utils/app_toast.dart';
 
 part 'audio_play_activity_parts.dart';
 
@@ -851,9 +852,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     if (!mounted) return;
     if (playUrl.isNotEmpty) {
       unawaited(Clipboard.setData(ClipboardData(text: playUrl)));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('copied_play_url'.getString(context))),
-      );
+      AppToast.showMessage('copied_play_url'.getString(context));
     } else {
       ScaffoldMessenger.of(
         context,
@@ -878,9 +877,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       await AudioCacheManager.cacheChapter(bookSource, book, chapter);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      AppToast.showMessage('$e');
     }
   }
 
@@ -1101,9 +1098,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     final audioState = ref.read(audioPlayProvider);
 
     if (audioState.book == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('book_info_not_exist'.getString(context))),
-      );
+      AppToast.showMessage('book_info_not_exist'.getString(context));
       return;
     }
 

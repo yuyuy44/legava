@@ -22,6 +22,7 @@ import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 
 import 'source_login_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 class SourceLoginDialog extends ConsumerStatefulWidget {
@@ -419,11 +420,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(I18nFmt.openUrlFailedFormat(e)),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.openUrlFailedFormat(e));
         }
       }
     } else if (rowUi.action != null) {
@@ -467,23 +464,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.buttonExecuteSuccessFormat(rowUi.name),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.buttonExecuteSuccessFormat(rowUi.name),);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.buttonExecuteFailedFormat(rowUi.name, e),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.buttonExecuteFailedFormat(rowUi.name, e),);
       }
       AppLog().put(
         'LoginUI Button ${rowUi.name} JavaScript error\n$e',
@@ -707,9 +692,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     final loginDataJson = _mapToJsonString(loginData);
     if (!source.putLoginInfo(loginDataJson)) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('save_login_info_failed'))),
-        );
+        AppToast.showMessage(AppI18n.t('save_login_info_failed'));
       }
       return;
     }
@@ -737,9 +720,7 @@ if(typeof login=='function'){
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.loginErrorFormat(e))),
-        );
+        AppToast.showMessage(I18nFmt.loginErrorFormat(e));
       }
       AppLog().put('登录出错\n$e', error: e);
     }
@@ -834,9 +815,7 @@ if(typeof login=='function'){
     source.removeLoginHeader();
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('login_header_deleted'))),
-      );
+      AppToast.showMessage(AppI18n.t('login_header_deleted'));
     }
   }
 }

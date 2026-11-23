@@ -25,6 +25,7 @@ import '../../helpers/config/app_config.dart';
 import '../book/source/edit/js_source_edit_page.dart'; // JsSourceEditPage
 import '../replace/replace_rule_activity.dart'; // 替换规则管理
 import 'import_book_source_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入书源对话框
 class ImportBookSourceDialog extends ConsumerStatefulWidget {
@@ -918,11 +919,7 @@ class _ImportBookSourceDialogState
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.jsonParseFailedFormat(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.jsonParseFailedFormat(e));
           }
         }
       }
@@ -992,13 +989,7 @@ class _ImportBookSourceDialogState
         final successCount = ref
             .read(importBookSourceViewModelProvider)
             .successCount;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.importSuccessCountFormat(successCount),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.importSuccessCountFormat(successCount),);
 
         // 关闭对话框
         Navigator.of(context).pop();
@@ -1013,9 +1004,7 @@ class _ImportBookSourceDialogState
     } catch (e) {
       if (mounted) {
         Navigator.of(context).pop(); // 关闭加载对话框
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.importFailedFormat(e))),
-        );
+        AppToast.showMessage(I18nFmt.importFailedFormat(e));
       }
     }
   }

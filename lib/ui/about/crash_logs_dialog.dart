@@ -19,6 +19,7 @@ import 'package:path/path.dart' as path;
 import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/config/app_config.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 崩溃日志文件信息
 class CrashLogFile {
@@ -224,15 +225,11 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       await _loadCrashLogs();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('crash_logs_cleared'))),
-        );
+        AppToast.showMessage(AppI18n.t('crash_logs_cleared'));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.clearFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.clearFailedArg(e));
       }
     }
   }
@@ -333,9 +330,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.readFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.readFailedArg(e));
       }
     }
   }

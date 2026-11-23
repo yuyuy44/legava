@@ -13,6 +13,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
 import 'package:legava/data/dao/bookmark_dao.dart';
+import 'package:legava/utils/app_toast.dart';
 part 'bookmark_view_model.g.dart';
 
 /// 所有书签状态
@@ -132,9 +133,7 @@ class BookmarkViewModel extends _$BookmarkViewModel {
   /// 导出书签为 JSON（对应原项目 exportBookmark）
   Future<void> exportBookmarks(BuildContext context) async {
     if (state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_bookmark_to_export'.getString(context))),
-      );
+      AppToast.showMessage('no_bookmark_to_export'.getString(context));
       return;
     }
 
@@ -154,25 +153,17 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       await file.writeAsString(jsonString);
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.exportedToArg(file.path)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportedToArg(file.path));
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 
   /// 导出书签为 Markdown（对应原项目 exportBookmarkMd）
   Future<void> exportBookmarksMd(BuildContext context) async {
     if (state.bookmarkList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_bookmark_to_export'.getString(context))),
-      );
+      AppToast.showMessage('no_bookmark_to_export'.getString(context));
       return;
     }
 
@@ -210,16 +201,10 @@ class BookmarkViewModel extends _$BookmarkViewModel {
       await file.writeAsString(buffer.toString());
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.exportedToArg(file.path)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportedToArg(file.path));
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 

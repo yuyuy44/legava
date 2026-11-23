@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/book_cover.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 封面规则配置对话框
 class CoverRuleConfigDialog extends ConsumerStatefulWidget {
@@ -130,11 +131,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
 
     // 验证输入（对应原项目 Line 41-43）
     if (searchUrl.isEmpty || coverRule.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('search_url_and_cover_rule_empty'.getString(context)),
-        ),
-      );
+      AppToast.showMessage('search_url_and_cover_rule_empty'.getString(context));
       return;
     }
 

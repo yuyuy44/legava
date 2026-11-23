@@ -36,6 +36,7 @@ import '../../helpers/config/app_config.dart';
 import '../../helpers/config/local_config.dart';
 import '../../utils/string_extensions.dart';
 import '../../utils/read_duration_format.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 阅读记录页面
 class ReadRecordActivity extends StatefulWidget {
@@ -838,11 +839,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           );
         });
         unawaited(_loadStats());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.readRecordDeletedFormat(record.bookName)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.readRecordDeletedFormat(record.bookName));
       }
     } catch (e) {
       if (mounted) {
@@ -922,9 +919,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             _records.clear();
             _totalTime = 0;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('read_records_cleared'))),
-          );
+          AppToast.showMessage(AppI18n.t('read_records_cleared'));
         }
       } catch (e) {
         if (mounted) {

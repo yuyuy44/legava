@@ -21,6 +21,7 @@ import 'package:legava/utils/color_utils.dart';
 import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';
 import 'change_source_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 换源对话框 - 对应原 Android 项目的 ChangeBookSourceDialog
 class ChangeSourceDialog extends ConsumerStatefulWidget {
@@ -229,7 +230,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   Future<void> _changeSource(SearchBook searchBook) async {
     _changeSourceCancelled = false;
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final viewModel = ref.read(
       changeSourceViewModelProvider(widget.currentBook.bookUrl).notifier,
     );
@@ -274,30 +274,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         // 关闭对话框（对应原项目 onSuccess?.invoke() -> dismissAllowingStateLoss()）
         navigator.pop(true);
 
-        messenger.showSnackBar(
-          SnackBar(content: Text('change_source_success'.getString(context))),
-        );
+        AppToast.showMessage('change_source_success'.getString(context));
       } else {
         // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
         AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.changeSourceFailedArg(result.error),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.changeSourceFailedArg(result.error),);
       }
     } catch (e) {
       if (_changeSourceCancelled) return;
       if (!mounted) return;
       hideWaitDialog(context);
       AppLog().put('换源获取目录出错\n$e', error: e);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.changeSourceFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.changeSourceFailedArg(e));
     }
   }
 
@@ -980,7 +968,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 onTap: () async {
                   // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
                   final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(context);
                   // 确认删除
                   final confirmed = await showDialog<bool>(
@@ -1049,9 +1036,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       if (!mounted) return;
                       navigator.pop(true);
                     } else {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(noSourceMsg)),
-                      );
+                      AppToast.showMessage(noSourceMsg);
                     }
                   }
                 },

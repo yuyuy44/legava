@@ -16,6 +16,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 
 import 'replace_edit_view_model.dart';
 import 'replace_preview_dialog.dart'; // ReplacePreviewDialog
+import 'package:legava/utils/app_toast.dart';
 
 /// 编辑替换规则页面
 class ReplaceEditActivity extends ConsumerStatefulWidget {
@@ -461,9 +462,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       timeoutMillisecond: int.tryParse(_timeoutController.text) ?? 3000,
     );
     if (rule.pattern.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_input_replace_rule'.getString(context))),
-      );
+      AppToast.showMessage('please_input_replace_rule'.getString(context));
       return;
     }
     await showDialog<void>(
@@ -480,9 +479,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         final rule = ref.read(replaceEditViewModelProvider(widget.id)).rule;
         if (rule == null) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('no_rule_to_copy'.getString(context))),
-          );
+          AppToast.showMessage('no_rule_to_copy'.getString(context));
           return;
         }
 
@@ -491,9 +488,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         await Clipboard.setData(ClipboardData(text: jsonStr));
 
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('copy_success'.getString(context))),
-        );
+        AppToast.showMessage('copy_success'.getString(context));
         break;
 
       case 'paste':
@@ -504,9 +499,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
         if (!mounted) return;
 
         if (clipboardText == null || clipboardText.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('clipboard_empty'.getString(context))),
-          );
+          AppToast.showMessage('clipboard_empty'.getString(context));
           return;
         }
 
@@ -523,9 +516,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(state.error!)));
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('paste_success'.getString(context))),
-          );
+          AppToast.showMessage('paste_success'.getString(context));
         }
         break;
     }
@@ -551,9 +542,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadHelpFailed(e));
     }
   }
 

@@ -12,6 +12,7 @@ import 'bookmark_adapter.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/bookmark.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 书签片段 - 对应原 Android 项目的 BookmarkFragment.kt
 class BookmarkFragment extends ConsumerStatefulWidget {
@@ -83,11 +84,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
       _scrollToCurrentChapter(bookmarks);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.loadBookmarkFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.loadBookmarkFailedArg(e));
     }
   }
 
@@ -196,13 +193,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                           await _loadBookmarks();
                         } catch (e) {
                           if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                I18nFmt.saveFailed(e),
-                              ),
-                            ),
-                          );
+                          AppToast.showMessage(I18nFmt.saveFailed(e),);
                         }
                       },
                     ),
@@ -264,13 +255,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                             await _loadBookmarks();
                           } catch (e) {
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  I18nFmt.deleteFailed(e),
-                                ),
-                              ),
-                            );
+                            AppToast.showMessage(I18nFmt.deleteFailed(e),);
                           }
                         },
                         icon: const Icon(Icons.delete),

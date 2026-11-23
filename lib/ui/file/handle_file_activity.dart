@@ -16,6 +16,7 @@ import 'package:image_picker/image_picker.dart';
 import 'handle_file_contract.dart';
 import 'file_picker_dialog.dart';
 import 'handle_file_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 文件处理活动页面
 class HandleFileActivity extends ConsumerStatefulWidget {
@@ -259,11 +260,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.openDirPickerFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.openDirPickerFailedFormat(e));
       Navigator.pop(context);
     }
   }
@@ -286,11 +283,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.openFilePickerFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.openFilePickerFailedFormat(e));
       Navigator.pop(context);
     }
   }
@@ -311,13 +304,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.openImagePickerFailedFormat(e),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.openImagePickerFailedFormat(e),);
       Navigator.pop(context);
     }
   }
@@ -412,9 +399,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
           _returnResult(file.path);
         } else {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('invalid_directory'.getString(context))),
-            );
+            AppToast.showMessage('invalid_directory'.getString(context));
           }
         }
       }

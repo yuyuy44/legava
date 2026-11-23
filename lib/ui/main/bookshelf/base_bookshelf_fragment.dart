@@ -50,6 +50,7 @@ import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIs
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
 import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle
+import 'package:legava/utils/app_toast.dart';
 
 export 'style1/books/base_books_adapter.dart' show BookItem;
 // 导出必要的类型
@@ -285,16 +286,12 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       } else {
         // 无法识别的内容
         if (!ctx.mounted) return;
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('qrcode_unrecognized_content'))),
-        );
+        AppToast.showMessage(AppI18n.t('qrcode_unrecognized_content'));
       }
     } catch (e) {
       if (!ctx.mounted) return;
       hideWaitDialog(ctx);
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(content: Text(I18nFmt.scanAddFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.scanAddFailedArg(e));
     }
   }
 
@@ -432,22 +429,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
       // 显示结果（对应原项目 Line 90-94）
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            successCount > 0
+      AppToast.showMessage(successCount > 0
                 ? 'success'.getString(context)
-                : AppI18n.t('add_book_url_failed'),
-          ),
-        ),
-      );
+                : AppI18n.t('add_book_url_failed'),);
     } catch (e) {
       // 错误处理（对应原项目 Line 95-96）
       AppLog().put('添加网址出错\n$e', error: e, toast: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.addBookUrlErrorArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.addBookUrlErrorArg(e));
     } finally {
       // 完成后设置进度为 -1（对应原项目 Line 98）
       _updateAddBookProgress(-1);
@@ -1079,13 +1068,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         } catch (e) {
                           // 显示错误信息
                           if (!dialogContext.mounted) return;
-                          ScaffoldMessenger.of(dialogContext).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                I18nFmt.readFileFailedArg(e),
-                              ),
-                            ),
-                          );
+                          AppToast.showMessage(I18nFmt.readFileFailedArg(e),);
                         }
                       }
                     },
@@ -1107,13 +1090,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       } catch (e) {
                         // 显示错误信息
                         if (!dialogContext.mounted) return;
-                        ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              I18nFmt.importFailedArg(e),
-                            ),
-                          ),
-                        );
+                        AppToast.showMessage(I18nFmt.importFailedArg(e),);
                       }
                     },
                     child: Text('ok'.getString(context)),

@@ -23,6 +23,7 @@ import 'cover_config_fragment.dart';
 import 'cover_font_config_fragment.dart';
 import 'welcome_config_fragment.dart';
 import 'settings_search_page.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 配置页面
 class ConfigActivity extends ConsumerStatefulWidget {
@@ -196,9 +197,7 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-        );
+        AppToast.showMessage(I18nFmt.loadHelpFailed(e));
       }
     }
   }

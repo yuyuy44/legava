@@ -30,6 +30,7 @@ import 'package:legava/ui/widget/select_action_bar.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'rss_source_activity_parts.dart';
 
@@ -705,9 +706,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           );
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.loadHelpFileFailed(e))),
-          );
+          AppToast.showMessage(I18nFmt.loadHelpFileFailed(e));
         }
         break;
     }
@@ -1060,7 +1059,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       if (!mounted) return;
 
       // 显示保存对话框（对应原项目 exportResult.launch）
-      final messenger = ScaffoldMessenger.of(context);
 
       // 使用 file_selector 让用户选择保存位置
       final XTypeGroup typeGroup = XTypeGroup(
@@ -1082,9 +1080,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         final destFile = File(outputFile.path);
         await destFile.writeAsBytes(bytes);
 
-        messenger.showSnackBar(
-          SnackBar(content: Text(AppI18n.t('export_success'))),
-        );
+        AppToast.showMessage(AppI18n.t('export_success'));
       }
     } catch (e) {
       if (!mounted) return;
@@ -1144,9 +1140,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       final defaultSources = result.sources;
       if (defaultSources.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('tip_no_default_source'))),
-        );
+        AppToast.showMessage(AppI18n.t('tip_no_default_source'));
         return;
       }
 
@@ -1161,14 +1155,10 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 刷新列表
       _listenSourcesStream();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('tip_imported_default_source'))),
-      );
+      AppToast.showMessage(AppI18n.t('tip_imported_default_source'));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.tipImportDefaultSourceFailedWithArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.tipImportDefaultSourceFailedWithArg(e));
     }
   }
 }

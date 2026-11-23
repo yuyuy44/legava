@@ -15,10 +15,12 @@ void main() {
     expect(src.contains('alignment: Alignment.bottomCenter'), isTrue);
 
     // show / showMessenger / showMessage 都转发到浮层
+    // 三个纯消息入口都转发到 _showFloating（用下一个 static 方法作边界）
     for (final method in ['show(', 'showMessenger(', 'showMessage(']) {
       final start = src.indexOf('static void $method');
       expect(start, greaterThan(0), reason: '缺少 $method');
-      final end = src.indexOf('\n  }', start);
+      final next = src.indexOf('static void ', start + 10);
+      final end = next > 0 ? next : src.length;
       expect(
         src.substring(start, end).contains('_showFloating('),
         isTrue,

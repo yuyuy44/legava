@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/models/curl_analyze_url_converter.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// cURL ↔ 书源 URL 规则转换 - 对应上游 `ui/code/CurlAnalyzeUrlDialog.kt`
 ///
@@ -90,9 +91,7 @@ class _CurlAnalyzeUrlDialogState extends State<CurlAnalyzeUrlDialog> {
     if (text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('copied_to_clipboard'.getString(context))),
-    );
+    AppToast.showMessage('copied_to_clipboard'.getString(context));
   }
 
   @override

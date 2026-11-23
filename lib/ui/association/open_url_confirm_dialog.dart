@@ -17,6 +17,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'open_url_confirm_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// URL 确认对话框
 class OpenUrlConfirmDialog extends ConsumerStatefulWidget {
@@ -154,20 +155,12 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       } else {
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.cannotOpenLinkFormat(uri)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.cannotOpenLinkFormat(uri));
       }
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.openLinkFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.openLinkFailedFormat(e));
     }
   }
 
@@ -182,11 +175,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.disableSourceFailedFormat(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.disableSourceFailedFormat(e));
       }
     }
   }
@@ -225,13 +214,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.deleteSourceFailedFormat(e),
-              ),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.deleteSourceFailedFormat(e),);
         }
       }
     }

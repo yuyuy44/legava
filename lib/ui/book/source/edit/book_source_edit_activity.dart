@@ -34,6 +34,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'book_source_edit_adapter.dart';
 import 'book_source_edit_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'book_source_edit_activity_parts.dart';
 
@@ -439,16 +440,10 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     if (!mounted) return;
 
     if (source != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('book_source_saved'.getString(context))),
-      );
+      AppToast.showMessage('book_source_saved'.getString(context));
       Navigator.pop(context, source.bookSourceUrl);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('save_failed_name_url_empty'.getString(context)),
-        ),
-      );
+      AppToast.showMessage('save_failed_name_url_empty'.getString(context));
     }
   }
 
@@ -494,9 +489,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         final source = notifier.buildCurrentSource();
         notifier.clearCookie(source.bookSourceUrl);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('cookie_cleared'.getString(context))),
-        );
+        AppToast.showMessage('cookie_cleared'.getString(context));
 
       // 自动补全（对应原项目 menu_auto_complete）
       case 'autoComplete':
@@ -511,17 +504,9 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         final source = await notifier.pasteSource();
         if (!mounted) return;
         if (source != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('book_source_pasted'.getString(context))),
-          );
+          AppToast.showMessage('book_source_pasted'.getString(context));
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'clipboard_no_valid_book_source'.getString(context),
-              ),
-            ),
-          );
+          AppToast.showMessage('clipboard_no_valid_book_source'.getString(context),);
         }
 
       // 扫描二维码导入（对应原项目 qrCodeResult）
@@ -534,18 +519,10 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             // 导入成功后刷新编辑界面（对应原项目 importSource { upSourceView(it) }）
             notifier.loadSource(source);
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('book_source_imported'.getString(context)),
-              ),
-            );
+            AppToast.showMessage('book_source_imported'.getString(context));
           } else {
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('qr_not_valid_book_source'.getString(context)),
-              ),
-            );
+            AppToast.showMessage('qr_not_valid_book_source'.getString(context));
           }
         }
 
@@ -562,9 +539,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('save_failed_no_debug'.getString(context))),
-          );
+          AppToast.showMessage('save_failed_no_debug'.getString(context));
         }
 
       // 测试书源（对应原项目 menu_search）
@@ -581,9 +556,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('save_failed_no_test'.getString(context))),
-          );
+          AppToast.showMessage('save_failed_no_test'.getString(context));
         }
 
       // 设置源变量（对应原项目 menu_set_source_variable）
@@ -619,16 +592,10 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       final jsonMap = source.toJson();
       final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
       unawaited(Clipboard.setData(ClipboardData(text: jsonString)));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('book_source_copied_to_clipboard'.getString(context)),
-        ),
-      );
+      AppToast.showMessage('book_source_copied_to_clipboard'.getString(context));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.copyFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.copyFailedArg(e));
     }
   }
 
@@ -647,9 +614,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.shareFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.shareFailedArg(e));
     }
   }
 
@@ -702,18 +667,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             })
             .catchError((e) {
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(I18nFmt.loadHelpFailed(e)),
-                ),
-              );
+              AppToast.showMessage(I18nFmt.loadHelpFailed(e));
             }),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadHelpFailed(e));
     }
   }
 
@@ -723,9 +682,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       final groups = await appDb.bookSourceDao.allGroups();
       if (!mounted) return;
       if (groups.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('no_available_group'.getString(context))),
-        );
+        AppToast.showMessage('no_available_group'.getString(context));
         return;
       }
       unawaited(
@@ -747,9 +704,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.getGroupsFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.getGroupsFailedArg(e));
     }
   }
 
@@ -763,9 +718,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.selectFileFailedArg(e));
     }
   }
 

@@ -64,6 +64,7 @@ import 'video_settings_dialog.dart';
 import 'video_speed_menu.dart';
 
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 视频播放页（对应上游 VideoPlayerActivity）
 class VideoPlayerActivity extends StatefulWidget {
@@ -812,9 +813,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final url = _resolvedPlayUrl ?? _chapter?.url;
     if (url == null || url.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('no_play_url'))),
-        );
+        AppToast.showMessage(AppI18n.t('no_play_url'));
       }
       return;
     }
@@ -835,9 +834,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     } catch (e) {
       AppLog().put('用其它播放器打开失败：$e', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.webdavBackupFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.webdavBackupFailedArg(e));
       }
     }
   }
@@ -900,9 +897,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     }
     if (source == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('video_url_empty'))),
-        );
+        AppToast.showMessage(AppI18n.t('video_url_empty'));
       }
       return;
     }
@@ -917,9 +912,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       await VideoCacheManager.cacheVideo(url: url, source: source);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      AppToast.showMessage('$e');
     }
   }
 
@@ -1038,9 +1031,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         if (url.isNotEmpty) {
           unawaited(Clipboard.setData(ClipboardData(text: url)));
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(AppI18n.t('copied_play_url'))),
-            );
+            AppToast.showMessage(AppI18n.t('copied_play_url'));
           }
         }
       case 'edit_source':

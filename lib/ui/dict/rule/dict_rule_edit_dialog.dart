@@ -14,6 +14,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // AppLog
+import 'package:legava/utils/app_toast.dart';
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {
@@ -112,9 +113,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.saveFailed(e))),
-        );
+        AppToast.showMessage(I18nFmt.saveFailed(e));
       }
     }
   }
@@ -128,9 +127,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     unawaited(Clipboard.setData(ClipboardData(text: json)));
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('copied_to_clipboard'.getString(context))),
-    );
+    AppToast.showMessage('copied_to_clipboard'.getString(context));
   }
 
   /// 从剪贴板粘贴规则（对应原项目 Line 105-118）
@@ -141,9 +138,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
 
       if (data == null || data.text == null || data.text!.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('clipboard_no_content'.getString(context))),
-        );
+        AppToast.showMessage('clipboard_no_content'.getString(context));
         return;
       }
 
@@ -161,14 +156,10 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
         _showRuleController.text = rule.showRule;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('paste_success'.getString(context))),
-      );
+      AppToast.showMessage('paste_success'.getString(context));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('wrong_format'.getString(context))),
-      );
+      AppToast.showMessage('wrong_format'.getString(context));
     }
   }
 

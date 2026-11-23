@@ -24,6 +24,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'dict_rule_adapter.dart';
 import 'dict_rule_edit_dialog.dart';
 import 'dict_rule_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 词典规则管理页面
 class DictRuleActivity extends ConsumerStatefulWidget {
@@ -295,9 +296,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.importFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.importFailedArg(e));
     }
   }
 
@@ -342,9 +341,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.qrScanFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.qrScanFailedArg(e));
     }
   }
 
@@ -440,18 +437,10 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 

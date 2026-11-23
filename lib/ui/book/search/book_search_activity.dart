@@ -317,7 +317,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     }
 
     // 提前捕获 ScaffoldMessenger（避免 async gap 问题）
-    final messenger = ScaffoldMessenger.of(context);
 
     try {
       // 1. 获取搜索范围对应的书源列表（对应原项目 SearchScope.getBookSourceParts）
@@ -325,9 +324,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
       if (sources.isEmpty) {
         if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(content: Text(AppI18n.t('enabled_source_empty'))),
-        );
+        AppToast.showMessage(AppI18n.t('enabled_source_empty'));
         setState(() {
           _isSearching = false;
         });
@@ -436,11 +433,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       setState(() {
         _isSearching = false;
       });
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.searchFailedArg('$e')),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.searchFailedArg('$e'));
     }
   }
 

@@ -22,6 +22,7 @@ import 'dart:io';
 import 'package:legava/utils/md5_utils.dart'; // MD5Utils
 
 import 'book_info_edit_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 书籍编辑页面 - 对应原 Android 项目的 BookInfoEditActivity
 class BookInfoEditActivity extends ConsumerStatefulWidget {
@@ -478,9 +479,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
           .showSnackBar(SnackBar(content: Text(AppI18n.t('save_success'))));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.saveFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.saveFailedArg(e));
     }
   }
 
@@ -541,16 +540,10 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       });
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('cover_image_selected'))),
-      );
+      AppToast.showMessage(AppI18n.t('cover_image_selected'));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.selectImageFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.selectImageFailedArg(e));
     }
   }
 }

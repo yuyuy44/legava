@@ -158,9 +158,7 @@ void _showSourceActionsImpl({
                 if (confirmed == true && context.mounted) {
                   await notifier.deleteSources([source]);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('deleted'.getString(context))),
-                    );
+                    AppToast.showMessage('deleted'.getString(context));
                   }
                 }
               },
@@ -248,13 +246,7 @@ Future<void> _confirmBatchDeleteImpl({
   if (confirmed == true && context.mounted) {
     await notifier.deleteSources(selectedSources);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          I18nFmt.deletedCountSources(selectedSources.length),
-        ),
-      ),
-    );
+    AppToast.showMessage(I18nFmt.deletedCountSources(selectedSources.length),);
     // 退出多选模式
     notifier.exitMultiSelectMode();
   }

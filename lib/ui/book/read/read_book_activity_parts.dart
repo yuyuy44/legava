@@ -688,7 +688,6 @@ Future<void> _saveImageImpl({
   String? dirPath,
 }) async {
   // 先取 messenger，避免跨 await 后再用 context（use_build_context_synchronously）
-  final messenger = ScaffoldMessenger.of(state.context);
   try {
     String? saveDir = dirPath;
     if (saveDir == null || saveDir.isEmpty) {
@@ -710,27 +709,15 @@ Future<void> _saveImageImpl({
       await file.writeAsBytes(bytes);
     } else {
       if (!state.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(AppI18n.t('unsupported_image_format'))),
-      );
+      AppToast.showMessage(AppI18n.t('unsupported_image_format'));
       return;
     }
 
     if (!state.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          I18nFmt.saveImageSuccessWithArg(fileName),
-        ),
-      ),
-    );
+    AppToast.showMessage(I18nFmt.saveImageSuccessWithArg(fileName),);
   } catch (e) {
     if (!state.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(I18nFmt.saveImageFailedWithArg(e)),
-      ),
-    );
+    AppToast.showMessage(I18nFmt.saveImageFailedWithArg(e));
   }
 }
 
@@ -1228,9 +1215,7 @@ void _setCharsetImpl({
   final book = state._readState.book;
   if (book == null) return;
   if (!book.isLocalTxt) {
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(AppI18n.t('only_local_txt_support_charset'))),
-    );
+    AppToast.showMessage(AppI18n.t('only_local_txt_support_charset'));
     return;
   }
 
@@ -1341,17 +1326,13 @@ void _downloadChaptersImpl({
   final book = state._readState.book;
   if (book == null) return;
   if (book.isLocal) {
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(AppI18n.t('local_book_no_need_download'))),
-    );
+    AppToast.showMessage(AppI18n.t('local_book_no_need_download'));
     return;
   }
 
   final chapterList = state._readState.chapterList;
   if (chapterList.isEmpty) {
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(content: Text(AppI18n.t('chapter_list_empty_manga'))),
-    );
+    AppToast.showMessage(AppI18n.t('chapter_list_empty_manga'));
     return;
   }
 
@@ -1386,23 +1367,13 @@ Future<void> _startCacheImpl({
     await cacheBookNotifier.addDownload(book.bookUrl, start, end);
     await cacheBookNotifier.startProcessJob();
     if (state.mounted) {
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.startCachingFromTo(book.name,
+      AppToast.showMessage(I18nFmt.startCachingFromTo(book.name,
               start + 1,
-              end + 1,),
-          ),
-        ),
-      );
+              end + 1,),);
     }
   } else {
     if (state.mounted) {
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(
-          content: Text(AppI18n.t('cannot_create_cache_task_check_source')),
-        ),
-      );
+      AppToast.showMessage(AppI18n.t('cannot_create_cache_task_check_source'));
     }
   }
 }
@@ -2027,21 +1998,11 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
         state.context,
       ).showSnackBar(SnackBar(content: Text(AppI18n.t('purchase_success'))));
     } else {
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.payActionReturnedWithArg(result),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.payActionReturnedWithArg(result),);
     }
   } catch (e) {
     if (!state.mounted) return;
-    ScaffoldMessenger.of(state.context).showSnackBar(
-      SnackBar(
-        content: Text(I18nFmt.payActionErrorWithArg(e)),
-      ),
-    );
+    AppToast.showMessage(I18nFmt.payActionErrorWithArg(e));
   }
 }
 
@@ -2652,9 +2613,7 @@ void _registerEventListenersImpl({
       final sourceJson = data[2] as String;
       if (sourceJson.isEmpty) {
         // 未找到本书书源（对应上游 error_no_source 提示）
-        ScaffoldMessenger.of(state.context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('reimport_source_no_source'))),
-        );
+        AppToast.showMessage(AppI18n.t('reimport_source_no_source'));
         return;
       }
       _showSourceReimportDialogImpl(

@@ -17,6 +17,7 @@ import 'all_bookmark_view_model.dart';
 import 'bookmark_adapter.dart';
 import 'bookmark_decoration.dart';
 import 'bookmark_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 所有书签界面 - 对应原 Android 项目的 AllBookmarkActivity
 class AllBookmarkActivity extends ConsumerStatefulWidget {
@@ -113,23 +114,17 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         if (format == 'json') {
           await notifier.exportBookmarkJson(result);
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('export_success'.getString(context))),
-            );
+            AppToast.showMessage('export_success'.getString(context));
           }
         } else {
           await notifier.exportBookmarkMd(result);
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('export_success'.getString(context))),
-            );
+            AppToast.showMessage('export_success'.getString(context));
           }
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-          );
+          AppToast.showMessage(I18nFmt.exportFailedArg(e));
         }
       }
     }
@@ -174,9 +169,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       if (!mounted) return;
 
       if (book == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('book_not_found'.getString(context))),
-        );
+        AppToast.showMessage('book_not_found'.getString(context));
         return;
       }
 
@@ -201,9 +194,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.jumpFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.jumpFailedArg(e));
     }
   }
 }

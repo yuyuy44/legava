@@ -20,6 +20,7 @@ import '../../constants/app_log.dart';
 import '../../constants/event_bus.dart';
 import '../../helpers/http/http_log_store.dart';
 import '../../utils/log_utils.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 超过该长度改写文件分享（对应原项目 MAX_SHARE_TEXT = 64_000）
 const int _maxShareText = 64000;
@@ -154,9 +155,7 @@ class _AppLogDialogState extends State<AppLogDialog> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('can_not_share'.getString(context))),
-      );
+      AppToast.showMessage('can_not_share'.getString(context));
     }
   }
 

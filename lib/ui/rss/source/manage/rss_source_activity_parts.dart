@@ -14,7 +14,6 @@ Future<void> _showAddGroupDialogImpl({
   final controller = TextEditingController();
   try {
     final navigator = Navigator.of(state.context);
-    final messenger = ScaffoldMessenger.of(state.context);
     await showDialog<void>(
       context: state.context,
       builder: (context) => AlertDialog(
@@ -38,9 +37,7 @@ Future<void> _showAddGroupDialogImpl({
                     .selectionAddToGroups(selectedSources, group);
                 if (!state.mounted) return;
                 state._listenSourcesStream();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('tip_added_to_group'))),
-                );
+                AppToast.showMessage(AppI18n.t('tip_added_to_group'));
               }
             },
             child: Text(AppI18n.t('confirm')),
@@ -61,7 +58,6 @@ Future<void> _showRemoveGroupDialogImpl({
   final controller = TextEditingController();
   try {
     final navigator = Navigator.of(state.context);
-    final messenger = ScaffoldMessenger.of(state.context);
     await showDialog<void>(
       context: state.context,
       builder: (context) => AlertDialog(
@@ -85,9 +81,7 @@ Future<void> _showRemoveGroupDialogImpl({
                     .selectionRemoveFromGroups(selectedSources, group);
                 if (!state.mounted) return;
                 state._listenSourcesStream();
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('tip_removed_from_group'))),
-                );
+                AppToast.showMessage(AppI18n.t('tip_removed_from_group'));
               }
             },
             child: Text(AppI18n.t('confirm')),

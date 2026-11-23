@@ -9,6 +9,7 @@ import 'package:legava/data/entities/server.dart';
 
 import 'server_config_dialog.dart';
 import 'servers_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 服务器列表对话框 - 对应原 Android 项目的 ServersDialog
 class ServersDialog extends ConsumerStatefulWidget {
@@ -182,9 +183,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
         await ref.read(serversViewModelProvider.notifier).delete(server);
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.deleteFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.deleteFailedArg(e));
       }
     }
   }

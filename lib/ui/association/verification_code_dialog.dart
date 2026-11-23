@@ -18,6 +18,7 @@ import 'package:legava/utils/app_i18n.dart';
 import '../../helpers/source/source_verification_help.dart';
 import '../widget/dialog/photo_dialog.dart';
 import 'verification_code_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 验证码对话框
 class VerificationCodeDialog extends ConsumerStatefulWidget {
@@ -206,9 +207,7 @@ class _VerificationCodeDialogState
     if (code.isEmpty) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('input_verification_code_prompt'))),
-      );
+      AppToast.showMessage(AppI18n.t('input_verification_code_prompt'));
       return;
     }
 
@@ -218,17 +217,13 @@ class _VerificationCodeDialogState
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('verification_code_submitted'))),
-      );
+      AppToast.showMessage(AppI18n.t('verification_code_submitted'));
 
       Navigator.of(context).pop(code);
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.submitFailedFormat(e))),
-      );
+      AppToast.showMessage(I18nFmt.submitFailedFormat(e));
     }
   }
 
@@ -255,11 +250,7 @@ class _VerificationCodeDialogState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.disableSourceFailedFormat(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.disableSourceFailedFormat(e));
       }
     }
   }
@@ -298,13 +289,7 @@ class _VerificationCodeDialogState
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.deleteSourceFailedFormat(e),
-              ),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.deleteSourceFailedFormat(e),);
         }
       }
     }

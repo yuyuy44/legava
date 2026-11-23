@@ -17,6 +17,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/services/web_service.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/network_utils.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 传书页相对路径（Web 服务静态目录下的 uploadBook）
 const String wifiUploadPath = '/uploadBook/';
@@ -36,11 +37,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.wifiUploadStartFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.wifiUploadStartFailedArg(e));
       return;
     }
     // 上面可能 await 过一次启动，这里补 mounted 校验再继续用 context
@@ -72,11 +69,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.wifiUploadStartFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.wifiUploadStartFailedArg(e));
       return;
     }
   }
@@ -142,9 +135,7 @@ Future<void> showWifiUploadDialog(BuildContext context) async {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: urls.first));
               if (!dialogContext.mounted) return;
-              ScaffoldMessenger.of(dialogContext).showSnackBar(
-                SnackBar(content: Text(AppI18n.t('wifi_upload_copied'))),
-              );
+              AppToast.showMessage(AppI18n.t('wifi_upload_copied'));
             },
             child: Text(AppI18n.t('copy')),
           ),

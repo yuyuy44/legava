@@ -31,6 +31,7 @@ import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'rss_source_edit_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'rss_source_edit_activity_parts.dart';
 
@@ -1211,9 +1212,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         final source = _getSourceFromUI();
         if (source.sourceUrl.isEmpty) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('tip_input_source_url_first'))),
-          );
+          AppToast.showMessage(AppI18n.t('tip_input_source_url_first'));
           return;
         }
 
@@ -1238,9 +1237,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .read(rssSourceEditViewModelProvider(widget.sourceUrl).notifier)
             .clearCookie(source.sourceUrl);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('tip_cookie_cleared'))),
-        );
+        AppToast.showMessage(AppI18n.t('tip_cookie_cleared'));
         break;
 
       case 'auto_complete':
@@ -1252,13 +1249,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             .read(rssSourceEditViewModelProvider(widget.sourceUrl))
             .autoComplete;
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.tipAutoCompleteStatus(autoComplete ? AppI18n.t('enable') : AppI18n.t('close'),),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.tipAutoCompleteStatus(autoComplete ? AppI18n.t('enable') : AppI18n.t('close'),),);
         break;
 
       case 'copy':
@@ -1286,9 +1277,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               .showSnackBar(SnackBar(content: Text(state.error!)));
         } else {
           _updateUI(state.rssSource);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('tip_paste_success'))),
-          );
+          AppToast.showMessage(AppI18n.t('tip_paste_success'));
         }
         break;
 
@@ -1310,9 +1299,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 .showSnackBar(SnackBar(content: Text(state.error!)));
           } else {
             _updateUI(state.rssSource);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(AppI18n.t('import_success'))),
-            );
+            AppToast.showMessage(AppI18n.t('import_success'));
           }
         }
         break;
@@ -1353,11 +1340,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           );
         } catch (e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(I18nFmt.loadHelpFileFailed(e)),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.loadHelpFileFailed(e));
         }
         break;
     }
@@ -1539,9 +1522,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFileFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadHelpFileFailed(e));
     }
   }
 
@@ -1554,13 +1535,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.tipSelectFileFailedWithArg(e),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.tipSelectFileFailedWithArg(e),);
     }
   }
 }

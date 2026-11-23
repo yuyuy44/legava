@@ -29,6 +29,7 @@ import 'config_activity.dart';
 import 'config_tag.dart';
 import 'theme_color.dart';
 import 'theme_list_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'theme_config_fragment_parts.dart';
 
@@ -503,9 +504,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       _upTheme(isNight);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('bg_image_set_success'))),
-        );
+        AppToast.showMessage(AppI18n.t('bg_image_set_success'));
       }
     } catch (e) {
       if (mounted) {

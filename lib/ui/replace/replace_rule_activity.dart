@@ -25,6 +25,7 @@ import 'group_manage_dialog.dart';
 import 'replace_rule_adapter.dart';
 import 'replace_rule_view_model.dart';
 import 'edit/replace_edit_activity.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 替换规则管理页面
 class ReplaceRuleActivity extends ConsumerStatefulWidget {
@@ -682,9 +683,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.fileSelectFailedArg(e));
     }
   }
 
@@ -711,9 +710,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadHelpFailed(e));
     }
   }
 
@@ -805,18 +802,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
     }
   }
 

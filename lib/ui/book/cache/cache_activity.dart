@@ -22,6 +22,7 @@ import 'package:legava/utils/custom_export_utils.dart'; // enableCustomExport, v
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';
 import 'cache_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'cache_activity_parts.dart';
 
@@ -246,7 +247,6 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 ? null
                 : () async {
                     // 提前捕获 ScaffoldMessenger 与文案，避免 await 之后使用 BuildContext
-                    final messenger = ScaffoldMessenger.of(context);
                     final deletedAllCacheMsg = 'deleted_all_cache'.getString(
                       context,
                     );
@@ -263,18 +263,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     try {
                       await notifier.deleteAllCache();
                       if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(deletedAllCacheMsg)),
-                      );
+                      AppToast.showMessage(deletedAllCacheMsg);
                     } catch (e) {
                       if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.deleteFailedArg(e),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.deleteFailedArg(e),);
                     }
                   },
           ),

@@ -22,6 +22,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:file_selector/file_selector.dart';
 
 import 'dart:io';
+import 'package:legava/utils/app_toast.dart';
 
 part 'backup_config_fragment_parts.dart';
 
@@ -165,9 +166,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       await Backup.backupLocked(path: path);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('local_backup_success'))),
-        );
+        AppToast.showMessage(AppI18n.t('local_backup_success'));
       }
 
       // 2. 尝试 WebDav 备份（对应原项目 Backup.backup 中的 AppWebDav.backUpWebDav）
@@ -176,34 +175,24 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       // 不上传 WebDAV；'local_webdav' 本地 + WebDAV。
       if (AppConfig.instance.backupScope == 'local') {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('local_backup_only_scope'))),
-          );
+          AppToast.showMessage(AppI18n.t('local_backup_only_scope'));
         }
       } else {
         try {
           await AppWebDav().backup();
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(AppI18n.t('webdav_backup_success'))),
-            );
+            AppToast.showMessage(AppI18n.t('webdav_backup_success'));
           }
         } catch (e) {
           // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.webdavBackupFailedArg(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.webdavBackupFailedArg(e));
           }
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.backupFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.backupFailedArg(e));
       }
     } finally {
       if (mounted) {
@@ -307,9 +296,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.restoreFailedArg(e))),
-          );
+          AppToast.showMessage(I18nFmt.restoreFailedArg(e));
         }
       } finally {
         if (mounted) {
@@ -345,9 +332,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.importFailedArg(e))),
-          );
+          AppToast.showMessage(I18nFmt.importFailedArg(e));
         }
       } finally {
         if (mounted) {

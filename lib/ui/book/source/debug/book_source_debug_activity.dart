@@ -15,6 +15,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'book_source_debug_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'book_source_debug_activity_parts.dart';
 
@@ -260,9 +261,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         .read(bookSourceDebugProvider(widget.bookSourceUrl))
         .bookSource;
     if (source == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('no_book_source_loaded'.getString(context))),
-      );
+      AppToast.showMessage('no_book_source_loaded'.getString(context));
       return;
     }
 

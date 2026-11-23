@@ -13,6 +13,7 @@ import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
 import 'package:legava/view_models/web_book.dart'; // WebBook
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 内容编辑对话框 - 对应原 Android 项目的 ContentEditDialog.kt
 ///
@@ -317,9 +318,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     } catch (e) {
       debugPrint('ContentEditDialog - 保存失败: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.saveFailed(e))),
-        );
+        AppToast.showMessage(I18nFmt.saveFailed(e));
       }
     }
   }
@@ -369,11 +368,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       } catch (e) {
         debugPrint('ContentEditDialog - 更新标题失败: $e');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(I18nFmt.updateTitleFailedArg(e)),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.updateTitleFailedArg(e));
         }
       }
     }
@@ -388,9 +383,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     unawaited(Clipboard.setData(ClipboardData(text: fullText)));
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('copied_to_clipboard'.getString(context))),
-      );
+      AppToast.showMessage('copied_to_clipboard'.getString(context));
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:webview_all/webview_all.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 底部半屏 WebView - 对应上游 `ui/widget/dialog/BottomWebViewDialog.kt`
 ///
@@ -175,9 +176,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
     if (url == null || url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('copied_to_clipboard'.getString(context))),
-    );
+    AppToast.showMessage('copied_to_clipboard'.getString(context));
   }
 
   @override

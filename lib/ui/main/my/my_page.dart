@@ -33,6 +33,7 @@ import 'package:legava/services/web_service.dart'; // WebService, webService
 import 'package:legava/services/auto_task_scheduler.dart'; // AutoTaskScheduler
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/event_bus.dart'; // postEvent, EventBus
+import 'package:legava/utils/app_toast.dart';
 
 /// 我的页面入口项（对应上游 pref_main.xml 的 Preference）
 class _MyPageItem {
@@ -640,20 +641,14 @@ class _MyPageState extends ConsumerState<MyPage> {
         await webService.start(config);
         if (mounted) {
           setState(() {});
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(I18nFmt.webServiceStartedArg(webService.httpUrl)),
-            ),
-          );
+          AppToast.showMessage(I18nFmt.webServiceStartedArg(webService.httpUrl));
         }
       } catch (e) {
         if (mounted) {
           setState(() {
             AppConfig.instance.webServiceEnable = false;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.webServiceStartFailedArg(e))),
-          );
+          AppToast.showMessage(I18nFmt.webServiceStartFailedArg(e));
         }
       }
     } else {
@@ -662,15 +657,11 @@ class _MyPageState extends ConsumerState<MyPage> {
         await webService.stop();
         if (mounted) {
           setState(() {});
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('web_service_stopped'))),
-          );
+          AppToast.showMessage(AppI18n.t('web_service_stopped'));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(I18nFmt.webServiceStopFailedArg(e))),
-          );
+          AppToast.showMessage(I18nFmt.webServiceStopFailedArg(e));
         }
       }
     }
@@ -679,14 +670,11 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 显示 Web 服务长按菜单（对应原项目长按复制地址或浏览器打开）
   void _showWebServiceMenu() {
     if (!webService.isRunning) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('web_service_not_running'))),
-      );
+      AppToast.showMessage(AppI18n.t('web_service_not_running'));
       return;
     }
 
     // 捕获当前 context，避免异步后使用
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     final navContext = context;
 
     unawaited(
@@ -705,9 +693,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                     Clipboard.setData(ClipboardData(text: webService.httpUrl)),
                   );
                   Navigator.pop(sheetContext);
-                  scaffoldMessenger.showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
-                  );
+                  AppToast.showMessage(AppI18n.t('copied_to_clipboard'));
                 },
               ),
               ListTile(
@@ -721,11 +707,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                     await launchUrl(uri);
                   } else {
                     if (navContext.mounted) {
-                      ScaffoldMessenger.of(navContext).showSnackBar(
-                        SnackBar(
-                          content: Text(AppI18n.t('cannot_open_browser')),
-                        ),
-                      );
+                      AppToast.showMessage(AppI18n.t('cannot_open_browser'));
                     }
                   }
                 },

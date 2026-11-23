@@ -15,6 +15,7 @@ import 'toc_view_model.dart';
 import 'package:legava/ui/highlight/highlight_edit_sheet.dart'; // showHighlightEditSheet
 
 import 'toc_activity_result.dart';
+import 'package:legava/utils/app_toast.dart';
 
 
 /// 目录里的标注排序：章节序号 → 正文位置 → 创建时间
@@ -91,9 +92,7 @@ class _HighlightFragmentState extends ConsumerState<HighlightFragment> {
       _scrollToCurrentChapter(ordered);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.errorArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.errorArg(e));
     }
   }
 

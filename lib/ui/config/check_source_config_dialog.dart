@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/check_source.dart';
 import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 书源检测配置对话框
 class CheckSourceConfigDialog extends ConsumerStatefulWidget {
@@ -180,21 +181,13 @@ class _CheckSourceConfigDialogState
 
     // 验证超时时间
     if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('timeout_can_not_be_empty'.getString(context))),
-      );
+      AppToast.showMessage('timeout_can_not_be_empty'.getString(context));
       return;
     }
 
     final timeout = int.tryParse(text);
     if (timeout == null || timeout <= minTimeout) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.timeoutMustGreaterThanArg(minTimeout),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.timeoutMustGreaterThanArg(minTimeout),);
       return;
     }
 

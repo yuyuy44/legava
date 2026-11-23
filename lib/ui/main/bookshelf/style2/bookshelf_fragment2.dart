@@ -47,6 +47,7 @@ import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/import/wifi_upload_dialog.dart'; // showWifiUploadDialog
 import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/time_utils.dart' as legado_time;
+import 'package:legava/utils/app_toast.dart';
 
 /// 样式2书架 Fragment（对应原项目 BookshelfFragment2.kt）
 class BookshelfFragment2 extends ConsumerStatefulWidget {
@@ -595,15 +596,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   break;
                 case 'update_toc':
                   final mainVm = ref.read(mainViewModelProvider.notifier);
-                  final messenger = ScaffoldMessenger.of(context);
                   final bookList = await appDb.bookDao.getBooksByBookUrls(
                     _currentBooks.map((e) => e.bookUrl).toList(),
                   );
                   await mainVm.upToc(bookList);
                   if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AppI18n.t('toc_update_start'))),
-                  );
+                  AppToast.showMessage(AppI18n.t('toc_update_start'));
                   break;
                 case 'layout':
                   configBookshelf();
@@ -641,7 +639,6 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     _currentBooks.map((e) => e.bookUrl).toList(),
                   );
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
-                    final messenger = ScaffoldMessenger.of(context);
                     try {
                       const suggestedName = 'bookshelf.json';
                       final location = await getSaveLocation(
@@ -658,22 +655,10 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       final destFile = File(location.path);
                       await sourceFile.copy(destFile.path);
                       if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.exportSuccessPathArg(destFile.path,),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(destFile.path,),);
                     } catch (e) {
                       if (!mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.exportFailedArg(e),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.exportFailedArg(e),);
                     }
                   });
                   break;

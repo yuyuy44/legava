@@ -23,6 +23,7 @@ import 'package:legava/utils/md5_utils.dart';
 import 'cover_rule_config_dialog.dart';
 import 'config_activity.dart';
 import 'config_tag.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 封面设置 Fragment
 class CoverConfigFragment extends ConsumerStatefulWidget {
@@ -341,9 +342,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.setCoverFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.setCoverFailedArg(e));
       }
     }
   }

@@ -9,6 +9,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'group_edit_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
 ///
@@ -63,19 +64,13 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         },
         onError: (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.loadGroupFailedArg(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.loadGroupFailedArg(e));
           }
         },
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadGroupFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadGroupFailedArg(e));
     }
   }
 
@@ -216,11 +211,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             await appDb.bookGroupDao.insertBookGroup(bookGroup: bookGroup);
           } catch (e) {
             if (!dialogContext.mounted) return;
-            ScaffoldMessenger.of(dialogContext).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.addGroupFailedArg(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.addGroupFailedArg(e));
           }
         },
       ),
@@ -245,13 +236,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                   await appDb.bookDao.removeGroup(group.groupId);
                 } catch (e) {
                   if (!dialogContext.mounted) return;
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        I18nFmt.deleteGroupFailedArg(e),
-                      ),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.deleteGroupFailedArg(e),);
                 }
               }
             : null,
@@ -267,11 +252,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
           } catch (e) {
             if (!dialogContext.mounted) return;
-            ScaffoldMessenger.of(dialogContext).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.updateGroupFailedArg(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.updateGroupFailedArg(e));
           }
         },
       ),
@@ -287,9 +268,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       // Flow 监听会自动更新 UI，无需手动 setState
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.updateFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.updateFailedArg(e));
     }
   }
 
@@ -323,11 +302,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         _isMoved = false;
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.updateOrderFailedArg(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.updateOrderFailedArg(e));
       }
     }
   }

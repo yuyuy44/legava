@@ -325,9 +325,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         final rssSource = state.rssSource;
         if (rssSource == null) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('source_not_exist'.getString(context))),
-          );
+          AppToast.showMessage('source_not_exist'.getString(context));
           return;
         }
 

@@ -35,6 +35,7 @@ import 'package:legava/ui/book/read/review_detail_dialog.dart'; // ReviewDetailD
 
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
+import 'package:legava/utils/app_toast.dart';
 
 /// 当前书籍的书签流（对应原项目 observeBookmarks + flowByBook）
 ///
@@ -1141,16 +1142,12 @@ class _PageViewCallBack implements CallBack {
       return;
     }
     if ((rule.reviewDetailUrl ?? '').trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('review_detail_url_missing'))),
-      );
+      AppToast.showMessage(AppI18n.t('review_detail_url_missing'));
       return;
     }
     if ((rule.detailListRule ?? '').trim().isEmpty ||
         (rule.detailContentRule ?? '').trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('review_detail_rule_missing'))),
-      );
+      AppToast.showMessage(AppI18n.t('review_detail_rule_missing'));
       return;
     }
     final book = readState.book;

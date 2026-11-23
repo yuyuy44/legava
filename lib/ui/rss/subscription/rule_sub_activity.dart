@@ -12,6 +12,7 @@ import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_replace_rule_dialog.dart';
 import 'package:legava/ui/association/import_rss_source_dialog.dart';
 import 'package:legava/ui/rss/subscription/rule_sub_adapter.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 规则订阅主页面
 class RuleSubActivity extends StatefulWidget {
@@ -141,13 +142,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         // 对齐原项目 RuleSubActivity.kt:114:
         //   "${getString(R.string.url_already)}(${rs.name})"
         // R.string.url_already = "此 URL 已订阅"
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'url_already_subscribed_arg'.getStringFormat(context, [existing.name]),
-            ),
-          ),
-        );
+        AppToast.showMessage('url_already_subscribed_arg'.getStringFormat(context, [existing.name]),);
         return;
       }
 

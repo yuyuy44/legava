@@ -21,6 +21,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/config/theme_config.dart';
 import 'import_theme_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入主题对话框
 class ImportThemeDialog extends ConsumerStatefulWidget {
@@ -298,10 +299,7 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
 
                         // 使用 State 的 context 而不是闭包参数的 context
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.t('import_success'))),
-                        );
+                        AppToast.showMessage(AppI18n.t('import_success'));
 
                         if (widget.finishOnDismiss) {
                           // 结束 Activity（Flutter 中直接 pop）

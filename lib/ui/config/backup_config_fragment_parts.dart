@@ -112,13 +112,7 @@ Future<void> _editWebDavFieldImpl({
       await AppWebDav().upConfig();
     } catch (e) {
       if (state.mounted) {
-        ScaffoldMessenger.of(state.context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.webdavConfigUpdateFailedArg(e),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.webdavConfigUpdateFailedArg(e),);
       }
     }
   }

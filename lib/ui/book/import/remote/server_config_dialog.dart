@@ -9,6 +9,7 @@ import 'package:legava/data/entities/server.dart';
 import 'server_config_view_model.dart';
 
 import 'dart:async';
+import 'package:legava/utils/app_toast.dart';
 
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog
 class ServerConfigDialog extends ConsumerStatefulWidget {
@@ -177,9 +178,7 @@ class _ServerConfigDialogState extends ConsumerState<ServerConfigDialog> {
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.saveFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.saveFailedArg(e));
     }
   }
 }

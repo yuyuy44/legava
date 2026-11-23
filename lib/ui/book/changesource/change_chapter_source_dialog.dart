@@ -19,6 +19,7 @@ import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_chapter_toc_adapter.dart';
 import 'change_source_adapter.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 章节换源对话框 - 对应原 Android 项目的 ChangeChapterSourceDialog
 ///
@@ -770,7 +771,6 @@ class _ChangeChapterSourceDialogState
                 onTap: () async {
                   // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
                   final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(context);
                   if (!mounted) return;
                   // 对应原项目 ChangeChapterSourceDialog.deleteSource Line 346-353:
@@ -804,13 +804,7 @@ class _ChangeChapterSourceDialogState
                       if (!mounted) return;
                       navigator.pop(true);
                     } else {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            AppI18n.t('no_same_type_source_available'),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(AppI18n.t('no_same_type_source_available'),);
                     }
                   }
                 },
@@ -971,26 +965,18 @@ class _ChangeChapterSourceDialogState
         // 通知阅读器更新内容（对应原项目 callBack?.replaceContent(it)）
         widget.onContentReplaced?.call(content);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('change_source_success'.getString(context))),
-        );
+        AppToast.showMessage('change_source_success'.getString(context));
       } else {
         // 获取内容失败
         notifier.hideToc();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('cannot_get_content'))),
-        );
+        AppToast.showMessage(AppI18n.t('cannot_get_content'));
       }
     } catch (e) {
       // 获取内容出错（对应原项目 error: { msg -> ... toastOnUi(msg) }）
       notifier.hideToc();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.changeSourceFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.changeSourceFailedArg(e));
     }
   }
 

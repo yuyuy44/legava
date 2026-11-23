@@ -19,6 +19,7 @@ import 'package:legava/models/analyze_rule/review_rule_parser.dart';
 import 'package:legava/services/review_service.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
+import 'package:legava/utils/app_toast.dart';
 
 class ReviewDetailDialog extends StatefulWidget {
   final Book book;
@@ -130,11 +131,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingMore = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.reviewLoadFailedArg('$e')),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.reviewLoadFailedArg('$e'));
     }
   }
 
@@ -160,11 +157,7 @@ class _ReviewDetailDialogState extends State<ReviewDetailDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingReplies.remove(itemIndex));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.reviewLoadFailedArg('$e')),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.reviewLoadFailedArg('$e'));
     }
   }
 

@@ -8,6 +8,7 @@ import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/view_models/read_book.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 按书籍手动选择替换规则对话框 - 对应原 Android 项目的 ManualReplaceRulesDialog.kt
 ///
@@ -60,9 +61,7 @@ class _ManualReplaceRulesDialogState
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadFailedArg(e));
     }
   }
 

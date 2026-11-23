@@ -66,7 +66,6 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
           onPressed: () async {
             // 提前捕获 Navigator 与 messenger（dialog context 同步获取）
             final navigator = Navigator.of(context);
-            final messenger = ScaffoldMessenger.of(context);
             try {
               // 将 Widget 转换为图片
               final boundary =
@@ -74,9 +73,7 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
                       as RenderRepaintBoundary?;
               if (boundary == null) {
                 if (!state.mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('cannot_generate_qr'))),
-                );
+                AppToast.showMessage(AppI18n.t('cannot_generate_qr'));
                 return;
               }
 
@@ -88,9 +85,7 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
 
               if (pngBytes == null || pngBytes.isEmpty) {
                 if (!state.mounted) return;
-                messenger.showSnackBar(
-                  SnackBar(content: Text(AppI18n.t('tip_qr_image_failed'))),
-                );
+                AppToast.showMessage(AppI18n.t('tip_qr_image_failed'));
                 return;
               }
 
@@ -111,11 +106,7 @@ void _shareSourceQrImpl({required _RssSourceEditActivityState state}) {
               navigator.pop();
             } catch (e) {
               if (!state.mounted) return;
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(I18nFmt.shareFailedWithArg(e)),
-                ),
-              );
+              AppToast.showMessage(I18nFmt.shareFailedWithArg(e));
             }
           },
           child: Text('share'.getString(context)),

@@ -8,6 +8,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
 class TxtTocRuleDialog extends ConsumerStatefulWidget {
@@ -59,9 +60,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     } catch (e) {
       if (!mounted) return;
       // 错误处理：显示错误信息
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadRuleFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.loadRuleFailedArg(e));
     }
   }
 
@@ -193,11 +192,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 if (nameController.text.isEmpty ||
                     ruleController.text.isEmpty) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('name_and_rule_empty'.getString(context)),
-                    ),
-                  );
+                  AppToast.showMessage('name_and_rule_empty'.getString(context));
                   return;
                 }
 
@@ -218,11 +213,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   await _loadRules();
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(I18nFmt.saveFailed(e)),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.saveFailed(e));
                 }
               },
               child: Text('action_save'.getString(context)),
@@ -261,11 +252,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   await _loadRules();
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(I18nFmt.deleteFailed(e)),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.deleteFailed(e));
                 }
               },
               child: Text('yes'.getString(context)),
@@ -323,11 +310,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 if (nameController.text.isEmpty ||
                     ruleController.text.isEmpty) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('name_and_rule_empty'.getString(context)),
-                    ),
-                  );
+                  AppToast.showMessage('name_and_rule_empty'.getString(context));
                   return;
                 }
 
@@ -350,11 +333,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                   await _loadRules();
                 } catch (e) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(I18nFmt.addFailedArg(e)),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.addFailedArg(e));
                 }
               },
               child: Text('add'.getString(context)),

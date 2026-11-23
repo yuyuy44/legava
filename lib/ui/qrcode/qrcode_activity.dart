@@ -10,6 +10,7 @@ import 'package:legava/utils/qrcode_utils.dart'; // QRCodeUtils
 import 'qr_image_picker.dart';
 import 'qrcode_fragment.dart';
 import 'scan_result_callback.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 二维码扫码 Activity
 class QrCodeActivity extends StatefulWidget {
@@ -70,11 +71,7 @@ class _QrCodeActivityState extends State<QrCodeActivity>
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.selectImageFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.selectImageFailedFormat(e));
     }
   }
 

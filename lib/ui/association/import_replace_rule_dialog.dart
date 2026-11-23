@@ -23,6 +23,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../helpers/config/app_config.dart';
 import 'import_replace_rule_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入替换规则对话框
 class ImportReplaceRuleDialog extends ConsumerStatefulWidget {
@@ -407,11 +408,7 @@ class _ImportReplaceRuleDialogState
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.jsonParseFailedFormat(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.jsonParseFailedFormat(e));
           }
         }
       }
@@ -474,10 +471,7 @@ class _ImportReplaceRuleDialogState
                         await notifier.importSelected();
                         if (!context.mounted) return;
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.t('import_success'))),
-                        );
+                        AppToast.showMessage(AppI18n.t('import_success'));
                         navigator.pop();
                       }
                     : null,

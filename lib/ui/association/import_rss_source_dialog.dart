@@ -23,6 +23,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import 'import_rss_source_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入 订阅源对话框
 class ImportRssSourceDialog extends ConsumerStatefulWidget {
@@ -517,11 +518,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.jsonParseFailedFormat(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.jsonParseFailedFormat(e));
           }
         }
       }
@@ -588,10 +585,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         notifier.saveLastGroup();
                         if (!context.mounted) return;
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.t('import_success'))),
-                        );
+                        AppToast.showMessage(AppI18n.t('import_success'));
                         navigator.pop();
                       }
                     : null,

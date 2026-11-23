@@ -35,6 +35,7 @@ import 'package:legava/ui/widget/select_action_bar.dart';
 import 'package:legava/ui/main/main_view_model.dart'; // mainViewModelProvider
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'bookshelf_manage_activity_parts.dart';
 
@@ -506,9 +507,7 @@ class _BookshelfManageActivityState
     final mainVm = ref.read(mainViewModelProvider.notifier);
     await mainVm.upToc(selection);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(I18nFmt.updateTocSubmitted(selection.length))),
-    );
+    AppToast.showMessage(I18nFmt.updateTocSubmitted(selection.length));
   }
 
   /// 弹出 cron 输入后批量生成目录更新任务
@@ -535,11 +534,7 @@ class _BookshelfManageActivityState
             onPressed: () {
               final value = controller.text.trim();
               if (CronSchedule.parse(value) == null) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(
-                    content: Text('auto_task_cron_invalid'.getString(ctx)),
-                  ),
-                );
+                AppToast.showMessage('auto_task_cron_invalid'.getString(ctx));
                 return;
               }
               Navigator.of(ctx).pop(value);
@@ -562,18 +557,14 @@ class _BookshelfManageActivityState
     final tasks = AutoTask.buildBookUpdateTasks(selection, existing, cron);
     await appDb.autoTaskDao.insertAll(tasks);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(I18nFmt.autoTaskGeneratedCountArg(tasks.length))),
-    );
+    AppToast.showMessage(I18nFmt.autoTaskGeneratedCountArg(tasks.length));
   }
 
   Future<void> _exportUsedBookSources() async {
     final path = await _vm.saveAllUseBookSourceToFile();
     if (!mounted) return;
     if (path == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('export_book_source_failed'))),
-      );
+      AppToast.showMessage(AppI18n.t('export_book_source_failed'));
       return;
     }
     final location = await fs.getSaveLocation(
@@ -586,9 +577,7 @@ class _BookshelfManageActivityState
     final destFile = File(location.path);
     await File(path).copy(destFile.path);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(I18nFmt.exportSuccessPathArg(destFile.path))),
-    );
+    AppToast.showMessage(I18nFmt.exportSuccessPathArg(destFile.path));
   }
 
   void _onSelectBarMenu(String action) {
@@ -622,9 +611,7 @@ class _BookshelfManageActivityState
       case 'clear_cache':
         unawaited(_vm.clearCache(selection));
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('cache_cleared'.getString(context))),
-          );
+          AppToast.showMessage('cache_cleared'.getString(context));
         }
         break;
       case 'check_interval':
@@ -690,15 +677,9 @@ class _BookshelfManageActivityState
         ? await _vm.restoreSourceCovers(selection)
         : await _vm.restoreNetworkCovers(selection);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          sourceCovers
+    AppToast.showMessage(sourceCovers
               ? I18nFmt.restoreSourceCoverResult(count)
-              : I18nFmt.restoreNetworkCoverResult(count),
-        ),
-      ),
-    );
+              : I18nFmt.restoreNetworkCoverResult(count),);
   }
 
   /// 批量保存选中书籍的网络封面（对应 D12「批量保存网络封面」）
@@ -708,13 +689,7 @@ class _BookshelfManageActivityState
     final result = await _vm.saveBookCovers(selection);
     if (!mounted) return;
     hideWaitDialog(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          AppI18n.tFormat('save_cover_result', [result.count, result.dir]),
-        ),
-      ),
-    );
+    AppToast.showMessage(AppI18n.tFormat('save_cover_result', [result.count, result.dir]),);
   }
 
   Future<void> _selectGroup(int requestCode, int groupId) async {

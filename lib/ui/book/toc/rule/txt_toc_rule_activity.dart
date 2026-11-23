@@ -24,6 +24,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
 import 'txt_toc_rule_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 class TxtTocRuleActivity extends ConsumerStatefulWidget {
   const TxtTocRuleActivity({super.key});
@@ -747,9 +748,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
       if (rulesToExport == null || rulesToExport.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('no_rule_to_export'.getString(context))),
-        );
+        AppToast.showMessage('no_rule_to_export'.getString(context));
         return;
       }
 
@@ -777,13 +776,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(outputLocation.path),);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

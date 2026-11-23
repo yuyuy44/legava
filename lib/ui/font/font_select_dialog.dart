@@ -18,6 +18,7 @@ import 'package:legava/utils/string_extensions.dart';
 
 // AppStrings
 import 'font_adapter.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 字体选择对话框回调接口
 abstract class FontSelectDialogCallback {
@@ -72,11 +73,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
       AppLog().put('加载字体失败\n$e', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.loadFontFailedFormat(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.loadFontFailedFormat(e));
       }
     } finally {
       if (mounted) {
@@ -125,11 +122,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
       AppLog().put('加载字体文件失败\n$e', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.loadFontFileFailedFormat(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.loadFontFileFailedFormat(e));
       }
     }
   }
@@ -209,11 +202,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.selectFolderFailedFormat(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.selectFolderFailedFormat(e));
     }
   }
 

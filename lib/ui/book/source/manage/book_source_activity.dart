@@ -43,6 +43,7 @@ import 'package:legava/ui/config/check_source_config_dialog.dart'; // CheckSourc
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // Debug
+import 'package:legava/utils/app_toast.dart';
 
 part 'book_source_activity_parts.dart';
 
@@ -1281,9 +1282,7 @@ class _BookSourceManageScreenState
   ) async {
     if (state.selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_select_book_source'.getString(context))),
-      );
+      AppToast.showMessage('please_select_book_source'.getString(context));
       return;
     }
 
@@ -1292,9 +1291,7 @@ class _BookSourceManageScreenState
       final filePath = await notifier.saveSelectedToFile();
       if (filePath == null || !context.mounted) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('export_failed'.getString(context))),
-          );
+          AppToast.showMessage('export_failed'.getString(context));
         }
         return;
       }
@@ -1317,13 +1314,7 @@ class _BookSourceManageScreenState
       await saveFile.writeAsString(jsonContent);
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.exportedCountSources(state.selectedSources.length),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.exportedCountSources(state.selectedSources.length),);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
@@ -1339,9 +1330,7 @@ class _BookSourceManageScreenState
   ) async {
     if (state.selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_select_book_source'.getString(context))),
-      );
+      AppToast.showMessage('please_select_book_source'.getString(context));
       return;
     }
 
@@ -1382,9 +1371,7 @@ class _BookSourceManageScreenState
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_select_book_source'.getString(context))),
-      );
+      AppToast.showMessage('please_select_book_source'.getString(context));
       return;
     }
 
@@ -1428,9 +1415,7 @@ class _BookSourceManageScreenState
 
     if (passphrases.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('share_passphrase_unsafe'.getString(context))),
-      );
+      AppToast.showMessage('share_passphrase_unsafe'.getString(context));
       return;
     }
 
@@ -1455,13 +1440,7 @@ class _BookSourceManageScreenState
     final selectedSources = currentState.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'please_select_book_source_to_check'.getString(context),
-          ),
-        ),
-      );
+      AppToast.showMessage('please_select_book_source_to_check'.getString(context),);
       return;
     }
 
@@ -1940,88 +1919,52 @@ class _BookSourceManageScreenState
       case 'enable':
         if (selectedSources.isEmpty) {
           if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('please_select_book_source'.getString(context)),
-            ),
-          );
+          AppToast.showMessage('please_select_book_source'.getString(context));
           return;
         }
         // 批量启用
         await notifier.enableSources(true, selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.enabledCountSources(selectedSources.length)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.enabledCountSources(selectedSources.length));
         break;
       case 'disable':
         if (selectedSources.isEmpty) {
           if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('please_select_book_source'.getString(context)),
-            ),
-          );
+          AppToast.showMessage('please_select_book_source'.getString(context));
           return;
         }
         // 批量禁用
         await notifier.enableSources(false, selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.disabledCountSources(selectedSources.length)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.disabledCountSources(selectedSources.length));
         break;
       case 'top':
         if (selectedSources.isEmpty) return;
         // 批量置顶
         await notifier.topSource(selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.toppedCountSources(selectedSources.length)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.toppedCountSources(selectedSources.length));
         break;
       case 'bottom':
         if (selectedSources.isEmpty) return;
         // 批量置底
         await notifier.bottomSource(selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.bottomedCountSources(selectedSources.length)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.bottomedCountSources(selectedSources.length));
         break;
       case 'enableExplore':
         if (selectedSources.isEmpty) return;
         // 批量启用发现
         await notifier.enableExploreSources(true, selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.enabledExploreCountSources(selectedSources.length),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.enabledExploreCountSources(selectedSources.length),);
         break;
       case 'disableExplore':
         if (selectedSources.isEmpty) return;
         // 批量禁用发现
         await notifier.enableExploreSources(false, selectedSources);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              I18nFmt.disabledExploreCountSources(selectedSources.length),
-            ),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.disabledExploreCountSources(selectedSources.length),);
         break;
       case 'group':
         // 添加到分组（对应原项目 menu_add_group Line 467）
@@ -2077,9 +2020,7 @@ class _BookSourceManageScreenState
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_select_book_source'.getString(context))),
-      );
+      AppToast.showMessage('please_select_book_source'.getString(context));
       return;
     }
 
@@ -2097,9 +2038,7 @@ class _BookSourceManageScreenState
       // 执行添加到分组操作
       await notifier.addToGroups(selectedSources, groupName);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.addedToGroupArg(groupName))),
-      );
+      AppToast.showMessage(I18nFmt.addedToGroupArg(groupName));
     } finally {
       controller.dispose();
     }
@@ -2116,9 +2055,7 @@ class _BookSourceManageScreenState
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_select_book_source'.getString(context))),
-      );
+      AppToast.showMessage('please_select_book_source'.getString(context));
       return;
     }
 
@@ -2136,9 +2073,7 @@ class _BookSourceManageScreenState
       // 执行从分组移除操作
       await notifier.removeFromGroups(selectedSources, groupName);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.removedFromGroupArg(groupName))),
-      );
+      AppToast.showMessage(I18nFmt.removedFromGroupArg(groupName));
     } finally {
       controller.dispose();
     }

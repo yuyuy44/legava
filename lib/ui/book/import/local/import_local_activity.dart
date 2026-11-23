@@ -20,6 +20,7 @@ import 'package:legava/utils/archive_utils.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
 import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator（自然排序）
+import 'package:legava/utils/app_toast.dart';
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {
@@ -693,9 +694,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     // 系统也不提供目录浏览，这里直接提示改用「选择多个文件」。
     if (Platform.isIOS) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ios_no_folder_picker'.getString(context))),
-        );
+        AppToast.showMessage('ios_no_folder_picker'.getString(context));
       }
       return;
     }
@@ -713,11 +712,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.selectFolderFailedArg(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.selectFolderFailedArg(e));
       }
     }
   }
@@ -787,11 +782,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       ref.read(bookshelfViewModelProvider.notifier).startListening();
       if (mounted) {
         setState(() => _isImporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.selectFileFailedArg(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.selectFileFailedArg(e));
       }
     }
   }
@@ -846,9 +837,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       _sortFileItems();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.loadDirErrorArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.loadDirErrorArg(e));
       }
     }
   }
@@ -907,11 +896,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isScanning = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.scanFolderErrorArg(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.scanFolderErrorArg(e));
       }
     }
   }
@@ -1102,9 +1087,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() {
           _isImporting = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(I18nFmt.importFailedArg(e))),
-        );
+        AppToast.showMessage(I18nFmt.importFailedArg(e));
       }
     }
   }

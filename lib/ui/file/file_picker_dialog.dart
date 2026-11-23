@@ -15,6 +15,7 @@ import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
 
 import 'dart:async';
+import 'package:legava/utils/app_toast.dart';
 
 /// 文件选择对话框回调接口
 abstract class FilePickerCallback {
@@ -89,9 +90,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     } else {
       // 选择文件模式
       if (_selectFile == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('select_file_prompt'))),
-        );
+        AppToast.showMessage(AppI18n.t('select_file_prompt'));
         return;
       }
       _returnResult(_selectFile!.path);
@@ -138,9 +137,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
       // 对应原项目: if (text.isNullOrBlank()) toastOnUi("文件夹名不能为空")
       if (result.trim().isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppI18n.t('folder_name_empty'))),
-          );
+          AppToast.showMessage(AppI18n.t('folder_name_empty'));
         }
         return;
       }

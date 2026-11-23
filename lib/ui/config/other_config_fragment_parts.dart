@@ -421,29 +421,15 @@ Future<void> _showDirectLinkUploadConfigImpl({
                 final summary = summaryController.text.trim();
 
                 if (uploadUrl.isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(AppI18n.t('upload_url_can_not_be_empty')),
-                    ),
-                  );
+                  AppToast.showMessage(AppI18n.t('upload_url_can_not_be_empty'));
                   return;
                 }
                 if (downloadUrlRule.isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppI18n.t('download_url_rule_can_not_be_empty'),
-                      ),
-                    ),
-                  );
+                  AppToast.showMessage(AppI18n.t('download_url_rule_can_not_be_empty'),);
                   return;
                 }
                 if (summary.isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(AppI18n.t('summary_can_not_be_empty')),
-                    ),
-                  );
+                  AppToast.showMessage(AppI18n.t('summary_can_not_be_empty'));
                   return;
                 }
 
@@ -457,11 +443,7 @@ Future<void> _showDirectLinkUploadConfigImpl({
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
                 if (!state.mounted) return;
-                ScaffoldMessenger.of(state.context).showSnackBar(
-                  SnackBar(
-                    content: Text(AppI18n.t('direct_link_upload_rule_saved')),
-                  ),
-                );
+                AppToast.showMessage(AppI18n.t('direct_link_upload_rule_saved'));
               },
               child: Text('confirm'.getString(ctx)),
             ),
@@ -491,9 +473,7 @@ void _showTestResultDialogImpl({
           TextButton(
             onPressed: () {
               unawaited(Clipboard.setData(ClipboardData(text: result)));
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
-              );
+              AppToast.showMessage(AppI18n.t('copied_to_clipboard'));
             },
             child: Text('copy_label'.getString(ctx)),
           ),

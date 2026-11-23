@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
 import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 主题列表对话框
 class ThemeListDialog extends ConsumerStatefulWidget {
@@ -64,19 +65,13 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
         // 3. 刷新列表
         await _loadThemes();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('theme_import_success'))),
-        );
+        AppToast.showMessage(AppI18n.t('theme_import_success'));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('format_invalid_add_failed'))),
-        );
+        AppToast.showMessage(AppI18n.t('format_invalid_add_failed'));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.importFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.importFailedArg(e));
     }
   }
 

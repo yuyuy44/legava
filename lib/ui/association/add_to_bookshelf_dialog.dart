@@ -27,6 +27,7 @@ import '../../view_models/web_book.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import '../book/info/book_info_activity.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 添加到书架对话框
 class AddToBookshelfDialog extends ConsumerStatefulWidget {
@@ -206,9 +207,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.saveFailedFormat(e))),
-      );
+      AppToast.showMessage(I18nFmt.saveFailedFormat(e));
     }
   }
 

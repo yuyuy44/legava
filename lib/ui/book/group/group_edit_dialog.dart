@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'dart:async';
+import 'package:legava/utils/app_toast.dart';
 
 /// 分组编辑对话框 - 对应原 Android 项目的 GroupEditDialog
 class GroupEditDialog extends StatefulWidget {
@@ -94,11 +95,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
     } catch (e) {
       // 对应原项目 appCtx.toastOnUi(e.localizedMessage)
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.selectCoverFailedArg(e)),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.selectCoverFailedArg(e));
     }
   }
 
@@ -283,9 +280,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
           onPressed: () {
             final groupName = _nameController.text.trim();
             if (groupName.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('group_name_empty'.getString(context))),
-              );
+              AppToast.showMessage('group_name_empty'.getString(context));
               return;
             }
 

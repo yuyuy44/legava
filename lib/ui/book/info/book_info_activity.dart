@@ -56,6 +56,7 @@ import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
 import 'book_info_view_model.dart';
 import 'edit/book_info_edit_activity.dart'; // BookInfoEditActivity
+import 'package:legava/utils/app_toast.dart';
 
 part 'book_info_activity_parts.dart';
 
@@ -1191,9 +1192,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         break;
       case 'top':
         unawaited(notifier.topBook());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('set_to_topped'.getString(context))),
-        );
+        AppToast.showMessage('set_to_topped'.getString(context));
         break;
       case 'set_source_variable':
         _setSourceVariable();
@@ -1211,9 +1210,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         }
         if (!mounted) break;
         unawaited(Clipboard.setData(ClipboardData(text: book.bookUrl)));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('book_url_copied'.getString(context))),
-        );
+        AppToast.showMessage('book_url_copied'.getString(context));
         break;
       case 'copy_toc_url':
         if (await _handledBySource(
@@ -1225,9 +1222,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         }
         if (!mounted) break;
         unawaited(Clipboard.setData(ClipboardData(text: book.tocUrl)));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('toc_url_copied'.getString(context))),
-        );
+        AppToast.showMessage('toc_url_copied'.getString(context));
         break;
       case 'custom_button':
         // 上游把该菜单项只用于触发回调，没有默认动作
@@ -1249,11 +1244,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         book.setSplitLongChapter(newSplit);
         unawaited(notifier.loadBookInfo(book, canReName: false));
         if (!newSplit) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('close_split_long_chapter_tip'.getString(context)),
-            ),
-          );
+          AppToast.showMessage('close_split_long_chapter_tip'.getString(context));
         }
         setState(() {});
         break;
@@ -1263,9 +1254,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         }
         if (!mounted) break;
         unawaited(notifier.clearCache());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('cache_cleared'.getString(context))),
-        );
+        AppToast.showMessage('cache_cleared'.getString(context));
         break;
       case 'auto_task_refresh':
         // 生成单书目录更新任务（对应上游 menu_auto_task_refresh）
@@ -1315,9 +1304,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       if (bookWebDav == null) {
         if (!mounted) return;
         Navigator.of(context).pop(); // 关闭加载对话框
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('webdav_not_configured'))),
-        );
+        AppToast.showMessage(AppI18n.t('webdav_not_configured'));
         return;
       }
       await bookWebDav.upload(book);
@@ -1396,9 +1383,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 加入书架
       await ref.read(bookInfoViewModelProvider.notifier).addToBookshelf();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('added_to_bookshelf'))),
-        );
+        AppToast.showMessage(AppI18n.t('added_to_bookshelf'));
       }
     }
   }
@@ -1492,9 +1477,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         // 重新加载分组名称
         await ref.read(bookInfoViewModelProvider.notifier).loadGroup(result);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('added_to_bookshelf_with_group'))),
-        );
+        AppToast.showMessage(AppI18n.t('added_to_bookshelf_with_group'));
         setState(() {});
       } else {
         await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
@@ -1511,9 +1494,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   void _editSource(Book book, BookSource? bookSource) {
     if (book.isLocal) return;
     if (bookSource == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('source_not_exists'.getString(context))),
-      );
+      AppToast.showMessage('source_not_exists'.getString(context));
       return;
     }
     // 跳转到书源编辑页（对应原项目 editSourceResult.launch）
@@ -1545,9 +1526,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     // 1. 空检查（对应原项目 if (viewModel.chapterListData.value.isNullOrEmpty())）
     if (state.chapterList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('chapter_list_empty'.getString(context))),
-      );
+      AppToast.showMessage('chapter_list_empty'.getString(context));
       return;
     }
 

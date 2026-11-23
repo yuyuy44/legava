@@ -281,9 +281,7 @@ Future<void> _changeSourceImpl({
     } else {
       // 所选源不是漫画源（对应原项目 Line 450: toastOnUi("所选择的源不是漫画源")）
       if (!state.mounted) return;
-      ScaffoldMessenger.of(state.context).showSnackBar(
-        SnackBar(content: Text('manga_not_source'.getString(state.context))),
-      );
+      AppToast.showMessage('manga_not_source'.getString(state.context));
     }
   }
 }

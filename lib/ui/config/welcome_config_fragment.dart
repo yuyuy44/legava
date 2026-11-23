@@ -20,6 +20,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/md5_utils.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 启动页设置 Fragment
 class WelcomeConfigFragment extends ConsumerStatefulWidget {
@@ -290,17 +291,11 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
 
       if (mounted) {
         setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('bg_image_set_success'))),
-        );
+        AppToast.showMessage(AppI18n.t('bg_image_set_success'));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(I18nFmt.setBgImageFailedArg(e)),
-          ),
-        );
+        AppToast.showMessage(I18nFmt.setBgImageFailedArg(e));
       }
     }
   }

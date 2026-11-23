@@ -15,6 +15,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/main/main_activity.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 欢迎页（启动页）
 class WelcomeActivity extends StatefulWidget {
@@ -255,13 +256,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                                     ),
                                   ),
                                 );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppI18n.t('official_account_copied'),
-                                    ),
-                                  ),
-                                );
+                                AppToast.showMessage(AppI18n.t('official_account_copied'),);
                               },
                           ),
                         ],

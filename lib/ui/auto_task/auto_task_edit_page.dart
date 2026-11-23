@@ -20,6 +20,7 @@ import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'auto_task_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 定时任务编辑页
 class AutoTaskEditPage extends ConsumerStatefulWidget {
@@ -247,9 +248,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     if (_saving) return;
     final cron = _cronController.text.trim();
     if (cron.isEmpty || CronSchedule.parse(cron) == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppI18n.t('auto_task_cron_invalid'))),
-      );
+      AppToast.showMessage(AppI18n.t('auto_task_cron_invalid'));
       return;
     }
     setState(() => _saving = true);

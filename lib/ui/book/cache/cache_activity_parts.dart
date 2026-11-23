@@ -175,7 +175,6 @@ Future<void> _showExportAllDialogImpl({
   required String exportType,
   required _CacheActivityState state,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   String charset = AppConfig.instance.exportCharset;
   bool useReplace = AppConfig.instance.exportUseReplace;
   bool noChapterName = AppConfig.instance.exportNoChapterName;
@@ -262,18 +261,10 @@ Future<void> _showExportAllDialogImpl({
                     try {
                       await notifier.exportAll(result, exportType);
                       if (!state.mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(exportCompleteMsg)),
-                      );
+                      AppToast.showMessage(exportCompleteMsg);
                     } catch (e) {
                       if (!state.mounted) return;
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.exportFailedArg(e),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.exportFailedArg(e),);
                     }
                   }
                 },
@@ -300,7 +291,6 @@ Future<void> _selectExportFolderImpl({
   required BuildContext context,
   required _CacheActivityState state,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   final result = await showDialog<String>(
     context: context,
     builder: (context) => FilePickerDialog(
@@ -313,11 +303,7 @@ Future<void> _selectExportFolderImpl({
   );
   if (result != null && state.mounted) {
     AppConfig.instance.exportBookPath = result;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(I18nFmt.exportDirSetArg(result)),
-      ),
-    );
+    AppToast.showMessage(I18nFmt.exportDirSetArg(result));
   }
 }
 
@@ -332,7 +318,6 @@ Future<void> _showExportDialogImpl({
   required String exportType,
   required _CacheActivityState state,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   String charset = AppConfig.instance.exportCharset;
   bool useReplace = AppConfig.instance.exportUseReplace;
   bool noChapterName = AppConfig.instance.exportNoChapterName;
@@ -432,17 +417,9 @@ Future<void> _showExportDialogImpl({
                       );
                       if (!state.mounted) return;
                       if (outputPath != null) {
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              I18nFmt.exportSuccessArg(outputPath,),
-                            ),
-                          ),
-                        );
+                        AppToast.showMessage(I18nFmt.exportSuccessArg(outputPath,),);
                       } else {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(exportFailedMsg)),
-                        );
+                        AppToast.showMessage(exportFailedMsg);
                       }
                     }
                   }
@@ -473,7 +450,6 @@ Future<void> _showConfigExportSectionDialogImpl({
   required String exportPath,
   required _CacheActivityState state,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   bool isAllExport = false;
   final epubSizeController = TextEditingController(text: '1');
   final scopeController = TextEditingController();
@@ -613,27 +589,13 @@ Future<void> _showConfigExportSectionDialogImpl({
                     );
                     if (!state.mounted) return;
                     if (outputPath != null) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            I18nFmt.exportSuccessArg(outputPath,),
-                          ),
-                        ),
-                      );
+                      AppToast.showMessage(I18nFmt.exportSuccessArg(outputPath,),);
                     } else {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(exportFailedMsg)),
-                      );
+                      AppToast.showMessage(exportFailedMsg);
                     }
                   } catch (e) {
                     if (!state.mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          I18nFmt.exportFailedArg(e),
-                        ),
-                      ),
-                    );
+                    AppToast.showMessage(I18nFmt.exportFailedArg(e),);
                   }
                   return;
                 }
@@ -665,27 +627,13 @@ Future<void> _showConfigExportSectionDialogImpl({
                   );
                   if (!state.mounted) return;
                   if (outputPath != null) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          I18nFmt.exportSuccessArg(outputPath),
-                        ),
-                      ),
-                    );
+                    AppToast.showMessage(I18nFmt.exportSuccessArg(outputPath),);
                   } else {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(exportFailedMsg)),
-                    );
+                    AppToast.showMessage(exportFailedMsg);
                   }
                 } catch (e) {
                   if (!state.mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        I18nFmt.exportFailedArg(e),
-                      ),
-                    ),
-                  );
+                  AppToast.showMessage(I18nFmt.exportFailedArg(e),);
                 }
               },
               child: Text('confirm'.getString(context)),

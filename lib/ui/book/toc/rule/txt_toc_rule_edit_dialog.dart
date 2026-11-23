@@ -8,6 +8,7 @@ import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dart:async';
+import 'package:legava/utils/app_toast.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {
@@ -175,9 +176,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     try {
       RegExp(rule);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.regexFormatErrorArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.regexFormatErrorArg(e));
       return;
     }
 
@@ -234,14 +233,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       await Clipboard.setData(ClipboardData(text: jsonString));
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('rule_copied_to_clipboard'.getString(context))),
-      );
+      AppToast.showMessage('rule_copied_to_clipboard'.getString(context));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.copyFailedArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.copyFailedArg(e));
     }
   }
 
@@ -254,9 +249,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
 
       if (text == null || text.isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('clipboard_empty'.getString(context))),
-        );
+        AppToast.showMessage('clipboard_empty'.getString(context));
         return;
       }
 
@@ -264,9 +257,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       final jsonData = jsonDecode(text);
       if (jsonData is! Map<String, dynamic>) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('wrong_format'.getString(context))),
-        );
+        AppToast.showMessage('wrong_format'.getString(context));
         return;
       }
 
@@ -288,9 +279,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       ).showSnackBar(SnackBar(content: Text('rule_pasted'.getString(context))));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.pasteFailed(e))),
-      );
+      AppToast.showMessage(I18nFmt.pasteFailed(e));
     }
   }
 
@@ -300,18 +289,12 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
     final exampleText = _exampleController.text.trim();
 
     if (ruleText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('please_input_regex_first'.getString(context))),
-      );
+      AppToast.showMessage('please_input_regex_first'.getString(context));
       return;
     }
 
     if (exampleText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('please_input_example_first'.getString(context)),
-        ),
-      );
+      AppToast.showMessage('please_input_example_first'.getString(context));
       return;
     }
 
@@ -325,9 +308,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       if (!mounted) return;
 
       if (matches.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('no_match_found'.getString(context))),
-        );
+        AppToast.showMessage('no_match_found'.getString(context));
       } else {
         // 显示匹配结果
         final matchResults = matches
@@ -363,9 +344,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.regexErrorArg(e))),
-      );
+      AppToast.showMessage(I18nFmt.regexErrorArg(e));
     }
   }
 }

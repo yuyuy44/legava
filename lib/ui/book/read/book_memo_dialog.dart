@@ -7,6 +7,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_memo.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 书籍备忘录对话框 - 对应原项目 `ui/widget/dialog/BookMemoDialog.kt`
 ///
@@ -88,13 +89,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            I18nFmt.bookMemoSaveFailed(error is StateError ? error.message : error,),
-          ),
-        ),
-      );
+      AppToast.showMessage(I18nFmt.bookMemoSaveFailed(error is StateError ? error.message : error,),);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

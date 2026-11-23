@@ -19,6 +19,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/entities/dict_rule.dart';
 import 'import_dict_rule_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入字典规则对话框
 class ImportDictRuleDialog extends ConsumerStatefulWidget {
@@ -256,11 +257,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.jsonParseFailedFormat(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.jsonParseFailedFormat(e));
           }
         }
       }
@@ -323,10 +320,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                         await notifier.importSelected();
                         if (!context.mounted) return;
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.t('import_success'))),
-                        );
+                        AppToast.showMessage(AppI18n.t('import_success'));
                         navigator.pop();
                       }
                     : null,

@@ -19,6 +19,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/entities/http_tts.dart';
 import 'import_http_tts_view_model.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// 导入 HTTP TTS 对话框
 class ImportHttpTtsDialog extends ConsumerStatefulWidget {
@@ -262,11 +263,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           setState(() {});
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(I18nFmt.jsonParseFailedFormat(e)),
-              ),
-            );
+            AppToast.showMessage(I18nFmt.jsonParseFailedFormat(e));
           }
         }
       }
@@ -329,14 +326,9 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                 onPressed: selectCount > 0
                     ? () async {
                         final navigator = Navigator.of(context);
-                        final messenger = ScaffoldMessenger.of(context);
                         await notifier.importSelected();
                         if (mounted) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(AppI18n.t('import_success')),
-                            ),
-                          );
+                          AppToast.showMessage(AppI18n.t('import_success'));
                           navigator.pop();
                         }
                       }

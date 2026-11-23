@@ -33,6 +33,7 @@ import 'package:legava/ui/widget/code/code_view.dart'; // 编辑器主题表
 
 import '../video/video_settings_dialog.dart'; // 视频播放设置
 import 'check_source_config_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 
 part 'other_config_fragment_parts.dart';
 
@@ -1163,9 +1164,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       final json = jsonEncode(currentConfig);
       unawaited(Clipboard.setData(ClipboardData(text: json)));
       if (dialogContext.mounted) {
-        ScaffoldMessenger.of(dialogContext).showSnackBar(
-          SnackBar(content: Text(AppI18n.t('rule_copied_to_clipboard'))),
-        );
+        AppToast.showMessage(AppI18n.t('rule_copied_to_clipboard'));
       }
     }
   }
@@ -1179,11 +1178,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
       if (clipboardData == null || clipboardData.text == null) {
         if (dialogContext.mounted) {
-          ScaffoldMessenger.of(dialogContext).showSnackBar(
-            SnackBar(
-              content: Text(AppI18n.t('clipboard_empty_or_invalid_format')),
-            ),
-          );
+          AppToast.showMessage(AppI18n.t('clipboard_empty_or_invalid_format'));
         }
         return;
       }
@@ -1193,11 +1188,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       onSelected(rule);
     } catch (e) {
       if (dialogContext.mounted) {
-        ScaffoldMessenger.of(dialogContext).showSnackBar(
-          SnackBar(
-            content: Text(AppI18n.t('clipboard_empty_or_invalid_format')),
-          ),
-        );
+        AppToast.showMessage(AppI18n.t('clipboard_empty_or_invalid_format'));
       }
     }
   }
