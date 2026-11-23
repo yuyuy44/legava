@@ -43,6 +43,7 @@ class PreferKey {
   /// 上游是 Android SAF treeUri；本端用普通绝对路径（见 AudioCacheManager），
   /// 备份会自动带上该键，跨端恢复时需校验路径可用性。
   static const String audioCacheTreeUri = 'audioCacheTreeUri';
+
   /// 全局跳过片头秒数（对应上游 PreferKey.audioSkipOpenCredits，默认 0）
   static const String audioSkipOpenCredits = 'audioSkipOpenCredits';
 
@@ -107,6 +108,7 @@ class PreferKey {
   static const String coverShowAuthor = 'coverShowAuthor';
   static const String coverShowNameN = 'coverShowNameN';
   static const String coverShowAuthorN = 'coverShowAuthorN';
+
   /// 阅读记录统计卡片背景图（日/夜，对应上游 readRecordCover / Dark）
   static const String readRecordCover = 'readRecordCover';
   static const String readRecordCoverDark = 'readRecordCoverDark';
@@ -121,6 +123,7 @@ class PreferKey {
   static const String coverAuthorLargeSize = 'coverAuthorLargeSize';
   static const String coverAuthorSmallSize = 'coverAuthorSmallSize';
   static const String welcomeShowTime = 'welcomeShowTime';
+
   /// 我的页两个服务开关（对应上游 pref_main.xml）
   static const String autoTaskService = 'autoTaskService';
   static const String mcpService = 'mcpService';
@@ -206,14 +209,20 @@ class PreferKey {
 
   /// 底部栏高度模式（0=自动 1=紧凑 2=标准 3=舒适）——本端增强
   static const String bottomBarHeight = 'bottomBarHeight';
+
+  /// 底部栏自定义高度（无极调节）；<=0 表示自动
+  static const String bottomBarHeightValue = 'bottomBarHeightValue';
   static const String readBodyToLh = 'readBodyToLh';
   static const String useZhLayout = 'useZhLayout';
   static const String textFullJustify = 'textFullJustify';
   static const String textBottomJustify = 'textBottomJustify';
+
   /// 段首标点悬挂（对应原项目 PreferKey.hangingPunctuation）
   static const String hangingPunctuation = 'hangingPunctuation';
+
   /// 标点挤压模式（对应原项目 PreferKey.punctuationCompress）
   static const String punctuationCompress = 'punctuationCompress';
+
   /// 上次使用的正文标注样式（JSON），对应原项目 PreferKey.highlightLastStyle
   static const String highlightLastStyle = 'highlightLastStyle';
 
@@ -304,6 +313,7 @@ class PreferKey {
   static const String enableReview = 'enableReview';
   static const String searchScope = 'searchScope';
   static const String searchGroup = 'searchGroup';
+
   /// 全文搜索配置（对应上游 PreferKey.contentSearchScope/Replace/Regex）
   static const String contentSearchScope = 'contentSearchScope';
   static const String contentSearchReplace = 'contentSearchReplace';
@@ -322,8 +332,10 @@ class PreferKey {
   static const String importKeepName = 'importKeepName';
   static const String importKeepGroup = 'importKeepGroup';
   static const String importKeepEnable = 'importKeepEnable';
+
   /// 导入时显示注释（对应上游 PreferKey.importShowComment）
   static const String importShowComment = 'importShowComment';
+
   /// 记住上次导入分组（对应上游 PreferKey.importRememberGroup 等三项）
   static const String importRememberGroup = 'importRememberGroup';
   static const String importLastGroup = 'importLastGroup';
@@ -338,7 +350,8 @@ class PreferKey {
   static const String changeSourceLoadWordCount = 'changeSourceLoadWordCount';
   static const String autoChangeSource = 'autoChangeSource';
   static const String batchChangeSourceDelay = 'batchChangeSourceDelay';
-  static const String changeSourceSortRespondTime = 'changeSourceSortRespondTime';
+  static const String changeSourceSortRespondTime =
+      'changeSourceSortRespondTime';
   static const String changeSourceWordCountFilterMode =
       'changeSourceWordCountFilterMode';
   static const String changeSourceWordCountFilterMin =
@@ -349,8 +362,10 @@ class PreferKey {
   // ==================== 书源展示/导航 ====================
   /// 书源列表显示校验状态（对应上游 PreferKey.showSourceCheckStatus）
   static const String showSourceCheckStatus = 'showSourceCheckStatus';
+
   /// 书源列表显示书架书籍数（对应上游 PreferKey.showSourceBookshelfCount）
   static const String showSourceBookshelfCount = 'showSourceBookshelfCount';
+
   /// 阻止书源 URL 导航（对应上游 PreferKey.blockSourceNavigation）
   static const String blockSourceNavigation = 'blockSourceNavigation';
 
@@ -384,6 +399,7 @@ class PreferKey {
   static const String onlyLatestBackup = 'onlyLatestBackup';
   static const String autoCheckNewBackup = 'autoCheckNewBackup';
   static const String shrinkDatabase = 'shrinkDatabase';
+
   /// 备份内容选择（对应上游 PreferKey.backupContent）
   static const String backupContent = 'backupContent';
 
@@ -393,12 +409,16 @@ class PreferKey {
   static const String webDavPassword = 'web_dav_password';
   static const String webDavDir = 'webDavDir';
   static const String webDavDeviceName = 'webDavDeviceName';
+
   /// 恢复缺失的本地书（对应上游 pref_config_backup.xml webDavBookAutoRestore）
   static const String webDavBookAutoRestore = 'webDavBookAutoRestore';
+
   /// WebDAV 保留份数（对应上游 PreferKey.webDavBackupKeepCount）
   static const String webDavBackupKeepCount = 'webDavBackupKeepCount';
+
   /// 导入本地书后自动上传（对应上游 PreferKey.webDavBookAutoUpload）
   static const String webDavBookAutoUpload = 'webDavBookAutoUpload';
+
   /// 当前启用的底栏图集名（空串 = 默认图标）
   static const String bottomBarSkin = 'bottomBarSkin';
 
@@ -412,6 +432,7 @@ class PreferKey {
   static const String webService = 'webService';
   static const String webPort = 'webPort';
   static const String webServiceWakeLock = 'webServiceWakeLock';
+
   /// MCP 服务端口（对应原项目 PreferKey.mcpPort，默认 1236）
   static const String mcpPort = 'mcpPort';
 
@@ -470,10 +491,13 @@ class PreferKey {
   static const String uploadRule = 'uploadRule';
   static const String tocCountWords = 'tocCountWords';
   static const String enableReadRecord = 'enableReadRecord';
+
   /// RSS 阅读记录开关（对应上游 PreferKey.enableRssReadRecord）
   static const String enableRssReadRecord = 'enableRssReadRecord';
+
   /// 阅读记录页是否显示秒数（超过 1 小时的时长省略秒）
   static const String readRecordShowSeconds = 'readRecordShowSeconds';
+
   /// 阅读记录页布局：0=列表, 1=卡片
   static const String readRecordCardLayout = 'readRecordCardLayout';
   static const String ignoreAudioFocus = 'ignoreAudioFocus';

@@ -239,34 +239,49 @@ class AppConfig {
   bool get readBodyToLh => prefs.getBool(PreferKey.readBodyToLh) ?? true;
   set readBodyToLh(bool value) => prefs.setBool(PreferKey.readBodyToLh, value);
 
-  /// 底部栏高度模式（本端增强，上游没有该配置）
+  /// 底部栏高度设置值（本端增强，上游没有该配置）
   ///
-  /// 0=自动（iOS 49 / 其他 56，贴合各平台原生导航栏高度）
-  /// 1=紧凑 48、2=标准 56、3=舒适 64
-  int get bottomBarHeightMode => prefs.getInt(PreferKey.bottomBarHeight) ?? 0;
-  set bottomBarHeightMode(int value) =>
-      prefs.setInt(PreferKey.bottomBarHeight, value);
+  /// <=0 表示自动（iOS 49 / 其他 56）；>0 为自定义高度（逻辑像素）。
+  /// 兼容旧版 int 档位：1→48、2→56、3→64、0→自动。
+  double get bottomBarHeightValue {
+    // 新键优先（setDouble 专用，避免 int/double 类型歧义）
+    final custom = prefs.getDouble(PreferKey.bottomBarHeightValue);
+    if (custom != null) return custom;
+    // 兼容旧版 int 档位键
+    final legacy = prefs.getInt(PreferKey.bottomBarHeight);
+    return legacy == null ? 0 : legacyBottomBarHeightMode(legacy);
+  }
+
+  set bottomBarHeightValue(double value) =>
+      prefs.setDouble(PreferKey.bottomBarHeightValue, value);
+
+  /// 旧档位换算成高度值（升级兼容，勿删）
+  static double legacyBottomBarHeightMode(int mode) => switch (mode) {
+    1 => 48,
+    2 => 56,
+    3 => 64,
+    _ => 0,
+  };
 
   /// 底部栏实际高度（逻辑像素）
   double get bottomBarHeight => resolveBottomBarHeight(
-    bottomBarHeightMode,
+    bottomBarHeightValue,
     isIOS: defaultTargetPlatform == TargetPlatform.iOS,
   );
 
-  /// 把「高度模式」换算成具体高度（纯函数，便于测试）
-  static double resolveBottomBarHeight(int mode, {required bool isIOS}) {
-    switch (mode) {
-      case 1:
-        return 48;
-      case 2:
-        return 56;
-      case 3:
-        return 64;
-      default:
-        // 自动：iOS 原生 tab bar 图标区 49pt，Android BottomNavigationView 56dp
-        return isIOS ? 49 : 56;
+  /// 把设置值换算成具体高度（纯函数，便于测试）
+  /// [value] <=0 走自动；>0 原样使用并夹到合法范围。
+  static double resolveBottomBarHeight(double value, {required bool isIOS}) {
+    if (value <= 0) {
+      // 自动：iOS 原生 tab bar 图标区 49pt，Android BottomNavigationView 56dp
+      return isIOS ? 49 : 56;
     }
+    return value.clamp(minBottomBarHeight, maxBottomBarHeight);
   }
+
+  /// 底部栏高度可调范围（设置页 Slider 与纯函数共用）
+  static const double minBottomBarHeight = 40;
+  static const double maxBottomBarHeight = 80;
 
   /// 刘海屏适配（对应原项目 AppConfig.paddingDisplayCutouts）
   bool get paddingDisplayCutouts =>

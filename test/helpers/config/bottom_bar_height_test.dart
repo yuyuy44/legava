@@ -1,35 +1,77 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/constants/prefer_key.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 底部栏高度模式（本端增强）
 void main() {
-  group('AppConfig.resolveBottomBarHeight', () {
+  group('AppConfig.resolveBottomBarHeight（无极调节）', () {
     test('自动：iOS 49（原生 tab bar），其他平台 56', () {
       expect(AppConfig.resolveBottomBarHeight(0, isIOS: true), 49);
       expect(AppConfig.resolveBottomBarHeight(0, isIOS: false), 56);
+      expect(AppConfig.resolveBottomBarHeight(-5, isIOS: true), 49);
     });
 
-    test('紧凑 48', () {
-      expect(AppConfig.resolveBottomBarHeight(1, isIOS: true), 48);
-      expect(AppConfig.resolveBottomBarHeight(1, isIOS: false), 48);
+    test('自定义值原样使用（不分平台）', () {
+      expect(AppConfig.resolveBottomBarHeight(48, isIOS: true), 48);
+      expect(AppConfig.resolveBottomBarHeight(52.5, isIOS: true), 52.5);
+      expect(AppConfig.resolveBottomBarHeight(52.5, isIOS: false), 52.5);
+      expect(AppConfig.resolveBottomBarHeight(72, isIOS: false), 72);
     });
 
-    test('标准 56', () {
-      expect(AppConfig.resolveBottomBarHeight(2, isIOS: true), 56);
-      expect(AppConfig.resolveBottomBarHeight(2, isIOS: false), 56);
+    test('超出范围夹到 40~80', () {
+      expect(AppConfig.resolveBottomBarHeight(10, isIOS: true), 40);
+      expect(AppConfig.resolveBottomBarHeight(120, isIOS: true), 80);
     });
 
-    test('舒适 64', () {
-      expect(AppConfig.resolveBottomBarHeight(3, isIOS: true), 64);
-      expect(AppConfig.resolveBottomBarHeight(3, isIOS: false), 64);
+    test('旧版 int 档位映射到高度值（升级兼容）', () {
+      expect(AppConfig.legacyBottomBarHeightMode(0), 0);
+      expect(AppConfig.legacyBottomBarHeightMode(1), 48);
+      expect(AppConfig.legacyBottomBarHeightMode(2), 56);
+      expect(AppConfig.legacyBottomBarHeightMode(3), 64);
     });
+  });
 
-    test('未知取值回退到自动', () {
-      expect(AppConfig.resolveBottomBarHeight(99, isIOS: true), 49);
-      expect(AppConfig.resolveBottomBarHeight(-1, isIOS: false), 56);
-    });
+  test('自定义值 49 不会被误判成旧档位（类型歧义防护）', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await AppConfig.instance.init();
+    final config = AppConfig.instance;
+
+    // 设成 49（旧逻辑读回 int 49 会被当未知档位→自动）
+    config.bottomBarHeightValue = 49;
+    expect(config.bottomBarHeightValue, 49);
+    expect(config.bottomBarHeight, 49);
+
+    // 旧版 int 档位仍能识别
+    await config.prefs.setInt(PreferKey.bottomBarHeight, 2);
+    expect(
+      AppConfig.legacyBottomBarHeightMode(
+        config.prefs.getInt(PreferKey.bottomBarHeight)!,
+      ),
+      56,
+    );
+  });
+
+  test('设置页使用无极 Slider 而非固定档位', () {
+    final src = File('lib/ui/config/other_config_fragment_parts.dart')
+        .readAsStringSync();
+    final start = src.indexOf('Future<double?> showBottomBarHeightDialog');
+    final end = src.indexOf('/// 自定义 Hosts 编辑', start);
+    final dialog = src.substring(start, end);
+
+    expect(dialog.contains('Slider('), isTrue);
+    expect(dialog.contains('SwitchListTile('), isTrue);
+    expect(dialog.contains('min: min'), isTrue);
+    expect(dialog.contains('max: max'), isTrue);
+    // 不应再有固定的 [0,1,2,3] 档位循环
+    expect(dialog.contains('SimpleDialogOption('), isFalse);
+
+    final setting = File('lib/ui/config/other_config_fragment.dart')
+        .readAsStringSync();
+    expect(setting.contains('bottomBarHeightValue'), isTrue);
   });
 
   test('iOS 底部栏背景延伸到底、内容避开安全区', _safeAreaGuard);

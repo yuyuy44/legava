@@ -13,9 +13,7 @@ Future<void> _showUserAgentDialogImpl({
   required BuildContext context,
   required _OtherConfigFragmentState state,
 }) async {
-  final controller = TextEditingController(
-    text: AppConfig.instance.userAgent,
-  );
+  final controller = TextEditingController(text: AppConfig.instance.userAgent);
   try {
     await showDialog(
       context: context,
@@ -147,63 +145,65 @@ void _showNumberPickerDialogImpl({
   required ValueChanged<int> onSave,
 }) {
   int selectedValue = currentValue;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: StatefulBuilder(
-        builder: (context, setDialogState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove),
-                    onPressed: () {
-                      if (selectedValue > minValue) {
-                        setDialogState(() => selectedValue--);
-                      }
-                    },
-                  ),
-                  Container(
-                    width: 80,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$selectedValue',
-                      style: const TextStyle(fontSize: 24),
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > minValue) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    onPressed: () {
-                      if (selectedValue < maxValue) {
-                        setDialogState(() => selectedValue++);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            onSave(selectedValue);
-            Navigator.pop(context);
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$selectedValue',
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < maxValue) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
           },
-          child: Text('confirm'.getString(context)),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              onSave(selectedValue);
+              Navigator.pop(context);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示清除缓存对话框
@@ -211,26 +211,28 @@ void _showClearCacheDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('clear_cache'.getString(context)),
-      content: Text('confirm_clear_cache'.getString(context)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            unawaited(viewModel.clearCache());
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('clear_cache'.getString(context)),
+        content: Text('confirm_clear_cache'.getString(context)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              unawaited(viewModel.clearCache());
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示清除 WebView 数据对话框
@@ -238,26 +240,28 @@ void _showClearWebViewDataDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('clear_webview_data'.getString(context)),
-      content: Text('confirm_clear_webview_data'.getString(context)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            unawaited(viewModel.clearWebViewData());
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('clear_webview_data'.getString(context)),
+        content: Text('confirm_clear_webview_data'.getString(context)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              unawaited(viewModel.clearWebViewData());
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示压缩数据库对话框
@@ -265,26 +269,28 @@ void _showShrinkDatabaseDialogImpl({
   required BuildContext context,
   required ConfigViewModel viewModel,
 }) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('shrink_database'.getString(context)),
-      content: Text('confirm_shrink_database'.getString(context)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            unawaited(viewModel.shrinkDatabase());
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('shrink_database'.getString(context)),
+        content: Text('confirm_shrink_database'.getString(context)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              unawaited(viewModel.shrinkDatabase());
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// 显示直链上传规则配置对话框（对应原项目 DirectLinkUploadConfig.kt）
@@ -475,74 +481,113 @@ void _showTestResultDialogImpl({
   required BuildContext context,
   required String result,
 }) {
-  unawaited(showDialog(
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('test_result'.getString(ctx)),
+        content: SelectableText(result),
+        actions: [
+          TextButton(
+            onPressed: () {
+              unawaited(Clipboard.setData(ClipboardData(text: result)));
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
+              );
+            },
+            child: Text('copy_label'.getString(ctx)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('confirm'.getString(ctx)),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 底部栏高度描述：自动 或 自定义数值
+String bottomBarHeightModeName(double value, BuildContext context) {
+  if (value <= 0) return 'bottom_bar_height_auto'.getString(context);
+  return "${'custom_label'.getString(context)} ${value.round()}";
+}
+
+/// 底部栏高度无极调节对话框（本端增强，返回设置值：<=0 自动，>0 自定义）
+Future<double?> showBottomBarHeightDialog(BuildContext context) {
+  return showDialog<double>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('test_result'.getString(ctx)),
-      content: SelectableText(result),
+    builder: (dialogContext) => _BottomBarHeightDialog(
+      initial: AppConfig.instance.bottomBarHeightValue,
+    ),
+  );
+}
+
+/// 无极调节：Slider 实时预览 + 「自动」开关 + 恢复默认
+class _BottomBarHeightDialog extends StatefulWidget {
+  const _BottomBarHeightDialog({required this.initial});
+
+  final double initial;
+
+  @override
+  State<_BottomBarHeightDialog> createState() => _BottomBarHeightDialogState();
+}
+
+class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
+  late bool _auto = widget.initial <= 0;
+  late double _value = _auto ? 49 : widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    const min = AppConfig.minBottomBarHeight;
+    const max = AppConfig.maxBottomBarHeight;
+    return AlertDialog(
+      title: Text('bottom_bar_height'.getString(context)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('bottom_bar_height_auto'.getString(context)),
+            value: _auto,
+            onChanged: (value) => setState(() => _auto = value),
+          ),
+          if (!_auto) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("${'custom_label'.getString(context)} ${_value.round()}"),
+                TextButton(
+                  onPressed: () => setState(() => _value = 49),
+                  child: Text('restore_default'.getString(context)),
+                ),
+              ],
+            ),
+            Slider(
+              value: _value,
+              min: min,
+              max: max,
+              divisions: (max - min).round(),
+              label: '${_value.round()}',
+              onChanged: (value) => setState(() => _value = value),
+            ),
+          ],
+        ],
+      ),
       actions: [
         TextButton(
-          onPressed: () {
-            unawaited(Clipboard.setData(ClipboardData(text: result)));
-            ScaffoldMessenger.of(ctx).showSnackBar(
-              SnackBar(content: Text(AppI18n.t('copied_to_clipboard'))),
-            );
-          },
-          child: Text('copy_label'.getString(ctx)),
+          onPressed: () => Navigator.pop(context),
+          child: Text('cancel'.getString(context)),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text('confirm'.getString(ctx)),
+          onPressed: () => Navigator.pop(context, _auto ? 0 : _value),
+          child: Text('ok'.getString(context)),
         ),
       ],
-    ),
-  ));
-}
-
-/// 底部栏高度模式名称（本端增强）
-String bottomBarHeightModeName(int mode, BuildContext context) {
-  switch (mode) {
-    case 1:
-      return 'bottom_bar_height_compact'.getString(context);
-    case 2:
-      return 'bottom_bar_height_standard'.getString(context);
-    case 3:
-      return 'bottom_bar_height_comfort'.getString(context);
-    default:
-      return 'bottom_bar_height_auto'.getString(context);
+    );
   }
-}
-
-/// 底部栏高度选择对话框（本端增强，返回新模式下标）
-Future<int?> showBottomBarHeightDialog(BuildContext context) {
-  return showDialog<int>(
-    context: context,
-    builder: (dialogContext) {
-      final current = AppConfig.instance.bottomBarHeightMode;
-      return SimpleDialog(
-        title: Text('bottom_bar_height'.getString(dialogContext)),
-        children: [
-          for (final mode in const [0, 1, 2, 3])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, mode),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(bottomBarHeightModeName(mode, dialogContext)),
-                  ),
-                  if (current == mode)
-                    Icon(
-                      Icons.check,
-                      size: 20,
-                      color: Theme.of(dialogContext).colorScheme.primary,
-                    ),
-                ],
-              ),
-            ),
-        ],
-      );
-    },
-  );
 }
 
 /// 自定义 Hosts 编辑（对应上游 OtherConfigFragment.showCustomHostsDialog）
@@ -587,8 +632,9 @@ Future<void> _showCustomHostsDialogImpl({
                 final value = controller.text.trim();
                 if (value.isNotEmpty) {
                   if (!isValidCustomHosts(value)) {
-                    setState(() => errorText =
-                        AppI18n.t('custom_hosts_invalid'));
+                    setState(
+                      () => errorText = AppI18n.t('custom_hosts_invalid'),
+                    );
                     return;
                   }
                   AppConfig.instance.customHosts = value;

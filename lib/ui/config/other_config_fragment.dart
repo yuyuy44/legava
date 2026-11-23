@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -192,7 +193,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           title: Text('bottom_bar_height'.getString(context)),
           subtitle: Text(
             bottomBarHeightModeName(
-              AppConfig.instance.bottomBarHeightMode,
+              AppConfig.instance.bottomBarHeightValue,
               context,
             ),
           ),
@@ -200,7 +201,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           onTap: () async {
             final value = await showBottomBarHeightDialog(context);
             if (value == null || !mounted) return;
-            setState(() => AppConfig.instance.bottomBarHeightMode = value);
+            setState(() => AppConfig.instance.bottomBarHeightValue = value);
             // 主界面底部导航需要立即重建
             postEvent(EventBus.notifyMain, true);
           },
@@ -441,7 +442,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('source_edit_text_max_line'.getString(context)),
           subtitle: Text(
-            I18nFmt.sourceEditTextMaxLineSummaryArg(AppConfig.instance.sourceEditMaxLine,),
+            I18nFmt.sourceEditTextMaxLineSummaryArg(
+              AppConfig.instance.sourceEditMaxLine,
+            ),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -490,7 +493,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('bitmap_cache_size'.getString(context)),
           subtitle: Text(
-            I18nFmt.currentMaxCacheArg(AppConfig.instance.bitmapCacheSize,),
+            I18nFmt.currentMaxCacheArg(AppConfig.instance.bitmapCacheSize),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -510,7 +513,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('image_retain_number'.getString(context)),
           subtitle: Text(
-            I18nFmt.retainReadChaptersArg(AppConfig.instance.imageRetainNum,),
+            I18nFmt.retainReadChaptersArg(AppConfig.instance.imageRetainNum),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -530,7 +533,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('pre_download'.getString(context)),
           subtitle: Text(
-            I18nFmt.preDownloadSummaryArg(AppConfig.instance.preDownloadNum,),
+            I18nFmt.preDownloadSummaryArg(AppConfig.instance.preDownloadNum),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
@@ -652,9 +655,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // Web端口（对应原项目 XML Line 177-180）
         ListTile(
           title: Text('web_port'.getString(context)),
-          subtitle: Text(
-            I18nFmt.currentPortArg(AppConfig.instance.webPort),
-          ),
+          subtitle: Text(I18nFmt.currentPortArg(AppConfig.instance.webPort)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'web_port'.getString(context),
@@ -682,9 +683,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // MCP 端口（对应原项目 PreferKey.mcpPort / NumberPickerDialog）
         ListTile(
           title: Text('mcp_port'.getString(context)),
-          subtitle: Text(
-            I18nFmt.currentPortArg(AppConfig.instance.mcpPort),
-          ),
+          subtitle: Text(I18nFmt.currentPortArg(AppConfig.instance.mcpPort)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
             title: 'mcp_port'.getString(context),
@@ -734,7 +733,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         ListTile(
           title: Text('threads_num_title'.getString(context)),
           subtitle: Text(
-            I18nFmt.currentThreadCountArg(AppConfig.instance.threadCount,),
+            I18nFmt.currentThreadCountArg(AppConfig.instance.threadCount),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showNumberPickerDialog(
