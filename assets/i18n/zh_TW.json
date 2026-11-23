@@ -2601,7 +2601,7 @@
   "show_read_title_chapter_name_only": "附加區域僅顯示章節名",
   "show_rss": "顯示訂閱",
   "bottom_bar_height": "底部欄高度",
-  "bottom_bar_height_auto": "自動（iOS 49 / 其他 56）",
+  "bottom_bar_height_auto": "自動",
   "bottom_bar_height_compact": "緊湊（48）",
   "bottom_bar_height_standard": "標準（56）",
   "bottom_bar_height_comfort": "舒適（64）",

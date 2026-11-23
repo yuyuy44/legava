@@ -63,11 +63,20 @@ void main() {
     final dialog = src.substring(start, end);
 
     expect(dialog.contains('Slider('), isTrue);
-    expect(dialog.contains('SwitchListTile('), isTrue);
     expect(dialog.contains('min: min'), isTrue);
     expect(dialog.contains('max: max'), isTrue);
-    // 不应再有固定的 [0,1,2,3] 档位循环
+    // Slider 必须无条件显示（不在 if (!_auto) 分支里），打开即可调
+    final slider = dialog.indexOf('Slider(');
+    final autoBtn = dialog.indexOf(
+      "'bottom_bar_height_auto'.getString(context)",
+    );
+    expect(slider, greaterThan(0));
+    expect(dialog.substring(0, slider).contains('if (!_auto)'), isFalse);
+    expect(autoBtn, greaterThan(0));
+    expect(dialog.contains('_auto = false; // 拖动即进入自定义'), isTrue);
+    // 不应再有固定档位或开关
     expect(dialog.contains('SimpleDialogOption('), isFalse);
+    expect(dialog.contains('SwitchListTile('), isFalse);
 
     final setting = File('lib/ui/config/other_config_fragment.dart')
         .readAsStringSync();

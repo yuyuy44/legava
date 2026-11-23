@@ -541,39 +541,52 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
   Widget build(BuildContext context) {
     const min = AppConfig.minBottomBarHeight;
     const max = AppConfig.maxBottomBarHeight;
+    final theme = Theme.of(context);
     return AlertDialog(
       title: Text('bottom_bar_height'.getString(context)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('bottom_bar_height_auto'.getString(context)),
-            value: _auto,
-            onChanged: (value) => setState(() => _auto = value),
+          // 当前值：自动 或 自定义 N（拖动 Slider 即时更新）
+          Text(
+            bottomBarHeightModeName(_auto ? 0 : _value, context),
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          if (!_auto) ...[
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text("${'custom_label'.getString(context)} ${_value.round()}"),
-                TextButton(
-                  onPressed: () => setState(() => _value = 49),
-                  child: Text('restore_default'.getString(context)),
-                ),
-              ],
-            ),
-            Slider(
-              value: _value,
-              min: min,
-              max: max,
-              divisions: (max - min).round(),
-              label: '${_value.round()}',
-              onChanged: (value) => setState(() => _value = value),
-            ),
-          ],
+          const SizedBox(height: 12),
+          // Slider 始终可见：打开即可无极调节，无需先关开关
+          Slider(
+            value: _value,
+            min: min,
+            max: max,
+            divisions: (max - min).round(),
+            label: '${_value.round()}',
+            onChanged: (value) => setState(() {
+              _value = value;
+              _auto = false; // 拖动即进入自定义
+            }),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              // 「自动」按钮：回到平台默认高度
+              OutlinedButton(
+                onPressed: () => setState(() => _auto = true),
+                child: Text('bottom_bar_height_auto'.getString(context)),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () => setState(() {
+                  _value = 49;
+                  _auto = false;
+                }),
+                child: Text('restore_default'.getString(context)),
+              ),
+            ],
+          ),
         ],
       ),
       actions: [

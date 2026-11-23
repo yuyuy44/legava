@@ -2601,7 +2601,7 @@
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Exibir assinatura",
   "bottom_bar_height": "Altura da barra inferior",
-  "bottom_bar_height_auto": "Automática (iOS 49 / outros 56)",
+  "bottom_bar_height_auto": "Automática",
   "bottom_bar_height_compact": "Compacta (48)",
   "bottom_bar_height_standard": "Padrão (56)",
   "bottom_bar_height_comfort": "Confortável (64)",

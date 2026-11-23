@@ -2601,7 +2601,7 @@
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Display Subscription",
   "bottom_bar_height": "下部バーの高さ",
-  "bottom_bar_height_auto": "自動（iOS 49 / その他 56）",
+  "bottom_bar_height_auto": "自動",
   "bottom_bar_height_compact": "コンパクト（48）",
   "bottom_bar_height_standard": "標準（56）",
   "bottom_bar_height_comfort": "ゆったり（64）",

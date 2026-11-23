@@ -2601,7 +2601,7 @@
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Show RSS feeds",
   "bottom_bar_height": "Bottom bar height",
-  "bottom_bar_height_auto": "Auto (iOS 49 / others 56)",
+  "bottom_bar_height_auto": "Auto",
   "bottom_bar_height_compact": "Compact (48)",
   "bottom_bar_height_standard": "Standard (56)",
   "bottom_bar_height_comfort": "Comfort (64)",

@@ -2603,7 +2603,7 @@
   "show_read_title_chapter_name_only": "附加区域仅显示章节名",
   "show_rss": "显示订阅",
   "bottom_bar_height": "底部栏高度",
-  "bottom_bar_height_auto": "自动（iOS 49 / 其他 56）",
+  "bottom_bar_height_auto": "自动",
   "bottom_bar_height_compact": "紧凑（48）",
   "bottom_bar_height_standard": "标准（56）",
   "bottom_bar_height_comfort": "舒适（64）",

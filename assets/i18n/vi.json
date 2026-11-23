@@ -2601,7 +2601,7 @@
   "show_read_title_chapter_name_only": "Chapter name only in title area",
   "show_rss": "Hiển thị nguồn cấp RSS",
   "bottom_bar_height": "Chiều cao thanh dưới",
-  "bottom_bar_height_auto": "Tự động (iOS 49 / khác 56)",
+  "bottom_bar_height_auto": "Tự động",
   "bottom_bar_height_compact": "Gọn (48)",
   "bottom_bar_height_standard": "Chuẩn (56)",
   "bottom_bar_height_comfort": "Thoải mái (64)",
