@@ -822,24 +822,15 @@ class _DragSelectReorderableListViewState
     _selectFirstItem(position);
   }
 
-  /// 选中起始项（对应原项目 selectFirstItem）
+  /// 选中起始项（对应原项目 DragSelectTouchHelper.selectFirstItem）
+  ///
+  /// 上游固定 `onSelectChange(position, true)`——起始项永远是「设为选中」。
+  /// toggle 语义只作用于后续范围项（由 AdvanceCallback 依据 firstWasSelected
+  /// 决定），不包含起始项。之前这里按 mode 传 `!isSelected`，导致从已选中项
+  /// 起拖时第一项被取消选中、其余项却正常选中的不一致。
   void _selectFirstItem(int position) {
     if (widget.callback.isIndexSelectable(position)) {
-      final isSelected = widget.selectedIndices.contains(position);
-      switch (widget.config.mode) {
-        case DragSelectMode.selectAndKeep:
-        case DragSelectMode.selectAndReverse:
-        case DragSelectMode.selectAndUndo:
-          // select 类：选中第一项
-          widget.callback.onSelectChange(position, true);
-          break;
-        case DragSelectMode.toggleAndKeep:
-        case DragSelectMode.toggleAndReverse:
-        case DragSelectMode.toggleAndUndo:
-          // toggle 类：切换第一项
-          widget.callback.onSelectChange(position, !isSelected);
-          break;
-      }
+      widget.callback.onSelectChange(position, true);
     }
   }
 
