@@ -53,9 +53,24 @@ void main() {
     expect(
       body
           .substring(activate, activateEnd)
-          .contains('widget.callback.onMultiSelectStart()'),
+          .contains('widget.callback.onMultiSelectStart(position)'),
       isTrue,
       reason: '激活拖拽态未回调 onMultiSelectStart',
+    );
+
+    // AdvanceCallback.onSelectStart(start) 用起拖位置而非硬编码第 0 项
+    final advClass = helper.indexOf('abstract class AdvanceDragSelectCallback');
+    final advStart = helper.indexOf(
+      'void onMultiSelectStart([int? start])',
+      advClass,
+    );
+    expect(advStart, greaterThan(0));
+    expect(
+      helper
+          .substring(advStart, advStart + 300)
+          .contains('getItemId(start ?? 0)'),
+      isTrue,
+      reason: 'firstWasSelected 必须按起拖位置判断',
     );
 
     // 相邻两项特殊处理（上游 newEnd - newStart == 1）

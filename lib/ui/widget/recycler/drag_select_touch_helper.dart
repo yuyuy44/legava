@@ -74,8 +74,11 @@ abstract class DragSelectCallback {
   /// 选择状态改变回调
   void onSelectChange(int index, bool selected);
 
-  /// 多选开始回调
-  void onMultiSelectStart() {}
+  /// 多选开始回调（对齐上游 onSelectStart(start)）
+  ///
+  /// [start] 为起拖位置，AdvanceCallback 据此判断 firstWasSelected。
+  /// 可选参数保持既有简单实现的签名兼容。
+  void onMultiSelectStart([int? start]) {}
 
   /// 多选范围变化回调（对应原项目 onMultiSelectChange）
   void onMultiSelectChange(int start, int end) {}
@@ -128,10 +131,11 @@ abstract class AdvanceDragSelectCallback<T> extends DragSelectCallback {
   }
 
   @override
-  void onMultiSelectStart() {
+  void onMultiSelectStart([int? start]) {
     _originalSelection.clear();
     _originalSelection.addAll(currentSelectedId() ?? <T>{});
-    _firstWasSelected = _originalSelection.contains(getItemId(0));
+    // 对齐上游 onSelectStart(start)：判断「起拖项」而非硬编码第 0 项
+    _firstWasSelected = _originalSelection.contains(getItemId(start ?? 0));
   }
 
   @override
@@ -483,7 +487,7 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   void activeDragSelect(int position) {
     setState(() {
       _isSelecting = true;
-      widget.callback.onMultiSelectStart();
+      widget.callback.onMultiSelectStart(position);
       // 对齐原项目 selectFirstItem: 调用 onSelectChange(position, true)
       widget.callback.onSelectChange(position, true);
       // 记录起始位置（对应原项目 mStart/mEnd/mLastRealStart/mLastRealEnd）
@@ -836,7 +840,7 @@ class DragSelectReorderableListViewState
     }
     // 对齐上游 activeSelect()：回调 onSelectStart(position)，
     // AdvanceCallback 借此记录 mFirstWasSelected（toggle 语义依赖它）。
-    widget.callback.onMultiSelectStart();
+    widget.callback.onMultiSelectStart(position);
     _lastRealStart = position;
     _lastRealEnd = position;
     _selectFirstItem(position);

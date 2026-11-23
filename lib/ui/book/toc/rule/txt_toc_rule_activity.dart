@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -144,8 +145,10 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         children: [
           // 已选数量显示（对应原项目 upCountView）
           Text(
-            I18nFmt.selectedCountTotal(state.selectedRules.length,
-              state.rules.length,),
+            I18nFmt.selectedCountTotal(
+              state.selectedRules.length,
+              state.rules.length,
+            ),
           ),
           const Spacer(),
           // 全选（对应原项目 selectAll）- 始终可用
@@ -584,9 +587,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text('draw'.getString(context)),
-          content: Text(
-            I18nFmt.confirmDeleteWithName(rule.name),
-          ),
+          content: Text(I18nFmt.confirmDeleteWithName(rule.name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -650,9 +651,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(I18nFmt.fileSelectFailedArg(e))));
     }
   }
 
@@ -694,9 +695,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.loadHelpFailed(e))));
     }
   }
 
@@ -780,15 +780,14 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),
+            I18nFmt.exportSuccessPathCopiedArg(outputLocation.path),
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.exportFailedArg(e))));
     }
   }
 }
@@ -819,7 +818,7 @@ class _DragSelectCallbackImpl extends DragSelectCallback {
   }
 
   @override
-  void onMultiSelectStart() {
+  void onMultiSelectStart([int? start]) {
     // 拖拽多选开始时，通知 Activity 进入选择模式（显示 SelectActionBar）
     onSelectionStart();
   }
