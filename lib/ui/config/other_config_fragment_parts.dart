@@ -523,7 +523,7 @@ Future<double?> showBottomBarHeightDialog(BuildContext context) {
   );
 }
 
-/// 无极调节：Slider 实时预览 + 「自动」开关 + 恢复默认
+/// 底部栏高度对话框：自动/自定义开关 + 滑块 + 精确输入
 class _BottomBarHeightDialog extends StatefulWidget {
   const _BottomBarHeightDialog({required this.initial});
 
@@ -541,52 +541,44 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
   Widget build(BuildContext context) {
     const min = AppConfig.minBottomBarHeight;
     const max = AppConfig.maxBottomBarHeight;
-    final theme = Theme.of(context);
     return AlertDialog(
       title: Text('bottom_bar_height'.getString(context)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 当前值：自动 或 自定义 N（拖动 Slider 即时更新）
-          Text(
-            bottomBarHeightModeName(_auto ? 0 : _value, context),
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.bold,
+          // 自动 / 自定义 左右开关
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('custom_label'.getString(context)),
+            value: !_auto,
+            onChanged: (value) => setState(() => _auto = !value),
+          ),
+          if (!_auto) ...[
+            const SizedBox(height: 8),
+            // 点击数值弹出输入框，可精确输入
+            Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                onTap: () => _editValue(context, min, max),
+                child: Text(
+                  '${_value.round()}',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          // Slider 始终可见：打开即可无极调节，无需先关开关
-          Slider(
-            value: _value,
-            min: min,
-            max: max,
-            divisions: (max - min).round(),
-            label: '${_value.round()}',
-            onChanged: (value) => setState(() {
-              _value = value;
-              _auto = false; // 拖动即进入自定义
-            }),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              // 「自动」按钮：回到平台默认高度
-              OutlinedButton(
-                onPressed: () => setState(() => _auto = true),
-                child: Text('bottom_bar_height_auto'.getString(context)),
-              ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: () => setState(() {
-                  _value = 49;
-                  _auto = false;
-                }),
-                child: Text('restore_default'.getString(context)),
-              ),
-            ],
-          ),
+            Slider(
+              value: _value,
+              min: min,
+              max: max,
+              divisions: (max - min).round(),
+              label: '${_value.round()}',
+              onChanged: (value) => setState(() => _value = value),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -601,6 +593,43 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
         ),
       ],
     );
+  }
+
+  /// 精确输入：弹窗输入数值，确认后夹到 [min, max] 并回到主对话框
+  Future<void> _editValue(BuildContext context, double min, double max) async {
+    final controller = TextEditingController(text: '${_value.round()}');
+    try {
+      final entered = await showDialog<double>(
+        context: context,
+        builder: (editContext) => AlertDialog(
+          title: Text('bottom_bar_height'.getString(editContext)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'px'),
+            onSubmitted: (_) =>
+                Navigator.pop(editContext, double.tryParse(controller.text)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(editContext),
+              child: Text('cancel'.getString(editContext)),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(editContext, double.tryParse(controller.text)),
+              child: Text('ok'.getString(editContext)),
+            ),
+          ],
+        ),
+      );
+      if (entered != null && mounted) {
+        setState(() => _value = entered.clamp(min, max));
+      }
+    } finally {
+      controller.dispose();
+    }
   }
 }
 

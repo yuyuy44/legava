@@ -62,27 +62,36 @@ void main() {
     final end = src.indexOf('/// 自定义 Hosts 编辑', start);
     final dialog = src.substring(start, end);
 
+    // 自动/自定义开关
+    expect(dialog.contains('SwitchListTile('), isTrue);
+    expect(
+      dialog.contains("title: Text('custom_label'.getString(context))"),
+      isTrue,
+    );
+    expect(dialog.contains('value: !_auto'), isTrue);
+    // 自定义时才显示滑块 + 数值
+    expect(dialog.contains('if (!_auto) ...['), isTrue);
     expect(dialog.contains('Slider('), isTrue);
     expect(dialog.contains('min: min'), isTrue);
     expect(dialog.contains('max: max'), isTrue);
-    // Slider 必须无条件显示（不在 if (!_auto) 分支里），打开即可调
-    final slider = dialog.indexOf('Slider(');
-    final autoBtn = dialog.indexOf(
-      "'bottom_bar_height_auto'.getString(context)",
+    // 点击数值弹精确输入框
+    expect(
+      dialog.contains('onTap: () => _editValue(context, min, max)'),
+      isTrue,
     );
-    expect(slider, greaterThan(0));
-    expect(dialog.substring(0, slider).contains('if (!_auto)'), isFalse);
-    expect(autoBtn, greaterThan(0));
-    expect(dialog.contains('_auto = false; // 拖动即进入自定义'), isTrue);
+    expect(dialog.contains('Future<void> _editValue('), isTrue);
+    expect(
+      dialog.contains('TextInputType.numberWithOptions(decimal: true)'),
+      isTrue,
+    );
+    expect(dialog.contains('double.tryParse(controller.text)'), isTrue);
     // DialogRoute<double> 必须返回 double，不能是 int 0
     expect(
       dialog.contains('_auto ? 0.0 : _value'),
       isTrue,
       reason: '自动档返回 int 0 会抛 DialogRoute<double> 类型错误',
     );
-    // 不应再有固定档位或开关
     expect(dialog.contains('SimpleDialogOption('), isFalse);
-    expect(dialog.contains('SwitchListTile('), isFalse);
 
     final setting = File('lib/ui/config/other_config_fragment.dart')
         .readAsStringSync();
