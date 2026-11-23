@@ -546,12 +546,37 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 自动 / 自定义 左右开关
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('custom_label'.getString(context)),
-            value: !_auto,
-            onChanged: (value) => setState(() => _auto = !value),
+          // 自动 [开关] 自定义：左侧自动、右侧自定义
+          Row(
+            children: [
+              Text(
+                'bottom_bar_height_auto'.getString(context),
+                style: TextStyle(
+                  color: _auto
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+              ),
+              Switch(
+                value: !_auto,
+                onChanged: (value) => setState(() {
+                  _auto = !value;
+                  // 自动档位值为 0，切到自定义时必须落到合法区间，
+                  // 否则 Slider(value: 0) 会断言越界
+                  if (value && (_value < min || _value > max)) {
+                    _value = 49;
+                  }
+                }),
+              ),
+              Text(
+                'custom_label'.getString(context),
+                style: TextStyle(
+                  color: !_auto
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+              ),
+            ],
           ),
           if (!_auto) ...[
             const SizedBox(height: 8),
@@ -571,7 +596,8 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
               ),
             ),
             Slider(
-              value: _value,
+              // clamp 兜底：任何路径传入区间外的值都不让 Slider 断言崩溃
+              value: _value.clamp(min, max),
               min: min,
               max: max,
               divisions: (max - min).round(),

@@ -62,18 +62,22 @@ void main() {
     final end = src.indexOf('/// 自定义 Hosts 编辑', start);
     final dialog = src.substring(start, end);
 
-    // 自动/自定义开关
-    expect(dialog.contains('SwitchListTile('), isTrue);
-    expect(
-      dialog.contains("title: Text('custom_label'.getString(context))"),
-      isTrue,
+    // 布局：自动 [开关] 自定义（左自动、右自定义）
+    final autoLabel = dialog.indexOf(
+      "'bottom_bar_height_auto'.getString(context)",
     );
+    final switchPos = dialog.indexOf('Switch(');
+    final customLabel = dialog.indexOf("'custom_label'.getString(context)");
+    expect(autoLabel, greaterThan(0));
+    expect(switchPos, greaterThan(autoLabel));
+    expect(customLabel, greaterThan(switchPos));
     expect(dialog.contains('value: !_auto'), isTrue);
+    expect(dialog.contains('SwitchListTile('), isFalse);
     // 自定义时才显示滑块 + 数值
     expect(dialog.contains('if (!_auto) ...['), isTrue);
     expect(dialog.contains('Slider('), isTrue);
-    expect(dialog.contains('min: min'), isTrue);
-    expect(dialog.contains('max: max'), isTrue);
+    // Slider 必须 clamp 兜底，避免自动档 0.0 触发断言崩溃
+    expect(dialog.contains('value: _value.clamp(min, max)'), isTrue);
     // 点击数值弹精确输入框
     expect(
       dialog.contains('onTap: () => _editValue(context, min, max)'),
