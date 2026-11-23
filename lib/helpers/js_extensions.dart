@@ -15,7 +15,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:charset/charset.dart';
 import 'package:legava/utils/app_charset.dart';
-import 'package:legava/ui/widget/toast/app_toast.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
@@ -2760,7 +2760,7 @@ mixin JsExtensions {
     String message, {
     Duration duration = const Duration(seconds: 2),
   }) {
-    showAppToast(message, duration: duration);
+    AppToast.showMessage(message, duration: duration);
     // 保留日志留痕，便于无界面时回溯
     AppLog().put('toast: $message');
   }

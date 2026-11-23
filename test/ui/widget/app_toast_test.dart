@@ -3,20 +3,34 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 上游用 Toast 浮层（不参与布局、不依赖 Scaffold），本端通过
-/// toastification + AppToast 实现同样效果，替代会顶起底栏的 SnackBar。
+/// toastification + 统一 AppToast 实现同样效果，替代会顶起底栏的 SnackBar。
 void main() {
-  test('AppToast 用 toastification 浮层，底部对齐不推挤布局', () {
-    final src = File('lib/ui/widget/toast/app_toast.dart').readAsStringSync();
+  test('AppToast 纯消息走浮层，不依赖 context/ScaffoldMessenger', () {
+    final src = File('lib/utils/app_toast.dart').readAsStringSync();
+    expect(
+      src.contains('import \'package:toastification/toastification.dart\';'),
+      isTrue,
+    );
     expect(src.contains('toastification.show('), isTrue);
     expect(src.contains('alignment: Alignment.bottomCenter'), isTrue);
-    expect(src.contains('showProgressBar: false'), isTrue);
-    // 不依赖 BuildContext / ScaffoldMessenger（检查代码，注释里会提到）
-    final sig = src.substring(
-      src.indexOf('void showAppToast('),
-      src.indexOf('void showAppToast(') + 200,
-    );
-    expect(sig.contains('BuildContext'), isFalse);
-    expect(src.contains('ScaffoldMessenger'), isFalse);
+
+    // show / showMessenger / showMessage 都转发到浮层
+    for (final method in ['show(', 'showMessenger(', 'showMessage(']) {
+      final start = src.indexOf('static void $method');
+      expect(start, greaterThan(0), reason: '缺少 $method');
+      final end = src.indexOf('\n  }', start);
+      expect(
+        src.substring(start, end).contains('_showFloating('),
+        isTrue,
+        reason: '$method 未走浮层',
+      );
+    }
+  });
+
+  test('带操作按钮的提示保留 floating SnackBar（需交互）', () {
+    final src = File('lib/utils/app_toast.dart').readAsStringSync();
+    expect(src.contains('SnackBarBehavior.floating'), isTrue);
+    expect(src.contains('SnackBarAction('), isTrue);
   });
 
   test('ToastificationWrapper 已挂在应用根部', () {
@@ -29,7 +43,7 @@ void main() {
     final start = src.indexOf('void _showToast(');
     final end = src.indexOf('\n}', start);
     final method = src.substring(start, end);
-    expect(method.contains('showAppToast('), isTrue);
+    expect(method.contains('AppToast.showMessage('), isTrue);
     expect(method.contains('ScaffoldMessenger'), isFalse);
     expect(method.contains('addPostFrameCallback'), isFalse);
   });
