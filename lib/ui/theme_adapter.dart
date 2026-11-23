@@ -363,6 +363,12 @@ class ThemeAdapter {
         contentTextStyle: isLight
             ? const TextStyle(color: Colors.white)
             : const TextStyle(color: Colors.black),
+        // 上游用 Toast（浮层，不参与布局）。本端 SnackBar 默认 fixed 模式
+        // 会被 Scaffold 的底栏/SafeArea 顶起，在没底栏的阅读页也留出空白。
+        // floating 让它浮在内容之上，不推挤布局、不吃底栏高度。
+        behavior: SnackBarBehavior.floating,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       tabBarTheme: TabBarThemeData(indicatorColor: accentColor),
     );

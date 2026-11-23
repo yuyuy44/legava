@@ -1127,55 +1127,64 @@ class _MainActivityState extends ConsumerState<MainActivity>
           // 背景由外层 DecoratedBox 画满整个 barHeight（含安全区）。
           child: Padding(
             padding: EdgeInsets.only(bottom: bottomSafeArea * 0.4),
-            child: Row(
-              children: List.generate(tabs.length, (index) {
-                final tab = tabs[index];
-                final isSelected = index == _currentIndex;
-                final iconColor = isSelected ? accentColor : secondaryTextColor;
+            // 图标区定高：否则 Row 会被拉伸到 barHeight - padding
+            // （= 49 + 34 - 13.6 ≈ 69pt），自动模式下显得过高。
+            // 剩余高度留给底部背景，不参与布局。
+            child: SizedBox(
+              height: iconAreaHeight,
+              child: Row(
+                children: List.generate(tabs.length, (index) {
+                  final tab = tabs[index];
+                  final isSelected = index == _currentIndex;
+                  final iconColor = isSelected
+                      ? accentColor
+                      : secondaryTextColor;
 
-                // 图集模式：用自定义图片替换内置图标。
-                // 上游 getStateDrawable 在图片模式下不套 tint，这里同样
-                // 不给图片染色；未选图缺失时用选中图 + 40% 透明度。
-                final skinIcon = BottomBarSkinManager.instance.resolveIconSync(
-                  bottomBarSkinSlotForTab(tab.name),
-                  isSelected,
-                );
-                Widget iconWidget;
-                if (skinIcon != null) {
-                  Widget image = Image.file(
-                    skinIcon.file,
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.contain,
-                  );
-                  if (skinIcon.faded) {
-                    image = Opacity(opacity: 0.4, child: image);
+                  // 图集模式：用自定义图片替换内置图标。
+                  // 上游 getStateDrawable 在图片模式下不套 tint，这里同样
+                  // 不给图片染色；未选图缺失时用选中图 + 40% 透明度。
+                  final skinIcon = BottomBarSkinManager.instance
+                      .resolveIconSync(
+                        bottomBarSkinSlotForTab(tab.name),
+                        isSelected,
+                      );
+                  Widget iconWidget;
+                  if (skinIcon != null) {
+                    Widget image = Image.file(
+                      skinIcon.file,
+                      width: 24,
+                      height: 24,
+                      fit: BoxFit.contain,
+                    );
+                    if (skinIcon.faded) {
+                      image = Opacity(opacity: 0.4, child: image);
+                    }
+                    iconWidget = image;
+                  } else {
+                    iconWidget = Icon(tab.icon, color: iconColor);
                   }
-                  iconWidget = image;
-                } else {
-                  iconWidget = Icon(tab.icon, color: iconColor);
-                }
-                // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
-                if (tab == MainTab.bookshelf && upBooksCount > 0) {
-                  iconWidget = Badge(
-                    label: Text('$upBooksCount'),
-                    child: iconWidget,
-                  );
-                }
+                  // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
+                  if (tab == MainTab.bookshelf && upBooksCount > 0) {
+                    iconWidget = Badge(
+                      label: Text('$upBooksCount'),
+                      child: iconWidget,
+                    );
+                  }
 
-                return Expanded(
-                  child: InkWell(
-                    onTap: () => _onTabSelected(index),
-                    // 对应原项目 selector_image.xml:
-                    //   pressed=#63ACACAC, focused=#63858585
-                    // 覆盖整个 item 区域（矩形，非圆角矩形）
-                    hoverColor: const Color(0x63858585),
-                    splashColor: const Color(0x63ACACAC),
-                    highlightColor: const Color(0x63ACACAC),
-                    child: Center(child: iconWidget),
-                  ),
-                );
-              }),
+                  return Expanded(
+                    child: InkWell(
+                      onTap: () => _onTabSelected(index),
+                      // 对应原项目 selector_image.xml:
+                      //   pressed=#63ACACAC, focused=#63858585
+                      // 覆盖整个 item 区域（矩形，非圆角矩形）
+                      hoverColor: const Color(0x63858585),
+                      splashColor: const Color(0x63ACACAC),
+                      highlightColor: const Color(0x63ACACAC),
+                      child: Center(child: iconWidget),
+                    ),
+                  );
+                }),
+              ),
             ),
           ),
         ),

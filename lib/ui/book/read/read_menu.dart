@@ -9,7 +9,9 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/reader_menu_config.dart';
 import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
+
 import 'config/reader_menu_config_dialog.dart'; // 阅读器全部功能配置
+
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -1091,8 +1093,12 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         // 外层补一层与 ll_bottom_bg 同色的背景，覆盖安全区那条留白。
         ColoredBox(
           color: isEInkMode ? Colors.white : _bgColor,
-          child: SafeArea(
-            top: false,
+          // 与主页底栏一致：只让出部分安全区，避免底部空白过高。
+          // 背景由 ColoredBox 铺满到屏幕底，内容下移填充空白。
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewPaddingOf(context).bottom * 0.4,
+            ),
             child: _buildBottomSettings(context, isEInkMode),
           ),
         ),

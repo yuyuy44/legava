@@ -114,36 +114,62 @@ class LauncherIconHelp {
   /// 更换启动器图标（对应原项目 changeIcon(icon)）
   ///
   /// 返回 true 表示已提交更改；Android 上实际切换在应用进入后台后生效。
+  /// 最近一次换图标失败原因（供 UI 直接展示真实错误）
+  String? lastError;
+
   Future<bool> changeIcon(String? icon) async {
+    lastError = null;
     if (icon == null || icon.isEmpty || icon == defaultIconKey) {
       return _restoreDefault();
     }
-    if (!isSupported()) return false;
+    if (!isSupported()) {
+      lastError = getUnsupportedReason();
+      return false;
+    }
 
     try {
-      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) return false;
+      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) {
+        lastError = Platform.isIOS
+            ? 'iOS 未声明可替换图标（Info.plist CFBundleAlternateIcons）'
+            : '设备不支持动态更换图标';
+        _log('换图标失败: $lastError');
+        return false;
+      }
       await DynamicAppIconFlutterPlus.setAlternateIconName(
         icon,
         // Android: 推迟到后台生效，避免 OEM 启动器踢回桌面；iOS 忽略此参数。
         deferUntilBackground: Platform.isAndroid,
       );
+      _log('换图标成功: $icon');
       return true;
-    } catch (_) {
+    } catch (e) {
+      // 之前 catch (_) 把错误全吞了，UI 只能显示笼统的「请检查是否支持」，
+      // 无法区分「图片没打进 bundle」与「系统拒绝」等真实原因。
+      lastError = '换图标失败: $e';
+      _log(lastError!);
       return false;
     }
   }
 
   /// 恢复默认图标
   Future<bool> _restoreDefault() async {
-    if (!isSupported()) return false;
+    if (!isSupported()) {
+      lastError = getUnsupportedReason();
+      return false;
+    }
     try {
-      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) return false;
+      if (!await DynamicAppIconFlutterPlus.supportsAlternateIcons) {
+        lastError = '设备不支持动态更换图标';
+        return false;
+      }
       await DynamicAppIconFlutterPlus.setAlternateIconName(
         null,
         deferUntilBackground: Platform.isAndroid,
       );
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastError = '恢复默认图标失败: $e';
+      _log(lastError!);
       return false;
     }
   }

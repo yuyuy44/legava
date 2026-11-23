@@ -127,4 +127,6 @@ void _safeAreaGuard() {
   // 用部分安全区 padding 让图标避让并填充空白，背景仍画满
   expect(nav.contains('EdgeInsets.only(bottom: bottomSafeArea * 0.4)'), isTrue);
   expect(nav.contains('height: barHeight'), isTrue);
+  // 图标区必须定高，否则 Row 被拉伸到 barHeight-padding 显得过高
+  expect(nav.contains('height: iconAreaHeight'), isTrue);
 }

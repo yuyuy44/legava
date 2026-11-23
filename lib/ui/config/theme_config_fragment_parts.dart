@@ -417,9 +417,12 @@ class _LauncherIconDialogState extends State<_LauncherIconDialog> {
                     ),
                   );
                 } else {
-                  // 换图标失败时给出可诊断的原因（插件未注册 / 系统不支持 /
-                  // Info.plist 未声明），而不是笼统的「请检查设备是否支持」。
-                  final reason = await LauncherIconHelp().diagnoseSupport();
+                  // 优先展示 changeIcon 的真实异常（如 iOS 系统拒绝、
+                  // 备选图标未打进 bundle），没有再回落到能力诊断。
+                  final helper = LauncherIconHelp();
+                  final reason = helper.lastError is String
+                      ? helper.lastError
+                      : await helper.diagnoseSupport();
                   if (!state.mounted) return;
                   ScaffoldMessenger.of(state.context).showSnackBar(
                     SnackBar(
