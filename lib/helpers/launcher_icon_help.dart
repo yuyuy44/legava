@@ -19,6 +19,7 @@ library;
 
 import 'dart:io' show Platform;
 
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
 
 import '../utils/app_i18n.dart';
@@ -168,6 +169,26 @@ class LauncherIconHelp {
 
   /// 检查平台是否支持动态更换图标
   bool isSupported() => Platform.isAndroid || Platform.isIOS;
+
+  /// 诊断原生插件是否可用。返回 null 表示完全支持；否则返回可直接展示的原因。
+  ///
+  /// 真机上「更换失败，请检查设备是否支持」太笼统：iOS 上常见的是
+  /// MethodChannel 未注册（MissingPluginException）或系统
+  /// supportsAlternateIcons=false，两者原因完全不同。
+  Future<String?> diagnoseSupport() async {
+    if (!isSupported()) return getUnsupportedReason();
+    try {
+      final supported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
+      if (supported) return null;
+      return Platform.isIOS
+          ? 'iOS 系统未声明可替换图标（检查 Info.plist 的 CFBundleAlternateIcons）'
+          : '设备系统不支持动态更换图标';
+    } on MissingPluginException {
+      return '原生换图标插件未注册，请重新构建安装应用';
+    } catch (e) {
+      return '换图标能力检测失败: $e';
+    }
+  }
 
   /// 获取不支持的原因
   String getUnsupportedReason() {

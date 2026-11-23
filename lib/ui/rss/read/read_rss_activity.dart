@@ -512,6 +512,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 rssSource: getSource(),
                 onWebViewCreated: (controller) {
                   _webViewController = controller;
+                  // 历史标题回填依赖 titleProvider；浏览器页设置了它，
+                  // 这里之前漏设，导致历史条目只有 URL 没有标题。
+                  _history.titleProvider = () => controller.getTitle();
                   // 浏览器页同样注入 java 桥：上游正文页与浏览页是同一个
                   // WebView，`addJavascriptInterface(.., "java")` 对两者都生效。
                   // 这里没有解析后的正文，getString 系列会基于空内容求值。
@@ -1179,6 +1182,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       NavigationDelegate(
         onPageStarted: (url) {
           _cancelNavigationFallback();
+          // 与浏览器页一致：在新地址处截断前进分支并记录历史。
+          // 只靠 onPageFinished 补记会让连续跳转的中间页丢失、标题错位。
+          _history.onPageStarted(url);
           if (!mounted) return;
           _loadingProgress.value = 0;
         },

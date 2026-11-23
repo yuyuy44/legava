@@ -442,6 +442,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 对齐上游书源页 isCanDrag：只有手动排序才允许拖拽写 customOrder，
       // 否则视图排序会把拖拽结果立刻排回去，还污染手动序。
       reorderEnabled: _sortType == RssSourceSort.custom,
+      // 与书源页一致的区域分离：长按 item 主体进入多选，只有手柄触发排序。
+      // 之前用默认的整项 ReorderableDelayedDragStartListener，长按会同时
+      // 命中拖拽与多选两条手势路径，render tree 索引定位错乱导致空指针。
+      useExternalDragHandle: true,
+      config: const DragSelectConfig(slideAreaLeft: 16),
       itemCount: _sources.length,
       callback: _RssSourceDragSelectCallback(
         sources: _sources,
@@ -467,9 +472,16 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                   _handleSelectChange(index, value ?? false);
                 },
               ),
-              // 拖拽手柄占位（DragSelectReorderableListView 内部
-              // 已通过 SliverReorderableList + ReorderableDelayedDragStartListener
-              // 统一管理长按拖拽排序，无需显式 ReorderableDragStartListener）
+              // 外部拖拽手柄：useExternalDragHandle=true 时由 item 自行在
+              // 手柄区域嵌入监听器，与书源页一致；长按其余区域进入多选。
+              if (_sortType == RssSourceSort.custom)
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(Icons.drag_indicator, size: 20),
+                  ),
+                ),
             ],
           ),
           trailing: Row(

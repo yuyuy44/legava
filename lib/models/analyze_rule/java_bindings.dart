@@ -706,4 +706,14 @@ const String kJavaObjectScript = '''
   java.getThemeConfigMap = function () {
     try { return JSON.parse(java.getThemeConfig()); } catch (e) { return {}; }
   };
+
+  // 部分第三方书源（尤其加密的发现规则）用裸 decode(s) 解 Base64，
+  // 典型写法 JSON.parse(decode(fl_content))。若脚本自身没定义该函数，
+  // 上游 Rhino 也没有内置，调用即抛 "decode is not a function"。
+  // 提供全局兜底：解失败时原样返回，不遮蔽脚本后续自定义的同名函数。
+  if (typeof decode !== 'function') {
+    decode = function (s) {
+      try { return java.base64Decode(String(s)); } catch (e) { return String(s); }
+    };
+  }
 ''';

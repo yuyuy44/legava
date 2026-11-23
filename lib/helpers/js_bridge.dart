@@ -468,20 +468,27 @@ class JsBridge {
     // QueryTTF 对象的方法（上游 QueryTTF.java 的公开方法）。
     // 句柄仍由 _storeObject / _retrieveObject 管理，JS 侧负责把句柄包成
     // 带方法的对象，调用时把句柄传回来。
-    QueryTTF? ttfAt(args) =>
-        _retrieveObject(_getArgAt(args, 0)) as QueryTTF?;
-    _register('ttfGetGlyfById', (args) =>
-        ttfAt(args)?.getGlyfById(_getIntAt(args, 1)) ?? '');
-    _register('ttfGetGlyfIdByUnicode', (args) =>
-        ttfAt(args)?.getGlyfIdByUnicode(_getIntAt(args, 1)) ?? -1);
-    _register('ttfGetGlyfByUnicode', (args) =>
-        ttfAt(args)?.getGlyfByUnicode(_getIntAt(args, 1)) ?? '');
+    QueryTTF? ttfAt(args) => _retrieveObject(_getArgAt(args, 0)) as QueryTTF?;
+    _register(
+      'ttfGetGlyfById',
+      (args) => ttfAt(args)?.getGlyfById(_getIntAt(args, 1)) ?? '',
+    );
+    _register(
+      'ttfGetGlyfIdByUnicode',
+      (args) => ttfAt(args)?.getGlyfIdByUnicode(_getIntAt(args, 1)) ?? -1,
+    );
+    _register(
+      'ttfGetGlyfByUnicode',
+      (args) => ttfAt(args)?.getGlyfByUnicode(_getIntAt(args, 1)) ?? '',
+    );
     _register('ttfGetUnicodeByGlyf', (args) {
       final glyph = _getNullableString(args, 1) ?? '';
       return ttfAt(args)?.getUnicodeByGlyf(glyph) ?? -1;
     });
-    _register('ttfIsBlankUnicode', (args) =>
-        ttfAt(args)?.isBlankUnicode(_getIntAt(args, 1)) ?? false);
+    _register(
+      'ttfIsBlankUnicode',
+      (args) => ttfAt(args)?.isBlankUnicode(_getIntAt(args, 1)) ?? false,
+    );
   }
 
   /// 注册其他方法
@@ -574,15 +581,15 @@ class JsBridge {
       final title = _getNullableString(args, 1) ?? '';
       jsExt.startBrowser(url, title: title);
       return null;
-      });
+    });
 
-      // showBrowser - 半屏内置浏览器（对应上游 JsExtensions.showBrowser）
-      //
-      // 与 startBrowser 的区别：startBrowser 是「书源验证」——全屏页、保存网页
-      // 源码、成功后重取；showBrowser 只是展示：半屏弹窗，可带 html / preloadJs /
-      // 高度配置。书源用它在登录或过验证时弹小窗，混用验证页会多出保存源码的
-      // 副作用，所以必须是独立桥而不是复用 startBrowser。
-      _register('showBrowser', (args) {
+    // showBrowser - 半屏内置浏览器（对应上游 JsExtensions.showBrowser）
+    //
+    // 与 startBrowser 的区别：startBrowser 是「书源验证」——全屏页、保存网页
+    // 源码、成功后重取；showBrowser 只是展示：半屏弹窗，可带 html / preloadJs /
+    // 高度配置。书源用它在登录或过验证时弹小窗，混用验证页会多出保存源码的
+    // 副作用，所以必须是独立桥而不是复用 startBrowser。
+    _register('showBrowser', (args) {
       if (SourceNavigationPolicy.shouldSuppress(
         AppConfig.instance.blockSourceNavigation,
       )) {
@@ -592,14 +599,9 @@ class JsBridge {
       final html = _getNullableString(args, 1);
       final preloadJs = _getNullableString(args, 2);
       final config = _getNullableString(args, 3);
-      jsExt.showBrowser(
-        url,
-        html: html,
-        preloadJs: preloadJs,
-        config: config,
-      );
+      jsExt.showBrowser(url, html: html, preloadJs: preloadJs, config: config);
       return null;
-      });
+    });
 
     // startBrowserAwait - 启动浏览器并等待结果
     _registerAsync('startBrowserAwait', (args) async {
@@ -897,6 +899,20 @@ class JsBridge {
     // 一并解开，与上面的 encodeURI 不对称：`decodeURI(encodeURI(x))` 不再等于 x。
     _register('decodeURI', (args) => UrlEncoder.jsDecodeUri(_getString(args)));
 
+    // 部分第三方书源用裸 decode(s) 解 Base64 内容（常见于加密发现规则，
+    // 如 JSON.parse(decode(fl_content))）。上游未内置该全局函数，但脚本
+    // 自行定义前若被局部作用域遮蔽就会抛 "decode is not a function"。
+    // 这里补一个全局兜底：解不出时原样返回，避免把明文也当成错误。
+    _register('decode', (args) {
+      final s = _getString(args);
+      try {
+        final decoded = jsExt.base64Decode(s);
+        return decoded.isEmpty ? s : decoded;
+      } catch (_) {
+        return s;
+      }
+    });
+
     // escape
     _register('escape', (args) => jsExt.escape(_getString(args)));
 
@@ -994,12 +1010,14 @@ class JsBridge {
         html: at(0),
         url: url,
         javaScript: javaScript,
-        cacheFirst: list.length > 3 &&
+        cacheFirst:
+            list.length > 3 &&
             (list[3] == true || list[3]?.toString() == 'true'),
         sourceUrl: jsExt.source?.getKey?.call()?.toString() ?? '',
       );
       // 已经命中渲染缓存就不必再弹一次后台 WebView
-      final alreadyRendered = url != null &&
+      final alreadyRendered =
+          url != null &&
           (SyncWebView.hasRendered(url, javaScript) ||
               SyncWebView.hasRendered(url, null));
       if (url != null && url.isNotEmpty && !alreadyRendered) {
@@ -1051,8 +1069,8 @@ class JsBridge {
     _register('javaSingleFlightEnd', (args) {
       final list = args is List ? args : <dynamic>[args];
       final key = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
-      final ok = list.length > 1 &&
-          (list[1] == true || list[1]?.toString() == 'true');
+      final ok =
+          list.length > 1 && (list[1] == true || list[1]?.toString() == 'true');
       sourceSingleFlightEnd(key, success: ok);
       return null;
     });
@@ -1095,11 +1113,8 @@ class JsBridge {
     _register('sourceEvalLoginActionV2', (args) {
       try {
         final list = args is List ? args : <dynamic>[args];
-        String at(int i) =>
-            list.length > i ? list[i]?.toString() ?? '' : '';
-        return loginSource()?.evalLoginActionV2?.call(
-              at(0), at(1), at(2),
-            ) ??
+        String at(int i) => list.length > i ? list[i]?.toString() ?? '' : '';
+        return loginSource()?.evalLoginActionV2?.call(at(0), at(1), at(2)) ??
             '';
       } catch (_) {
         return '';
@@ -1172,10 +1187,7 @@ class JsBridge {
     _register('javaSearchBook', (args) {
       final list = args is List ? args : <dynamic>[args];
       if (list.isEmpty) return false;
-      return jsExt.searchBook(
-        list[0],
-        list.length > 1 ? list[1] : null,
-      );
+      return jsExt.searchBook(list[0], list.length > 1 ? list[1] : null);
     });
     _register('javaRefreshBookToc', (args) {
       postRefresh(EventBus.refreshBookToc);

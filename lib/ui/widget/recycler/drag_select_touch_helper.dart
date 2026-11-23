@@ -369,7 +369,9 @@ class _DragSelectListViewState extends State<DragSelectListView> {
       // 遍历可见子项（RenderSliverList.firstChild -> childAfter 链表）
       RenderBox? child = sliverList.firstChild;
       while (child != null) {
-        if (!child.hasSize) {
+        // 跳过已 detach 的 child：长按拖拽期间列表重建会让 renderObject
+        // 变 null，localToGlobal 会抛 Null check operator used on a null value。
+        if (!child.hasSize || !child.attached) {
           child = sliverList.childAfter(child);
           continue;
         }
@@ -954,7 +956,9 @@ class _DragSelectReorderableListViewState
     for (final sliverList in sliverLists) {
       RenderBox? child = sliverList.firstChild;
       while (child != null) {
-        if (!child.hasSize) {
+        // 长按拖拽期间列表可能重建，child 已被 detach；此时 localToGlobal
+        // 会命中 Null check operator used on a null value（renderObject 为 null）。
+        if (!child.hasSize || !child.attached) {
           child = sliverList.childAfter(child);
           continue;
         }

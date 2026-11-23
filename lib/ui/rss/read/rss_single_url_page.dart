@@ -167,6 +167,9 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             keepNativeNavigation: true,
             onWebViewCreated: _onWebViewCreated,
             onPageStarted: (current) {
+              // 与浏览器页一致：记录访问地址并截断前进分支，
+              // 否则「历史记录」对话框始终为空。
+              _history.onPageStarted(current);
               if (!mounted) return;
               _progress.value = 0;
               _startLoadWatchdog();
@@ -177,6 +180,8 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
               });
             },
             onPageFinished: (current) {
+              // 回填历史标题（titleProvider 在 _onWebViewCreated 中设置）
+              _history.onPageFinished(current);
               if (!mounted) return;
               _stopLoadWatchdog();
               _progress.value = 1;
