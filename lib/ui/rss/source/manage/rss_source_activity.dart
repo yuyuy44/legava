@@ -19,6 +19,7 @@ import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/rss/source/manage/group_manage_dialog.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_adapter.dart';
+import 'package:legava/ui/rss/source/manage/rss_source_item.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_sort.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
@@ -458,83 +459,38 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       itemBuilder: (context, index) {
         final source = _sources[index];
         final isSelected = _selectedSourceUrls.contains(source.sourceUrl);
+        final canDrag = _sortType == RssSourceSort.custom;
 
-        return ListTile(
-          selected: isSelected,
-          title: Text(source.getDisplayNameGroup()),
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // cb_source（对应原项目 ThemeCheckBox）
-              Checkbox(
-                value: isSelected,
-                onChanged: (value) {
-                  _handleSelectChange(index, value ?? false);
-                },
-              ),
-              // 外部拖拽手柄：useExternalDragHandle=true 时由 item 自行在
-              // 手柄区域嵌入监听器，与书源页一致；长按其余区域进入多选。
-              if (_sortType == RssSourceSort.custom)
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Icon(Icons.drag_indicator, size: 20),
-                  ),
-                ),
-            ],
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // swt_enabled（对应原项目 ThemeSwitch）
-              Switch(
-                value: source.enabled,
-                onChanged: (value) {
-                  unawaited(_toggleEnabled(source, value));
-                },
-              ),
-              // iv_edit（对应原项目编辑图标按钮）
-              IconButton(
-                icon: const Icon(Icons.edit, size: 20),
-                tooltip: 'edit'.getString(context),
-                onPressed: () {
-                  unawaited(_navigateToEdit(source.sourceUrl));
-                },
-              ),
-              // iv_menu_more（对应原项目更多菜单图标按钮）
-              // 菜单项对应原项目 rss_source_item.xml: 置顶/置底/删除
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, size: 20),
-                tooltip: 'label_more'.getString(context),
-                padding: EdgeInsets.zero,
-                onSelected: (value) {
-                  unawaited(_onItemMenuSelected(value, source));
-                },
-                itemBuilder: (context) => [
-                  // R.string.to_top = "置顶"
-                  PopupMenuItem(
-                    value: 'top',
-                    child: Text('to_top'.getString(context)),
-                  ),
-                  // R.string.to_bottom = "置底"
-                  PopupMenuItem(
-                    value: 'bottom',
-                    child: Text('to_bottom'.getString(context)),
-                  ),
-                  // R.string.delete = "删除"
-                  PopupMenuItem(
-                    value: 'del',
-                    child: Text('delete'.getString(context)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          onTap: () {
-            _toggleSelection(source.sourceUrl);
+        return RssSourceItem(
+          source: source,
+          index: index,
+          isSelected: isSelected,
+          isDragEnabled: canDrag,
+          isMultiSelectMode: _selectedSourceUrls.isNotEmpty,
+          onEnabledChanged: (value) {
+            unawaited(_toggleEnabled(source, value));
           },
-          // 原项目无 onLongPress（菜单通过 iv_menu_more 按钮触发）
+          onSelectionChanged: (selected) {
+            _handleSelectChange(index, selected);
+          },
+          onTap: () {
+            // 与书源页一致：多选模式点主体切换选中，否则进编辑页
+            if (_selectedSourceUrls.isNotEmpty) {
+              _toggleSelection(source.sourceUrl);
+            } else {
+              unawaited(_navigateToEdit(source.sourceUrl));
+            }
+          },
+          onLongPress: () {
+            // 长按主体（非 dragHandle）进入多选模式
+            if (_selectedSourceUrls.isEmpty) {
+              _toggleSelection(source.sourceUrl);
+            }
+          },
+          onEdit: () => unawaited(_navigateToEdit(source.sourceUrl)),
+          onMenuSelected: (value) {
+            unawaited(_onItemMenuSelected(value, source));
+          },
         );
       },
     );

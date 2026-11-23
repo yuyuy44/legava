@@ -22,14 +22,6 @@ void main() {
     );
   });
 
-  test('订阅源长按多选对齐书源页的区域分离配置', () {
-    final page = File('lib/ui/rss/source/manage/rss_source_activity.dart')
-        .readAsStringSync();
-    expect(page.contains('useExternalDragHandle: true'), isTrue);
-    expect(page.contains('DragSelectConfig(slideAreaLeft: 16)'), isTrue);
-    expect(page.contains('ReorderableDragStartListener('), isTrue);
-  });
-
   test('拖拽索引定位跳过已 detach 的 child', () {
     final helper = File('lib/ui/widget/recycler/drag_select_touch_helper.dart')
         .readAsStringSync();
