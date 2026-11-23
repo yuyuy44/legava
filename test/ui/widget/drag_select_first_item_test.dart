@@ -33,4 +33,29 @@ void main() {
     expect(comment.contains('selectFirstItem'), isTrue);
     expect(comment.contains('起始项'), isTrue);
   });
+
+  test('长按进入多选后立即激活拖拽态（不松手可续拖）', () {
+    // helper 暴露公开激活方法与公开 State（供 GlobalKey 调用）
+    expect(helper.contains('void activateDragSelect(int position)'), isTrue);
+    expect(helper.contains('class DragSelectReorderableListViewState'), isTrue);
+
+    // 书源/订阅源两页都持有 GlobalKey 并在长按回调里激活
+    for (final path in [
+      'lib/ui/book/source/manage/book_source_activity.dart',
+      'lib/ui/rss/source/manage/rss_source_activity.dart',
+    ]) {
+      final src = File(path).readAsStringSync();
+      expect(
+        src.contains('GlobalKey<DragSelectReorderableListViewState>'),
+        isTrue,
+        reason: '$path 未持有拖拽选择 State key',
+      );
+      expect(src.contains('key: _dragSelectKey'), isTrue, reason: path);
+      expect(
+        src.contains('_dragSelectKey.currentState?.activateDragSelect(index)'),
+        isTrue,
+        reason: '$path 长按后未激活拖拽态，无法不松手续拖',
+      );
+    }
+  });
 }

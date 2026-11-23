@@ -1,6 +1,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -58,6 +59,10 @@ class _BookSourceManageScreenState
     extends ConsumerState<BookSourceManageScreen> {
   /// 搜索控制器
   final _searchController = TextEditingController();
+
+  /// 拖拽多选列表 State：长按进入多选时调用 activateDragSelect，
+  /// 让手指不松手即可继续拖动批量选（对齐上游 activeSelect）。
+  final _dragSelectKey = GlobalKey<DragSelectReorderableListViewState>();
 
   /// 是否显示搜索栏
   bool _showSearchBar = false;
@@ -317,9 +322,11 @@ class _BookSourceManageScreenState
         // 过滤掉部分已选源，用 selectedSources.length 会出现
         //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
         title: Text(
-          I18nFmt.selectedCountItems(state.sources
+          I18nFmt.selectedCountItems(
+            state.sources
                 .where((s) => state.selectedSources.contains(s))
-                .length,),
+                .length,
+          ),
         ),
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -775,6 +782,7 @@ class _BookSourceManageScreenState
     // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作
     final isManualSort = state.isDragEnabled && !state.showSourceHost;
     return DragSelectReorderableListView(
+      key: _dragSelectKey,
       itemCount: state.sources.length,
       reorderEnabled: isManualSort,
       useExternalDragHandle: true,
@@ -896,11 +904,14 @@ class _BookSourceManageScreenState
             onLongPress: () {
               // 长按其余区域（非 dragHandle）进入多选模式
               // useExternalDragHandle=true 时，dragHandle 区域的
-              // ReorderableDelayedDragStartListener 独立处理拖拽，
+              // ReorderableDragStartListener 独立处理拖拽，
               // InkWell 只包裹其余区域，两者手势不冲突
               if (!state.isMultiSelectMode) {
                 notifier.enterMultiSelectMode(source);
               }
+              // 对齐上游：长按选中第一项后立即进入拖拽选择态，
+              // 手指不松开继续移动即可批量多选
+              _dragSelectKey.currentState?.activateDragSelect(index);
             },
             onEdit: () {
               unawaited(_openSourceEditor(context, source.bookSourceUrl));
@@ -1144,9 +1155,9 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))));
     }
   }
 
@@ -1190,9 +1201,8 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.scanQrFailedArg(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.scanQrFailedArg(e))));
     }
   }
 
@@ -1310,15 +1320,14 @@ class _BookSourceManageScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            I18nFmt.exportedCountSources(state.selectedSources.length,),
+            I18nFmt.exportedCountSources(state.selectedSources.length),
           ),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.exportFailedArg(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.exportFailedArg(e))));
     }
   }
 
@@ -1353,9 +1362,8 @@ class _BookSourceManageScreenState
       await result;
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.shareFailedArg(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.shareFailedArg(e))));
     }
   }
 
@@ -1477,9 +1485,7 @@ class _BookSourceManageScreenState
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            I18nFmt.checkStartCountSources(selectedSources.length,),
-          ),
+          content: Text(I18nFmt.checkStartCountSources(selectedSources.length)),
           action: SnackBarAction(
             label: 'stop'.getString(context),
             onPressed: () => checkSourceService.stop(),
@@ -1946,9 +1952,7 @@ class _BookSourceManageScreenState
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              I18nFmt.enabledCountSources(selectedSources.length,),
-            ),
+            content: Text(I18nFmt.enabledCountSources(selectedSources.length)),
           ),
         );
         break;
@@ -1967,9 +1971,7 @@ class _BookSourceManageScreenState
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              I18nFmt.disabledCountSources(selectedSources.length,),
-            ),
+            content: Text(I18nFmt.disabledCountSources(selectedSources.length)),
           ),
         );
         break;
@@ -1980,9 +1982,7 @@ class _BookSourceManageScreenState
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              I18nFmt.toppedCountSources(selectedSources.length),
-            ),
+            content: Text(I18nFmt.toppedCountSources(selectedSources.length)),
           ),
         );
         break;
@@ -1993,9 +1993,7 @@ class _BookSourceManageScreenState
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              I18nFmt.bottomedCountSources(selectedSources.length,),
-            ),
+            content: Text(I18nFmt.bottomedCountSources(selectedSources.length)),
           ),
         );
         break;
@@ -2007,7 +2005,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              I18nFmt.enabledExploreCountSources(selectedSources.length,),
+              I18nFmt.enabledExploreCountSources(selectedSources.length),
             ),
           ),
         );
@@ -2020,7 +2018,7 @@ class _BookSourceManageScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              I18nFmt.disabledExploreCountSources(selectedSources.length,),
+              I18nFmt.disabledExploreCountSources(selectedSources.length),
             ),
           ),
         );
@@ -2100,9 +2098,7 @@ class _BookSourceManageScreenState
       await notifier.addToGroups(selectedSources, groupName);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.addedToGroupArg(groupName)),
-        ),
+        SnackBar(content: Text(I18nFmt.addedToGroupArg(groupName))),
       );
     } finally {
       controller.dispose();
@@ -2141,9 +2137,7 @@ class _BookSourceManageScreenState
       await notifier.removeFromGroups(selectedSources, groupName);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.removedFromGroupArg(groupName)),
-        ),
+        SnackBar(content: Text(I18nFmt.removedFromGroupArg(groupName))),
       );
     } finally {
       controller.dispose();
@@ -2173,9 +2167,8 @@ class _BookSourceManageScreenState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(I18nFmt.loadHelpFailed(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(I18nFmt.loadHelpFailed(e))));
     }
   }
 }

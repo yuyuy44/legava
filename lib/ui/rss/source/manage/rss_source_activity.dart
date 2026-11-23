@@ -45,6 +45,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     implements RssSourceCallback {
   final _searchController = TextEditingController();
 
+  /// 拖拽多选列表 State：长按进入多选时激活拖拽态，不松手即可继续批量选
+  final _dragSelectKey = GlobalKey<DragSelectReorderableListViewState>();
+
   /// 订阅源仓储（命名为 _repository 以避开已存在的 _sources 列表字段）
   final RssSourceRepository _repository = RssSourceRepository();
 
@@ -440,6 +443,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// - 在已选中项的滑动区域内拖动 → 触发区间多选
   Widget _buildSelectionListView() {
     return DragSelectReorderableListView(
+      key: _dragSelectKey,
       // 对齐上游书源页 isCanDrag：只有手动排序才允许拖拽写 customOrder，
       // 否则视图排序会把拖拽结果立刻排回去，还污染手动序。
       reorderEnabled: _sortType == RssSourceSort.custom,
@@ -486,6 +490,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             if (_selectedSourceUrls.isEmpty) {
               _toggleSelection(source.sourceUrl);
             }
+            // 对齐上游：立即激活拖拽态，不松手继续拖动即可批量多选
+            _dragSelectKey.currentState?.activateDragSelect(index);
           },
           onEdit: () => unawaited(_navigateToEdit(source.sourceUrl)),
           onMenuSelected: (value) {

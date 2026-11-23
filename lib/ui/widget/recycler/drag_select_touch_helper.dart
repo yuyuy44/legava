@@ -721,10 +721,12 @@ class DragSelectReorderableListView extends StatefulWidget {
 
   @override
   State<DragSelectReorderableListView> createState() =>
-      _DragSelectReorderableListViewState();
+      DragSelectReorderableListViewState();
 }
 
-class _DragSelectReorderableListViewState
+/// 公开 State，供列表项在长按进入多选时调用 [activateDragSelect]，
+/// 让手指不离开屏幕即可继续拖动批量选择（对齐上游长按即进入拖拽态）。
+class DragSelectReorderableListViewState
     extends State<DragSelectReorderableListView> {
   late ScrollController _controller;
   bool _ownsController = false;
@@ -803,6 +805,16 @@ class _DragSelectReorderableListViewState
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  /// 长按进入多选时由列表项调用：立即激活拖拽选择态，
+  /// 使用户不松手继续拖动即可批量多选。
+  ///
+  /// 对齐上游 activeSelect()：长按选中第一项的同时切到 DRAG_FROM_* 态；
+  /// 本端之前只选中第一项、不激活拖拽态，必须松手后重新按下才能拖。
+  void activateDragSelect(int position) {
+    if (!mounted) return;
+    _activeDragSelect(position);
   }
 
   /// 激活拖拽选择（对应原项目 Line 254-263 activeDragSelect）
