@@ -27,6 +27,7 @@ import 'package:legava/utils/color_utils.dart';
 
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
+import 'package:legava/utils/app_toast.dart';
 
 part 'book_search_activity_parts.dart';
 
@@ -349,7 +350,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         });
         if (exception != null) {
           // 显示错误提示（对应原项目 context.toastOnUi）
-          messenger.showSnackBar(SnackBar(content: Text(exception.toString())));
+          AppToast.showMessage(exception.toString());
         }
       };
 

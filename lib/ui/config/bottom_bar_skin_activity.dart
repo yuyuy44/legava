@@ -19,6 +19,7 @@ import '../../helpers/bottom_bar_skin_manager.dart';
 import '../../utils/app_i18n.dart';
 
 import 'package:path/path.dart' as p;
+import 'package:legava/utils/app_toast.dart';
 
 class BottomBarSkinActivity extends StatefulWidget {
   const BottomBarSkinActivity({super.key});
@@ -42,7 +43,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    AppToast.showMessage(text);
   }
 
   Future<void> _import() async {

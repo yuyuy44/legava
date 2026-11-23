@@ -1886,8 +1886,6 @@ Future<void> _openSelectedTextInBrowserImpl({
   final text = state._readViewSelectedText().trim();
   if (text.isEmpty) return;
 
-  // 提前捕获，避免 await 之后使用 BuildContext
-  final messenger = ScaffoldMessenger.of(state.context);
   final cannotOpenMsg = AppI18n.t('cannot_open_link');
 
   Uri url;
@@ -1906,14 +1904,14 @@ Future<void> _openSelectedTextInBrowserImpl({
     final canLaunch = await canLaunchUrl(url);
     if (!canLaunch) {
       if (!state.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(cannotOpenMsg)));
+      AppToast.showMessage(cannotOpenMsg);
       return;
     }
     await launchUrl(url, mode: LaunchMode.externalApplication);
   } catch (e) {
     AppLog().put('打开链接失败: $url', error: e);
     if (!state.mounted) return;
-    messenger.showSnackBar(SnackBar(content: Text(cannotOpenMsg)));
+    AppToast.showMessage(cannotOpenMsg);
   }
 }
 

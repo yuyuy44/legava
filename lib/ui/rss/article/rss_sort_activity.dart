@@ -19,6 +19,7 @@ import 'package:legava/ui/rss/article/rss_read_record_navigator.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
+import 'package:legava/utils/app_toast.dart';
 
 /// RSS 排序页面
 class RssSortActivity extends ConsumerStatefulWidget {
@@ -356,7 +357,6 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
         if (!mounted) return;
         final navigator = Navigator.of(context);
-        final messenger = ScaffoldMessenger.of(context);
         // 提前捕获本地化字符串，避免 async 后使用 BuildContext
         final sourceUpdatedMsg = 'source_updated'.getString(context);
 
@@ -370,7 +370,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           // 重新初始化数据并更新分类列表
           await notifier.initData();
           await _upFragments();
-          messenger.showSnackBar(SnackBar(content: Text(sourceUpdatedMsg)));
+          AppToast.showMessage(sourceUpdatedMsg);
         }
         break;
 
