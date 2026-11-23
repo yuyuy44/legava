@@ -788,7 +788,7 @@ class _BookSourceManageScreenState
       useExternalDragHandle: true,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
       // 默认 0 会导致整个左半屏都成为 slideArea，过大范围容易误触发卡死路径
-      config: const DragSelectConfig(slideAreaLeft: 16),
+      config: const DragSelectConfig(slideAreaLeft: 16, allowDragInSlide: true),
       callback: _BookSourceDragSelectCallback(
         sources: state.sources,
         onSelectChange: (index, selected) {

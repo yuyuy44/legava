@@ -2,10 +2,11 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -521,9 +522,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         await _importReadConfigFromClipboard(url);
         return;
       default:
-        _showClipboardImportMessage(
-          I18nFmt.importTypeUnrecognizedArg(type),
-        );
+        _showClipboardImportMessage(I18nFmt.importTypeUnrecognizedArg(type));
         return;
     }
 
@@ -1063,6 +1062,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 不使用 NavigationBar (M3) 因为其 overlayColor 为圆角矩形
   Widget _buildBottomNav(List<MainTab> tabs, int upBooksCount) {
     final theme = Theme.of(context);
+    // iOS 原生 UITabBar 的背景延伸到屏幕底部（含 Home Indicator），
+    // 图标排在安全区上方。这里用相同的两层结构：外层 SizedBox 定总高，
+    // 内层 SafeArea 只约束内容，避免底部多出一段空背景。
+    final barHeight = AppConfig.instance.bottomBarHeight;
     final bottomBg =
         theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surface;
@@ -1084,38 +1087,35 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 只保留顶部边框。
     final barElevation = AppConfig.instance.elevation.toDouble();
 
-    // 结构顺序很关键（决定阴影和 ink 焦点动画能否同时存在）：
-    // - 外层 DecoratedBox 画背景色 + 向上的阴影。必须带 color，否则
-    //   半透明黑色阴影会整片压在栏上（实测 #EEEEEE 被压成 #D7D7D7）。
-    // - 但它若夹在 Material 和 InkWell 之间，不透明背景会遮住 Material
-    //   的 ink 层，点击涟漪/焦点动画就消失了。所以把 Material 放到它
-    //   里面，用 transparency 类型只提供 ink surface、不再画背景。
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: showTopBorder
-            ? const Border(top: BorderSide(color: Color(0x66666666)))
-            : null,
-        // 对应原项目 ThemeBottomNavigationVIew 的 elevation：
-        // Android 是四周柔和的 ambient 阴影，不是一条黑边。
-        boxShadow: barElevation > 0
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
-                  blurRadius: barElevation * 1.5,
-                  offset: Offset(0, -barElevation),
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            // 高度可配（设置 → 其它 → 底部栏高度）；自动模式 iOS 49 / 其他 56，
-            // 之前固定 56 在 iPhone XS 上比原生 tab bar 高一截。
-            height: AppConfig.instance.bottomBarHeight,
+    // iOS 原生 UITabBar：背景延伸到屏幕底部（含 Home Indicator），
+    // 图标排在安全区上方。这里同构：外层 SizedBox 定总高并把背景画到底，
+    // 内层 SafeArea 只约束内容，避免底部多出一段空背景导致「栏偏高」。
+    // DecoratedBox 必须带 color，否则半透明阴影会整片压暗栏背景。
+    // Material 用 transparency 只提供 ink surface，不遮挡点击涟漪。
+    return SizedBox(
+      height: barHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          border: showTopBorder
+              ? const Border(top: BorderSide(color: Color(0x66666666)))
+              : null,
+          // 对应原项目 ThemeBottomNavigationVIew 的 elevation：
+          // Android 是四周柔和的 ambient 阴影，不是一条黑边。
+          boxShadow: barElevation > 0
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: barElevation * 1.5,
+                    offset: Offset(0, -barElevation),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            top: false,
             child: Row(
               children: List.generate(tabs.length, (index) {
                 final tab = tabs[index];

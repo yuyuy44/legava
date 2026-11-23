@@ -451,7 +451,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       // 之前用默认的整项 ReorderableDelayedDragStartListener，长按会同时
       // 命中拖拽与多选两条手势路径，render tree 索引定位错乱导致空指针。
       useExternalDragHandle: true,
-      config: const DragSelectConfig(slideAreaLeft: 16),
+      config: const DragSelectConfig(slideAreaLeft: 16, allowDragInSlide: true),
       itemCount: _sources.length,
       callback: _RssSourceDragSelectCallback(
         sources: _sources,

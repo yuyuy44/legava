@@ -201,11 +201,9 @@ class DragSelectConfig {
   /// 是否启用自动切换模式
   final bool autoChangeMode;
 
-  /// 是否允许在滑动模式下拖拽（上游 setAllowDragInSlideState）
+  /// 是否允许在滑动模式下从已选中项起拖（上游 setAllowDragInSlideState）
   ///
-  /// 注意：本端 slide 模式下从已选中项起拖始终可用（用户已依赖此手感），
-  /// 等价于上游 allowDragInSlide=true；此字段保留以对齐上游 API，
-  /// 当前不参与分支判断。改为 false 会破坏既有操作，故不接线。
+  /// 默认 false 对齐上游；书源/订阅源/书架页显式设 true 以保留既有手感。
   final bool allowDragInSlide;
 
   /// 滑动区域左侧位置
@@ -220,14 +218,14 @@ class DragSelectConfig {
   /// 热点高度
   final double? hotspotHeight;
 
-  /// 热点偏移（对齐上游 API；本端自动滚动用固定 hotZone=80px，未消费此值）
+  /// 热点偏移（对齐上游 setHotspotOffset，热点区从边缘内缩此距离）
   final double hotspotOffset;
 
   /// 最大滚动速度
   final int maxScrollVelocity;
 
-  /// 边缘类型（对齐上游 API；本端在热点区内始终允许继续滚动，
-  /// 等价于 INSIDE_EXTEND，未消费此值）
+  /// 边缘类型（对齐上游 setEdgeType：inside 移出热点区即停，
+  /// insideExtend 移出后继续按最大速度滚）
   final EdgeType edgeType;
 
   /// 拖拽选择模式（对齐原项目 AdvanceCallback.Mode）
@@ -433,19 +431,28 @@ class _DragSelectListViewState extends State<DragSelectListView> {
     final localPosition = renderBox.globalToLocal(globalPosition);
     final viewportHeight = renderBox.size.height;
 
-    // 计算热点区域高度
+    // 计算热点区域高度（对齐上游 setHotspotHeight/Offset）
     final hotspotHeight =
         widget.config.hotspotHeight ??
         viewportHeight * widget.config.hotspotHeightRatio;
+    final offset = widget.config.hotspotOffset;
+    final topEnd = offset + hotspotHeight;
+    final bottomStart = viewportHeight - offset - hotspotHeight;
+
+    final outsideTop = localPosition.dy < offset;
+    final outsideBottom = localPosition.dy > viewportHeight - offset;
+    if (widget.config.edgeType == EdgeType.inside &&
+        (outsideTop || outsideBottom)) {
+      _stopAutoScroll();
+      return;
+    }
 
     // 顶部热点区域
-    if (localPosition.dy < hotspotHeight) {
-      // 向上滚动
+    if (localPosition.dy < topEnd) {
       _startAutoScroll(-widget.config.maxScrollVelocity.toDouble());
     }
     // 底部热点区域
-    else if (localPosition.dy > viewportHeight - hotspotHeight) {
-      // 向下滚动
+    else if (localPosition.dy > bottomStart) {
       _startAutoScroll(widget.config.maxScrollVelocity.toDouble());
     } else {
       // 不在热点区域，停止滚动
@@ -1043,13 +1050,37 @@ class DragSelectReorderableListViewState
 
     final localPosition = renderBox.globalToLocal(globalPosition);
     final height = renderBox.size.height;
-    const hotZone = 80.0;
+    // 对齐上游 setHotspotHeight/Offset/Ratio：热点高度优先用显式值，
+    // 否则按视口比例；offset 让热点从边缘内缩。
+    final hotspotHeight =
+        widget.config.hotspotHeight ??
+        height * widget.config.hotspotHeightRatio;
+    final offset = widget.config.hotspotOffset;
+    final topEnd = offset + hotspotHeight;
+    final bottomStart = height - offset - hotspotHeight;
 
-    if (localPosition.dy < hotZone) {
-      _scrollVelocity = -1.0 * (1 - localPosition.dy / hotZone);
+    // edgeType=inside 时移出热点区即停止；insideExtend 时继续按最大速度滚
+    final outsideTop = localPosition.dy < offset;
+    final outsideBottom = localPosition.dy > height - offset;
+    if (widget.config.edgeType == EdgeType.inside &&
+        (outsideTop || outsideBottom)) {
+      _stopAutoScroll();
+      return;
+    }
+
+    if (localPosition.dy < topEnd) {
+      final depth = (topEnd - localPosition.dy) / hotspotHeight;
+      _scrollVelocity =
+          -(widget.config.edgeType == EdgeType.insideExtend && outsideTop
+              ? 1.0
+              : depth.clamp(0.0, 1.0));
       _startAutoScroll();
-    } else if (localPosition.dy > height - hotZone) {
-      _scrollVelocity = (localPosition.dy - (height - hotZone)) / hotZone;
+    } else if (localPosition.dy > bottomStart) {
+      final depth = (localPosition.dy - bottomStart) / hotspotHeight;
+      _scrollVelocity =
+          widget.config.edgeType == EdgeType.insideExtend && outsideBottom
+          ? 1.0
+          : depth.clamp(0.0, 1.0);
       _startAutoScroll();
     } else {
       _stopAutoScroll();
@@ -1091,8 +1122,12 @@ class DragSelectReorderableListViewState
           final index = _getIndexFromPosition(event.position);
           if (index != null && widget.callback.isIndexSelectable(index)) {
             final isSelected = widget.selectedIndices.contains(index);
-            if (_selectMode == _SelectMode.slide && isSelected) {
+            if (_selectMode == _SelectMode.slide &&
+                isSelected &&
+                widget.config.allowDragInSlide) {
               // 在已选中项的滑动区域内按下 → 记录潜在拖拽多选起始
+              // 对齐上游 setAllowDragInSlideState：默认 false 时
+              // slide 态不从已选中项起拖，需页面显式开启。
               // 不立即激活 _activeDragSelect，避免与 ReorderableDelayedDragStartListener
               // 的 500ms 长按延迟冲突（按下即激活会导致排序与多选同时运行 → 卡死）
               // 改为在 onPointerMove 中超过移动阈值时才激活

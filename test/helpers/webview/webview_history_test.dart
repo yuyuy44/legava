@@ -31,6 +31,32 @@ void main() {
       expect(tracker.entries, hasLength(1));
     });
 
+    test('http -> https 重定向只记一条，标题回填到最终条目', () async {
+      tracker.titleProvider = () async => '真正标题';
+      // 订阅源首屏：started 拿到 http，finished 拿到跳转后的 https
+      tracker.onPageStarted('http://a.com/news');
+      tracker.onPageFinished('https://a.com/news');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(tracker.entries, hasLength(1));
+      expect(tracker.entries.single.url, 'https://a.com/news');
+      expect(tracker.entries.single.title, '真正标题');
+      expect(tracker.currentIndex, 0);
+    });
+
+    test('尾部斜杠差异也归并为同一页', () {
+      tracker.onPageStarted('https://a.com/news/');
+      tracker.onPageFinished('https://a.com/news');
+      expect(tracker.entries, hasLength(1));
+      expect(tracker.entries.single.url, 'https://a.com/news');
+    });
+
+    test('不同路径不会误归并', () {
+      tracker.onPageStarted('https://a.com/1');
+      tracker.onPageStarted('https://a.com/2');
+      expect(tracker.entries, hasLength(2));
+    });
+
     test('后退后再访问新地址会截断前进历史（与浏览器一致）', () {
       tracker.onPageStarted('https://a.com/1');
       tracker.onPageStarted('https://a.com/2');

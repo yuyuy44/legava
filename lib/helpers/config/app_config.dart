@@ -263,7 +263,7 @@ class AppConfig {
       case 3:
         return 64;
       default:
-        // 自动：iOS 原生 tab bar 49pt，Android BottomNavigationView 56dp
+        // 自动：iOS 原生 tab bar 图标区 49pt，Android BottomNavigationView 56dp
         return isIOS ? 49 : 56;
     }
   }

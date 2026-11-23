@@ -54,7 +54,7 @@ dependencies:
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
   # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
   # 属于平台能力依赖，必须显式声明。
-  sqlite3: ^3.9.1 # SQLite FFI
+  sqlite3: ^3.9.2 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.3

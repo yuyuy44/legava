@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -53,6 +54,7 @@ class _BookshelfManageActivityState
     extends ConsumerState<BookshelfManageActivity> {
   static const int _groupRequestCode = 22;
   static const int _addToGroupRequestCode = 34;
+
   /// 批量移出分组（对应上游 removeToGroupRequestCode）
   static const int _removeFromGroupRequestCode = 35;
   static const int _itemGroupRequestCode = 12;
@@ -333,6 +335,7 @@ class _BookshelfManageActivityState
                 // 对齐原项目 setSlideArea(16, 50)：
                 // slideAreaLeft=16 为绝对像素，slideAreaRight=0 走默认比例 0.5（前 50%）
                 slideAreaLeft: 16,
+                allowDragInSlide: true,
               ),
               callback: _BookshelfDragSelectCallback(
                 books: displayBooks,
@@ -504,11 +507,7 @@ class _BookshelfManageActivityState
     await mainVm.upToc(selection);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          I18nFmt.updateTocSubmitted(selection.length),
-        ),
-      ),
+      SnackBar(content: Text(I18nFmt.updateTocSubmitted(selection.length))),
     );
   }
 
@@ -564,11 +563,7 @@ class _BookshelfManageActivityState
     await appDb.autoTaskDao.insertAll(tasks);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          I18nFmt.autoTaskGeneratedCountArg(tasks.length),
-        ),
-      ),
+      SnackBar(content: Text(I18nFmt.autoTaskGeneratedCountArg(tasks.length))),
     );
   }
 
@@ -592,11 +587,7 @@ class _BookshelfManageActivityState
     await File(path).copy(destFile.path);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          I18nFmt.exportSuccessPathArg(destFile.path),
-        ),
-      ),
+      SnackBar(content: Text(I18nFmt.exportSuccessPathArg(destFile.path))),
     );
   }
 
@@ -647,18 +638,22 @@ class _BookshelfManageActivityState
         unawaited(_saveSelectedCovers(selection));
         break;
       case 'restore_network_covers':
-        unawaited(_confirmRestoreCovers(
-          selection,
-          'restore_network_covers_confirm',
-          sourceCovers: false,
-        ));
+        unawaited(
+          _confirmRestoreCovers(
+            selection,
+            'restore_network_covers_confirm',
+            sourceCovers: false,
+          ),
+        );
         break;
       case 'restore_source_covers':
-        unawaited(_confirmRestoreCovers(
-          selection,
-          'restore_source_covers_confirm',
-          sourceCovers: true,
-        ));
+        unawaited(
+          _confirmRestoreCovers(
+            selection,
+            'restore_source_covers_confirm',
+            sourceCovers: true,
+          ),
+        );
         break;
     }
   }

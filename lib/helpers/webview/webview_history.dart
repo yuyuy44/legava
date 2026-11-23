@@ -17,7 +17,8 @@ import 'package:flutter_localization/flutter_localization.dart';
 class WebViewHistoryEntry {
   WebViewHistoryEntry({required this.url, this.title = ''});
 
-  final String url;
+  /// 重定向（http -> https）时会被更新为最终地址
+  String url;
   String title;
 
   String get displayTitle => title.isNotEmpty ? title : url;
@@ -35,10 +36,43 @@ class WebViewHistoryTracker {
   int get currentIndex => _index;
   bool get isEmpty => _entries.isEmpty;
 
+  /// 两个 URL 是否指向同一页面（仅 scheme 的 http/https 差异或尾部斜杠差异）。
+  ///
+  /// 订阅源站常见 http -> https 重定向：onPageStarted(http://...) 与
+  /// onPageFinished(https://...) 若当成两个地址，就会记两条历史
+  ///（一条标题是网址、一条是真标题）。这里把这种重定向归并到同一条目。
+  static bool _isSamePage(String a, String b) {
+    if (a == b) return true;
+    String normalize(String url) {
+      var u = url.trim().toLowerCase();
+      // 仅归一化协议差异：http:// 与 https:// 视为同一站的重定向
+      if (u.startsWith('http://')) u = 'https://${u.substring(7)}';
+      // 尾部斜杠差异（/page 与 /page/）
+      while (u.length > 1 && u.endsWith('/')) {
+        u = u.substring(0, u.length - 1);
+      }
+      return u;
+    }
+
+    return normalize(a) == normalize(b);
+  }
+
   /// 页面开始加载（对应 `onPageStarted`）
   void onPageStarted(String url) {
     if (url.isEmpty) return;
-    if (_index >= 0 && _entries[_index].url == url) return;
+    if (_index < 0) {
+      _entries.add(WebViewHistoryEntry(url: url));
+      _index = _entries.length - 1;
+      return;
+    }
+    final current = _entries[_index];
+    if (current.url == url) return;
+    if (_isSamePage(current.url, url)) {
+      // 同一导航序列内的重定向（http -> https）：更新当前条目地址，
+      // 不新增历史项，标题留给随后的 onPageFinished 回填。
+      current.url = url;
+      return;
+    }
 
     // 截断前进历史：在新地址处另起一支（与浏览器行为一致）
     if (_index + 1 < _entries.length) {
@@ -54,6 +88,9 @@ class WebViewHistoryTracker {
     final existing = _entries.indexWhere((e) => e.url == url);
     if (existing >= 0) {
       _index = existing;
+    } else if (_index >= 0 && _isSamePage(_entries[_index].url, url)) {
+      // 重定向后的最终地址：归并到当前条目
+      _entries[_index].url = url;
     } else {
       onPageStarted(url);
     }

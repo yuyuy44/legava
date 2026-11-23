@@ -22,6 +22,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
 
+import '../constants/app_log.dart';
+
 import '../utils/app_i18n.dart';
 
 /// 图标信息模型
@@ -176,19 +178,46 @@ class LauncherIconHelp {
   /// MethodChannel 未注册（MissingPluginException）或系统
   /// supportsAlternateIcons=false，两者原因完全不同。
   Future<String?> diagnoseSupport() async {
-    if (!isSupported()) return getUnsupportedReason();
+    if (!isSupported()) {
+      final reason = getUnsupportedReason();
+      _log('换图标不支持（平台）: $reason');
+      return reason;
+    }
     try {
       final supported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
-      if (supported) return null;
-      return Platform.isIOS
+      // 记录原生侧返回的全部状态，真机反馈时可据此定位
+      String? current;
+      try {
+        current = await DynamicAppIconFlutterPlus.getAlternateIconName();
+      } catch (e) {
+        current = '读取失败:$e';
+      }
+      _log(
+        '能力检测: platform=${Platform.operatingSystem} '
+        'supports=$supported currentIcon=$current',
+      );
+      if (supported) {
+        return null;
+      }
+      final reason = Platform.isIOS
           ? 'iOS 系统未声明可替换图标（检查 Info.plist 的 CFBundleAlternateIcons）'
           : '设备系统不支持动态更换图标';
-    } on MissingPluginException {
-      return '原生换图标插件未注册，请重新构建安装应用';
+      _log('换图标不支持: $reason');
+      return reason;
+    } on MissingPluginException catch (e) {
+      const reason = '原生换图标插件未注册，请重新构建安装应用';
+      _log('换图标插件未注册: $e');
+      return reason;
     } catch (e) {
-      return '换图标能力检测失败: $e';
+      final reason = '换图标能力检测失败: $e';
+      _log(reason);
+      return reason;
     }
   }
+
+  /// 诊断信息落到应用日志：真机无法看控制台，用户可从「我的-应用日志」
+  /// 直接看到失败原因，便于反馈定位。
+  void _log(String message) => AppLog().put('$tag: $message');
 
   /// 获取不支持的原因
   String getUnsupportedReason() {
