@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:charset/charset.dart';
 import 'package:legava/utils/app_charset.dart';
+import 'package:legava/ui/widget/toast/app_toast.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
@@ -2750,33 +2751,17 @@ mixin JsExtensions {
   /// 注意 http/https 前缀判断是**大小写不敏感**的（StringExtensions.kt Line 36-39）。
   bool _isAbsUrl(String str) => str.isAbsUrl();
 
-  /// 显示Toast（通过 ScaffoldMessenger）
+  /// 显示 Toast（全局浮层，对齐上游 toastOnUi）
+  ///
+  /// 之前走 ScaffoldMessenger/SnackBar：依赖 context、需要 postFrameCallback
+  /// 躲避构建期、还会被底栏/SafeArea 顶起留出空白。改为 toastification
+  /// 浮层后这些都不需要——无 context 也能弹，且不参与布局。
   void _showToast(
     String message, {
     Duration duration = const Duration(seconds: 2),
   }) {
-    final context = appNavigatorKey.currentContext;
-    if (context == null) {
-      // 没有界面上下文（启动早期 / 页面已销毁）：至少留痕，
-      // 否则书源里的 java.toast 表现为「完全没反应」。
-      AppLog().put('toast（无界面上下文）: $message');
-      return;
-    }
-    // 脚本可能在帧构建/布局期间求值，此时直接 showSnackBar 会抛
-    // "setState() or markNeedsBuild() called during build" —— 异常被上层
-    // 吞掉后就是「点了按钮没有任何提示」。推迟到当前帧结束再弹。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final messenger = ScaffoldMessenger.maybeOf(
-        appNavigatorKey.currentContext ?? context,
-      );
-      if (messenger == null) {
-        AppLog().put('toast（无 ScaffoldMessenger）: $message');
-        return;
-      }
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(content: Text(message), duration: duration),
-      );
-    });
+    showAppToast(message, duration: duration);
+    // 保留日志留痕，便于无界面时回溯
+    AppLog().put('toast: $message');
   }
 }
