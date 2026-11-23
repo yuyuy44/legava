@@ -74,6 +74,12 @@ void main() {
     expect(dialog.substring(0, slider).contains('if (!_auto)'), isFalse);
     expect(autoBtn, greaterThan(0));
     expect(dialog.contains('_auto = false; // 拖动即进入自定义'), isTrue);
+    // DialogRoute<double> 必须返回 double，不能是 int 0
+    expect(
+      dialog.contains('_auto ? 0.0 : _value'),
+      isTrue,
+      reason: '自动档返回 int 0 会抛 DialogRoute<double> 类型错误',
+    );
     // 不应再有固定档位或开关
     expect(dialog.contains('SimpleDialogOption('), isFalse);
     expect(dialog.contains('SwitchListTile('), isFalse);

@@ -595,7 +595,8 @@ class _BottomBarHeightDialogState extends State<_BottomBarHeightDialog> {
           child: Text('cancel'.getString(context)),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(context, _auto ? 0 : _value),
+          // DialogRoute<double>：自动档返回 0.0，不能用 int 0
+          onPressed: () => Navigator.pop(context, _auto ? 0.0 : _value),
           child: Text('ok'.getString(context)),
         ),
       ],
