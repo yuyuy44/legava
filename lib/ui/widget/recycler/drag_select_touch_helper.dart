@@ -201,7 +201,11 @@ class DragSelectConfig {
   /// 是否启用自动切换模式
   final bool autoChangeMode;
 
-  /// 是否允许在滑动模式下拖拽
+  /// 是否允许在滑动模式下拖拽（上游 setAllowDragInSlideState）
+  ///
+  /// 注意：本端 slide 模式下从已选中项起拖始终可用（用户已依赖此手感），
+  /// 等价于上游 allowDragInSlide=true；此字段保留以对齐上游 API，
+  /// 当前不参与分支判断。改为 false 会破坏既有操作，故不接线。
   final bool allowDragInSlide;
 
   /// 滑动区域左侧位置
@@ -216,13 +220,14 @@ class DragSelectConfig {
   /// 热点高度
   final double? hotspotHeight;
 
-  /// 热点偏移
+  /// 热点偏移（对齐上游 API；本端自动滚动用固定 hotZone=80px，未消费此值）
   final double hotspotOffset;
 
   /// 最大滚动速度
   final int maxScrollVelocity;
 
-  /// 边缘类型
+  /// 边缘类型（对齐上游 API；本端在热点区内始终允许继续滚动，
+  /// 等价于 INSIDE_EXTEND，未消费此值）
   final EdgeType edgeType;
 
   /// 拖拽选择模式（对齐原项目 AdvanceCallback.Mode）
@@ -934,7 +939,10 @@ class DragSelectReorderableListViewState
     _lastRealStart = _noPosition;
     _lastRealEnd = _noPosition;
     if (_selectMode == _SelectMode.dragFromNormal) {
-      _selectMode = _SelectMode.normal;
+      // 对齐上游 selectFinished：autoChangeMode 开启时拖拽结束自动回 slide 态
+      _selectMode = widget.config.autoChangeMode
+          ? _SelectMode.slide
+          : _SelectMode.normal;
     } else if (_selectMode == _SelectMode.dragFromSlide) {
       _selectMode = _SelectMode.slide;
     }
