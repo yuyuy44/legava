@@ -149,6 +149,8 @@
 				<array>
 					<string>Launcher1</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 			<key>Launcher2</key>
 			<dict>
@@ -156,6 +158,8 @@
 				<array>
 					<string>Launcher2</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 			<key>Launcher3</key>
 			<dict>
@@ -163,6 +167,8 @@
 				<array>
 					<string>Launcher3</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 			<key>Launcher4</key>
 			<dict>
@@ -170,6 +176,8 @@
 				<array>
 					<string>Launcher4</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 			<key>Launcher5</key>
 			<dict>
@@ -177,6 +185,8 @@
 				<array>
 					<string>Launcher5</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 			<key>Launcher6</key>
 			<dict>
@@ -184,6 +194,8 @@
 				<array>
 					<string>Launcher6</string>
 				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
 			</dict>
 		</dict>
 	</dict>

@@ -124,7 +124,7 @@ void _safeAreaGuard() {
   expect(nav.contains('MediaQuery.viewPaddingOf(context).bottom'), isTrue);
   // 不能有内部 SafeArea（之前二次吃安全区导致图标被压扁）
   expect(nav.contains('child: SafeArea('), isFalse);
-  // 用底部 padding 让图标避让，背景仍画满
-  expect(nav.contains('EdgeInsets.only(bottom: bottomSafeArea)'), isTrue);
+  // 用部分安全区 padding 让图标避让并填充空白，背景仍画满
+  expect(nav.contains('EdgeInsets.only(bottom: bottomSafeArea * 0.4)'), isTrue);
   expect(nav.contains('height: barHeight'), isTrue);
 }

@@ -1121,10 +1121,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
         ),
         child: Material(
           type: MaterialType.transparency,
-          // 底部 padding 让图标避开 Home Indicator；
+          // 底部 padding 只取安全区的一部分：完全留满会让图标区上方
+          // 出现一整条空白（Home Indicator 区），视觉上像底栏被截断。
+          // 下移图标填充空白，同时留 60% 给手势条，不会误触。
           // 背景由外层 DecoratedBox 画满整个 barHeight（含安全区）。
           child: Padding(
-            padding: EdgeInsets.only(bottom: bottomSafeArea),
+            padding: EdgeInsets.only(bottom: bottomSafeArea * 0.4),
             child: Row(
               children: List.generate(tabs.length, (index) {
                 final tab = tabs[index];
