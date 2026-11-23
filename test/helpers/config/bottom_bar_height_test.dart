@@ -102,27 +102,29 @@ void main() {
     expect(setting.contains('bottomBarHeightValue'), isTrue);
   });
 
-  test('iOS 底部栏背景延伸到底、内容避开安全区', _safeAreaGuard);
+  test('iOS 底栏 extendBody + 无二次 SafeArea，图标不再被挤扁', _safeAreaGuard);
 }
 
-/// iOS 底部栏必须让 SafeArea 包住 DecoratedBox，使 Home Indicator
-/// 安全区也覆盖栏背景色；否则底部 34pt 露出底层形成断层。
-
-/// iOS 底部栏必须让 SafeArea 包住 DecoratedBox，使 Home Indicator
-/// 安全区也覆盖栏背景色；否则底部 34pt 露出底层形成断层。
+/// iOS 底部栏：Scaffold 必须 extendBody，栏内部不能再套 SafeArea
+/// （会二次吃掉 34pt 把图标挤扁），改用底部 padding 让图标避开
+/// Home Indicator，背景由 DecoratedBox 画满含安全区的整块高度。
 void _safeAreaGuard() {
   const path = 'lib/ui/main/main_activity.dart';
   final src = File(path).readAsStringSync();
-  final outerSized = src.indexOf('return SizedBox(');
-  final decorated = src.indexOf('child: DecoratedBox(', outerSized);
-  final innerSafeArea = src.indexOf('child: SafeArea(', decorated);
-  expect(outerSized, greaterThan(0));
-  expect(decorated, greaterThan(outerSized));
-  expect(innerSafeArea, greaterThan(decorated));
-  // 外层定总高（背景延伸到底），内层 SafeArea 只约束内容
-  expect(src.contains('height: barHeight'), isTrue);
+
+  expect(src.contains('extendBody: true'), isTrue);
+
+  final start = src.indexOf('Widget _buildBottomNav(');
+  final nav = src.substring(start);
+  // 栏总高 = 图标区 + 底部安全区
   expect(
-    src.substring(outerSized, innerSafeArea).contains('SafeArea('),
-    isFalse,
+    nav.contains('final barHeight = iconAreaHeight + bottomSafeArea'),
+    isTrue,
   );
+  expect(nav.contains('MediaQuery.viewPaddingOf(context).bottom'), isTrue);
+  // 不能有内部 SafeArea（之前二次吃安全区导致图标被压扁）
+  expect(nav.contains('child: SafeArea('), isFalse);
+  // 用底部 padding 让图标避让，背景仍画满
+  expect(nav.contains('EdgeInsets.only(bottom: bottomSafeArea)'), isTrue);
+  expect(nav.contains('height: barHeight'), isTrue);
 }

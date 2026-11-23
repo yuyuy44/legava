@@ -1024,6 +1024,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
         // 也不会在键盘上方留出空白条（对应上游 MainActivity insets 修复）。
         // 各子页面自带 Scaffold，输入框的避让由各自页面处理。
         resizeToAvoidBottomInset: false,
+        // 让 body 延伸到 bottomNavigationBar 底部：否则 iOS 上
+        // Home Indicator 那块是 body 的空白，不是导航栏背景，
+        // 看起来就是「底栏下方一条空白」。栏背景由自身画到屏幕底。
+        extendBody: true,
         // 对应原项目 ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
         // + offscreenPageLimit = 3（4 个 Tab 全部保活）
         // 使用 PageView 实现懒加载（首次仅构建当前页），配合 _KeepAliveWrapper 保活已访问页面
@@ -1062,10 +1066,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 不使用 NavigationBar (M3) 因为其 overlayColor 为圆角矩形
   Widget _buildBottomNav(List<MainTab> tabs, int upBooksCount) {
     final theme = Theme.of(context);
-    // iOS 原生 UITabBar 的背景延伸到屏幕底部（含 Home Indicator），
-    // 图标排在安全区上方。这里用相同的两层结构：外层 SizedBox 定总高，
-    // 内层 SafeArea 只约束内容，避免底部多出一段空背景。
-    final barHeight = AppConfig.instance.bottomBarHeight;
+    // iOS 原生 UITabBar：图标区高度 = 配置值，背景延伸到底部安全区，
+    // 图标本身排在 Home Indicator 上方。
+    // 注意不能再套 SafeArea —— extendBody=true 后 Scaffold 已把栏放到
+    // 屏幕底，内部 SafeArea 会二次吃掉 34pt 把图标挤扁。
+    final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
+    final iconAreaHeight = AppConfig.instance.bottomBarHeight;
+    final barHeight = iconAreaHeight + bottomSafeArea;
     final bottomBg =
         theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surface;
@@ -1114,8 +1121,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
         ),
         child: Material(
           type: MaterialType.transparency,
-          child: SafeArea(
-            top: false,
+          // 底部 padding 让图标避开 Home Indicator；
+          // 背景由外层 DecoratedBox 画满整个 barHeight（含安全区）。
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomSafeArea),
             child: Row(
               children: List.generate(tabs.length, (index) {
                 final tab = tabs[index];
