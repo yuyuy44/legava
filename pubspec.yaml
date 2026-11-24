@@ -70,6 +70,9 @@ dependencies:
   webview_all_android: ^1.5.2
   # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
   webview_all_windows: ^1.5.2
+  # iOS/Android 同步 JS→Dart 桥候选；GitHub Actions 集成测试已验证同步返回。
+  # 当前仅完成依赖共存，业务侧仍使用 webview_all + WebJsRpcBridge。
+  dsbridge_flutter: 1.2.0
 
   # ==================== 数据解析 ====================
   # HTML/XML
