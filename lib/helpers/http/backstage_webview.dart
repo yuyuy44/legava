@@ -1,12 +1,12 @@
 /// 后台 WebView - 对应原项目的 help/http/BackstageWebView.kt
 ///
-/// webview_all 的 WebView 必须由 `WebViewWidget` 承载到 Widget 树中
-///（或用它的离屏会话）。这里沿用「隐藏 Widget」方案，逻辑与原项目一致：
-/// 加载页面 → 页面结束后执行 JS / 嗅探资源 → 回调结果 → 销毁。
+/// 优先由 [BackstageWebViewHelper] 用 `OffscreenWebViewSession` 在 Widget 树外
+/// 运行；[BackstageWebViewRunner] 负责加载 → JS/嗅探 → 回调 → 销毁。
+/// 本类保留 `getStrResponse` / `buildWidget` 作为平台不支持离屏时的回退。
 ///
 /// 能力差异（webview_all 相对旧插件）：
-/// - 没有 `onLoadResource`：嗅探模式改为页面结束后读
-///   `performance.getEntriesByType('resource')`，按 `sourceRegex` 匹配；
+/// - `OnLoadResource` 由 `setRequestDelegate` 在原生 HTTP(S) 请求发出时观察，
+///   `performance.getEntriesByType('resource')` 仅作 delegate 不可用时的兜底；
 /// - 没有 `cacheMode` / `blockNetworkImage` / `forceDark`，相关设置不再生效；
 /// - `shouldOverrideUrlLoading` 由 `NavigationDelegate.onNavigationRequest`
 ///   + `NavigationDecision.prevent` 等价实现。
@@ -383,6 +383,295 @@ class _SimpleCallback implements BackstageWebViewCallback {
     _onError(error);
     onDestroy();
   }
+}
+
+/// 无 Widget 树后台执行器。
+///
+/// 对应 `OffscreenWebViewSession`：控制器由会话持有，不挂 Overlay。
+/// 逻辑与 [_BackstageWebViewWidgetState] 保持一致，但资源管理显式交给
+/// [close]，避免隐藏 WebView 在超时/异常时泄漏。
+class BackstageWebViewRunner {
+  BackstageWebViewRunner({
+    required this.webView,
+    required this.controller,
+    required this.close,
+  });
+
+  final BackstageWebView webView;
+  final WebViewController controller;
+  final Future<void> Function() close;
+
+  Completer<StrResponse>? _completer;
+  Timer? _timeoutTimer;
+  Timer? _jsEvalTimer;
+  bool _completed = false;
+  bool _requestDelegateInstalled = false;
+
+  Future<StrResponse> run() {
+    final completer = Completer<StrResponse>();
+    _completer = completer;
+    webView._callback = _RunnerCallback(
+      success: _completeSuccess,
+      failure: _completeError,
+    );
+
+    _timeoutTimer = Timer(
+      const Duration(milliseconds: BackstageWebView.timeout),
+      () => _completeError(Exception('WebView执行超时')),
+    );
+    unawaited(_init());
+    return completer.future;
+  }
+
+  Future<void> _init() async {
+    try {
+      // 与 Widget 路径一致：页面加载前暴露控制器给 RPC 桥注册 Channel
+      webView.onControllerReady?.call(controller);
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: _onPageFinished,
+          onNavigationRequest: _onNavigationRequest,
+          onWebResourceError: (error) {
+            if (error.isForMainFrame ?? false) {
+              _completeError(Exception('页面加载失败: ${error.description}'));
+            }
+          },
+          onSslAuthError: (request) => request.proceed(),
+        ),
+      );
+
+      // webview_all 1.5 的 request delegate 能在资源请求发出时拿到 URL，
+      // 比页面结束后的 performance entries 更早、也更完整。
+      if (webView.sourceRegex != null && webView.sourceRegex!.isNotEmpty) {
+        final caps = await controller.getNetworkCapabilities();
+        if (caps.httpInterception) {
+          _requestDelegateInstalled = await controller.setRequestDelegate(
+            WebViewRequestDelegate(
+              urlPatterns: const <String>['*'],
+              onRequest: _onNetworkRequest,
+            ),
+          );
+        }
+      }
+
+      await webView._load(controller);
+    } catch (e) {
+      _completeError(e);
+    }
+  }
+
+  WebViewRequestDecision _onNetworkRequest(WebViewResourceRequest request) {
+    if (_completed) return const WebViewRequestDecision.allow();
+    // 上游 onLoadResource 只看子资源；主文档不应被当作嗅探结果。
+    if (request.isForMainFrame == true) {
+      return const WebViewRequestDecision.allow();
+    }
+    final url = request.uri.toString();
+    final regex = webView.sourceRegex;
+    if (regex == null || regex.isEmpty || !_matchesRegex(url, regex)) {
+      return const WebViewRequestDecision.allow();
+    }
+    _completeSuccess(
+      StrResponse(
+        url: webView.url ?? url,
+        code: 200,
+        message: 'OK',
+        body: url,
+      ),
+    );
+    // 已经拿到资源 URL，无需再真正下载该资源。
+    return const WebViewRequestDecision.block();
+  }
+
+  Future<void> _onPageFinished(String url) async {
+    if (_completed) return;
+    if (webView.tag != null && url.isNotEmpty) {
+      await webView._saveCookie(url);
+    }
+
+    if (webView._useSnifferMode) {
+      // request delegate 未生效时保留 performance entries 兜底
+      if (!_requestDelegateInstalled) {
+        final captured = await _sniffResources(url);
+        if (captured) return;
+      }
+      final js = webView.javaScript;
+      if (js != null && js.isNotEmpty) {
+        _jsEvalTimer?.cancel();
+        _jsEvalTimer = Timer(
+          Duration(milliseconds: 1000 + webView.delayTime),
+          () {
+            if (!_completed) unawaited(controller.runJavaScript(js));
+          },
+        );
+      }
+      return;
+    }
+    _executeJs(url);
+  }
+
+  Future<bool> _sniffResources(String pageUrl) async {
+    final regex = webView.sourceRegex;
+    if (regex == null || regex.isEmpty) return false;
+    try {
+      final raw = await controller.runJavaScriptReturningResult(
+        'JSON.stringify(performance.getEntriesByType("resource")'
+        '.map(function(e){ return e.name; }))',
+      );
+      for (final resUrl in _decodeJsStringList(raw)) {
+        if (resUrl.isEmpty || !_matchesRegex(resUrl, regex)) continue;
+        _completeSuccess(
+          StrResponse(
+            url: webView.url ?? resUrl,
+            code: 200,
+            message: 'OK',
+            body: resUrl,
+          ),
+        );
+        return true;
+      }
+    } catch (_) {
+      // 取资源列表失败时按未命中处理
+    }
+    return false;
+  }
+
+  void _executeJs(String url) {
+    _jsEvalTimer?.cancel();
+    _jsEvalTimer = Timer(
+      Duration(milliseconds: 1000 + webView.delayTime),
+      () async {
+        var retryCount = 0;
+        Future<void> tryExecute() async {
+          if (_completed) return;
+          try {
+            final result = await controller.runJavaScriptReturningResult(
+              webView._getJs(),
+            );
+            if (result.toString().isNotEmpty && result.toString() != 'null') {
+              final content = _unescapeJson(result.toString())
+                  .replaceAll(BackstageWebView.quoteRegex, '');
+              _completeSuccess(webView._buildStrResponse(content, url));
+              return;
+            }
+            if (retryCount > 30) {
+              _completeError(Exception('JS执行超时'));
+              return;
+            }
+            retryCount++;
+            _jsEvalTimer?.cancel();
+            _jsEvalTimer = Timer(
+              const Duration(milliseconds: 1000),
+              tryExecute,
+            );
+          } catch (e) {
+            _completeError(e);
+          }
+        }
+        await tryExecute();
+      },
+    );
+  }
+
+  Future<NavigationDecision> _onNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    if (_completed || !webView._useSnifferMode) {
+      return NavigationDecision.navigate;
+    }
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
+    final requestUrl = request.url;
+    final overrideUrlRegex = webView.overrideUrlRegex;
+    if (overrideUrlRegex == null ||
+        !_matchesRegex(requestUrl, overrideUrlRegex)) {
+      return NavigationDecision.navigate;
+    }
+    _completeSuccess(
+      StrResponse(
+        url: webView.url ?? requestUrl,
+        code: 200,
+        message: 'OK',
+        body: requestUrl,
+      ),
+    );
+    return NavigationDecision.prevent;
+  }
+
+  void _completeSuccess(StrResponse response) {
+    if (_completed) return;
+    _completed = true;
+    _cleanup();
+    final completer = _completer;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(response);
+    }
+  }
+
+  void _completeError(dynamic error) {
+    if (_completed) return;
+    _completed = true;
+    _cleanup();
+    final completer = _completer;
+    if (completer != null && !completer.isCompleted) {
+      completer.completeError(error);
+    }
+  }
+
+  void _cleanup() {
+    _timeoutTimer?.cancel();
+    _timeoutTimer = null;
+    _jsEvalTimer?.cancel();
+    _jsEvalTimer = null;
+    webView._destroy();
+    unawaited(close().catchError((Object _) {}));
+  }
+
+  List<String> _decodeJsStringList(Object? raw) {
+    var text = raw?.toString() ?? '';
+    if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+      text = _unescapeJson(text.substring(1, text.length - 1));
+    }
+    if (text.isEmpty) return const <String>[];
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is List) return decoded.map((e) => e.toString()).toList();
+    } catch (_) {}
+    return const <String>[];
+  }
+
+  bool _matchesRegex(String text, String pattern) =>
+      JavaRegex.tryMatches(text, pattern);
+
+  String _unescapeJson(String text) {
+    try {
+      return json.decode('"$text"') as String;
+    } catch (_) {
+      return text
+          .replaceAll(r'\"', '"')
+          .replaceAll(r'\\', '\\')
+          .replaceAll(r'\/', '/')
+          .replaceAll(r'\b', '\b')
+          .replaceAll(r'\f', '\f')
+          .replaceAll(r'\n', '\n')
+          .replaceAll(r'\r', '\r')
+          .replaceAll(r'\t', '\t');
+    }
+  }
+}
+
+class _RunnerCallback implements BackstageWebViewCallback {
+  _RunnerCallback({required this.success, required this.failure});
+
+  final void Function(StrResponse) success;
+  final void Function(dynamic) failure;
+
+  @override
+  void onResult(StrResponse response) => success(response);
+
+  @override
+  void onError(dynamic error) => failure(error);
 }
 
 /// 内部 Widget 实现
