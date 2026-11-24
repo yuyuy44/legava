@@ -41,6 +41,18 @@ void main() {
     expect(source.contains('SourceCallBack.endRead'), isTrue);
   });
 
+  test('无播放源失败页保留返回/重试按钮且返回键可退出', () {
+    expect(source.contains("onPressed: _requestExit"), isTrue);
+    expect(source.contains("onPressed: _retryAfterError"), isTrue);
+    expect(source.contains("AppI18n.t('back')"), isTrue);
+    expect(source.contains("AppI18n.t('retry')"), isTrue);
+    expect(
+      source.contains('canPop: !_isFullscreen && (!_pipSupported || unplayable)'),
+      isTrue,
+    );
+    expect(source.contains('MediaButtonReceiver.onVideoStop = _requestExit'), isTrue);
+  });
+
   test('退出确认框复用已有 8 语言文案', () {
     for (final key in [
       'add_to_bookshelf',

@@ -1,7 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 
 void main() {
+  test('数据库未初始化时不写 Cookie，避免返回页脚本触发未捕获异常', () {
+    final source = File('lib/helpers/http/cookie_store.dart').readAsStringSync();
+    expect(source.contains('if (!isDriftDatabaseInitialized) return;'), isTrue);
+  });
+
   late CookieStore cookieStore;
 
   setUp(() {

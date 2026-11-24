@@ -246,24 +246,24 @@ extension BookSourceExtensions on BookSource {
           final memoryValue = cacheGetFromMemory(key);
           if (memoryValue != null) return memoryValue.toString();
         }
-        // 磁盘读取是异步的：未命中先返回空串，同时回填内存，
-        // 下一次调用即可命中（与 AnalyzeUrl 的处理一致）。
+        // 磁盘读取是异步的：未命中先返回 null（对齐上游 CacheManager.get），
+        // 同时回填内存，下一次调用即可命中。
         unawaited(
           cacheGet(key, onlyDisk: onlyDisk).then((value) {
             if (value != null) cachePutMemory(key, value);
           }),
         );
       }
-      return '';
+      return null;
     });
     // 共享 cache 脚本里其余六个方法所需的桥
     bridge.register('cacheGetFile', (args) {
       if (args is List && args.isNotEmpty) {
         final key = args[0].toString();
         final v = cacheGetFromMemory(key);
-        return v?.toString() ?? '';
+        return v?.toString();
       }
-      return '';
+      return null;
     });
     bridge.register('cachePutFile', (args) {
       if (args is List && args.length >= 2) {
@@ -282,9 +282,9 @@ extension BookSourceExtensions on BookSource {
     });
     bridge.register('cacheGetFromMemory', (args) {
       if (args is List && args.isNotEmpty) {
-        return cacheGetFromMemory(args[0].toString())?.toString() ?? '';
+        return cacheGetFromMemory(args[0].toString())?.toString();
       }
-      return '';
+      return null;
     });
     bridge.register('cachePutMemory', (args) {
       if (args is List && args.length >= 2) {
@@ -381,6 +381,40 @@ extension BookSourceExtensions on BookSource {
       '});'
       'Object.defineProperty(infoMap, "saveNow", {'
       '  value: function () { return true; }, enumerable: false'
+      '});'
+      // 上游注入的是 Kotlin InfoMap（MutableMap），书源脚本会调用
+      // infoMap.get('x')。QuickJS 的普通对象没有该方法，这里补齐
+      // Map 常用方法；全部 enumerable:false，避免污染回写缓存的 JSON。
+      'Object.defineProperty(infoMap, "get", {'
+      '  value: function (key) {'
+      '    if (arguments.length === 0) {'
+      '      var copy = {};'
+      '      for (var k in infoMap) {'
+      '        if (Object.prototype.hasOwnProperty.call(infoMap, k)) copy[k] = infoMap[k];'
+      '      }'
+      '      return copy;'
+      '    }'
+      '    return Object.prototype.hasOwnProperty.call(infoMap, key) ? infoMap[key] : null;'
+      '  }, enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "put", {'
+      '  value: function (k, v) { infoMap[k] = v; return v; }, enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "remove", {'
+      '  value: function (k) {'
+      '    var had = Object.prototype.hasOwnProperty.call(infoMap, k);'
+      '    delete infoMap[k]; return had;'
+      '  }, enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "containsKey", {'
+      '  value: function (k) { return Object.prototype.hasOwnProperty.call(infoMap, k); },'
+      '  enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "size", {'
+      '  get: function () { return Object.keys(infoMap).length; }, enumerable: false'
+      '});'
+      'Object.defineProperty(infoMap, "isEmpty", {'
+      '  get: function () { return Object.keys(infoMap).length === 0; }, enumerable: false'
       '});',
     );
 

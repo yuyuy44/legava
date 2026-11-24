@@ -1710,11 +1710,11 @@ $bindingsScript
             return memoryValue.toString();
           }
         }
-        // 内存未命中（或 onlyDisk）时返回空字符串（异步数据库读取无法在
-        // 同步方法中完成）；触发异步读取到内存，下次调用可命中。
+        // 内存未命中（或 onlyDisk）时返回 null（对齐上游 CacheManager.get）；
+        // 触发异步读取到内存，下次调用可命中。
         _triggerAsyncCacheGet(key, onlyDisk: onlyDisk);
       }
-      return '';
+      return null;
     });
 
     _jsBridge!.register('cachePut', (args) {
@@ -1766,9 +1766,9 @@ $bindingsScript
     });
     _jsBridge!.register('cacheGetFromMemory', (args) {
       if (args is List && args.isNotEmpty) {
-        return cacheGetFromMemory(args[0].toString())?.toString() ?? '';
+        return cacheGetFromMemory(args[0].toString())?.toString();
       }
-      return '';
+      return null;
     });
     _jsBridge!.register('cachePutMemory', (args) {
       if (args is List && args.length >= 2) {

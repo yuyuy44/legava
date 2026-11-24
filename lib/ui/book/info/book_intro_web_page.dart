@@ -4,7 +4,11 @@
 /// 且会抢占详情页滚动手势，因此改为独立页面展示，渲染能力等价。
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:legava/helpers/webview/web_js_rpc_bridge.dart';
 import 'package:legava/helpers/webview/webview_utils.dart';
 
 import 'package:legava/utils/app_i18n.dart';
@@ -20,11 +24,15 @@ class BookIntroWebPage extends StatefulWidget {
   /// 相对地址基准（一般传书籍 URL）
   final String? baseUrl;
 
+  /// 当前书源地址：供 `java.open(..., origin)` 定位目标源
+  final String? sourceKey;
+
   const BookIntroWebPage({
     super.key,
     required this.html,
     required this.title,
     this.baseUrl,
+    this.sourceKey,
   });
 
   @override
@@ -33,6 +41,20 @@ class BookIntroWebPage extends StatefulWidget {
 
 class _BookIntroWebPageState extends State<BookIntroWebPage> {
   bool _loading = true;
+
+  /// 与 `@webjs:` 共用同一套 Promise RPC（open / run / ajaxAwait / ...）。
+  void _registerJavaBridge(WebViewController controller) {
+    final bridge = WebJsRpcBridge(
+      content: widget.html,
+      previousResult: null,
+      baseUrl: widget.baseUrl ?? '',
+      sourceJson: '{}',
+      tag: '',
+      sourceKey: widget.sourceKey,
+      context: context,
+    );
+    unawaited(bridge.registerOn(controller));
+  }
 
   /// 包一层基础样式：正文可读、图片不溢出
   String get _document =>
@@ -48,6 +70,7 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
   table { max-width: 100%; border-collapse: collapse; }
   pre { white-space: pre-wrap; word-wrap: break-word; }
 </style>
+<script>${WebJsRpcBridge.shimJs}</script>
 </head>
 <body>${widget.html}</body>
 </html>
@@ -68,6 +91,7 @@ class _BookIntroWebPageState extends State<BookIntroWebPage> {
           SimpleHtmlWebView(
             html: _document,
             baseUrl: validBase,
+            onControllerReady: _registerJavaBridge,
             onPageFinished: () {
               if (mounted && _loading) setState(() => _loading = false);
             },

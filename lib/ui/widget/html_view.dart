@@ -6,6 +6,8 @@
 /// → TextSpan；img → 图片组件（支持相对地址）。
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:html/dom.dart' as dom;
@@ -143,6 +145,7 @@ class HtmlRenderer {
             node,
             baseUrl: baseUrl,
             imageMaxWidth: imageMaxWidth,
+            onTapLink: onTapLink,
           );
           if (image != null) blocks.add(image);
         case 'h1':
@@ -335,6 +338,29 @@ class HtmlRenderer {
     final tag = element.localName ?? '';
     final style = _styleForTag(tag, element, baseStyle);
 
+    if (tag == 'button') {
+      // 对齐 TextViewTagHandler：按钮文本格式为「名称@onclick:JS」。
+      // 这里编码成伪 href，由调用方 onTapLink 统一分发，避免新增 API。
+      final raw = element.text.trim();
+      const marker = '@onclick:';
+      final index = raw.indexOf(marker);
+      final name = index >= 0 ? raw.substring(0, index).trim() : raw;
+      final click = index >= 0 ? raw.substring(index + marker.length).trim() : '';
+      if (click.isEmpty || onTapLink == null) {
+        return TextSpan(text: name, style: style);
+      }
+      final payload =
+          'legado-button:${Uri.encodeComponent(name)}|${Uri.encodeComponent(click)}';
+      return TextSpan(
+        text: name,
+        style: style.copyWith(
+          color: Colors.blue,
+          decoration: TextDecoration.underline,
+        ),
+        recognizer: TapGestureRecognizer()..onTap = () => onTapLink(payload),
+      );
+    }
+
     if (tag == 'a') {
       final href = element.attributes['href']?.trim() ?? '';
       final children = _collectInline(
@@ -433,23 +459,49 @@ class HtmlRenderer {
     dom.Element element, {
     String? baseUrl,
     double? imageMaxWidth,
+    void Function(String url)? onTapLink,
   }) {
-    final raw = element.attributes['src']?.trim() ?? '';
+    var raw = element.attributes['src']?.trim() ?? '';
     if (raw.isEmpty) return null;
+
+    // 上游支持图片 URL 后缀参数：src="https://x/a.jpg,{\"click\":\"JS\"}"
+    var click = '';
+    final optionStart = raw.lastIndexOf(',{');
+    if (optionStart > 0) {
+      try {
+        final options = jsonDecode(raw.substring(optionStart + 1));
+        if (options is Map) {
+          click = options['click']?.toString() ?? '';
+        }
+        raw = raw.substring(0, optionStart).trim();
+      } catch (_) {
+        // 参数非法时按普通 URL 处理
+      }
+    }
+
     final url = resolveUrl(raw, baseUrl);
     if (url == null) return null;
+    Widget image = Image.network(
+      url,
+      width: imageMaxWidth,
+      fit: BoxFit.fitWidth,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : const SizedBox(height: 48),
+    );
+    if (click.isNotEmpty && onTapLink != null) {
+      image = GestureDetector(
+        onTap: () => onTapLink(
+          'legado-button:${Uri.encodeComponent('图片')}|${Uri.encodeComponent(click)}',
+        ),
+        child: image,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),
-        child: Image.network(
-          url,
-          width: imageMaxWidth,
-          fit: BoxFit.fitWidth,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          loadingBuilder: (context, child, progress) =>
-              progress == null ? child : const SizedBox(height: 48),
-        ),
+        child: image,
       ),
     );
   }
@@ -508,6 +560,8 @@ class HtmlRenderer {
   /// 行内标签集合
   static const Set<String> _inlineTags = {
     'a',
+    // 上游 <usehtml> 用 <button>名称@onclick:JS</button> 定义可点击按钮
+    'button',
     'b',
     'strong',
     'i',

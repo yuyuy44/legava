@@ -169,5 +169,31 @@ void main() {
       (linkSpan!.recognizer! as TapGestureRecognizer).onTap!();
       expect(tapped, 'https://a.com');
     });
+
+    testWidgets('usehtml 按钮渲染为可点击文本并回传 onclick JS', (tester) async {
+      String? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HtmlView(
+              data: '<p><button>点我@onclick:java.ajax("https://a.com")</button></p>',
+              onTapLink: (url) => tapped = url,
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('点我', findRichText: true), findsOneWidget);
+
+      final text = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (w) => w is Text && (w.textSpan?.toPlainText() ?? '').contains('点我'),
+        ),
+      );
+      final buttonSpan = _findSpanWithRecognizer(text.textSpan!);
+      expect(buttonSpan, isNotNull, reason: '按钮应带 TapGestureRecognizer');
+      (buttonSpan!.recognizer! as TapGestureRecognizer).onTap!();
+      expect(tapped, startsWith('legado-button:'));
+      expect(Uri.decodeComponent(tapped!), contains('java.ajax'));
+    });
   });
 }

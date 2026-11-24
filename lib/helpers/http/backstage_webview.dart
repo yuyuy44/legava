@@ -72,6 +72,9 @@ class BackstageWebView {
   /// BackstageWebView 的 cacheFirst 语义）。
   final bool cacheFirst;
 
+  /// 控制器就绪回调：供 @webjs Promise RPC 在页面加载前注册 JS Channel
+  final void Function(WebViewController controller)? onControllerReady;
+
   /// 回调 - 对应原项目: private var callback: Callback? = null
   BackstageWebViewCallback? _callback;
 
@@ -106,6 +109,7 @@ class BackstageWebView {
     this.javaScript,
     this.delayTime = 0,
     this.cacheFirst = false,
+    this.onControllerReady,
   });
 
   /// 获取字符串响应
@@ -420,6 +424,8 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
       );
       if (!mounted) return;
       _controller = controller;
+      // 必须在加载页面之前注册 JS Channel，否则页面内联 JS 的首次调用丢失
+      webView.onControllerReady?.call(controller);
 
       await controller.setNavigationDelegate(
         NavigationDelegate(

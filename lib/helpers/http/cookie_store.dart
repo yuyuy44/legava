@@ -69,6 +69,9 @@ class CookieStore {
 
   /// 异步持久化Cookie到数据库
   Future<void> _persistCookie(String domain, String cookie) async {
+    // WebView/JS 桥可能在数据库初始化前或关闭后写 Cookie（例如简介页跳转
+    // 返回时的页面脚本）。内存 Cookie 已经生效，磁盘持久化可安全跳过。
+    if (!isDriftDatabaseInitialized) return;
     try {
       await appDb.cookieDao.insertCookie(
         cookie: cookie_entity.Cookie(url: domain, cookie: cookie),

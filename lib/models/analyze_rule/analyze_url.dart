@@ -1181,9 +1181,9 @@ class AnalyzeUrl {
         if (args is List && args.isNotEmpty) {
           final key = args[0].toString();
           final value = cacheGetFromMemory(key);
-          return value?.toString() ?? '';
+          return value?.toString();
         }
-        return '';
+        return null;
       });
 
       bridge.register('cachePut', (args) {
@@ -1204,7 +1204,7 @@ class AnalyzeUrl {
 
       bridge.register('cacheGet', (args) {
         // 同步版本：先读内存；onlyDisk 时跳过内存。数据库只能异步读取，
-        // 未命中返回空字符串，并触发异步回填（下一次调用可命中）。
+        // 未命中返回 null（对齐上游 CacheManager.get），并触发异步回填。
         if (args is List && args.isNotEmpty) {
           final key = args[0].toString();
           final onlyDisk = args.length >= 2 && args[1] == true;
@@ -1220,7 +1220,7 @@ class AnalyzeUrl {
                 .catchError((_) {}),
           );
         }
-        return '';
+        return null;
       });
 
       // 共享 cache 脚本里其余四个方法所需的桥
@@ -1237,7 +1237,7 @@ class AnalyzeUrl {
                 .catchError((_) {}),
           );
         }
-        return '';
+        return null;
       });
       bridge.register('cachePutFile', (args) {
         if (args is List && args.length >= 2) {

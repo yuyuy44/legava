@@ -349,7 +349,7 @@ class JsSourceEngine {
               .catchError((_) {}),
         );
       }
-      return '';
+      return null;
     });
     bridge.register('cachePut', (args) {
       if (args is List && args.length >= 2) {
@@ -392,9 +392,9 @@ class JsSourceEngine {
     });
     bridge.register('cacheGetFromMemory', (args) {
       if (args is List && args.isNotEmpty) {
-        return cacheGetFromMemory(args[0].toString())?.toString() ?? '';
+        return cacheGetFromMemory(args[0].toString())?.toString();
       }
-      return '';
+      return null;
     });
     bridge.register('cachePutMemory', (args) {
       if (args is List && args.length >= 2) {

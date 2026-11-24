@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_all/webview_all.dart';
 
 import 'backstage_webview.dart';
 import 'str_response.dart';
@@ -43,6 +44,7 @@ class BackstageWebViewHelper {
     Map<String, String>? headerMap,
     int delayTime = 0,
     bool cacheFirst = false,
+    void Function(WebViewController controller)? onControllerReady,
   }) async {
     final completer = Completer<StrResponse>();
     OverlayEntry? overlayEntry;
@@ -60,6 +62,7 @@ class BackstageWebViewHelper {
       headerMap: headerMap,
       delayTime: delayTime,
       cacheFirst: cacheFirst,
+      onControllerReady: onControllerReady,
     );
 
     // 创建隐藏的 Widget（使用 Offstage）

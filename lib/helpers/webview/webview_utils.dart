@@ -293,6 +293,7 @@ class SimpleHtmlWebView extends StatefulWidget {
     this.javaScriptEnabled = true,
     this.onNavigationRequest,
     this.onPageFinished,
+    this.onControllerReady,
   });
 
   final String html;
@@ -305,6 +306,9 @@ class SimpleHtmlWebView extends StatefulWidget {
 
   /// 页面加载完成回调（用于收起 loading）
   final void Function()? onPageFinished;
+
+  /// 控制器就绪但尚未加载 HTML：供调用方注册 JS Channel / 注入桥。
+  final void Function(WebViewController controller)? onControllerReady;
 
   @override
   State<SimpleHtmlWebView> createState() => _SimpleHtmlWebViewState();
@@ -343,6 +347,8 @@ class _SimpleHtmlWebViewState extends State<SimpleHtmlWebView> {
       ),
     );
     if (!mounted) return;
+    // 必须在 loadHtml 之前注册 JS Channel，否则首屏内联 onclick 调用会丢失
+    widget.onControllerReady?.call(controller);
     setState(() => _controller = controller);
     await loadHtml(controller, widget.html, baseUrl: widget.baseUrl);
   }

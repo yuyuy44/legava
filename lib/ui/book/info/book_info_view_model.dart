@@ -223,8 +223,14 @@ class BookInfoViewModel extends _$BookInfoViewModel {
 
       // 加载章节列表（优先加载，避免 _upCoverByRule 的 drift 查询导致 getChapterList 阻塞）
       List<BookChapter> chapterList = const [];
-      if (book.tocUrl.isEmpty && !book.isLocal) {
-        // 在线书籍且没有目录 URL，需要加载书籍信息
+      // 上游只在 tocUrl 为空时 loadBookInfo；发现页跳进来的 SearchBook 可能
+      // 已带 tocUrl 却没有简介，此时首屏会缺简介跳转行，刷新才出现。
+      // 补一个「简介为空也要取详情」的条件，避免首屏缺内容。
+      final needsBookInfo = !book.isLocal &&
+          (book.tocUrl.isEmpty ||
+              (book.infoHtml == null || book.infoHtml!.isEmpty) ||
+              (book.getDisplayIntro()?.trim().isEmpty ?? true));
+      if (needsBookInfo) {
         await loadBookInfo(book, runPreUpdateJs: inBookshelf);
         chapterList = state.chapterList;
       } else {

@@ -44,6 +44,7 @@ import 'package:legava/ui/widget/labels_bar.dart';
 import 'package:legava/ui/widget/popup_action.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'package:legava/utils/network_utils.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
@@ -980,7 +981,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               height: 1.6,
             ),
-            onTapLink: (href) => unawaited(launchUrl(Uri.parse(href))),
+            onTapLink: (href) => _handleIntroLink(href, book),
           ),
         );
       case BookIntroKind.web:
@@ -1032,6 +1033,43 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
+  /// `<usehtml>` 里的链接与上游自定义按钮统一分发。
+  void _handleIntroLink(String href, Book book) {
+    if (href.startsWith('legado-button:')) {
+      unawaited(_runIntroButton(href, book));
+      return;
+    }
+    // javascript: 在 <usehtml> 的 Spannable 渲染里不可执行，忽略即可；
+    // 需要执行脚本的书源应写 <button>@onclick: 或 <useweb>。
+    if (href.toLowerCase().startsWith('javascript:')) return;
+    final absolute = NetworkUtils.getAbsoluteURL(book.bookUrl, href);
+    unawaited(launchUrl(Uri.parse(absolute)));
+  }
+
+  /// 执行 `<button>名称@onclick:JS</button>` 里的书源 JS。
+  Future<void> _runIntroButton(String href, Book book) async {
+    try {
+      final payload = href.substring('legado-button:'.length);
+      final separator = payload.indexOf('|');
+      if (separator < 0) return;
+      final click = Uri.decodeComponent(payload.substring(separator + 1));
+      if (click.isEmpty) return;
+      final source = ref.read(bookInfoViewModelProvider).bookSource;
+      if (source == null) return;
+      source.evalJS(
+        click,
+        bindingsConfig: (engine) {
+          engine.evaluate('var result = null;');
+          engine.evaluate('var book = ${jsonEncode(book.toJson())};');
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        AppToast.showMessage('${AppI18n.t('load_failed')}: $e');
+      }
+    }
+  }
+
   /// `<useweb>` 简介：入口卡片 + 打开全屏 WebView
   ///
   /// 内联 WebView 在可滚动页面里无法自适应高度且会抢滚动手势，
@@ -1051,6 +1089,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 html: html,
                 title: book.name,
                 baseUrl: book.bookUrl,
+                sourceKey: book.origin,
               ),
             ),
           ),

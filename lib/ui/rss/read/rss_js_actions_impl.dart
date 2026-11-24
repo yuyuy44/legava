@@ -90,6 +90,11 @@ class RssJsActionsImpl implements RssJsActions {
           ? (currentSourceKey ?? '')
           : origin;
       if (key.isEmpty) return null;
+      // 简介页跳转返回时可能赶在数据库初始化前触发 JSAction；此时按
+      // 调用方传入的源类型放行，避免 appDb getter 抛 Drift 未初始化。
+      if (!isDriftDatabaseInitialized) {
+        return (key, currentSourceType ?? 'rssSource');
+      }
       if (!bookFirst) {
         if (await appDb.rssSourceDao.getByKey(key) != null) {
           return (key, 'rssSource');
@@ -119,6 +124,10 @@ class RssJsActionsImpl implements RssJsActions {
           return;
         }
         final (key, type) = target;
+        if (!isDriftDatabaseInitialized) {
+          AppToast.show(context, '源未配置登录');
+          return;
+        }
         final loginUrl = type == 'rssSource'
             ? (await appDb.rssSourceDao.getByKey(key))?.loginUrl
             : (await appDb.bookSourceDao.getBookSource(key))?.loginUrl;

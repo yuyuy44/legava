@@ -136,6 +136,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   bool _loadingEpisode = false;
   String? _error;
 
+  /// 退出动作防重入：失败态返回键、页面按钮、通知栏停止可能同时触发
+  bool _exiting = false;
+
   bool _showControls = true;
   bool _isFullscreen = false;
 
@@ -233,9 +236,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       final next = _nextChapter();
       if (next != null) await _playChapter(next);
     };
-    MediaButtonReceiver.onVideoStop = () async {
-      if (mounted) Navigator.of(context).maybePop();
-    };
+    MediaButtonReceiver.onVideoStop = _requestExit;
   }
 
   void _unregisterMediaButtons() {
@@ -743,6 +744,27 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     _hideControlsTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _gestureHint = null);
     });
+  }
+
+  /// 失败页重试：清掉错误态后重新走完整初始化/解析链路。
+  Future<void> _retryAfterError() async {
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
+    await _init();
+  }
+
+  /// 统一退出入口：失败态、返回键、通知栏停止都走这里。
+  Future<void> _requestExit() async {
+    if (_exiting) return;
+    _exiting = true;
+    try {
+      await _handleExit();
+    } finally {
+      if (mounted) setState(() => _exiting = false);
+    }
   }
 
   /// 真正退出视频页（对应上游 VideoPlayerActivity.finish 的加书架流程）
@@ -1445,11 +1467,16 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final unplayable = _error != null || controller == null;
     return PopScope(
-      // 支持画中画时，返回键进入系统浮窗而不是退出页面
-      canPop: !_isFullscreen && !_pipSupported,
+      // 无可播放控制器时不能劫持返回键，否则会误入小窗模式造成死界面
+      canPop: !_isFullscreen && (!_pipSupported || unplayable),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+        if (unplayable) {
+          unawaited(_requestExit());
+          return;
+        }
         if (_isFullscreen) {
           unawaited(_toggleFullscreen());
           return;
@@ -1482,10 +1509,36 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.white70),
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.white70),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: _requestExit,
+                              child: Text(
+                                AppI18n.t('back'),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            TextButton(
+                              onPressed: _retryAfterError,
+                              child: Text(
+                                AppI18n.t('retry'),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),

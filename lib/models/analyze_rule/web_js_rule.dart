@@ -19,8 +19,10 @@
 /// 注入脚本是纯 JS，不依赖任何平台接口。
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:legava/helpers/webview/web_js_rpc_bridge.dart';
 import 'package:legava/helpers/http/backstage_webview_helper.dart';
 import 'package:legava/helpers/sync_webview.dart';
 import 'package:legava/models/debug.dart';
@@ -99,7 +101,7 @@ var java = {
   }
 };
 ''';
-  return '$prefix\n$jsStr';
+  return '$prefix\n${WebJsRpcBridge.shimJs}\n$jsStr';
 }
 
 /// 执行 `@webjs:` 规则并返回 JS 的结果字符串
@@ -137,6 +139,14 @@ Future<String> evalWebJsRule(
   }
 
   try {
+    final bridge = WebJsRpcBridge(
+      content: html,
+      previousResult: previousResult,
+      baseUrl: baseUrl ?? '',
+      sourceJson: sourceJson,
+      tag: tag,
+      context: context,
+    );
     final response = await BackstageWebViewHelper.execute(
       context: context,
       url: baseUrl,
@@ -145,6 +155,10 @@ Future<String> evalWebJsRule(
       headerMap: headerMap,
       tag: tag.isEmpty ? null : tag,
       cacheFirst: true,
+      onControllerReady: (controller) {
+        // 控制器在页面加载前就绪，JS Channel 必须在首屏脚本前注册
+        unawaited(bridge.registerOn(controller));
+      },
     );
     final body = response.body ?? '';
     if (body.isNotEmpty && !body.startsWith('Error:')) return body;

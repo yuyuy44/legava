@@ -123,6 +123,36 @@ void main() {
     expect(WorkerJsEvaluator.totalEvalCount, greaterThan(1));
   });
 
+  test('infoMap 提供 Map 方法，cache 未命中返回 null', () async {
+    final source = BookSource();
+    source.bookSourceUrl = 'https://infomap-methods.example';
+
+    await source.runExploreAction(r'infoMap.put("排序", "时间");');
+
+    expect(
+      await source.evalExploreUiJs('typeof infoMap.get'),
+      'function',
+    );
+    expect(
+      await source.evalExploreUiJs('infoMap.get("排序")'),
+      '时间',
+    );
+    expect(
+      await source.evalExploreUiJs('infoMap.get("不存在") === null ? "null" : "bad"'),
+      'null',
+    );
+    expect(
+      await source.evalExploreUiJs(
+        'JSON.parse(cache.get("legava_missing_key")) === null ? "null" : "bad"',
+      ),
+      'null',
+    );
+    expect(
+      await source.evalExploreUiJs('JSON.stringify(infoMap)'),
+      '{"排序":"时间"}',
+    );
+  });
+
   test('批量 viewName 求值按顺序返回，单条失败不影响其它', () async {
     final source = BookSource();
     source.bookSourceUrl = 'https://batch-viewname.example';

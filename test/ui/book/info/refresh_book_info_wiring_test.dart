@@ -25,6 +25,12 @@ void main() {
     expect(body.contains('key.isNotEmpty &&'), isTrue);
   });
 
+  test('首屏简介为空时也会取详情，避免发现页进入后需刷新才显示', () {
+    final vm = read('lib/ui/book/info/book_info_view_model.dart');
+    expect(vm.contains('book.tocUrl.isEmpty ||'), isTrue);
+    expect(vm.contains("book.getDisplayIntro()?.trim().isEmpty"), isTrue);
+  });
+
   test('桥层两个入口都 post 该事件', () {
     final bridge = read('lib/helpers/js_bridge.dart');
     expect(bridge.contains('postRefresh(EventBus.refreshBookInfo)'), isTrue);

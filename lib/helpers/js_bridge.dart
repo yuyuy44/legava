@@ -30,6 +30,17 @@ import 'sync_webview.dart'; // java.webView 的全平台同步通道
 import 'webview_prerender.dart'; // worker 求值时的阻塞式真实渲染
 import '../utils/js_engine/isolate_gate.dart'; // RemoteBridgeCollector
 
+/// 这几个桥对齐上游 CacheManager：未命中返回 null 而不是空串。
+///
+/// 书源 jsLib 里常见 `JSON.parse(cache.get(key))`，上游拿到 null 时
+/// JSON.parse(null) 得到 null；本端若返回 '' 会抛 Unexpected end of JSON input。
+/// 其它桥（尤其 java.get/source.get）上游未命中就是 ''，不能一起改。
+const Set<String> _nullableStringBridges = <String>{
+  'cacheGet',
+  'cacheGetFromMemory',
+  'cacheGetFile',
+};
+
 /// JsExtensions 的包装类，用于实例化
 ///
 /// 因为 JsExtensions 是 mixin，不能直接实例化
@@ -1567,6 +1578,10 @@ class JsBridge {
               }
             }
 
+            if (result == null && _nullableStringBridges.contains(name)) {
+              _engine.evaluate('_bridgeResult_$name = null;');
+              return;
+            }
             final resultStr = result?.toString() ?? '';
 
             // 将结果存储到 JS 全局变量中
