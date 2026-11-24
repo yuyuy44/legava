@@ -10,6 +10,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:async';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {
@@ -116,6 +117,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                         labelText: 'regex_expression'.getString(context),
                         border: const OutlineInputBorder(),
                         hintText: 'input_chapter_regex'.getString(context),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _ruleController,
+                          title: 'regex_expression'.getString(context),
+                        ),
                       ),
                       maxLines: 5,
                     ),

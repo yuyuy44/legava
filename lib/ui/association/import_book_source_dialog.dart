@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -889,6 +890,10 @@ class _ImportBookSourceDialogState
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 hintText: 'json_format_hint'.getString(context),
+                suffixIcon: CodeFullscreenButton(
+                  controller: controller,
+                  title: source.bookSourceName,
+                ),
               ),
             ),
           ),

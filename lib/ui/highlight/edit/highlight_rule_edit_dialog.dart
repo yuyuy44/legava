@@ -26,6 +26,7 @@ import 'package:legava/ui/font/font_select_dialog.dart'; // FontSelectDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/ui/widget/number/number_picker_dialog.dart'; // NumberPickerDialog
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 
@@ -291,6 +292,10 @@ class _HighlightRuleEditDialogState
               controller: _pattern,
               decoration: InputDecoration(
                 labelText: AppI18n.t('highlight_rule_pattern'),
+                suffixIcon: CodeFullscreenButton(
+                  controller: _pattern,
+                  title: AppI18n.t('highlight_rule_pattern'),
+                ),
               ),
               maxLines: 2,
             ),
@@ -438,6 +443,10 @@ class _HighlightRuleEditDialogState
               controller: _scope,
               decoration: InputDecoration(
                 labelText: AppI18n.t('highlight_rule_scope_hint'),
+                suffixIcon: CodeFullscreenButton(
+                  controller: _scope,
+                  title: AppI18n.t('highlight_rule_scope_hint'),
+                ),
               ),
             ),
             TextField(

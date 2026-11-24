@@ -16,6 +16,7 @@ import 'package:legava/constants/app_log.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // AppLog
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {
@@ -247,6 +248,10 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                           context,
                         ),
                         border: const OutlineInputBorder(),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _urlRuleController,
+                          title: 'url_rule_label'.getString(context),
+                        ),
                       ),
                       maxLines: 3,
                     ),
@@ -259,6 +264,10 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                         labelText: 'show_rule_label'.getString(context),
                         hintText: 'please_input_show_rule'.getString(context),
                         border: const OutlineInputBorder(),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _showRuleController,
+                          title: 'show_rule_label'.getString(context),
+                        ),
                       ),
                       maxLines: 5,
                     ),

@@ -12,6 +12,7 @@ import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
@@ -248,6 +249,10 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                       controller: _patternController,
                       decoration: InputDecoration(
                         labelText: 'replace_rule'.getString(context),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _patternController,
+                          title: 'replace_rule'.getString(context),
+                        ),
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -283,6 +288,10 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                       controller: _replacementController,
                       decoration: InputDecoration(
                         labelText: 'replace_to'.getString(context),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _replacementController,
+                          title: 'replace_to'.getString(context),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -331,6 +340,10 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                       controller: _scopeController,
                       decoration: InputDecoration(
                         labelText: 'replace_scope'.getString(context),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _scopeController,
+                          title: 'replace_scope'.getString(context),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -338,6 +351,10 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                       controller: _excludeScopeController,
                       decoration: InputDecoration(
                         labelText: 'replace_exclude_scope'.getString(context),
+                        suffixIcon: CodeFullscreenButton(
+                          controller: _excludeScopeController,
+                          title: 'replace_exclude_scope'.getString(context),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),

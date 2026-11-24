@@ -10,7 +10,8 @@ import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/login/source_login_v2_dialog.dart'; // SourceLoginV2Dialog
 import 'package:legava/ui/book/read/config/http_tts_edit_view_model.dart'; // HttpTtsEditViewModel
-import 'package:legava/ui/widget/code/code_highlight_controller.dart'; // 行内语法高亮
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart'; // 行内语法高亮
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
@@ -489,7 +490,13 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _urlController,
-                decoration: const InputDecoration(labelText: 'URL *'),
+                decoration: InputDecoration(
+                  labelText: 'URL *',
+                  suffixIcon: CodeFullscreenButton(
+                    controller: _urlController,
+                    title: 'URL',
+                  ),
+                ),
                 maxLines: 2,
               ),
               const SizedBox(height: 8),
@@ -517,6 +524,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
                 controller: _loginUrlController,
                 decoration: InputDecoration(
                   labelText: 'login_url_label'.getString(context),
+                  suffixIcon: CodeFullscreenButton(
+                    controller: _loginUrlController,
+                    title: 'login_url_label'.getString(context),
+                  ),
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -525,6 +536,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
                 controller: _loginUiController,
                 decoration: InputDecoration(
                   labelText: 'login_ui_json'.getString(context),
+                  suffixIcon: CodeFullscreenButton(
+                    controller: _loginUiController,
+                    title: 'login_ui_json'.getString(context),
+                  ),
                 ),
                 maxLines: 2,
               ),
@@ -533,6 +548,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
                 controller: _loginCheckJsController,
                 decoration: InputDecoration(
                   labelText: 'login_check_js'.getString(context),
+                  suffixIcon: CodeFullscreenButton(
+                    controller: _loginCheckJsController,
+                    title: 'login_check_js'.getString(context),
+                  ),
                 ),
                 maxLines: 2,
               ),
@@ -541,6 +560,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
                 controller: _headerController,
                 decoration: InputDecoration(
                   labelText: 'request_headers_json'.getString(context),
+                  suffixIcon: CodeFullscreenButton(
+                    controller: _headerController,
+                    title: 'request_headers_json'.getString(context),
+                  ),
                 ),
                 maxLines: 3,
               ),

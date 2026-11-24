@@ -3,6 +3,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 
 /// 订阅源编辑字段类型
 enum EditFieldType { text, multiline, toggle }
@@ -58,6 +59,15 @@ class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
         ),
       );
 
+  InputDecoration _decoration(EditField field) => InputDecoration(
+    labelText: field.label,
+    suffixIcon: CodeFullscreenButton(
+      controller: _controllerFor(field),
+      title: field.label,
+      onChanged: (value) => widget.callback.onValueChanged(field.key, value),
+    ),
+  );
+
   @override
   void dispose() {
     for (final controller in _controllers.values) {
@@ -83,7 +93,7 @@ class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: TextField(
           controller: _controllerFor(field),
-          decoration: InputDecoration(labelText: field.label),
+          decoration: _decoration(field),
           onChanged: (value) =>
               widget.callback.onValueChanged(field.key, value),
         ),
@@ -93,7 +103,7 @@ class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: TextField(
           controller: _controllerFor(field),
-          decoration: InputDecoration(labelText: field.label),
+          decoration: _decoration(field),
           maxLines: 5,
           minLines: 2,
           onChanged: (value) =>

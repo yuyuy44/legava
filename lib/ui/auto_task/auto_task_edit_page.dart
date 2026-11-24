@@ -18,6 +18,7 @@ import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
+import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'auto_task_view_model.dart';
@@ -171,6 +172,10 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
                     controller: _loginUiController,
                     decoration: InputDecoration(
                       labelText: AppI18n.t('login_ui'),
+                      suffixIcon: CodeFullscreenButton(
+                        controller: _loginUiController,
+                        title: AppI18n.t('login_ui'),
+                      ),
                     ),
                     maxLines: 3,
                   ),
@@ -178,6 +183,10 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
                     controller: _loginCheckJsController,
                     decoration: InputDecoration(
                       labelText: AppI18n.t('login_check_js'),
+                      suffixIcon: CodeFullscreenButton(
+                        controller: _loginCheckJsController,
+                        title: AppI18n.t('login_check_js'),
+                      ),
                     ),
                     maxLines: 3,
                   ),
