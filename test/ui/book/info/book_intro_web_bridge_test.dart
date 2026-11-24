@@ -12,11 +12,18 @@ void main() {
         .readAsStringSync();
   });
 
-  test('简介 WebView 复用完整 @webjs Promise RPC 桥', () {
-    expect(source.contains('WebJsRpcBridge.shimJs'), isTrue);
-    expect(source.contains('WebJsRpcBridge('), isTrue);
+  test('简介 WebView 使用统一 JavaBridgeWebView', () {
+    expect(source.contains('JavaBridgeWebView('), isTrue);
     expect(source.contains('sourceKey: widget.sourceKey'), isTrue);
-    expect(source.contains('bridge.registerOn(controller)'), isTrue);
+
+    final bridge = File('lib/helpers/webview/java_bridge_web_view.dart')
+        .readAsStringSync();
+    expect(bridge.contains('Platform.isIOS || Platform.isAndroid'), isTrue);
+    expect(bridge.contains('DsbridgeJavaBridgeWebView'), isTrue);
+    expect(bridge.contains('PromiseJavaBridgeWebView'), isTrue);
+    expect(bridge.contains("namespace: 'java'"), isTrue);
+    expect(bridge.contains("dsBridge.call('java.' + name, args)"), isTrue);
+    expect(bridge.contains('assets/js/dsbridge.js'), isTrue);
   });
 
   test('完整 RPC 桥包含上游所有 Promise 方法及 open', () {
