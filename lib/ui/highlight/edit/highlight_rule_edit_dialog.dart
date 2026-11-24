@@ -25,6 +25,7 @@ import 'package:legava/view_models/read/page/provider/chapter_provider.dart'; //
 import 'package:legava/ui/font/font_select_dialog.dart'; // FontSelectDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
 import 'package:legava/ui/widget/number/number_picker_dialog.dart'; // NumberPickerDialog
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/font_loader_service.dart'; // FontLoaderService
 
@@ -151,8 +152,14 @@ class _HighlightRuleEditDialogState
     final s = r?.styleObj() ?? const HighlightStyle();
 
     _name = TextEditingController(text: r?.name ?? '');
-    _pattern = TextEditingController(text: r?.pattern ?? '');
-    _scope = TextEditingController(text: r?.scope ?? '');
+    _pattern = CodeHighlightController(
+      text: r?.pattern ?? '',
+      applyLegadoPattern: true,
+    );
+    _scope = CodeHighlightController(
+      text: r?.scope ?? '',
+      applyLegadoPattern: true,
+    );
     _group = TextEditingController(text: r?.group ?? '');
     _timeout = TextEditingController(
       text:

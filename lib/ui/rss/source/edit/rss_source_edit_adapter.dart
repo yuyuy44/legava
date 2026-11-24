@@ -2,6 +2,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 
 /// 订阅源编辑字段类型
 enum EditFieldType { text, multiline, toggle }
@@ -42,6 +43,30 @@ class RssSourceEditAdapter extends StatefulWidget {
 }
 
 class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
+  /// 上游所有规则字段都是 CodeView（正则着色）；这里用轻量高亮控制器，
+  /// 保留 TextField 的 IME/键盘行为。
+  final Map<String, TextEditingController> _controllers = {};
+
+  TextEditingController _controllerFor(EditField field) =>
+      _controllers.putIfAbsent(
+        field.key,
+        () => CodeHighlightController(
+          text: field.value ?? '',
+          applyLegadoPattern: true,
+          applyJsonPattern: true,
+          applyJsPattern: true,
+        ),
+      );
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    _controllers.clear();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
@@ -57,6 +82,7 @@ class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: TextField(
+          controller: _controllerFor(field),
           decoration: InputDecoration(labelText: field.label),
           onChanged: (value) =>
               widget.callback.onValueChanged(field.key, value),
@@ -66,8 +92,10 @@ class _RssSourceEditAdapterState extends State<RssSourceEditAdapter> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: TextField(
+          controller: _controllerFor(field),
           decoration: InputDecoration(labelText: field.label),
           maxLines: 5,
+          minLines: 2,
           onChanged: (value) =>
               widget.callback.onValueChanged(field.key, value),
         ),

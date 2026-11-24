@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -469,7 +470,10 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
     final item = state.sources[index];
 
     // 创建 TextEditingController
-    final controller = TextEditingController(text: _toJsonString(item.source));
+    final controller = CodeHighlightController(
+      text: _toJsonString(item.source),
+      applyJsonPattern: true,
+    );
 
     try {
       final result = await showDialog<String>(

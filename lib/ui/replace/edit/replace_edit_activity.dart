@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
@@ -118,10 +119,16 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
     super.initState();
     _nameController = TextEditingController();
     _groupController = TextEditingController();
-    _patternController = TextEditingController();
-    _replacementController = TextEditingController();
-    _scopeController = TextEditingController();
-    _excludeScopeController = TextEditingController();
+    _patternController = CodeHighlightController(
+      applyLegadoPattern: true,
+      applyJsPattern: true,
+    );
+    _replacementController = CodeHighlightController(
+      applyLegadoPattern: true,
+      applyJsPattern: true,
+    );
+    _scopeController = CodeHighlightController(applyLegadoPattern: true);
+    _excludeScopeController = CodeHighlightController(applyLegadoPattern: true);
     _timeoutController = TextEditingController(text: '3000');
 
     // 加载数据

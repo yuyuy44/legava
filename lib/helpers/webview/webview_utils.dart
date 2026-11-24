@@ -3,6 +3,14 @@
 /// webview_all 与 `webview_flutter` API 兼容：`WebViewController` +
 /// `WebViewWidget` + `NavigationDelegate` + `JavaScriptChannel`。
 /// 这里放各页面共用的少量封装，避免每个页面重复处理平台差异。
+///
+/// 从 flutter_inappwebview 迁出的原因（见提交 9473c3c5 / 9d427e86）：
+/// - Windows 端 InAppWebView 在 WebView 释放后继续调用会卡死；
+/// - flutter_inappwebview 要求 WebView 挂在 Widget 树中，上游那种纯后台
+///   `BackstageWebView` 只能改成 Offstage/Overlay；
+/// - webview_all 对 Android/iOS/Windows 的 API 更一致，缺失的
+///   `onLoadResource` / `forceDark` / 同步 JS 接口改用 performance entries、
+///   CSS 滤镜与 JS Channel 等价替代。
 library;
 
 import 'dart:async';

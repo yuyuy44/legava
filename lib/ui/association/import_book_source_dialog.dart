@@ -16,6 +16,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -865,8 +866,9 @@ class _ImportBookSourceDialogState
   /// 显示代码编辑对话框
   Future<void> _showCodeDialog(BookSource source, int index) async {
     // 创建 TextEditingController
-    final controller = TextEditingController(
+    final controller = CodeHighlightController(
       text: const JsonEncoder.withIndent('  ').convert(source.toJson()),
+      applyJsonPattern: true,
     );
 
     try {

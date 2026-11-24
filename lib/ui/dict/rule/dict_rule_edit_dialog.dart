@@ -15,6 +15,7 @@ import 'package:legava/data/entities/dict_rule.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // AppLog
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {
@@ -28,8 +29,8 @@ class DictRuleEditDialog extends ConsumerStatefulWidget {
 
 class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
   final _nameController = TextEditingController();
-  final _urlRuleController = TextEditingController();
-  final _showRuleController = TextEditingController();
+  final _urlRuleController = CodeHighlightController(applyLegadoPattern: true);
+  final _showRuleController = CodeHighlightController(applyLegadoPattern: true);
 
   DictRule? _dictRule;
   bool _isLoading = true;

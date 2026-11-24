@@ -9,6 +9,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dart:async';
 import 'package:legava/utils/app_toast.dart';
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {
@@ -31,7 +32,10 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.rule?.name ?? '');
-    _ruleController = TextEditingController(text: widget.rule?.rule ?? '');
+    _ruleController = CodeHighlightController(
+      text: widget.rule?.rule ?? '',
+      applyLegadoPattern: true,
+    );
     _exampleController = TextEditingController(
       text: widget.rule?.example ?? '',
     );

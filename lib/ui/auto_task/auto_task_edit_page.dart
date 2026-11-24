@@ -17,6 +17,7 @@ import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/ui/widget/code/code_view.dart';
+import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'auto_task_view_model.dart';
@@ -39,8 +40,14 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
   final _cronController = TextEditingController();
   final _commentController = TextEditingController();
   final _loginUrlController = TextEditingController();
-  final _loginUiController = TextEditingController();
-  final _loginCheckJsController = TextEditingController();
+  final _loginUiController = CodeHighlightController(
+    applyJsonPattern: true,
+    applyJsPattern: true,
+  );
+  final _loginCheckJsController = CodeHighlightController(
+    applyLegadoPattern: true,
+    applyJsPattern: true,
+  );
 
   /// 脚本编辑器
   final _scriptKey = GlobalKey<CodeViewState>();
@@ -280,7 +287,11 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
 
   /// 全屏脚本编辑（对应上游全屏编辑器）
   Future<void> _openFullscreenScriptEditor() async {
-    final controller = TextEditingController(text: _currentScript);
+    final controller = CodeHighlightController(
+      text: _currentScript,
+      applyLegadoPattern: true,
+      applyJsPattern: true,
+    );
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => Scaffold(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/helpers/config/app_config.dart'; // 编辑器字号/行高
 import 'package:legava/helpers/js_syntax_checker.dart'; // 脚本语法检查
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
+import 'package:legava/ui/widget/code/code_highlight_controller.dart'; // 行内高亮
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +86,14 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
 
   /// 获取指定多行字段的 CodeForgeController
   CodeForgeController? getController(String key) => _controllers[key];
+
+  /// 行内 1~2 行规则字段使用轻量正则高亮（对齐上游行内 CodeView）。
+  /// 不用 CodeForge：IME、键盘避让与大文本性能都更稳。
+  TextEditingController _newInlineController() => CodeHighlightController(
+    applyLegadoPattern: true,
+    applyJsonPattern: true,
+    applyJsPattern: true,
+  );
 
   @override
   void dispose() {
@@ -206,7 +215,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 构建单行字段（使用 TextField，轻量）
   Widget _buildSingleLineItem(BuildContext context, EditEntity editEntity) {
     if (!_textControllers.containsKey(editEntity.key)) {
-      final controller = TextEditingController();
+      final controller = _newInlineController();
       if (editEntity.value != null && editEntity.value!.isNotEmpty) {
         controller.text = editEntity.value!;
       }
@@ -284,7 +293,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     EditEntity editEntity,
   ) {
     if (!_textControllers.containsKey(editEntity.key)) {
-      final controller = TextEditingController();
+      final controller = _newInlineController();
       if (editEntity.value != null && editEntity.value!.isNotEmpty) {
         controller.text = editEntity.value!;
       }
@@ -409,7 +418,12 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     var edited = editEntity.value ?? '';
     var useCodeForge = _useCodeForge;
 
-    final textController = TextEditingController(text: edited);
+    final textController = CodeHighlightController(
+      text: edited,
+      applyLegadoPattern: true,
+      applyJsonPattern: true,
+      applyJsPattern: true,
+    );
     CodeForgeController? codeController;
 
     try {
