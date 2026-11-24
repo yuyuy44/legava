@@ -4,7 +4,6 @@ library;
 import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +13,7 @@ import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/ui/association/import_replace_rule_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
@@ -782,27 +782,23 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       final jsonList = _selected.map((rule) => rule.toJson()).toList();
       final jsonStr = const JsonEncoder.withIndent('  ').convert(jsonList);
 
-      // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch）
+      // 桌面选保存位置；移动端写入导出目录（对应原项目 exportResult.launch）
       const fileName = 'exportReplaceRule.json';
-      final outputLocation = await getSaveLocation(
+      final savedPath = await saveExportText(
+        content: jsonStr,
         suggestedName: fileName,
         acceptedTypeGroups: const [
           XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
-
-      if (outputLocation == null) return;
-
-      // 写入文件
-      final file = File(outputLocation.path);
-      await file.writeAsString(jsonStr);
+      if (savedPath == null) return;
 
       // 复制路径到剪贴板（对应原项目 sendToClip(uri.toString())）
-      await Clipboard.setData(ClipboardData(text: outputLocation.path));
+      await Clipboard.setData(ClipboardData(text: savedPath));
 
       if (!mounted) return;
 
-      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(outputLocation.path,),);
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath,),);
     } catch (e) {
       if (!mounted) return;
       AppToast.showMessage(I18nFmt.exportFailedArg(e));

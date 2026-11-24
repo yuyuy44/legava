@@ -99,7 +99,7 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
     try {
       // 判断输入类型并处理
       String jsonText;
-      final trimmedText = text.trim();
+      final trimmedText = AssociationImportHelper.normalizeInput(text);
 
       if (AssociationImportHelper.isAbsUrl(trimmedText)) {
         // URL 导入

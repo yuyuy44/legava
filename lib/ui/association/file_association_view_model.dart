@@ -8,10 +8,10 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
-import 'dart:io';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/entities/book.dart';
 import '../../view_models/local_book.dart';
+import 'association_import_helper.dart';
 import 'base_association_view_model.dart';
 
 part 'file_association_view_model.g.dart';
@@ -92,18 +92,17 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
   /// 对应原项目: FileAssociationViewModel.dispatchIntent() L19-43
   Future<void> dispatchIntent(String uri) async {
     try {
-      // 判断 URI 类型
-      if (uri.startsWith('content://') || uri.startsWith('file://')) {
-        // 本地文件
-        await _dispatchLocalFile(uri);
-      } else if (uri.startsWith('http://') || uri.startsWith('https://')) {
+      // 在线链接单独处理；其余（file:// / content:// / 桌面端普通路径）
+      // 都按本地文件分发。Flutter 桌面端文件关联给的是普通路径，不是 URI，
+      // 旧实现直接把 C:/... 判成「不支持的 URI 格式」。
+      if (uri.startsWith('http://') || uri.startsWith('https://')) {
         // 在线导入 - 设置状态，由 UI 层监听并跳转
         state = state.copyWith(
           uri: uri,
           onlineImportUri: uri, // 触发在线导入流程
         );
       } else {
-        throw Exception('不支持的 URI 格式: $uri');
+        await _dispatchLocalFile(uri);
       }
     } catch (e) {
       state = state.copyWith(
@@ -118,14 +117,15 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
   /// 对应原项目: FileAssociationViewModel.dispatch() L45-60
   Future<void> _dispatchLocalFile(String uri) async {
     try {
-      // 尝试作为 JSON 文件导入
-      final isJson = await _isJsonFile(uri);
-      if (isJson) {
-        await importJson(Uri.parse(uri));
+      // 统一走读取助手：普通路径 / file:// / Android content:// 都能读。
+      final text = await AssociationImportHelper.importFromUri(uri);
+      final trimmed = text.trimLeft();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        await importJsonText(text);
         return;
       }
     } catch (e) {
-      // 忽略 JSON 解析错误，继续判断是否为书籍文件
+      // 忽略 JSON 解析/读取错误，继续判断是否为书籍文件
     }
 
     // 判断是否为书籍文件
@@ -138,19 +138,6 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
 
     // 不支持的文件类型
     throw Exception('不支持的文件类型: $fileName');
-  }
-
-  /// 判断文件是否为 JSON
-  Future<bool> _isJsonFile(String uri) async {
-    try {
-      final file = File(Uri.parse(uri).path);
-      if (!await file.exists()) return false;
-
-      final content = await file.readAsString();
-      return content.trim().startsWith('{') || content.trim().startsWith('[');
-    } catch (e) {
-      return false;
-    }
   }
 
   /// 获取文件名

@@ -130,7 +130,7 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
     state = state.copyWith(isLoading: true);
 
     try {
-      final trimmedText = text.trim();
+      final trimmedText = AssociationImportHelper.normalizeInput(text);
 
       // 判断输入类型并处理
       String jsonText;

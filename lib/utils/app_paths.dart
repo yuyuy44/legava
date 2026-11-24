@@ -134,6 +134,29 @@ class AppPaths {
   /// 本地备份：`backup`
   static Future<String> get backupDir => ensureSub('backup');
 
+  /// 导出文件：`export`
+  ///
+  /// Android 优先放到「下载/legava」，方便用户在文件管理器里找到；
+  /// iOS 与其它平台放到应用数据根目录下的 `export`。桌面端保存位置
+  /// 由文件选择对话框决定，不使用此目录。
+  static Future<String> get exportDir async {
+    if (Platform.isAndroid) {
+      try {
+        final downloads = await getDownloadsDirectory();
+        if (downloads != null) {
+          final dir = Directory(p.join(downloads.path, rootDirName));
+          if (!await dir.exists()) {
+            await dir.create(recursive: true);
+          }
+          return dir.path;
+        }
+      } catch (_) {
+        // 无下载目录权限时回落到应用数据目录
+      }
+    }
+    return ensureSub('export');
+  }
+
   /// 数据库：`data/db`
   static Future<String> get databaseDir => ensureSub(p.join('data', 'db'));
 

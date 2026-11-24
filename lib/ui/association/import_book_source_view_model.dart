@@ -227,7 +227,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
     );
 
     try {
-      final trimmedText = text.trim();
+      final trimmedText = AssociationImportHelper.normalizeInput(text);
       final allSources = <BookSource>[];
 
       // 判断输入类型并处理，顺序与原项目一致：
@@ -316,7 +316,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   /// 使用 JsonPath $.sourceUrls 提取 URL 列表
   Future<List<String>?> _tryExtractSourceUrls(String jsonText) async {
     try {
-      final json = await JsonExtensions.decodeInIsolate(jsonText);
+      final json = await JsonExtensions.decodeInIsolate(jsonText.trim());
       if (json is Map && json.containsKey('sourceUrls')) {
         final urls = json['sourceUrls'];
         if (urls is List && urls.isNotEmpty) {
@@ -335,7 +335,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
   Future<List<BookSource>> _parseJsonToSources(String jsonText) async {
     try {
       // 批量导入场景在 isolate 中解码大 JSON，对齐原项目 Dispatchers.IO，避免阻塞 UI
-      final decoded = await JsonExtensions.decodeInIsolate(jsonText);
+      final decoded = await JsonExtensions.decodeInIsolate(jsonText.trim());
       if (decoded == null) {
         throw Exception('不是书源');
       }

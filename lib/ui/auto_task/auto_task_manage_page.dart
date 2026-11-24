@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/helpers/direct_link_upload.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/helpers/source_share_passphrase.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
@@ -421,20 +422,19 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
       return;
     }
     try {
-      final location = await getSaveLocation(
+      final savedPath = await saveExportText(
+        content: AutoTask.exportJson(tasks),
         suggestedName: 'autoTask.json',
         acceptedTypeGroups: const [
           XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
-      if (location == null) return;
-      final file = File(location.path);
-      await file.writeAsString(AutoTask.exportJson(tasks));
+      if (savedPath == null) return;
       // 路径进剪贴板，方便用户找到文件（与其他导出页一致）
-      await Clipboard.setData(ClipboardData(text: location.path));
+      await Clipboard.setData(ClipboardData(text: savedPath));
       if (!mounted) return;
       _showSnack(
-        I18nFmt.exportSuccessPathCopiedArg(location.path),
+        I18nFmt.exportSuccessPathCopiedArg(savedPath),
       );
     } catch (e) {
       if (!mounted) return;

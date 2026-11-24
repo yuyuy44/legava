@@ -5,7 +5,6 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
@@ -15,6 +14,7 @@ import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGrou
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/helpers/highlight/highlight_action_trigger.dart';
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // ImportHighlightRuleDialog
@@ -48,21 +48,19 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
 
     try {
       const fileName = 'HighlightRules.json';
-      final location = await getSaveLocation(
+      final savedPath = await saveExportText(
+        content: encodeRulesForExport(rules),
         suggestedName: fileName,
         acceptedTypeGroups: const [
           XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
-      if (location == null) return;
-
-      final file = File(location.path);
-      await file.writeAsString(encodeRulesForExport(rules));
+      if (savedPath == null) return;
 
       // 与替换规则页一致：路径进剪贴板，方便用户找到文件
-      await Clipboard.setData(ClipboardData(text: location.path));
+      await Clipboard.setData(ClipboardData(text: savedPath));
       if (!mounted) return;
-      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(location.path),);
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath),);
     } catch (e) {
       if (!mounted) return;
       AppToast.showMessage(I18nFmt.exportFailedArg(e));

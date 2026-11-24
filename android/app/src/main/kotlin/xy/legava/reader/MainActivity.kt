@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private val CLIPBOARD_EVENT_CHANNEL = "legava/clipboard/events"
     private val PIP_CHANNEL = "legava/pip"
     private val PIP_EVENT_CHANNEL = "legava/pip/events"
+    private val SAF_CHANNEL = "com.legava.app/saf"
 
     /// 剪贴板变化计数（任何应用写入剪贴板都会 +1）
     private var clipboardChangeCount = 0
@@ -104,6 +105,34 @@ class MainActivity : FlutterActivity() {
                         result.success(getFreeSpace(call.argument<String>("path")))
                     }
                     else -> result.notImplemented()
+                }
+            }
+
+        // SAF 文件读取：分享/导出的 JSON 再从系统文件管理器导入时，
+        // Flutter 的 XFile.path 是 content:// URI，Dart 侧无法用 File 读取。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SAF_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "readFile") {
+                    val uriString = call.argument<String>("uri")
+                    if (uriString.isNullOrEmpty()) {
+                        result.error("SAF_EMPTY_URI", "uri is empty", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val uri = Uri.parse(uriString)
+                        val text = contentResolver.openInputStream(uri)?.use { input ->
+                            input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        }
+                        if (text == null) {
+                            result.error("SAF_READ_FAILED", "cannot open $uriString", null)
+                        } else {
+                            result.success(text)
+                        }
+                    } catch (e: Exception) {
+                        result.error("SAF_READ_FAILED", e.message ?: e.toString(), null)
+                    }
+                } else {
+                    result.notImplemented()
                 }
             }
 

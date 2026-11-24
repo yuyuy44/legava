@@ -18,6 +18,7 @@ import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/http/http_helper.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/helpers/read/review_icon_loader.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/md5_utils.dart';
@@ -1525,15 +1526,6 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ? 'readConfig.zip'
           : '${exportConfig.name}.zip';
 
-      // 让用户选择保存位置
-      final saveLocation = await getSaveLocation(
-        suggestedName: exportFileName,
-        acceptedTypeGroups: [
-          XTypeGroup(label: AppI18n.t('zip_file'), extensions: const ['zip']),
-        ],
-      );
-      if (saveLocation == null) return;
-
       // 创建临时目录用于打包（对应原项目 externalCache/readConfig）
       final cacheDir = await getTemporaryDirectory();
       final configDir = Directory('${cacheDir.path}/readConfig');
@@ -1608,10 +1600,15 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         File(configZipPath),
       );
 
-      // 5. 将 ZIP 文件写入用户选择的位置（对应原项目 exportDir.createFileIfNotExist）
-      final zipBytes = await File(configZipPath).readAsBytes();
-      final destFile = File(saveLocation.path);
-      await destFile.writeAsBytes(zipBytes);
+      // 5. 保存 ZIP（桌面选位置；移动端写入导出目录）
+      final savedPath = await saveExportFile(
+        sourcePath: configZipPath,
+        suggestedName: exportFileName,
+        acceptedTypeGroups: [
+          XTypeGroup(label: AppI18n.t('zip_file'), extensions: const ['zip']),
+        ],
+      );
+      if (savedPath == null) return;
 
       // 清理临时文件
       if (await configDir.exists()) {

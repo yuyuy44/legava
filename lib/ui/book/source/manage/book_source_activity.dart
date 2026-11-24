@@ -15,6 +15,7 @@ import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/helpers/storage/export_file.dart'; // 跨平台导出
 import 'package:legava/helpers/source_share_passphrase.dart'; // 源分享口令编解码
 
 import 'book_source_view_model.dart';
@@ -1300,21 +1301,23 @@ class _BookSourceManageScreenState
       final file = File(filePath);
       final jsonContent = await file.readAsString();
 
-      // 使用 file_selector 保存文件（对应原项目 exportDir.launch）
-      final saveLocation = await getSaveLocation(
+      // 桌面弹保存对话框；移动端写入导出目录（与「分享选中」语义区分）。
+      final savedPath = await saveExportText(
+        content: jsonContent,
         suggestedName: 'bookSource.json',
         acceptedTypeGroups: const [
           XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
-      if (saveLocation == null) return; // 用户取消
-
-      // 写入文件
-      final saveFile = File.fromUri(Uri.file(saveLocation.path));
-      await saveFile.writeAsString(jsonContent);
-
-      if (!context.mounted) return;
-      AppToast.showMessage(I18nFmt.exportedCountSources(state.selectedSources.length),);
+      if (savedPath == null || !context.mounted) return; // 用户取消
+      if (Platform.isAndroid || Platform.isIOS) {
+        // 移动端没有保存对话框，必须把落盘路径告诉用户
+        AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath));
+      } else {
+        AppToast.showMessage(
+          I18nFmt.exportedCountSources(state.selectedSources.length),
+        );
+      }
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)

@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
@@ -32,6 +31,7 @@ import 'package:legava/ui/main/bookshelf/bookshelf_header.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart';
 import 'package:legava/ui/book/import/local/import_local_activity.dart';
@@ -298,7 +298,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     try {
                       const suggestedName = 'bookshelf.json';
-                      final location = await getSaveLocation(
+                      final savedPath = await saveExportFile(
+                        sourcePath: filePath,
                         suggestedName: suggestedName,
                         acceptedTypeGroups: [
                           const XTypeGroup(
@@ -307,12 +308,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                           ),
                         ],
                       );
-                      if (location == null) return;
-                      final sourceFile = File(filePath);
-                      final destFile = File(location.path);
-                      await sourceFile.copy(destFile.path);
+                      if (savedPath == null) return;
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(destFile.path,),);
+                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath,),);
                     } catch (e) {
                       if (!mounted) return;
                       AppToast.showMessage(I18nFmt.exportFailedArg(e),);

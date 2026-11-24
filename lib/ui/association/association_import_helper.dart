@@ -8,6 +8,7 @@
 /// - 支持 Android SAF URI（通过 MethodChannel）
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
@@ -21,6 +22,14 @@ class AssociationImportHelper {
 
   // Android SAF MethodChannel
   static const MethodChannel _safChannel = MethodChannel('com.legava.app/saf');
+
+  /// 去掉 UTF-8 BOM。
+  ///
+  /// 上游并非全局去 BOM，而是在读取边界处理：
+  /// `ResponseBody.text()`、`Utf8BomUtils.removeUTF8BOM()`、本地书籍文本、
+  /// MCP 书源解析都做了。这里同样只放在导入读取边界，不改变业务解析层。
+  static String _stripBom(String text) =>
+      text.startsWith('\uFEFF') ? text.substring(1) : text;
 
   /// 从 URL 导入 JSON 字符串
   ///
@@ -48,7 +57,7 @@ class AssociationImportHelper {
         ),
       );
 
-      return response.data ?? '';
+      return _stripBom(response.data ?? '');
     } catch (e) {
       throw Exception('URL 导入失败: $e');
     }
@@ -62,16 +71,22 @@ class AssociationImportHelper {
   /// 返回 JSON 字符串
   static Future<String> importFromUri(String uri) async {
     try {
-      // 尝试作为文件路径读取
-      final file = File(uri);
-
-      if (await file.exists()) {
-        return await file.readAsString();
+      // file:// URI 先转成真实路径
+      var path = uri;
+      if (path.startsWith('file://')) {
+        path = Uri.parse(path).toFilePath();
       }
 
-      // 如果是 Android SAF URI，使用 MethodChannel 调用原生代码
-      if (Platform.isAndroid && uri.startsWith('content://')) {
-        return await _readFromSafUri(uri);
+      // Android 系统分享返回的是 content:// URI，必须走 SAF 读取
+      if (Platform.isAndroid && path.startsWith('content://')) {
+        return _stripBom(await _readFromSafUri(path));
+      }
+
+      final file = File(path);
+      if (await file.exists()) {
+        return _stripBom(
+          utf8.decode(await file.readAsBytes(), allowMalformed: true),
+        );
       }
 
       throw Exception('文件不存在: $uri');
@@ -126,9 +141,9 @@ class AssociationImportHelper {
         throw Exception('用户取消了文件选择');
       }
 
-      // 读取文件内容
+      // 读取文件内容（UTF-8，中文书源名不能按单字节解码）
       final bytes = await file.readAsBytes();
-      return String.fromCharCodes(bytes);
+      return _stripBom(utf8.decode(bytes, allowMalformed: true));
     } catch (e) {
       throw Exception('文件选择失败: $e');
     }
@@ -155,17 +170,34 @@ class AssociationImportHelper {
         throw Exception('用户取消了文件选择');
       }
 
-      // 读取所有文件内容
+      // 读取所有文件内容（UTF-8）
       final results = <String>[];
       for (final file in files) {
         final bytes = await file.readAsBytes();
-        results.add(String.fromCharCodes(bytes));
+        results.add(_stripBom(utf8.decode(bytes, allowMalformed: true)));
       }
 
       return results;
     } catch (e) {
       throw Exception('多文件选择失败: $e');
     }
+  }
+
+  /// 规范化导入输入框文本。
+  ///
+  /// 规范化导入输入框文本。
+  ///
+  /// 对齐上游：不识别 `@<文件路径>` 前缀（上游的 `@` 用于 `@js:` 等规则
+  /// 前缀，文件路径只接受普通路径 / `file://` / `content://`）。
+  ///
+  /// BOM 去除与上游一致地放在读取边界（`ResponseBody.text()` 等），这里
+  /// 只处理用户直接粘贴到输入框的文本。
+  static String normalizeInput(String text) {
+    final value = text.trim();
+    if (value.startsWith('\uFEFF')) {
+      return value.substring(1).trimLeft();
+    }
+    return value;
   }
 
   /// 判断文本是否为绝对 URL
@@ -181,9 +213,14 @@ class AssociationImportHelper {
   ///
   /// 对应原项目: StringUtils.isUri()
   static bool isUri(String text) {
-    // 简单判断：以 file:// 或 content:// 开头，或者是有效的文件路径
+    // file:// / content:// 是标准 URI；桌面端还会拿到 Windows 反斜杠路径，
+    // 旧判断只认 '/'，导致 C:\... 被当成 JSON 文本解析并报「不是书源」。
+    final looksLikePath =
+        (text.contains('/') || text.contains(r'\')) &&
+        !text.contains('{') &&
+        !text.contains('[');
     return text.startsWith('file://') ||
         text.startsWith('content://') ||
-        (text.contains('/') && !text.contains('{') && !text.contains('['));
+        looksLikePath;
   }
 }

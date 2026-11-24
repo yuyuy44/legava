@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../helpers/bottom_bar_skin_format.dart';
+import '../../helpers/storage/export_file.dart';
 import '../../helpers/bottom_bar_skin_manager.dart';
 import '../../utils/app_i18n.dart';
 
@@ -112,14 +113,14 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
   Future<void> _export(String name) async {
     try {
       final bytes = await _manager.buildZipBytes(name);
-      final location = await getSaveLocation(
+      final savedPath = await saveExportBytes(
+        bytes: bytes,
+        suggestedName: '$name.zip',
         acceptedTypeGroups: const <XTypeGroup>[
           XTypeGroup(label: 'ZIP', extensions: <String>['zip']),
         ],
-        suggestedName: '$name.zip',
       );
-      if (location == null) return;
-      await File(location.path).writeAsBytes(bytes);
+      if (savedPath == null) return;
       _snack(AppI18n.t('export_success'));
     } catch (e) {
       _snack(I18nFmt.exportFailedArg(e));

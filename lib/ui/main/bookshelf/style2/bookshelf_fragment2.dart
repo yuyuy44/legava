@@ -28,6 +28,7 @@ import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/ui/main/bookshelf/base_bookshelf_fragment.dart';
@@ -641,7 +642,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     try {
                       const suggestedName = 'bookshelf.json';
-                      final location = await getSaveLocation(
+                      final savedPath = await saveExportFile(
+                        sourcePath: filePath,
                         suggestedName: suggestedName,
                         acceptedTypeGroups: [
                           const XTypeGroup(
@@ -650,12 +652,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                           ),
                         ],
                       );
-                      if (location == null) return;
-                      final sourceFile = File(filePath);
-                      final destFile = File(location.path);
-                      await sourceFile.copy(destFile.path);
+                      if (savedPath == null) return;
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(destFile.path,),);
+                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath,),);
                     } catch (e) {
                       if (!mounted) return;
                       AppToast.showMessage(I18nFmt.exportFailedArg(e),);

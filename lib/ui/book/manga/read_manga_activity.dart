@@ -21,6 +21,7 @@ import 'package:legava/constants/book_type.dart'; // BookType
 import 'package:legava/helpers/book/book_extensions.dart'; // isImage, removeType
 import 'package:legava/receivers/network_changed_listener.dart'; // NetworkChangedListener
 import 'package:legava/helpers/storage/backup.dart'; // Backup
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
@@ -808,17 +809,17 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         throw Exception('图片下载失败');
       }
 
-      // 2. 选择保存位置并复制（对应上游 FileDoc.writeFile）
+      // 2. 保存到导出位置（桌面选位置；移动端写入导出目录）
       final fileName = cached.uri.pathSegments.last;
       final suffix = fileName.contains('.') ? fileName.split('.').last : 'jpg';
-      final location = await getSaveLocation(
+      final savedPath = await saveExportFile(
+        sourcePath: cached.path,
         suggestedName: fileName,
         acceptedTypeGroups: [
           XTypeGroup(label: suffix.toUpperCase(), extensions: [suffix]),
         ],
       );
-      if (location == null) return;
-      await cached.copy(location.path);
+      if (savedPath == null) return;
 
       if (!mounted) return;
       AppToast.show(context, 'save_success'.getString(context));

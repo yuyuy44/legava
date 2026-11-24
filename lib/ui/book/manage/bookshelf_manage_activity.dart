@@ -4,7 +4,6 @@ library;
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart' as fs;
@@ -21,6 +20,7 @@ import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/book/book_extensions.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/ui/book/group/group_manage_dialog.dart';
 import 'package:legava/ui/book/group/group_select_dialog.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
@@ -567,17 +567,16 @@ class _BookshelfManageActivityState
       AppToast.showMessage(AppI18n.t('export_book_source_failed'));
       return;
     }
-    final location = await fs.getSaveLocation(
+    final savedPath = await saveExportFile(
+      sourcePath: path,
       suggestedName: 'bookSource.json',
       acceptedTypeGroups: const [
         fs.XTypeGroup(label: 'json', extensions: ['json']),
       ],
     );
-    if (location == null) return;
-    final destFile = File(location.path);
-    await File(path).copy(destFile.path);
+    if (savedPath == null) return;
     if (!mounted) return;
-    AppToast.showMessage(I18nFmt.exportSuccessPathArg(destFile.path));
+    AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath));
   }
 
   void _onSelectBarMenu(String action) {

@@ -12,11 +12,11 @@ import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/audio/audio_cache_manager.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:file_selector/file_selector.dart';
 
-import 'dart:io';
 import 'dart:convert';
 
 import 'package:legava/utils/app_i18n.dart';
@@ -551,25 +551,9 @@ class TocNotifier extends _$TocNotifier {
     }
 
     try {
-      // 使用 file_selector 选择保存位置（对应原项目 treeUri）
+      // 对应原项目 treeUri：桌面弹保存对话框，移动端写入导出目录
       final fileName =
           'bookmark-${book.name} ${book.author}${asMarkdown ? '.md' : '.json'}';
-
-      // 显示保存对话框
-      final outputLocation = await getSaveLocation(
-        suggestedName: fileName,
-        acceptedTypeGroups: [
-          XTypeGroup(
-            label: asMarkdown ? 'Markdown' : 'JSON',
-            extensions: [asMarkdown ? 'md' : 'json'],
-          ),
-        ],
-      );
-
-      if (outputLocation == null) {
-        // 用户取消了选择
-        return;
-      }
 
       // 生成导出内容
       String content;
@@ -603,9 +587,17 @@ class TocNotifier extends _$TocNotifier {
         });
       }
 
-      // 写入文件（使用 File API）
-      final file = File(outputLocation.path);
-      await file.writeAsString(content);
+      final savedPath = await saveExportText(
+        content: content,
+        suggestedName: fileName,
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: asMarkdown ? 'Markdown' : 'JSON',
+            extensions: [asMarkdown ? 'md' : 'json'],
+          ),
+        ],
+      );
+      if (savedPath == null) return; // 用户取消
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)

@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/repository/rss_source_repository.dart';
 import 'package:legava/helpers/default_data.dart';
+import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/ui/association/import_rss_source_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
@@ -1058,30 +1059,21 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       if (!mounted) return;
 
-      // 显示保存对话框（对应原项目 exportResult.launch）
-
-      // 使用 file_selector 让用户选择保存位置
-      final XTypeGroup typeGroup = XTypeGroup(
+      // 桌面选保存位置；移动端写入导出目录（对应原项目 exportResult.launch）
+      final typeGroup = XTypeGroup(
         label: AppI18n.t('label_json_file'),
         extensions: ['json'],
       );
-
-      final outputFile = await getSaveLocation(
-        acceptedTypeGroups: [typeGroup],
+      final savedPath = await saveExportFile(
+        sourcePath: file.path,
         suggestedName: 'exportRssSource.json',
+        acceptedTypeGroups: [typeGroup],
       );
 
-      if (!mounted) return;
-
-      if (outputFile != null) {
-        // 复制文件到用户选择的位置
-        final bytes = await file.readAsBytes();
-        // FileSaveLocation 有 path 属性，需要创建 File 对象
-        final destFile = File(outputFile.path);
-        await destFile.writeAsBytes(bytes);
-
+      if (savedPath != null && mounted) {
         AppToast.showMessage(AppI18n.t('export_success'));
       }
+      if (!mounted) return;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

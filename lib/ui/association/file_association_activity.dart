@@ -10,7 +10,6 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -18,6 +17,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'association_import_helper.dart';
 import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';
 import 'package:legava/ui/association/import_http_tts_dialog.dart';
@@ -150,26 +150,31 @@ class _FileAssociationActivityState
   /// 对应原项目: FileAssociationViewModel.dispatchIntent() L19-43
   Future<void> _handleLocalFile(String filePath) async {
     try {
-      final notifier = ref.read(fileAssociationViewModelProvider.notifier);
-      await notifier.dispatchIntent(filePath);
+      // 本地路径由本页直接分流；不要再调 dispatchIntent，否则 JSON 会
+      // 被 viewmodel 先导入一次，再在这里导入第二次。
+      final displayPath = filePath.startsWith('file://')
+          ? Uri.parse(filePath).toFilePath()
+          : filePath;
+      final fileName = displayPath.split(RegExp(r'[\\/]')).last;
 
-      // 根据文件类型处理
-      final file = File(filePath);
-      final fileName = file.path.split('/').last;
+      // 统一走读取助手：普通路径 / file:// / Android content:// 都能读。
+      String content = '';
+      try {
+        content = await AssociationImportHelper.importFromUri(filePath);
+      } catch (_) {
+        // 读不出来时继续按书籍文件判断
+      }
+      final trimmed = content.trimLeft();
 
-      if (await _isJsonFile(file)) {
-        // JSON 文件，尝试导入
-        await _importJsonFile(filePath);
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        await _importJsonText(content);
       } else if (_isBookFile(fileName)) {
-        // 书籍文件，导入到书架
-        await _importBookFile(filePath);
+        await _importBookFile(displayPath);
       } else {
-        // 不支持的文件类型
         if (!mounted) return;
-
         setState(() {
           _isLoading = false;
-          _errorMessage = I18nFmt.unsupportedFileTypeFormat(fileName,);
+          _errorMessage = I18nFmt.unsupportedFileTypeFormat(fileName);
         });
       }
     } catch (e) {
@@ -179,18 +184,6 @@ class _FileAssociationActivityState
         _isLoading = false;
         _errorMessage = I18nFmt.processFileFailedFormat(e);
       });
-    }
-  }
-
-  /// 判断文件是否为 JSON
-  Future<bool> _isJsonFile(File file) async {
-    try {
-      if (!await file.exists()) return false;
-
-      final content = await file.readAsString();
-      return content.trim().startsWith('{') || content.trim().startsWith('[');
-    } catch (e) {
-      return false;
     }
   }
 
@@ -216,16 +209,15 @@ class _FileAssociationActivityState
     return bookExtensions.any((ext) => fileName.toLowerCase().endsWith(ext));
   }
 
-  /// 导入 JSON 文件
-  Future<void> _importJsonFile(String filePath) async {
+  /// 导入已读取的 JSON 文本
+  Future<void> _importJsonText(String content) async {
     try {
       final notifier = ref.read(fileAssociationViewModelProvider.notifier);
-      await notifier.importJson(Uri.parse(filePath));
+      // importJsonText 会触发 onImportSuccess，进而设置 importData 状态；
+      // didChangeDependencies 中的监听器会自动显示对应导入对话框。
+      await notifier.importJsonText(content);
 
       if (!mounted) return;
-
-      // importJson 会触发 onImportSuccess，进而设置 importData 状态
-      // didChangeDependencies 中的监听器会自动显示对应的导入对话框
       setState(() {
         _isLoading = false;
       });

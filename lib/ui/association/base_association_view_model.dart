@@ -20,14 +20,20 @@ mixin BaseAssociationViewModel {
   ///
   /// 对应原项目: BaseAssociationViewModel.importJson() L15-46
   Future<void> importJson(Uri uri) async {
-    try {
-      // 读取文件内容
-      final file = File.fromUri(uri);
-      if (!await file.exists()) {
-        throw Exception('文件不存在: ${uri.path}');
-      }
+    final file = File.fromUri(uri);
+    if (!await file.exists()) {
+      throw Exception('文件不存在: ${uri.path}');
+    }
+    await importJsonText(await file.readAsString());
+  }
 
-      final json = await file.readAsString();
+  /// 直接导入已读取的 JSON 文本。
+  ///
+  /// 系统文件关联在 Android 上给的是 `content://` URI，不能 `File.fromUri`；
+  /// 由调用方用 [AssociationImportHelper.importFromUri] 读好后走这里。
+  Future<void> importJsonText(String rawJson) async {
+    try {
+      final json = rawJson.replaceFirst('\uFEFF', '').trim();
 
       // 解析 JSON（批量导入场景在 isolate 中解码大 JSON，避免阻塞 UI）
       final parsed = await JsonExtensions.decodeInIsolate(json);
@@ -73,17 +79,24 @@ mixin BaseAssociationViewModel {
   ///
   /// 对应原项目: BaseAssociationViewModel.importJson() L22-44
   String? _detectImportType(Map<String, dynamic> map) {
-    if (map.containsKey('bookSourceUrl')) {
+    // 本端 toJson() 用 snake_case，上游 Gson 用 camelCase；
+    // 两种键名都必须认，否则自己导出的文件再从系统「打开方式」导入
+    // 会被判成「格式不对」。
+    bool has(String camel, String snake) =>
+        map.containsKey(camel) || map.containsKey(snake);
+
+    if (has('bookSourceUrl', 'book_source_url')) {
       return 'bookSource';
-    } else if (map.containsKey('sourceUrl')) {
+    } else if (has('sourceUrl', 'source_url')) {
       return 'rssSource';
     } else if (map.containsKey('pattern')) {
       return 'replaceRule';
-    } else if (map.containsKey('themeName')) {
+    } else if (has('themeName', 'theme_name')) {
       return 'theme';
-    } else if (map.containsKey('showRule')) {
+    } else if (has('showRule', 'show_rule')) {
       return 'dictRule';
-    } else if (map.containsKey('name') && map.containsKey('rule')) {
+    } else if (map.containsKey('name') &&
+        (map.containsKey('rule') || map.containsKey('rulePattern'))) {
       return 'txtRule';
     } else if (map.containsKey('name') && map.containsKey('url')) {
       return 'httpTTS';
