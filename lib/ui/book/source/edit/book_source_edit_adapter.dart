@@ -40,8 +40,9 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 单行字段对应的 TextEditingController（轻量，无需语法高亮）
   final Map<String, TextEditingController> _textControllers = {};
 
-  /// 最小显示行数（对齐上游 minHeight：内容再多也至少 1 行）
-  static const int _minDisplayLines = 1;
+  /// 最小显示行数：上游是 wrap_content 且 minHeight 至少一行；本端 iOS
+  /// 收键盘后常被压成一行，这里最少保留两行，保证代码仍可读可点。
+  static const int _minDisplayLines = 2;
 
   /// 聚焦后按内容显示**全部**行，不设上限（对齐上游 wrap_content）
 
@@ -715,6 +716,10 @@ class _LightMultiLineFieldState extends State<_LightMultiLineField> {
 
   final FocusNode _focusNode = FocusNode();
 
+  /// iOS 上收起键盘后焦点会先消失；若内容已展开过就保持展开，
+  /// 否则用户会看到编辑器突然缩成一行（上游 wrap_content 语义）。
+  bool _hasBeenFocused = false;
+
   String? _cachedText;
   double? _cachedWidth;
   bool? _cachedFocused;
@@ -728,6 +733,7 @@ class _LightMultiLineFieldState extends State<_LightMultiLineField> {
   }
 
   void _onFocusChanged() {
+    if (_focusNode.hasFocus) _hasBeenFocused = true;
     if (mounted) setState(() {});
   }
 
@@ -753,8 +759,8 @@ class _LightMultiLineFieldState extends State<_LightMultiLineField> {
     }
 
     double height;
-    if (text.isEmpty || !focused) {
-      // 收起态只留最小行数；内容多长不占用高度
+    if (text.isEmpty || (!focused && !_hasBeenFocused)) {
+      // 未编辑过才收起；编辑过就保持按内容高度，避免 iOS 收键盘后缩成一行
       height = _heightForLines(widget.minLines);
     } else {
       // 聚焦后按内容显示**全部**行（对齐上游 wrap_content），不设上限
@@ -783,9 +789,10 @@ class _LightMultiLineFieldState extends State<_LightMultiLineField> {
     final primary = Theme.of(context).colorScheme.primary;
     return LayoutBuilder(
       builder: (context, constraints) {
+        // TextPainter 不能拿 double.infinity 测量，否则永不换行、实际行数恒为 1
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
-            : double.infinity;
+            : 320.0;
         return SizedBox(
           height: _resolveHeight(widget.controller.text, width),
           child: TextField(
@@ -853,6 +860,9 @@ class _CodeViewWithSyntaxHighlightState
     extends State<_CodeViewWithSyntaxHighlight> {
   late FocusNode _focusNode;
 
+  /// iOS 收起键盘后焦点先消失：编辑过的字段保持展开高度
+  bool _hasBeenFocused = false;
+
   /// 高度缓存：(text, width) → 计算结果
   /// 对齐 project_memory 规范：LayoutBuilder 内 TextPainter 测量需按 (text, style, maxWidth, maxLines) 键缓存
   String? _cachedText;
@@ -877,6 +887,7 @@ class _CodeViewWithSyntaxHighlightState
 
   void _onFocusChange() {
     if (_focusNode.hasFocus) {
+      _hasBeenFocused = true;
       widget.onFocusChanged?.call();
     }
     // 收起/展开的显示行数不同，焦点变化必须重算高度
@@ -922,7 +933,7 @@ class _CodeViewWithSyntaxHighlightState
     }
 
     double h;
-    if (text.isEmpty || !focused) {
+    if (text.isEmpty || (!focused && !_hasBeenFocused)) {
       h = _heightForLines(widget.minDisplayLines);
     } else {
       final painter = TextPainter(
@@ -961,9 +972,10 @@ class _CodeViewWithSyntaxHighlightState
         builder: (context, constraints) {
           // LayoutBuilder 提供的 maxWidth 即编辑器可用宽度
           // 用于 TextPainter 测量换行后的实际行数
+          // TextPainter 不能拿 double.infinity 测量，否则永不换行、行数恒为 1
           final availableWidth = constraints.maxWidth.isFinite
               ? constraints.maxWidth
-              : double.infinity;
+              : 320.0;
           final text = widget.controller.text;
           final height = _calculateHeight(text, availableWidth);
 
