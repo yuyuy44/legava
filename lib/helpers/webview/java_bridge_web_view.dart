@@ -193,8 +193,13 @@ class _DsbridgeJavaBridgeWebViewState extends State<DsbridgeJavaBridgeWebView> {
         '</head><body>${widget.html}</body></html>',
         baseUrl: validBase,
       );
+      // loadHtmlString 完成即视为可展示；iOS 上 onPageFinished 偶发不回调，
+      // 只依赖它会让简介页一直显示 loading 遮罩。
+      widget.onPageFinished?.call();
     } catch (e) {
       debugPrint('[useweb] DSBridge load failed: $e');
+      // 加载失败也要撤掉遮罩，否则用户只看到永久转圈。
+      widget.onPageFinished?.call();
     }
   }
 

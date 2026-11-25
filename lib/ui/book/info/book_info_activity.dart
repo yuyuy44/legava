@@ -87,8 +87,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 简介是否可折叠（长度超过阈值时显示展开/收起按钮）
   bool get _introCollapsible {
     final currentBook = ref.read(bookInfoViewModelProvider).book;
-    return (currentBook?.getDisplayIntro() ?? '').length >
-        _introCollapseThreshold;
+    final raw = currentBook?.getDisplayIntro() ?? '';
+    if (raw.isEmpty) return false;
+    // 上游 BookIntro.collapsible：useweb 简介走 WebView，不参与折叠；
+    // 早先直接按原始规则文本长度判断，会把一大段 <useweb> 脚本误判成长简介，
+    // 在简介卡片下方显示无关联的「展开/收起」。
+    final intro = BookIntro.parse(raw);
+    return intro.collapsible && intro.content.length > _introCollapseThreshold;
   }
 
   /// 简介折叠阈值（对应上游长文本折叠）

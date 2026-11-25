@@ -32,6 +32,17 @@ void main() {
     expect(vm.contains('var resolvedBook = book;'), isTrue);
     expect(vm.contains('resolvedBook = loaded;'), isTrue);
     expect(vm.contains('book: resolvedBook'), isTrue);
+    expect(vm.contains('state = state.copyWith(bookSource: bookSource)'), isTrue);
+  });
+
+  test('useweb 简介不显示无关联的展开收起按钮', () {
+    final activity = read('lib/ui/book/info/book_info_activity.dart');
+    expect(activity.contains('intro.collapsible && intro.content.length'), isTrue);
+  });
+
+  test('DSBridge HTML 加载完成兜底关闭 loading 遮罩', () {
+    final bridge = read('lib/helpers/webview/java_bridge_web_view.dart');
+    expect(bridge.contains('widget.onPageFinished?.call();'), isTrue);
   });
 
   test('iOS 启动时显式注册 WKWebViewPlatform，避免 PlatformView viewType 为空', () {

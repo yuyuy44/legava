@@ -219,6 +219,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       BookSource? bookSource;
       if (!book.isLocal) {
         bookSource = await _sourceDao.getBookSource(book.origin);
+        // 关键：loadBookInfo() 从 state.bookSource 读取书源。initData 会先重置
+        // 整个 state，若这里不同步写回，首轮 loadBookInfo 会因「无书源」直接
+        // 返回，简介为空；刷新时 state 已有 bookSource 才正常。
+        state = state.copyWith(bookSource: bookSource);
       }
 
       // 加载章节列表（优先加载，避免 _upCoverByRule 的 drift 查询导致 getChapterList 阻塞）
