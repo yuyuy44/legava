@@ -20,6 +20,8 @@ import 'package:legava/ui/auto_task/auto_task_edit_page.dart'; // AutoTaskEditPa
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/helpers/app_webdav.dart';
+import 'package:legava/helpers/book/local_book_restore.dart';
+import 'package:legava/helpers/book/book_extensions.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
@@ -84,20 +86,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 简介是否展开（对应上游默认展开；仅长简介显示折叠按钮）
   bool _introExpanded = true;
 
-  /// 简介是否可折叠（长度超过阈值时显示展开/收起按钮）
+  /// 简介实际排版后是否溢出（对应上游 updateIntroOverflow）
+  bool _introHasOverflow = false;
+
+  /// 简介是否可折叠（上游按实际排版溢出判断，useweb 不参与）
   bool get _introCollapsible {
     final currentBook = ref.read(bookInfoViewModelProvider).book;
     final raw = currentBook?.getDisplayIntro() ?? '';
     if (raw.isEmpty) return false;
-    // 上游 BookIntro.collapsible：useweb 简介走 WebView，不参与折叠；
-    // 早先直接按原始规则文本长度判断，会把一大段 <useweb> 脚本误判成长简介，
-    // 在简介卡片下方显示无关联的「展开/收起」。
-    final intro = BookIntro.parse(raw);
-    return intro.collapsible && intro.content.length > _introCollapseThreshold;
+    return BookIntro.parse(raw).collapsible && _introHasOverflow;
   }
-
-  /// 简介折叠阈值（对应上游长文本折叠）
-  static const int _introCollapseThreshold = 100;
 
   /// 书籍状态监听订阅（必须在 dispose 释放）
   ///
@@ -950,11 +948,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (rawIntro.isEmpty) return const SizedBox.shrink();
 
     final intro = BookIntro.parse(rawIntro);
+    late final Widget content;
     switch (intro.kind) {
       case BookIntroKind.markdown:
-        return _clampCollapsed(_buildMarkdownIntro(intro.content, book, context));
+        content = _clampCollapsed(
+          _buildMarkdownIntro(intro.content, book, context),
+        );
+        return _IntroOverflowProbe(
+          text: intro.content,
+          isPlain: false,
+          onChanged: (value) {
+            if (mounted && _introHasOverflow != value) {
+              setState(() => _introHasOverflow = value);
+            }
+          },
+          child: content,
+        );
       case BookIntroKind.html:
-        return _clampCollapsed(
+        content = _clampCollapsed(
           HtmlView(
             data: intro.content,
             baseUrl: book.bookUrl,
@@ -965,7 +976,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               height: 1.6,
             ),
             onTapLink: (href) => _handleIntroLink(href, book),
+            onLongPressImage: (url) =>
+                _showCoverPreviewImpl(context, url, book.origin),
           ),
+        );
+        return _IntroOverflowProbe(
+          text: intro.content,
+          isPlain: false,
+          onChanged: (value) {
+            if (mounted && _introHasOverflow != value) {
+              setState(() => _introHasOverflow = value);
+            }
+          },
+          child: content,
         );
       case BookIntroKind.web:
         return _buildWebIntroCard(book, intro.content, context);
@@ -980,12 +1003,26 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     ).hasMatch(rawIntro);
 
     if (hasMarkdown) {
-      return _clampCollapsed(_buildMarkdownIntro(rawIntro, book, context));
+      content = _clampCollapsed(_buildMarkdownIntro(rawIntro, book, context));
+      return _IntroOverflowProbe(
+        text: rawIntro,
+        isPlain: false,
+        onChanged: (value) {
+          if (mounted && _introHasOverflow != value) {
+            setState(() => _introHasOverflow = value);
+          }
+        },
+        child: content,
+      );
     }
 
-    // 非 Markdown 内容，使用可选择文本
-    return SelectableText(
-      rawIntro,
+    // 非 Markdown 内容，使用可选择文本；段落首行缩进对齐上游 introIndentRanges
+    final indented = rawIntro.replaceAllMapped(
+      RegExp(r'^(\S)', multiLine: true),
+      (match) => '\u00A0\u00A0${match.group(1)}',
+    );
+    content = SelectableText(
+      indented,
       focusNode: _introFocusNode,
       maxLines: _introExpanded ? null : 3,
       // 对应原项目 binding.tvIntro.hasSelection()
@@ -998,6 +1035,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         height: 1.6,
       ),
+    );
+    return _IntroOverflowProbe(
+      text: rawIntro,
+      isPlain: true,
+      onChanged: (value) {
+        if (mounted && _introHasOverflow != value) {
+          setState(() => _introHasOverflow = value);
+        }
+      },
+      child: content,
     );
   }
 
@@ -1183,17 +1230,20 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final notifier = ref.read(bookInfoViewModelProvider.notifier);
     switch (action) {
       case 'upload':
-        // 对应原项目 BookInfoActivity menu_upload
-        if (book.origin.startsWith(BookType.webDavTag)) {
-          // 已有远程URL，弹出确认对话框
-          final confirmed = await _confirmUploadImpl(context);
-          if (confirmed == true) {
-            unawaited(_uploadBook(book));
-          }
-        } else {
-          // 没有远程URL，直接上传
-          unawaited(_uploadBook(book));
+        // 对应原项目 confirmAndUploadBook：只有远端已存在同名文件才确认覆盖。
+        final webDav = AppWebDav().defaultBookWebDav;
+        var remoteExists = false;
+        if (webDav != null) {
+          final remoteBooks = await webDav.getRemoteBookList(webDav.rootBookUrl);
+          final fileName = book.isArchive ? book.archiveName : book.originName;
+          remoteExists = findExactRemoteBook(remoteBooks, fileName) != null;
         }
+        if (remoteExists) {
+          if (!mounted) break;
+          final confirmed = await _confirmUploadImpl(context);
+          if (confirmed != true) break;
+        }
+        unawaited(_uploadBook(book));
         break;
       case 'refresh':
         unawaited(notifier.refreshBook(book));
@@ -1735,5 +1785,57 @@ class _BookVariableCallback implements VariableDialogCallback {
     if (ref.read(bookInfoViewModelProvider).inBookshelf) {
       unawaited(ref.read(bookInfoViewModelProvider.notifier).saveBook(book));
     }
+  }
+}
+
+class _IntroOverflowProbe extends StatefulWidget {
+  const _IntroOverflowProbe({
+    required this.text,
+    required this.isPlain,
+    required this.onChanged,
+    required this.child,
+  });
+
+  final String text;
+  final bool isPlain;
+  final ValueChanged<bool> onChanged;
+  final Widget child;
+
+  @override
+  State<_IntroOverflowProbe> createState() => _IntroOverflowProbeState();
+}
+
+class _IntroOverflowProbeState extends State<_IntroOverflowProbe> {
+  bool? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final overflow = _estimate(context, constraints.maxWidth);
+        if (_last != overflow) {
+          _last = overflow;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) widget.onChanged(overflow);
+          });
+        }
+        return widget.child;
+      },
+    );
+  }
+
+  bool _estimate(BuildContext context, double maxWidth) {
+    if (!widget.isPlain) return widget.text.length > 100;
+    if (!maxWidth.isFinite || maxWidth <= 0) return false;
+    final style = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: 14,
+      height: 1.6,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: style),
+      maxLines: 3,
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: maxWidth);
+    return painter.didExceedMaxLines;
   }
 }

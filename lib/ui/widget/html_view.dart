@@ -27,6 +27,9 @@ class HtmlView extends StatelessWidget {
   /// 链接点击回调
   final void Function(String url)? onTapLink;
 
+  /// 图片长按回调（对应原项目 PhotoDialog）
+  final void Function(String url)? onLongPressImage;
+
   /// 相对地址解析基准（一般传书籍 URL，用于补全相对图片地址）
   final String? baseUrl;
 
@@ -39,6 +42,7 @@ class HtmlView extends StatelessWidget {
     this.style,
     this.textColor,
     this.onTapLink,
+    this.onLongPressImage,
     this.baseUrl,
     this.imageMaxWidth,
   });
@@ -50,6 +54,7 @@ class HtmlView extends StatelessWidget {
       style: style,
       textColor: textColor,
       onTapLink: onTapLink,
+      onLongPressImage: onLongPressImage,
       baseUrl: baseUrl,
       imageMaxWidth: imageMaxWidth,
     );
@@ -72,6 +77,7 @@ class HtmlRenderer {
     TextStyle? style,
     Color? textColor,
     void Function(String url)? onTapLink,
+    void Function(String url)? onLongPressImage,
     String? baseUrl,
     double? imageMaxWidth,
   }) {
@@ -91,6 +97,7 @@ class HtmlRenderer {
       baseStyle: style ?? const TextStyle(fontSize: 14, height: 1.6),
       textColor: textColor,
       onTapLink: onTapLink,
+      onLongPressImage: onLongPressImage,
       baseUrl: baseUrl,
       imageMaxWidth: imageMaxWidth,
     );
@@ -102,6 +109,7 @@ class HtmlRenderer {
     required TextStyle baseStyle,
     Color? textColor,
     void Function(String url)? onTapLink,
+    void Function(String url)? onLongPressImage,
     String? baseUrl,
     double? imageMaxWidth,
   }) {
@@ -146,6 +154,7 @@ class HtmlRenderer {
             baseUrl: baseUrl,
             imageMaxWidth: imageMaxWidth,
             onTapLink: onTapLink,
+            onLongPressImage: onLongPressImage,
           );
           if (image != null) blocks.add(image);
         case 'h1':
@@ -267,6 +276,7 @@ class HtmlRenderer {
                 baseStyle: baseStyle,
                 textColor: textColor,
                 onTapLink: onTapLink,
+                onLongPressImage: onLongPressImage,
                 baseUrl: baseUrl,
                 imageMaxWidth: imageMaxWidth,
               ),
@@ -460,6 +470,7 @@ class HtmlRenderer {
     String? baseUrl,
     double? imageMaxWidth,
     void Function(String url)? onTapLink,
+    void Function(String url)? onLongPressImage,
   }) {
     var raw = element.attributes['src']?.trim() ?? '';
     if (raw.isEmpty) return null;
@@ -489,11 +500,14 @@ class HtmlRenderer {
       loadingBuilder: (context, child, progress) =>
           progress == null ? child : const SizedBox(height: 48),
     );
-    if (click.isNotEmpty && onTapLink != null) {
+    if ((click.isNotEmpty && onTapLink != null) || onLongPressImage != null) {
       image = GestureDetector(
-        onTap: () => onTapLink(
-          'legado-button:${Uri.encodeComponent('图片')}|${Uri.encodeComponent(click)}',
-        ),
+        onTap: click.isNotEmpty && onTapLink != null
+            ? () => onTapLink(
+                'legado-button:${Uri.encodeComponent('图片')}|${Uri.encodeComponent(click)}',
+              )
+            : null,
+        onLongPress: onLongPressImage == null ? null : () => onLongPressImage(url),
         child: image,
       );
     }

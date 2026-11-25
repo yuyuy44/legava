@@ -432,6 +432,9 @@ Future<void> _confirmDeleteImpl({
   if (LocalConfig.bookInfoDeleteAlert) {
     // 显示确认对话框（带删除原文件选项）
     bool deleteOriginal = LocalConfig.deleteBookOriginal;
+    bool deleteRemote = false;
+    final canDeleteRemote =
+        book.isLocal && AppWebDav().defaultBookWebDav != null;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -453,6 +456,18 @@ Future<void> _confirmDeleteImpl({
                   onChanged: (value) {
                     setDialogState(() {
                       deleteOriginal = value ?? false;
+                    });
+                  },
+                ),
+              if (canDeleteRemote)
+                CheckboxListTile(
+                  value: deleteRemote,
+                  title: Text('delete_webdav_book_file'.getString(context)),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (value) {
+                    setDialogState(() {
+                      deleteRemote = value ?? false;
                     });
                   },
                 ),
@@ -483,6 +498,7 @@ Future<void> _confirmDeleteImpl({
           .read(bookInfoViewModelProvider.notifier)
           .deleteBook(
             deleteOriginal: book.isLocal && LocalConfig.deleteBookOriginal,
+            deleteRemote: canDeleteRemote && deleteRemote,
           );
       if (state.mounted) {
         // 对应原项目 BookInfoActivity.kt:611-612 setResult(RESULT_OK); finish()

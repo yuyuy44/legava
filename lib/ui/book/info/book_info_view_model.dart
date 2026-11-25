@@ -20,6 +20,7 @@ import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/models/analyze_rule/analyze_url.dart';
 import 'package:legava/models/book_cover.dart'; // BookCover
+import 'package:legava/helpers/app_webdav.dart'; // AppWebDav
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/read_book.dart';
 import 'package:legava/view_models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
@@ -346,14 +347,21 @@ class BookInfoViewModel extends _$BookInfoViewModel {
         // 本地书籍：重置 tocUrl
         book.tocUrl = '';
 
-        // WebDAV 同步（对应原项目 Line 180-194）
-        // 依赖：AppWebDav.defaultBookWebDav（需要在 AppWebDav 中添加此字段）
-        // 实现步骤：
-        // 1. 在 AppWebDav 中添加 defaultBookWebDav getter
-        // 2. 从 AppConfig 读取 WebDAV 配置并初始化
-        // 3. 调用 bookWebDav.getRemoteBook() 检查远程版本
-        // 4. 如果远程版本更新，下载并更新 bookUrl
-        // 当前跳过：WebDAV 功能为可选增强功能
+        final remoteUrl = book.getRemoteUrl();
+        if (remoteUrl != null && remoteUrl.isNotEmpty) {
+          final webDav = AppWebDav().defaultBookWebDav;
+          if (webDav == null) {
+            throw StateError(AppI18n.t('webdav_not_configured'));
+          }
+          final remote = await webDav.getRemoteBook(remoteUrl);
+          if (remote == null) {
+            book.origin = BookType.localTag;
+          } else if (remote.lastModify > book.lastCheckTime &&
+              await LocalBookUtils.downloadRemoteBook(book)) {
+            book.lastCheckTime = remote.lastModify;
+            await book.save();
+          }
+        }
       } else {
         // 在线书籍：更新书源名称
         final bs = state.bookSource;
@@ -648,7 +656,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
   }
 
   /// 删除书籍
-  Future<void> deleteBook({bool deleteOriginal = false}) async {
+  Future<void> deleteBook({
+    bool deleteOriginal = false,
+    bool deleteRemote = false,
+  }) async {
     final book = state.book;
     if (book == null) return;
 
@@ -658,6 +669,20 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
+        if (deleteRemote) {
+          final remoteUrl = book.getRemoteUrl();
+          if (remoteUrl != null && remoteUrl.isNotEmpty) {
+            try {
+              await AppWebDav().deleteFile(remoteUrl);
+            } catch (e) {
+              AppLog().put(
+                '${AppI18n.t('delete_webdav_book_file_fail')}: $e',
+                error: e,
+                toast: true,
+              );
+            }
+          }
+        }
       }
       postEvent(EventBus.upBookShelf, book.bookUrl);
       // 对齐原项目 delBook: 只设置 inBookshelf = false, 不清空 book

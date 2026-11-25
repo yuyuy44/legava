@@ -35,9 +35,11 @@ void main() {
     expect(vm.contains('state = state.copyWith(bookSource: bookSource)'), isTrue);
   });
 
-  test('useweb 简介不显示无关联的展开收起按钮', () {
+  test('简介折叠按实际排版溢出判断，useweb 不参与', () {
     final activity = read('lib/ui/book/info/book_info_activity.dart');
-    expect(activity.contains('intro.collapsible && intro.content.length'), isTrue);
+    expect(activity.contains('BookIntro.parse(raw).collapsible && _introHasOverflow'), isTrue);
+    expect(activity.contains('class _IntroOverflowProbe'), isTrue);
+    expect(activity.contains('didExceedMaxLines'), isTrue);
   });
 
   test('DSBridge HTML 加载完成兜底关闭 loading 遮罩', () {
@@ -72,6 +74,40 @@ void main() {
     final activity = read('lib/ui/book/info/book_info_activity.dart');
     expect(activity.contains('_buildMarkdownIntro(String data, Book book'), isTrue);
     expect(activity.contains('_handleIntroLink(href, book)'), isTrue);
+  });
+
+  test('本地书刷新检查 WebDAV 远端版本', () {
+    final vm = read('lib/ui/book/info/book_info_view_model.dart');
+    expect(vm.contains('book.getRemoteUrl()'), isTrue);
+    expect(vm.contains('AppWebDav().defaultBookWebDav'), isTrue);
+    expect(vm.contains('remote.lastModify > book.lastCheckTime'), isTrue);
+    expect(vm.contains('LocalBookUtils.downloadRemoteBook(book)'), isTrue);
+  });
+
+  test('删除书籍支持同时删除 WebDAV 远端文件', () {
+    final vm = read('lib/ui/book/info/book_info_view_model.dart');
+    final parts = read('lib/ui/book/info/book_info_activity_parts.dart');
+    expect(vm.contains('bool deleteRemote = false,'), isTrue);
+    expect(vm.contains('AppWebDav().deleteFile(remoteUrl)'), isTrue);
+    expect(parts.contains("'delete_webdav_book_file'.getString"), isTrue);
+    expect(parts.contains('deleteRemote: canDeleteRemote && deleteRemote'), isTrue);
+  });
+
+  test('上传只对已存在的远端同名书弹覆盖确认', () {
+    final activity = read('lib/ui/book/info/book_info_activity.dart');
+    expect(activity.contains('getRemoteBookList(webDav.rootBookUrl)'), isTrue);
+    expect(activity.contains('findExactRemoteBook(remoteBooks, fileName)'), isTrue);
+    expect(activity.contains('if (remoteExists)'), isTrue);
+  });
+
+  test('简介纯文本按段落首行缩进，HTML 图片支持长按预览', () {
+    final activity = read('lib/ui/book/info/book_info_activity.dart');
+    expect(activity.contains("RegExp(r'^(\\S)', multiLine: true)"), isTrue);
+    expect(activity.contains('onLongPressImage: (url)'), isTrue);
+
+    final htmlView = read('lib/ui/widget/html_view.dart');
+    expect(htmlView.contains('void Function(String url)? onLongPressImage'), isTrue);
+    expect(htmlView.contains('onLongPress: onLongPressImage == null'), isTrue);
   });
 
   test('桥层两个入口都 post 该事件', () {
