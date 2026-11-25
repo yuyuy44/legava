@@ -51,6 +51,28 @@ void main() {
     expect(body.contains('_groups.contains(name)'), isTrue);
   });
 
+  test('已读标识按 displayBookName + displayAuthor 集合匹配', () {
+    final activity = read('lib/ui/book/search/book_search_activity.dart');
+    expect(activity.contains('Map<String, Set<String>> _readRecordIndex'), isTrue);
+    expect(activity.contains('record.displayBookName.trim()'), isTrue);
+    expect(activity.contains('record.displayAuthor.trim()'), isTrue);
+    expect(activity.contains('authors.any((it) => it.isEmpty || it == author)'), isTrue);
+    expect(activity.contains('unawaited(_loadReadRecordIndex())'), isTrue);
+  });
+
+  test('/search 路由透传 keyword 与 searchScope', () {
+    final router = read('lib/ui/app_router.dart');
+    expect(router.contains("state.uri.queryParameters['keyword']"), isTrue);
+    expect(router.contains("state.uri.queryParameters['searchScope']"), isTrue);
+  });
+
+  test('搜索范围移除分组会持久化', () {
+    final scope = read('lib/ui/book/search/search_scope.dart');
+    final start = scope.indexOf('void remove(String scopeToRemove)');
+    final body = scope.substring(start, start + 320);
+    expect(body.contains('save();'), isTrue);
+  });
+
   test('目录搜索匹配数本地化且带总量', () {
     final src = read('lib/ui/book/toc/toc_activity.dart');
     expect(src.contains('I18nFmt.tocSearchMatchCount('), isTrue);
@@ -90,7 +112,11 @@ void main() {
     final body = src.substring(start);
     expect(body.contains('if (!isCurrentSource)'), isTrue);
     final success = body.indexOf('await bookInfoNotifier.changeToSource(');
-    final after = body.substring(success, success + 700);
+    expect(success, greaterThanOrEqualTo(0));
+    final after = body.substring(
+      success,
+      (success + 700).clamp(0, body.length),
+    );
     expect(after.contains('await notifier.deleteSource('), isTrue);
     expect(after.indexOf('navigator.pop(true)') > after.indexOf('deleteSource('), isTrue);
   });

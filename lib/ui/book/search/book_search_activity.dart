@@ -70,11 +70,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
   Set<String> _bookshelfKeys = {}; // 已在书架的书籍标识（对应原项目 SearchViewModel.bookshelf）
 
-  /// 有阅读记录的书名集合（对应原项目 SearchViewModel.readRecordIndex）
+  /// 阅读记录索引（对应原项目 ReadRecordIndex）。
   ///
-  /// 上游 ReadRecordIndex 按「书名 + 作者集合」索引；legava 的 ReadRecord 实体
-  /// 没有作者字段，只能按书名判断（阅读记录增强属另一项计划）。
-  Set<String> _readRecordNames = {};
+  /// key 为 displayBookName，value 为 displayAuthor 集合；空作者集合表示
+  /// 该书名通配所有作者，与上游 `ReadRecordIndex.contains` 一致。
+  final Map<String, Set<String>> _readRecordIndex = <String, Set<String>>{};
 
   bool _isManualStopSearch =
       false; // 是否手动停止搜索（对应原项目 SearchActivity.isManualStopSearch）
@@ -150,8 +150,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       // 应用进入后台或失去焦点，暂停搜索
       searchModel.pause();
     } else if (state == AppLifecycleState.resumed) {
-      // 应用回到前台，恢复搜索
+      // 应用回到前台，恢复搜索；同时刷新阅读记录索引，避免刚读过的书
+      // 回到搜索页后仍不显示橙点。
       searchModel.resume();
+      if (mounted) unawaited(_loadReadRecordIndex());
     }
   }
 
@@ -213,11 +215,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     try {
       final records = await appDb.readRecordDao.all;
       if (!mounted) return;
+      final index = <String, Set<String>>{};
+      for (final record in records) {
+        final name = record.displayBookName.trim();
+        if (name.isEmpty) continue;
+        final author = record.displayAuthor.trim();
+        index.putIfAbsent(name, () => <String>{}).add(author);
+      }
       setState(() {
-        _readRecordNames = records
-            .map((r) => r.bookName)
-            .where((name) => name.isNotEmpty)
-            .toSet();
+        _readRecordIndex
+          ..clear()
+          ..addAll(index);
       });
     } catch (e) {
       debugPrint('搜索界面加载阅读记录失败: $e');
@@ -230,7 +238,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// `if (!AppConfig.showSearchReadRecord) return false`）。
   bool _hasReadRecord(SearchBook book) {
     if (!AppConfig.instance.showSearchReadRecord) return false;
-    return _readRecordNames.contains(book.name);
+    final authors = _readRecordIndex[book.name.trim()];
+    if (authors == null) return false;
+    final author = book.author.trim();
+    if (author.isEmpty) return true;
+    return authors.any((it) => it.isEmpty || it == author);
   }
 
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）

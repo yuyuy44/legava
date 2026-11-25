@@ -93,6 +93,7 @@ class SearchScope extends ChangeNotifier {
       _scope = remaining.join(',');
     }
     notifyListeners();
+    save();
   }
 
   /// 获取搜索范围的书源列表（对应原项目 getBookSourceParts Line 104-138）

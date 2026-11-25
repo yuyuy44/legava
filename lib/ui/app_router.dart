@@ -73,7 +73,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/search',
       name: 'search',
-      builder: (context, state) => const SearchScreen(),
+      builder: (context, state) => SearchScreen(
+        query: state.uri.queryParameters['keyword'],
+        searchScope: state.uri.queryParameters['searchScope'],
+      ),
     ),
 
     // 书籍详情
