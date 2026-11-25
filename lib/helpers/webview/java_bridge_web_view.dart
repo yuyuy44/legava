@@ -154,19 +154,22 @@ class _DsbridgeJavaBridgeWebViewState extends State<DsbridgeJavaBridgeWebView> {
     }
 
     _controller = DWebViewController.fromPlatformCreationParams(params);
-    unawaited(_controller.setJavaScriptMode(wf.JavaScriptMode.unrestricted));
     _controller.addJavaScriptObject(
       _JavaApi(sourceKey: widget.sourceKey),
       namespace: 'java',
     );
-    unawaited(
-      _controller.setNavigationDelegate(
-        wf.NavigationDelegate(
-          onPageFinished: (_) => widget.onPageFinished?.call(),
-        ),
+    unawaited(_init());
+  }
+
+  Future<void> _init() async {
+    // 必须等平台配置完成后再加载 HTML，否则 onPageFinished 会丢失。
+    await _controller.setJavaScriptMode(wf.JavaScriptMode.unrestricted);
+    await _controller.setNavigationDelegate(
+      wf.NavigationDelegate(
+        onPageFinished: (_) => widget.onPageFinished?.call(),
       ),
     );
-    unawaited(_load());
+    await _load();
   }
 
   Future<void> _load() async {
@@ -197,7 +200,9 @@ class _DsbridgeJavaBridgeWebViewState extends State<DsbridgeJavaBridgeWebView> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    // DWebViewWidget/Flutter 会在路由销毁时释放 platform view；这里再调
+    // DWebViewController.dispose() 会对已断开的 WKWebViewConfiguration channel
+    // 执行 removeJavaScriptChannel（实机报 channel-error）。暂不重复释放。
     super.dispose();
   }
 

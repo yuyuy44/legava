@@ -29,6 +29,18 @@ void main() {
     final vm = read('lib/ui/book/info/book_info_view_model.dart');
     expect(vm.contains('book.tocUrl.isEmpty ||'), isTrue);
     expect(vm.contains("book.getDisplayIntro()?.trim().isEmpty"), isTrue);
+    expect(vm.contains('var resolvedBook = book;'), isTrue);
+    expect(vm.contains('resolvedBook = loaded;'), isTrue);
+    expect(vm.contains('book: resolvedBook'), isTrue);
+  });
+
+  test('iOS 启动时显式注册 WKWebViewPlatform，避免 PlatformView viewType 为空', () {
+    final main = read('lib/main.dart');
+    expect(main.contains('Platform.isIOS'), isTrue);
+    expect(
+      main.contains('wkwebview.WebKitWebViewPlatform.registerWith()'),
+      isTrue,
+    );
   });
 
   test('桥层两个入口都 post 该事件', () {

@@ -223,6 +223,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
 
       // 加载章节列表（优先加载，避免 _upCoverByRule 的 drift 查询导致 getChapterList 阻塞）
       List<BookChapter> chapterList = const [];
+      var resolvedBook = book;
       // 上游只在 tocUrl 为空时 loadBookInfo；发现页跳进来的 SearchBook 可能
       // 已带 tocUrl 却没有简介，此时首屏会缺简介跳转行，刷新才出现。
       // 补一个「简介为空也要取详情」的条件，避免首屏缺内容。
@@ -232,6 +233,15 @@ class BookInfoViewModel extends _$BookInfoViewModel {
               (book.getDisplayIntro()?.trim().isEmpty ?? true));
       if (needsBookInfo) {
         await loadBookInfo(book, runPreUpdateJs: inBookshelf);
+        // loadBookInfo 会把解析后的新 Book 写进 state；此处必须用它覆盖原始
+        // SearchBook.toBook()，否则简介/目录刚取回来又被下面的 state.copyWith
+        // 写回空简介版本，只有刷新才会显示。
+        final loaded = state.book;
+        if (loaded != null &&
+            (loaded.bookUrl == book.bookUrl ||
+                (loaded.name == book.name && loaded.origin == book.origin))) {
+          resolvedBook = loaded;
+        }
         chapterList = state.chapterList;
       } else {
         // 已有目录 URL 或本地书籍，先从数据库加载章节
@@ -248,7 +258,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       // 设为 true（当搜索结果加载详情后发现书名更新且书架存在同名同源书籍时）。
       // 对齐原项目 BookInfoViewModel.upBook: 不覆盖 inBookshelf, 保留 loadBookInfo 的检测结果。
       state = state.copyWith(
-        book: book,
+        book: resolvedBook,
         bookSource: bookSource,
         inBookshelf: state.inBookshelf || inBookshelf,
         isLoading: false,
@@ -257,10 +267,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
       );
 
       // 加载 kind 标签（含本地书籍文件大小，对应原项目 upKinds）
-      await _upKinds(book);
+      await _upKinds(resolvedBook);
 
       // 加载封面（如果需要）— 放在章节列表加载之后，避免 drift 查询资源争用
-      await _upCoverByRule(book);
+      await _upCoverByRule(resolvedBook);
     } catch (e, s) {
       state = state.copyWith(
         isLoading: false,

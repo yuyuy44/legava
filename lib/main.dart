@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart'
+    as wkwebview;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/sync_http_rust.dart';
@@ -67,6 +70,13 @@ import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等�
 void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 本工程 iOS 使用自定义 FlutterImplicitEngineDelegate；GeneratedPluginRegistrant
+  // 只负责原生 channel，Dart 侧 WebViewPlatform 实例可能仍是空的，导致
+  // DSBridge/WKWebView 创建 PlatformView 时 viewType 为空。显式注册一次。
+  if (Platform.isIOS) {
+    wkwebview.WebKitWebViewPlatform.registerWith();
+  }
 
   // 初始化 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
   // 用于 Android 8.x 特殊处理等平台判断
