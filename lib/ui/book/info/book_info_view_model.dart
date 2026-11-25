@@ -462,13 +462,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
         // 使用批量插入方法
         await _chapterDao.insertChapter(chaptersList: chapterList);
 
-        // 通知 ReadBook 章节列表已更新（对应原项目 Line 289）
-        // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
-        // 实现示例：
-        // if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
-        //   ref.read(readBookProvider.notifier).upToc();
-        // }
-        // 当前跳过：ReadBook 集成需要在 UI 层实现
+        ReadBookNotifier.instance?.onChapterListUpdated(book, loadContent: false);
 
         state = state.copyWith(
           book: book,
@@ -508,9 +502,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
           // 使用批量插入方法
           await _chapterDao.insertChapter(chaptersList: chapterList);
 
-          // 通知 ReadBook 章节列表已更新（对应原项目）
-          // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
-          // 当前跳过：ReadBook 集成需要在 UI 层实现
+          ReadBookNotifier.instance?.onChapterListUpdated(
+            book,
+            loadContent: false,
+          );
         }
 
         state = state.copyWith(
@@ -552,9 +547,7 @@ class BookInfoViewModel extends _$BookInfoViewModel {
         // 使用批量插入方法
         await _chapterDao.insertChapter(chaptersList: chapterList);
 
-        // 通知 ReadBook 章节列表已更新（对应原项目）
-        // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
-        // 当前跳过：ReadBook 集成需要在 UI 层实现
+        ReadBookNotifier.instance?.onChapterListUpdated(book, loadContent: false);
 
         state = state.copyWith(
           isLoading: false,
@@ -594,9 +587,10 @@ class BookInfoViewModel extends _$BookInfoViewModel {
           // 使用批量插入方法
           await _chapterDao.insertChapter(chaptersList: chapterList);
 
-          // 通知 ReadBook 章节列表已更新（对应原项目）
-          // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
-          // 当前跳过：ReadBook 集成需要在 UI 层实现
+          ReadBookNotifier.instance?.onChapterListUpdated(
+            book,
+            loadContent: false,
+          );
         }
 
         state = state.copyWith(
@@ -808,6 +802,9 @@ class BookInfoViewModel extends _$BookInfoViewModel {
         bookSource: newSource,
         chapterList: newToc,
       );
+      if (newBook.isWebFile) {
+        await loadWebFile(newBook);
+      }
 
       // 发送事件总线通知（对应原项目 Line 563）
       postEvent(EventBus.sourceChanged, newBook.bookUrl);

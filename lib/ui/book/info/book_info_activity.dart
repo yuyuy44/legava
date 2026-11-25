@@ -109,11 +109,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 书源 java.refreshBookInfo() / java.reGetBook() 的刷新订阅
   void Function()? _refreshBookInfoSubscription;
 
-  /// 封面 GlobalKey（功能增强：用于调用 CoverImageView.reload() 刷新封面）
-  final GlobalKey<CoverImageViewState> _coverKey = GlobalKey();
+  /// 书源 java.refreshTocUrl() 的目录刷新订阅
+  void Function()? _refreshTocSubscription;
 
-  /// 模糊背景 GlobalKey（功能增强：用于调用 BlurCoverViewState.reload() 刷新模糊大背景）
-  /// 刷新按钮和编辑返回时同时刷新封面与模糊背景，对应原项目 showCover 回调
+  final GlobalKey<CoverImageViewState> _coverKey = GlobalKey();
   final GlobalKey<BlurCoverViewState> _blurKey = GlobalKey();
 
   @override
@@ -162,12 +161,26 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         );
       },
     );
+
+    _refreshTocSubscription = observeEvent(
+      EventBus.refreshBookToc,
+      (data) {
+        final book = ref.read(bookInfoViewModelProvider).book;
+        if (book == null || !mounted) return;
+        final key = data is String ? data.trim() : '';
+        if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
+          return;
+        }
+        unawaited(ref.read(bookInfoViewModelProvider.notifier).refreshToc());
+      },
+    );
   }
 
   @override
   void dispose() {
     _bookInfoSubscription?.close();
     _refreshBookInfoSubscription?.call();
+    _refreshTocSubscription?.call();
     _introFocusNode.dispose();
     super.dispose();
   }
@@ -742,86 +755,51 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 child: SizedBox(
                   width: 110,
                   height: 154,
-                  // 功能增强: 刷新按钮叠加在封面右上角(clipBehavior: Clip.none 允许溢出)
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // 封面
-                      GestureDetector(
-                        onTap: () => _changeCover(book),
-                        onLongPress: () {
-                          // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
-                          final coverUrl = book.getDisplayCover();
-                          if (coverUrl != null && coverUrl.isNotEmpty) {
-                            _showCoverPreviewImpl(
-                              context,
-                              coverUrl,
-                              book.origin,
-                            );
-                          }
-                        },
-                        child: Container(
+                  // 封面
+                  child: GestureDetector(
+                    onTap: () => _changeCover(book),
+                    onLongPress: () {
+                      // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
+                      final coverUrl = book.getDisplayCover();
+                      if (coverUrl != null && coverUrl.isNotEmpty) {
+                        _showCoverPreviewImpl(
+                          context,
+                          coverUrl,
+                          book.origin,
+                        );
+                      }
+                    },
+                    child: Container(
+                      width: 110,
+                      height: 154,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        boxShadow: [
+                          // 对应原项目 cardElevation=8dp
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: CoverImageView(
+                          key: _coverKey,
+                          imageUrl: book.getDisplayCover(),
+                          name: book.name,
+                          author: book.author,
+                          sourceOrigin: book.getCoverSourceOrigin(),
+                          // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
+                          // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
                           width: 110,
                           height: 154,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(5),
-                            boxShadow: [
-                              // 对应原项目 cardElevation=8dp
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                spreadRadius: 1,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(5),
-                            child: CoverImageView(
-                              key: _coverKey,
-                              imageUrl: book.getDisplayCover(),
-                              name: book.name,
-                              author: book.author,
-                              sourceOrigin: book.getCoverSourceOrigin(),
-                              // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
-                              // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
-                              width: 110,
-                              height: 154,
-                              radius: 5,
-                            ),
-                          ),
+                          radius: 5,
                         ),
                       ),
-                      // 功能增强：刷新封面按钮（叠加在封面右上角）
-                      // 使用半透明黑色圆形背景 + 白色图标，确保在任何背景上都可见
-                      // 点击逻辑与【更多选项 - 刷新】一致：调用 notifier.refreshBook(book)，
-                      // 通过 state.book 更新触发 CoverImageView.didUpdateWidget 重新加载封面、
-                      // BlurCoverView 重建重新加载模糊背景（对应原项目 showCover 回调）。
-                      Positioned(
-                        right: -8,
-                        top: -8,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            icon: const Icon(Icons.refresh),
-                            tooltip: 'refresh'.getString(context),
-                            onPressed: () => ref
-                                .read(bookInfoViewModelProvider.notifier)
-                                .refreshBook(book),
-                            iconSize: 18,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
-                            ),
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -974,7 +952,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final intro = BookIntro.parse(rawIntro);
     switch (intro.kind) {
       case BookIntroKind.markdown:
-        return _clampCollapsed(_buildMarkdownIntro(intro.content, context));
+        return _clampCollapsed(_buildMarkdownIntro(intro.content, book, context));
       case BookIntroKind.html:
         return _clampCollapsed(
           HtmlView(
@@ -1002,7 +980,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     ).hasMatch(rawIntro);
 
     if (hasMarkdown) {
-      return _clampCollapsed(_buildMarkdownIntro(rawIntro, context));
+      return _clampCollapsed(_buildMarkdownIntro(rawIntro, book, context));
     }
 
     // 非 Markdown 内容，使用可选择文本
@@ -1127,7 +1105,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// Markdown 渲染（简介统一版式）
-  Widget _buildMarkdownIntro(String data, BuildContext context) {
+  Widget _buildMarkdownIntro(String data, Book book, BuildContext context) {
     return MarkdownBody(
       data: data,
       styleSheet: MarkdownStyleSheet(
@@ -1165,9 +1143,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         ),
       ),
       onTapLink: (text, href, title) {
-        if (href != null) {
-          unawaited(launchUrl(Uri.parse(href)));
-        }
+        if (href != null) _handleIntroLink(href, book);
       },
       selectable: true,
     );

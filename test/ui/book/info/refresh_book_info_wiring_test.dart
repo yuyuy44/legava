@@ -54,6 +54,26 @@ void main() {
     );
   });
 
+  test('详情页监听 refreshBookToc 并调 refreshToc', () {
+    final activity = read('lib/ui/book/info/book_info_activity.dart');
+    expect(activity.contains('EventBus.refreshBookToc'), isTrue);
+    expect(activity.contains('.refreshToc()'), isTrue);
+    expect(activity.contains('_refreshTocSubscription?.call()'), isTrue);
+  });
+
+  test('目录更新后通知阅读器，换源后处理 WebFile', () {
+    final vm = read('lib/ui/book/info/book_info_view_model.dart');
+    expect(vm.contains('ReadBookNotifier.instance?.onChapterListUpdated'), isTrue);
+    expect(vm.contains('if (newBook.isWebFile)'), isTrue);
+    expect(vm.contains('await loadWebFile(newBook)'), isTrue);
+  });
+
+  test('Markdown 简介链接走统一分发', () {
+    final activity = read('lib/ui/book/info/book_info_activity.dart');
+    expect(activity.contains('_buildMarkdownIntro(String data, Book book'), isTrue);
+    expect(activity.contains('_handleIntroLink(href, book)'), isTrue);
+  });
+
   test('桥层两个入口都 post 该事件', () {
     final bridge = read('lib/helpers/js_bridge.dart');
     expect(bridge.contains('postRefresh(EventBus.refreshBookInfo)'), isTrue);
