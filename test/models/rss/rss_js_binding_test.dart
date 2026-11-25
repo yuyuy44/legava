@@ -165,13 +165,19 @@ class _FakeRssJsActions implements RssJsActions {
   _FakeRssJsActions(this.recorded);
 
   @override
-  void searchBook(String key) => recorded.add('search|$key');
+  void searchBook(
+    String key, {
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  }) => recorded.add('search|$key');
 
   @override
   void addBook(String bookUrl) => recorded.add('addBook|$bookUrl');
 
   @override
-  void showPhoto(String src) => recorded.add('showPhoto|$src');
+  void showPhoto(String src, {String? sourceOrigin}) =>
+      recorded.add('showPhoto|$src');
 
   @override
   void openJava(
