@@ -210,7 +210,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
     // —— RSS 作用域下 java 除 JsExtensions 方法外还有 searchBook / addBook。
     if (_source is RssSource) {
       bindingsScript.writeln('''
-      java.searchBook = function(key) { return javaSearchBook(key); };
+      java.searchBook = function(key, source) { return javaSearchBook(key, source); };
       java.addBook = function(bookUrl) { return javaAddBook(bookUrl); };
       java.getTag = function() { return javaGetTag(); };
       java.showPhoto = function(src) { return javaShowPhoto(src); };
@@ -1577,10 +1577,16 @@ $bindingsScript
     // 对齐原项目 RssJsExtensions（RssJsExtensions.kt）。
     // 仅 RSS 作用域会绑定这些方法。
     _jsBridge!.register('javaSearchBook', (args) {
-      final key = args is List && args.isNotEmpty
-          ? args[0]?.toString() ?? ''
-          : '';
-      RssJsActions.instance?.searchBook(key);
+      final list = args is List ? args : <dynamic>[args];
+      final key = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
+      if (key.isEmpty) return null;
+      // 上游 java.searchBook(key, source) 的第二参可指定单源。
+      String? origin;
+      if (list.length > 1 && list[1] is Map) {
+        final source = list[1] as Map;
+        origin = (source['bookSourceUrl'] ?? source['sourceUrl'])?.toString();
+      }
+      RssJsActions.instance?.searchBook(key, origin: origin);
       return null;
     });
     _jsBridge!.register('javaAddBook', (args) {

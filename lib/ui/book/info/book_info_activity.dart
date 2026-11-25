@@ -1184,7 +1184,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     if (await _handledBySource(event, book, result: keyword)) return;
     if (!mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SearchScreen(searchScope: keyword)),
+      MaterialPageRoute(builder: (_) => SearchScreen(query: keyword)),
     );
   }
 

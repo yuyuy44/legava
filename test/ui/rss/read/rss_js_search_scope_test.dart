@@ -24,4 +24,53 @@ void main() {
     expect(api.contains('void searchBook('), isTrue);
     expect(api.contains('String? origin,'), isTrue);
   });
+
+  test('java.open search 关键词使用 title（第 3 参）', () {
+    final normalized = impl.replaceAll('\r\n', '\n');
+    expect(normalized.contains('搜索词是 title'), isTrue);
+    expect(normalized.contains('searchBook(\n          title.trim(),'), isTrue);
+  });
+
+  test('java.open explore 只接受书源目标', () {
+    expect(impl.contains("target.\$2 != 'bookSource'"), isTrue);
+  });
+
+  test('showPhoto 保留当前源 origin', () {
+    expect(api.contains('void showPhoto(String src, {String? sourceOrigin})'), isTrue);
+    final bridge = File('lib/ui/rss/read/rss_webview_java_bridge.dart')
+        .readAsStringSync();
+    expect(bridge.contains('sourceOrigin: source?.getKey()'), isTrue);
+  });
+
+  test('@webjs: 透传当前源，java.searchBook 保留第二参 source', () {
+    final webJs = File('lib/models/analyze_rule/web_js_rule.dart')
+        .readAsStringSync();
+    expect(webJs.contains('sourceKey: sourceUrl.isEmpty ? null : sourceUrl'), isTrue);
+
+    final parts = File('lib/models/analyze_rule/analyze_rule_tool_parts.dart')
+        .readAsStringSync();
+    expect(
+      parts.contains(
+        'java.searchBook = function(key, source) { return javaSearchBook(key, source); };',
+      ),
+      isTrue,
+    );
+    expect(parts.contains("source['bookSourceUrl']"), isTrue);
+  });
+
+  test('详情页书名/作者/标签点击按 query 搜索，不误当 searchScope', () {
+    final activity = File('lib/ui/book/info/book_info_activity.dart')
+        .readAsStringSync();
+    expect(activity.contains('SearchScreen(query: keyword)'), isTrue);
+    expect(activity.contains('SearchScreen(searchScope: keyword)'), isFalse);
+  });
+
+  test('登录页 java.open 保留实际源类型', () {
+    final dialog = File('lib/ui/login/source_login_dialog.dart')
+        .readAsStringSync();
+    expect(
+      dialog.contains("currentSourceType: widget.sourceType ?? 'bookSource'"),
+      isTrue,
+    );
+  });
 }

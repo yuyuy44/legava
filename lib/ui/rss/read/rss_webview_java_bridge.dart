@@ -210,7 +210,12 @@ class RssWebViewJavaBridge {
         return null;
       case 'showPhoto':
         final src = _arg(args, 0);
-        if (src.isNotEmpty) RssJsActions.instance?.showPhoto(src);
+        if (src.isNotEmpty) {
+          RssJsActions.instance?.showPhoto(
+            src,
+            sourceOrigin: source?.getKey(),
+          );
+        }
         return null;
       case 'open':
         final name = _arg(args, 0);

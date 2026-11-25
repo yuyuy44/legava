@@ -534,7 +534,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         title: args.length > 2 ? args[2]?.toString() : null,
         origin: args.length > 3 ? args[3]?.toString() : null,
         currentSourceKey: widget.sourceKey,
-        currentSourceType: 'bookSource',
+        currentSourceType: widget.sourceType ?? 'bookSource',
       );
       return null;
     });

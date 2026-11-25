@@ -76,10 +76,11 @@ class RssJsActionsImpl implements RssJsActions {
   }
 
   @override
-  void showPhoto(String src) {
+  void showPhoto(String src, {String? sourceOrigin}) {
     if (src.isEmpty) return;
     unawaited(
-      AppNavigator.instance?.showPhoto(src, null) ?? Future<void>.value(),
+      AppNavigator.instance?.showPhoto(src, sourceOrigin) ??
+          Future<void>.value(),
     );
   }
 
@@ -198,8 +199,11 @@ class RssJsActionsImpl implements RssJsActions {
         );
 
       case 'search':
+        // 上游 RssJsExtensions.open('search', url, title, origin) 忽略 url，
+        // 搜索词是 title；title 为空时 no-op。
+        if (title == null || title.trim().isEmpty) return;
         searchBook(
-          url ?? '',
+          title.trim(),
           origin: origin,
           currentSourceKey: currentSourceKey,
           currentSourceType: currentSourceType,
@@ -207,9 +211,12 @@ class RssJsActionsImpl implements RssJsActions {
 
       case 'explore':
         if (url == null || url.isEmpty) return;
-        // 上游 explore 只对书源有效
+        // 上游 explore 只对书源有效；RSS 作用域无有效 origin 时必须 no-op，
+        // 否则会把 RSS 源 URL 塞给只查 BookSourceDao 的发现页。
         final target = await resolveTarget(bookFirst: true);
-        if (target == null || !context.mounted) return;
+        if (target == null || target.$2 != 'bookSource' || !context.mounted) {
+          return;
+        }
         Navigator.of(context).push<dynamic>(
           MaterialPageRoute<dynamic>(
             builder: (_) => ExploreActivity(

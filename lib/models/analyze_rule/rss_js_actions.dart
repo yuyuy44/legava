@@ -23,7 +23,7 @@ abstract class RssJsActions {
   void addBook(String bookUrl);
 
   /// 查看图片（对应原项目 PhotoDialog(src, sourceKey)）
-  void showPhoto(String src);
+  void showPhoto(String src, {String? sourceOrigin});
 
   /// `java.open(name, url, title, origin)`（对应上游 RssJsExtensions.open）
   ///

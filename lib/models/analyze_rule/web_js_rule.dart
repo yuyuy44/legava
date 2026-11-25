@@ -145,6 +145,9 @@ Future<String> evalWebJsRule(
       baseUrl: baseUrl ?? '',
       sourceJson: sourceJson,
       tag: tag,
+      // @webjs: 里的 java.open 无 origin 时需要当前源作为回退，
+      // 否则 search/login 会退化成全局或报「未找到指定源」。
+      sourceKey: sourceUrl.isEmpty ? null : sourceUrl,
       context: context,
     );
     final response = await BackstageWebViewHelper.execute(
