@@ -8,8 +8,16 @@ abstract class RssJsActions {
   /// 全局注入点：由 UI 层在启动时设置
   static RssJsActions? instance;
 
-  /// 打开搜索页（对应原项目 SearchActivity.start(activity, key)）
-  void searchBook(String key);
+  /// 打开搜索页（对应原项目 SearchActivity.start(activity, key)）。
+  ///
+  /// 书源简介里 `java.open('search', key, title, origin)` 带了目标源时应只搜
+  /// 该源，避免跨书源搜索时其它源的脚本输出/失败消息刷屏。
+  void searchBook(
+    String key, {
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  });
 
   /// 弹出加入书架对话框（对应原项目 AddToBookshelfDialog(bookUrl)）
   void addBook(String bookUrl);

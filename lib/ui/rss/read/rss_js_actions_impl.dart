@@ -21,12 +21,44 @@ import '../../widget/dialog/bottom_web_view_sheet.dart'; // 半屏 WebView
 /// 模型层（AnalyzeRule）只面向 [RssJsActions] 接口调用。
 class RssJsActionsImpl implements RssJsActions {
   @override
-  void searchBook(String key) {
+  void searchBook(
+    String key, {
+    String? origin,
+    String? currentSourceKey,
+    String? currentSourceType,
+  }) {
     final context = navigatorKey.currentContext;
     if (context == null) return;
     unawaited(
-      Navigator.of(context).push<dynamic>(
-        MaterialPageRoute<dynamic>(builder: (_) => SearchScreen(query: key)),
+      _openSearch(context, key, origin: origin),
+    );
+  }
+
+  Future<void> _openSearch(
+    BuildContext context,
+    String key, {
+    String? origin,
+  }) async {
+    String? searchScope;
+    final requestedOrigin = origin?.trim();
+    final target = (requestedOrigin == null || requestedOrigin.isEmpty)
+        ? null
+        : requestedOrigin;
+
+    // 对齐上游：java.open('search', key, title, origin) 带 origin 且它是书源时，
+    // SearchActivity.start(activity, source, key)，只在该源里搜索。
+    if (target != null && isDriftDatabaseInitialized) {
+      final part = await appDb.bookSourceDao.getBookSourcePart(target);
+      if (part != null) {
+        final name = part.bookSourceName.replaceAll(':', '');
+        searchScope = '$name::${part.bookSourceUrl}';
+      }
+    }
+
+    if (!context.mounted) return;
+    await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute<dynamic>(
+        builder: (_) => SearchScreen(query: key, searchScope: searchScope),
       ),
     );
   }
@@ -166,7 +198,12 @@ class RssJsActionsImpl implements RssJsActions {
         );
 
       case 'search':
-        searchBook(url ?? '');
+        searchBook(
+          url ?? '',
+          origin: origin,
+          currentSourceKey: currentSourceKey,
+          currentSourceType: currentSourceType,
+        );
 
       case 'explore':
         if (url == null || url.isEmpty) return;
