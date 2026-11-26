@@ -1,4 +1,9 @@
 {
+  "check_js_syntax": "Check JS syntax",
+  "format_code": "Format code",
+  "javascript_syntax_correct": "JavaScript syntax OK",
+  "javascript_syntax_error_arg": "JavaScript syntax error: %s",
+  "format_code_nochange": "Nothing to format",
   "a10_permission_toast": "Android 10+ unable to read and write file due to permission restrictions",
   "about": "About",
   "about_description": "　　 This is an open source reading software newly developed by Kotlin, welcome to join us.",
@@ -2217,6 +2222,8 @@
   "renameable": "Renameable",
   "reorder_failed_arg": "Reorder failed: %s",
   "replace": "Replace",
+  "replace_with": "Replace with",
+  "replace_all": "Replace all",
   "replace_content_failed_arg": "Replace content failed: %s",
   "replace_enable_default_s": "For new added books",
   "replace_enable_default_t": "Enable replace rule by default",

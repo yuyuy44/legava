@@ -661,7 +661,7 @@ class _CodeFinderBar extends StatefulWidget implements PreferredSizeWidget {
   final FindController findController;
 
   @override
-  Size get preferredSize => const Size.fromHeight(44);
+  Size get preferredSize => const Size.fromHeight(84);
 
   @override
   State<_CodeFinderBar> createState() => _CodeFinderBarState();
@@ -678,53 +678,100 @@ class _CodeFinderBarState extends State<_CodeFinderBar> {
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       child: SizedBox(
-        height: 44,
-        child: Row(
+        height: 84,
+        child: Column(
           children: [
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: controller.findInputController,
-                focusNode: controller.findInputFocusNode,
-                autofocus: true,
-                style: theme.textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: AppI18n.t('search'),
-                ),
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) {
-                  controller.next();
-                  setState(() {});
-                },
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: controller.findInputController,
+                      focusNode: controller.findInputFocusNode,
+                      autofocus: true,
+                      style: theme.textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        hintText: AppI18n.t('search'),
+                      ),
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) {
+                        controller.next();
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                  Text(label, style: theme.textTheme.bodySmall),
+                  IconButton(
+                    icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+                    tooltip: AppI18n.t('help_search_prev'),
+                    onPressed: count == 0
+                        ? null
+                        : () {
+                            controller.previous();
+                            setState(() {});
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                    tooltip: AppI18n.t('help_search_next'),
+                    onPressed: count == 0
+                        ? null
+                        : () {
+                            controller.next();
+                            setState(() {});
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: AppI18n.t('cancel'),
+                    onPressed: () => controller.isActive = false,
+                  ),
+                ],
               ),
             ),
-            Text(label, style: theme.textTheme.bodySmall),
-            IconButton(
-              icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-              tooltip: AppI18n.t('help_search_prev'),
-              onPressed: count == 0
-                  ? null
-                  : () {
-                      controller.previous();
-                      setState(() {});
-                    },
-            ),
-            IconButton(
-              icon: const Icon(Icons.keyboard_arrow_down, size: 18),
-              tooltip: AppI18n.t('help_search_next'),
-              onPressed: count == 0
-                  ? null
-                  : () {
-                      controller.next();
-                      setState(() {});
-                    },
-            ),
-            IconButton(
-              icon: const Icon(Icons.close, size: 18),
-              tooltip: AppI18n.t('cancel'),
-              onPressed: () => controller.isActive = false,
+            // 上游 CodeEditActivity L863-885 的 Replace/ReplaceAll
+            SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: controller.replaceInputController,
+                      style: theme.textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        hintText: AppI18n.t('replace_with'),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.find_replace, size: 18),
+                    tooltip: AppI18n.t('replace'),
+                    onPressed: count == 0
+                        ? null
+                        : () {
+                            controller.replace();
+                            setState(() {});
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.all_inclusive, size: 18),
+                    tooltip: AppI18n.t('replace_all'),
+                    onPressed: count == 0
+                        ? null
+                        : () {
+                            controller.replaceAll();
+                            setState(() {});
+                          },
+                  ),
+                ],
+              ),
             ),
           ],
         ),

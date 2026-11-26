@@ -17,6 +17,7 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_activity.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
+import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/rss/read/read_rss_activity.dart';
 import 'package:legava/ui/rss/read/rss_single_url_page.dart';
 import 'package:legava/ui/rss/article/rss_sort_activity.dart';
@@ -479,6 +480,12 @@ class _RssPageState extends ConsumerState<RssPage> {
           PopupMenuItem(value: 'top', child: Text('to_top'.getString(context))),
           // 编辑（对应原项目 menu_edit, R.string.edit）
           PopupMenuItem(value: 'edit', child: Text('edit'.getString(context))),
+          // 登录（对应原项目 RssAdapter.kt:68，仅 loginUrl 非空显示）
+          if ((source.loginUrl ?? '').isNotEmpty)
+            PopupMenuItem(
+              value: 'login',
+              child: Text('login'.getString(context)),
+            ),
           // 禁用源（对应原项目 menu_disable, R.string.disable_source）
           PopupMenuItem(
             value: 'disable',
@@ -501,6 +508,16 @@ class _RssPageState extends ConsumerState<RssPage> {
               MaterialPageRoute(
                 builder: (_) =>
                     RssSourceEditActivity(sourceUrl: source.sourceUrl),
+              ),
+            );
+            break;
+          case 'login':
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SourceLoginActivity(
+                  sourceKey: source.sourceUrl,
+                  sourceType: 'rssSource',
+                ),
               ),
             );
             break;

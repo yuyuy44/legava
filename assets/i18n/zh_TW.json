@@ -1,4 +1,9 @@
 {
+  "check_js_syntax": "檢查 JS 語法",
+  "format_code": "格式化程式碼",
+  "javascript_syntax_correct": "JavaScript 語法正確",
+  "javascript_syntax_error_arg": "JavaScript 語法錯誤：%s",
+  "format_code_nochange": "無需格式化",
   "a10_permission_toast": "Android10以上因權限限制可能無法讀寫文件",
   "about": "關於",
   "about_description": "　　這是一款使用Kotlin全新開發的開源的閱讀軟體，歡迎您的加入。",
@@ -2217,6 +2222,8 @@
   "renameable": "可重命名",
   "reorder_failed_arg": "重新排序失敗: %s",
   "replace": "取代",
+  "replace_with": "取代為",
+  "replace_all": "全部取代",
   "replace_content_failed_arg": "替換內容失敗: %s",
   "replace_enable_default_s": "新加入書架的書是否啟用取代淨化",
   "replace_enable_default_t": "預設啟用取代淨化",

@@ -1,4 +1,9 @@
 {
+  "check_js_syntax": "Kiểm tra cú pháp JS",
+  "format_code": "Định dạng mã",
+  "javascript_syntax_correct": "Cú pháp JavaScript đúng",
+  "javascript_syntax_error_arg": "Lỗi cú pháp JavaScript: %s",
+  "format_code_nochange": "Không cần định dạng",
   "a10_permission_toast": "Android 10+ không thể đọc và ghi tệp do hạn chế quyền",
   "about": "Giới thiệu",
   "about_description": "Đây là một phần mềm đọc mã nguồn mở được phát triển mới bằng Kotlin, chào mừng bạn tham gia.",
@@ -2217,6 +2222,8 @@
   "renameable": "Renameable",
   "reorder_failed_arg": "Reorder failed: %s",
   "replace": "Thay thế",
+  "replace_with": "Thay bằng",
+  "replace_all": "Thay tất cả",
   "replace_content_failed_arg": "Thay thế nội dung thất bại: %s",
   "replace_enable_default_s": "Đối với sách mới được thêm vào",
   "replace_enable_default_t": "Kích hoạt quy tắc thay thế theo mặc định",

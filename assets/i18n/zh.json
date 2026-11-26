@@ -1,4 +1,9 @@
 {
+  "check_js_syntax": "检查 JS 语法",
+  "format_code": "格式化代码",
+  "javascript_syntax_correct": "JavaScript 语法正确",
+  "javascript_syntax_error_arg": "JavaScript 语法错误：%s",
+  "format_code_nochange": "无需格式化",
   "a10_permission_toast": "Android 10 以上因系统权限限制可能无法读写文件",
   "about": "关于",
   "about_description": "　　这是一款使用 Kotlin 全新开发的开源的阅读软件，欢迎您的加入。",
@@ -2219,6 +2224,8 @@
   "renameable": "可重命名",
   "reorder_failed_arg": "重新排序失败: %s",
   "replace": "替换",
+  "replace_with": "替换为",
+  "replace_all": "全部替换",
   "replace_content_failed_arg": "替换内容失败: %s",
   "replace_enable_default_s": "新加入书架的书是否启用替换净化",
   "replace_enable_default_t": "默认启用替换净化",

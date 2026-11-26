@@ -1,4 +1,9 @@
 {
+  "check_js_syntax": "Comprobar sintaxis JS",
+  "format_code": "Formatear código",
+  "javascript_syntax_correct": "Sintaxis JavaScript correcta",
+  "javascript_syntax_error_arg": "Error de sintaxis JavaScript: %s",
+  "format_code_nochange": "Nada que formatear",
   "a10_permission_toast": "En Android 10+ no puede leer ni guardar archivos debido a restricciones de permisos",
   "about": "Acerca de",
   "about_description": "　　 Este es una aplicación de lectura bajo software libre, desarrollado en Kotlin, en que podrás participar. ",
@@ -2217,6 +2222,8 @@
   "renameable": "Renameable",
   "reorder_failed_arg": "Reorder failed: %s",
   "replace": "Reemplazar",
+  "replace_with": "Reemplazar por",
+  "replace_all": "Reemplazar todo",
   "replace_content_failed_arg": "Error al reemplazar contenido: %s",
   "replace_enable_default_s": "Para libros recién agregados",
   "replace_enable_default_t": "Activar regla de reemplazo por defecto",

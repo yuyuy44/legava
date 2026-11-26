@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/js_syntax_checker.dart';
 import 'package:legava/ui/widget/code/code_view.dart';
+import 'package:legava/utils/i18n_format_extension.dart';
 
 import 'curl_analyze_url_dialog.dart';
 
@@ -64,6 +66,44 @@ class _CodeEditPageState extends State<CodeEditPage> {
     setState(() {});
   }
 
+  /// JS 语法检查（对应上游 menu_check_javascript_syntax）
+  Future<void> _checkJsSyntax() async {
+    final text = _currentText;
+    final issue = await JsSyntaxChecker.check(text);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          issue == null
+              ? 'javascript_syntax_correct'.getString(context)
+              : 'javascript_syntax_error_arg'.getStringFormat(context, [
+                  issue.friendlyMessage,
+                ]),
+        ),
+      ),
+    );
+  }
+
+  /// 格式化代码（简化版，对应上游 menu_format_code）
+  ///
+  /// 上游对 HTML 走 jsoup、规则表达式走 webFormatCode 网络格式化；
+  /// 本端只做本地安全的空白规范化，避免引入网络依赖。
+  Future<void> _formatCode() async {
+    final text = _currentText;
+    final formatted = text
+        .replaceAll(RegExp(r'[\t ]+$', multiLine: true), '')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    if (formatted == text) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('format_code_nochange'.getString(context))),
+      );
+      return;
+    }
+    _codeViewKey.currentState?.setTextHighlighted(formatted);
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final autoWrap = AppConfig.instance.editAutoWrap;
@@ -77,6 +117,20 @@ class _CodeEditPageState extends State<CodeEditPage> {
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'curl_analyze_url_converter'.getString(context),
           ),
+          // 上游 menu_check_javascript_syntax
+          if (!widget.readOnly)
+            IconButton(
+              onPressed: _checkJsSyntax,
+              icon: const Icon(Icons.verified_outlined),
+              tooltip: 'check_js_syntax'.getString(context),
+            ),
+          // 上游 menu_format_code
+          if (!widget.readOnly)
+            IconButton(
+              onPressed: _formatCode,
+              icon: const Icon(Icons.format_indent_increase),
+              tooltip: 'format_code'.getString(context),
+            ),
           if (!widget.readOnly)
             IconButton(
               onPressed: () => Navigator.pop(context, _currentText),

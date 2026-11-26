@@ -6,6 +6,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -252,6 +253,18 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         'WebViewImageLongPress',
         onMessageReceived: (message) {
           if (message.message.isNotEmpty) _showImageMenu(message.message);
+        },
+      );
+      // 上游 JSInterface.lockOrientation / onCloseRequested
+      await controller.addJavaScriptChannel(
+        'LockOrientation',
+        onMessageReceived: (message) =>
+            unawaited(_lockWebOrientation(message.message)),
+      );
+      await controller.addJavaScriptChannel(
+        'CloseRequested',
+        onMessageReceived: (_) {
+          if (mounted) Navigator.of(context).pop();
         },
       );
       await controller.addUserScript(
@@ -877,9 +890,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           context: context,
           builder: (context) => AlertDialog(
             title: Text('draw'.getString(context)),
-            content: Text(
-              I18nFmt.confirmDeleteSourceFormat(widget.sourceName,),
-            ),
+            content: Text(I18nFmt.confirmDeleteSourceFormat(widget.sourceName)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -930,6 +941,27 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       if (mounted && Navigator.canPop(context)) {
         Navigator.of(context).pop();
       }
+    }
+  }
+
+  /// 页面脚本请求锁定方向（对应上游 JSInterface.lockOrientation）
+  Future<void> _lockWebOrientation(String orientation) async {
+    switch (orientation.toLowerCase()) {
+      case 'landscape':
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      case 'portrait':
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
+      default:
+        // 空串/auto 恢复全方向；其它值保持不动
+        if (orientation.isEmpty || orientation.toLowerCase() == 'auto') {
+          await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        }
     }
   }
 
