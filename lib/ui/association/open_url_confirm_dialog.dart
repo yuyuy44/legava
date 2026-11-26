@@ -8,6 +8,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'open_url_confirm_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// URL 确认对话框
@@ -106,9 +108,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            I18nFmt.openUrlConfirmPromptFormat(state.sourceName,),
-          ),
+          Text(I18nFmt.openUrlConfirmPromptFormat(state.sourceName)),
           if (state.uri.isNotEmpty) ...[
             const SizedBox(height: 8),
             SelectableText(state.uri, style: const TextStyle(fontSize: 12)),
@@ -190,9 +190,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('warning'.getString(context)),
-        content: Text(
-          I18nFmt.confirmDeleteFormat(state.sourceName),
-        ),
+        content: Text(I18nFmt.confirmDeleteFormat(state.sourceName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -214,7 +212,7 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         }
       } catch (e) {
         if (mounted) {
-          AppToast.showMessage(I18nFmt.deleteSourceFailedFormat(e),);
+          AppToast.showMessage(I18nFmt.deleteSourceFailedFormat(e));
         }
       }
     }

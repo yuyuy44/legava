@@ -31,11 +31,35 @@ class UpdateInfo {
   /// 文件名
   final String fileName;
 
+  /// 备用下载地址（GitHub 原始地址，主地址为 CDN 时）
+  final String? backupDownloadUrl;
+
+  /// 备用镜像
+  final String? mirrorDownloadUrl;
+
+  /// 第二镜像
+  final String? alternateMirrorDownloadUrl;
+
+  /// 包体积（字节）
+  final int size;
+
+  /// 发布时间戳
+  final int createdAt;
+
+  /// 是否测试版
+  final bool isBeta;
+
   UpdateInfo({
     required this.tagName,
     required this.updateLog,
     required this.downloadUrl,
     required this.fileName,
+    this.backupDownloadUrl,
+    this.mirrorDownloadUrl,
+    this.alternateMirrorDownloadUrl,
+    this.size = 0,
+    this.createdAt = 0,
+    this.isBeta = false,
   });
 
   /// 转换为 JSON
@@ -45,6 +69,12 @@ class UpdateInfo {
       'updateLog': updateLog,
       'downloadUrl': downloadUrl,
       'fileName': fileName,
+      'backupDownloadUrl': backupDownloadUrl,
+      'mirrorDownloadUrl': mirrorDownloadUrl,
+      'alternateMirrorDownloadUrl': alternateMirrorDownloadUrl,
+      'size': size,
+      'createdAt': createdAt,
+      'isBeta': isBeta,
     };
   }
 
@@ -55,8 +85,28 @@ class UpdateInfo {
       updateLog: json['updateLog'] as String,
       downloadUrl: json['downloadUrl'] as String,
       fileName: json['fileName'] as String,
+      backupDownloadUrl: json['backupDownloadUrl'] as String?,
+      mirrorDownloadUrl: json['mirrorDownloadUrl'] as String?,
+      alternateMirrorDownloadUrl: json['alternateMirrorDownloadUrl'] as String?,
+      size: json['size'] as int? ?? 0,
+      createdAt: json['createdAt'] as int? ?? 0,
+      isBeta: json['isBeta'] as bool? ?? false,
     );
   }
+
+  /// 换用另一个下载地址（多下载源菜单）
+  UpdateInfo withDownloadUrl(String url) => UpdateInfo(
+    tagName: tagName,
+    updateLog: updateLog,
+    downloadUrl: url,
+    fileName: fileName,
+    backupDownloadUrl: backupDownloadUrl,
+    mirrorDownloadUrl: mirrorDownloadUrl,
+    alternateMirrorDownloadUrl: alternateMirrorDownloadUrl,
+    size: size,
+    createdAt: createdAt,
+    isBeta: isBeta,
+  );
 
   @override
   String toString() {

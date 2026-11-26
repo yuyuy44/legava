@@ -10,9 +10,12 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
+
 import '../../helpers/http/http_helper.dart';
 import '../../utils/string_extensions.dart'; // isAbsUrl
 
@@ -93,6 +96,31 @@ class AssociationImportHelper {
     } catch (e) {
       throw Exception('URI 导入失败: $e');
     }
+  }
+
+  /// 把 URI 指向的文件落到临时文件，返回本地路径。
+  ///
+  /// 用于备份 zip 恢复：[Restore.restore] 只接受本地路径，而系统分享
+  /// 给的是 content:// URI。对应上游 FileDoc.fromUri(uri, false) 落盘。
+  static Future<String> saveToTempFile(String uri) async {
+    var path = uri;
+    if (path.startsWith('file://')) {
+      path = Uri.parse(path).toFilePath();
+    }
+    if (Platform.isAndroid && path.startsWith('content://')) {
+      final bytes = await _safChannel.invokeMethod<Uint8List>('readBytes', {
+        'uri': path,
+      });
+      if (bytes == null) throw Exception('无法读取 SAF URI: $path');
+      final tempDir = await getTemporaryDirectory();
+      final name = Uri.tryParse(path)?.pathSegments.lastOrNull ?? 'backup.zip';
+      final target = File('${tempDir.path}${Platform.pathSeparator}$name');
+      await target.writeAsBytes(bytes);
+      return target.path;
+    }
+    final file = File(path);
+    if (!await file.exists()) throw Exception('文件不存在: $uri');
+    return path;
   }
 
   /// 从 Android SAF URI 读取文件内容

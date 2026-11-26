@@ -9,6 +9,7 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/txt_toc_rule.dart';
 import '../../utils/json_utils.dart';
@@ -254,9 +255,7 @@ class ImportTxtTocRuleViewModel extends _$ImportTxtTocRuleViewModel {
 
       state = state.copyWith(successCount: selectedRules.length);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.importFailedFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.importFailedFormat(e));
     }
   }
 }

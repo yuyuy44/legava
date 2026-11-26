@@ -31,6 +31,9 @@ import 'package:legava/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legava/ui/association/on_line_import_activity.dart';
 import 'package:legava/ui/auto_task/import_auto_task_dialog.dart';
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart';
+
+import 'import_data_dialog.dart';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 
@@ -359,6 +362,21 @@ class _FileAssociationActivityState
       case 'autoTask':
         dialog = ImportAutoTaskDialog(source: json);
         break;
+      case 'bookshelf':
+        // 上游 ImportDataDialog：书单导入前先确认
+        unawaited(
+          showImportDataDialog(
+            context,
+            type: 'bookshelf',
+            source: json,
+            jsonText: json,
+          ),
+        );
+        return;
+      case 'backup':
+        // 分享的备份 zip：确认后走 Restore.restore
+        unawaited(showImportDataDialog(context, type: 'backup', source: json));
+        return;
       default:
         // 不支持的类型，显示错误提示
         _showErrorDialog(

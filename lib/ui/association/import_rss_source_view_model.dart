@@ -241,7 +241,9 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
     // 上游 RssSourceImport.kt:63-134 在对比前按 ReplaceRule.matchesSourceImport
     // 应用替换。本端书源导入已有同一套底层能力，这里复用（此前 RSS 侧没接）。
     final useReplacement = AppConfig.instance.importReplaceSource;
-    final rules = useReplacement ? await _appDb.replaceRuleDao.allEnabled : <dynamic>[];
+    final rules = useReplacement
+        ? await _appDb.replaceRuleDao.allEnabled
+        : <dynamic>[];
 
     // 一次批量查询取代逐条 getByKey（对齐上游 RssSourceImportComparison 的分块查库）
     final existingSources = await _appDb.rssSourceDao.getRssSources(
@@ -263,14 +265,19 @@ class ImportRssSourceViewModel extends _$ImportRssSourceViewModel {
       if (useReplacement) {
         try {
           var jsonText = jsonEncode(source.toJson());
-          final matching = rules
-              .where(
-                (r) =>
-                    r.pattern.isNotEmpty &&
-                    matchesSourceImport(r, source.sourceName, source.sourceUrl),
-              )
-              .toList()
-            ..sort((a, b) => a.order.compareTo(b.order));
+          final matching =
+              rules
+                  .where(
+                    (r) =>
+                        r.pattern.isNotEmpty &&
+                        matchesSourceImport(
+                          r,
+                          source.sourceName,
+                          source.sourceUrl,
+                        ),
+                  )
+                  .toList()
+                ..sort((a, b) => a.order.compareTo(b.order));
           for (final rule in matching) {
             final next = applySourceImportReplacement(jsonText, rule);
             if (next != jsonText) appliedRuleIds.add(rule.id);

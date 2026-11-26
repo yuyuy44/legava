@@ -11,7 +11,9 @@
 library;
 
 import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'file_preferences.dart';
 
 /// 本地配置类
@@ -62,6 +64,19 @@ class LocalConfig {
   static int get lastBackup => prefs.getInt('${_keyPrefix}lastBackup') ?? 0;
   static set lastBackup(int value) {
     unawaited(prefs.setInt('${_keyPrefix}lastBackup', value));
+  }
+
+  // ==================== 更新 ====================
+
+  /// 已忽略的更新版本号（对应原项目 LocalConfig.ignoreUpdateVersion）
+  static String? get ignoreUpdateVersion =>
+      prefs.getString('${_keyPrefix}ignoreUpdateVersion');
+  static set ignoreUpdateVersion(String? value) {
+    if (value == null) {
+      unawaited(prefs.remove('${_keyPrefix}ignoreUpdateVersion'));
+    } else {
+      unawaited(prefs.setString('${_keyPrefix}ignoreUpdateVersion', value));
+    }
   }
 
   // ==================== 隐私政策 ====================
@@ -152,7 +167,8 @@ class LocalConfig {
 
   /// 应用版本号
   /// 对应原项目 LocalConfig.kt Line 74-78
-  static int get versionCode => prefs.getInt('${_keyPrefix}appVersionCode') ?? 0;
+  static int get versionCode =>
+      prefs.getInt('${_keyPrefix}appVersionCode') ?? 0;
   static set versionCode(int value) {
     unawaited(prefs.setInt('${_keyPrefix}appVersionCode', value));
   }

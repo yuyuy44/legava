@@ -10,6 +10,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -25,6 +26,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import 'import_rss_source_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入 订阅源对话框
@@ -569,10 +571,11 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? I18nFmt.unselectAllShortFormat(selectCount,
-                            totalCount,)
-                        : I18nFmt.selectAllFormat(selectCount,
-                            totalCount,),
+                        ? I18nFmt.unselectAllShortFormat(
+                            selectCount,
+                            totalCount,
+                          )
+                        : I18nFmt.selectAllFormat(selectCount, totalCount),
                   ),
                 ),
               ),

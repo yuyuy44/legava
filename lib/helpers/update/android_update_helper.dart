@@ -10,7 +10,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:open_file/open_file.dart';
@@ -99,10 +101,9 @@ class AndroidUpdateHelper {
       // 下载失败或取消，更新通知显示错误状态
       await _showDownloadNotification(
         fileName: fileName,
-        statusText:
-            e is DioException && e.type == DioExceptionType.cancel
-                ? AppI18n.t('cancel')
-                : AppI18n.t('download_error'),
+        statusText: e is DioException && e.type == DioExceptionType.cancel
+            ? AppI18n.t('cancel')
+            : AppI18n.t('download_error'),
         progress: null,
         indeterminate: false,
       );
@@ -176,14 +177,16 @@ class AndroidUpdateHelper {
             final lastPercent = (_lastProgress * 100).toInt();
             if (percent != lastPercent) {
               _lastProgress = progress;
-              unawaited(_showDownloadNotification(
-                fileName: fileName,
-                statusText: AppI18n.t('downloading'),
-                progress: progress,
-                indeterminate: false,
-                receivedBytes: received,
-                totalBytes: total,
-              ));
+              unawaited(
+                _showDownloadNotification(
+                  fileName: fileName,
+                  statusText: AppI18n.t('downloading'),
+                  progress: progress,
+                  indeterminate: false,
+                  receivedBytes: received,
+                  totalBytes: total,
+                ),
+              );
             }
           }
         },
@@ -230,10 +233,7 @@ class AndroidUpdateHelper {
         throw Exception('${AppI18n.t('download_error')}: $errorMsg');
       }
     } catch (e) {
-      AppLog().put(
-        '${AppI18n.t('download_error')}: $e',
-        error: e,
-      );
+      AppLog().put('${AppI18n.t('download_error')}: $e', error: e);
       throw Exception('${AppI18n.t('download_error')}: $e');
     }
   }
@@ -296,8 +296,7 @@ class AndroidUpdateHelper {
       // 构造进度文本（对应原项目 R.string.download_count = "已下载 %1$d/%2$d"）
       String? body;
       if (receivedBytes != null && totalBytes != null && totalBytes > 0) {
-        body = I18nFmt.downloadCount(receivedBytes,
-          totalBytes,);
+        body = I18nFmt.downloadCount(receivedBytes, totalBytes);
       }
 
       // 计算进度值（flutter_local_notifications 22.x 要求 progress/maxProgress 非空 int）
@@ -320,7 +319,8 @@ class AndroidUpdateHelper {
         ongoing: true, // 持续通知（对应原项目 setOngoing）
         autoCancel: false,
         onlyAlertOnce: true, // 仅警告一次（对应原项目 setOnlyAlertOnce）
-        visibility: NotificationVisibility.public, // 公开可见（对应原项目 setVisibility(VISIBILITY_PUBLIC)）
+        visibility: NotificationVisibility
+            .public, // 公开可见（对应原项目 setVisibility(VISIBILITY_PUBLIC)）
         indeterminate: indeterminate,
         progress: progressInt,
         maxProgress: maxInt,

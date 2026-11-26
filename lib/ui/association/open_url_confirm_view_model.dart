@@ -55,11 +55,10 @@ class OpenUrlConfirmState {
 /// URL 确认对话框 Notifier
 @Riverpod()
 class OpenUrlConfirmViewModel extends _$OpenUrlConfirmViewModel {
-
   /// family 参数（见 build）
   late final String _uri;
   @override
-OpenUrlConfirmState build(String uri) {
+  OpenUrlConfirmState build(String uri) {
     _uri = uri;
     return const OpenUrlConfirmState();
   }
@@ -109,5 +108,3 @@ OpenUrlConfirmState build(String uri) {
     }
   }
 }
-
-

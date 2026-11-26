@@ -8,6 +8,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,6 +22,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/entities/http_tts.dart';
 import 'import_http_tts_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入 HTTP TTS 对话框
@@ -314,10 +316,11 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? I18nFmt.unselectAllShortFormat(selectCount,
-                            totalCount,)
-                        : I18nFmt.selectAllFormat(selectCount,
-                            totalCount,),
+                        ? I18nFmt.unselectAllShortFormat(
+                            selectCount,
+                            totalCount,
+                          )
+                        : I18nFmt.selectAllFormat(selectCount, totalCount),
                   ),
                 ),
               ),

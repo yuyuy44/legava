@@ -8,6 +8,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,6 +22,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../data/entities/dict_rule.dart';
 import 'import_dict_rule_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入字典规则对话框
@@ -307,10 +309,11 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? I18nFmt.unselectAllShortFormat(selectCount,
-                            totalCount,)
-                        : I18nFmt.selectAllFormat(selectCount,
-                            totalCount,),
+                        ? I18nFmt.unselectAllShortFormat(
+                            selectCount,
+                            totalCount,
+                          )
+                        : I18nFmt.selectAllFormat(selectCount, totalCount),
                   ),
                 ),
               ),

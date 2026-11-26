@@ -9,6 +9,7 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
 import '../../data/entities/book.dart';
 import '../../view_models/local_book.dart';
 import 'association_import_helper.dart';
@@ -105,9 +106,7 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
         await _dispatchLocalFile(uri);
       }
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.cannotOpenFileFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.cannotOpenFileFormat(e));
       rethrow;
     }
   }
@@ -116,6 +115,14 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
   ///
   /// 对应原项目: FileAssociationViewModel.dispatch() L45-60
   Future<void> _dispatchLocalFile(String uri) async {
+    // 备份 zip 是二进制，不能按 UTF-8 读；先按扩展名分派到恢复确认。
+    // 对应原项目 FileAssociationViewModel.dispatch() 的 backup 分支。
+    final fileName = _getFileName(uri);
+    if (fileName.toLowerCase().endsWith('.zip')) {
+      await onImportSuccess('backup', uri);
+      return;
+    }
+
     try {
       // 统一走读取助手：普通路径 / file:// / Android content:// 都能读。
       final text = await AssociationImportHelper.importFromUri(uri);
@@ -129,7 +136,6 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
     }
 
     // 判断是否为书籍文件
-    final fileName = _getFileName(uri);
     if (_isBookFile(fileName)) {
       // 触发书籍导入流程 - 设置状态，由 UI 层监听并处理
       state = state.copyWith(bookImportUri: uri);
@@ -182,9 +188,7 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
 
       return book;
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.importBookFailedFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.importBookFailedFormat(e));
       rethrow;
     }
   }

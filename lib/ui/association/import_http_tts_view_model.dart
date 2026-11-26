@@ -9,6 +9,7 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../data/app_database.dart';
 import '../../data/entities/http_tts.dart';
 import '../../utils/json_utils.dart';
@@ -248,9 +249,7 @@ class ImportHttpTtsViewModel extends _$ImportHttpTtsViewModel {
 
       state = state.copyWith(successCount: selectedTts.length);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.importFailedFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.importFailedFormat(e));
     }
   }
 

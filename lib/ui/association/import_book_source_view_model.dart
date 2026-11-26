@@ -8,12 +8,14 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:legava/view_models/read_book.dart'; // readBookProvider
+
 import '../../data/app_database.dart';
 import '../../constants/app_log.dart'; // AppLog
 import '../../data/entities/book_source.dart';
@@ -304,9 +306,8 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
         RegExp(r'\bfunction\s+\w+\s*\(').hasMatch(trimmed) ||
         RegExp(r'\b(?:var|let|const)\s+\w+\s*=\s*function').hasMatch(trimmed) ||
         trimmed.contains('=>');
-    final hasConfig = RegExp(
-      r'\b(?:var|let|const)\s+(?:config|source)\s*=',
-    ).hasMatch(trimmed);
+    final hasConfig = RegExp(r'\b(?:var|let|const)\s+(?:config|source)\s*=')
+        .hasMatch(trimmed);
     return hasFunction && hasConfig;
   }
 
@@ -738,9 +739,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
       // 全量删除把导入拖慢。
       for (final item in state.sources) {
         if (item.isSelected && item.isUpdate) {
-          await CheckSourceService.clearCheckStatus(
-            item.source.bookSourceUrl,
-          );
+          await CheckSourceService.clearCheckStatus(item.source.bookSourceUrl);
         }
       }
 
@@ -762,9 +761,7 @@ class ImportBookSourceViewModel extends _$ImportBookSourceViewModel {
         }
       }
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.importFailedFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.importFailedFormat(e));
     }
   }
 }

@@ -11,6 +11,7 @@ import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/constants/app_pattern.dart'; // AppPattern.splitGroupRegex
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
+
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../utils/json_utils.dart';
@@ -76,7 +77,6 @@ class ImportReplaceRuleState {
 /// 导入替换规则 Notifier
 @Riverpod(keepAlive: true)
 class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -112,14 +112,20 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
       final rules = await _parseJsonToRules(jsonText);
 
       if (rules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_valid_replace_rule'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_valid_replace_rule'),
+        );
         return;
       }
 
       // 对比现有规则
       await _comparisonSource(rules);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: I18nFmt.importFailedFormat(e));
+      state = state.copyWith(
+        isLoading: false,
+        error: I18nFmt.importFailedFormat(e),
+      );
     }
   }
 
@@ -264,19 +270,27 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
       }
 
       if (selectedRules.isEmpty) {
-        state = state.copyWith(isLoading: false, error: AppI18n.t('no_rule_selected'));
+        state = state.copyWith(
+          isLoading: false,
+          error: AppI18n.t('no_rule_selected'),
+        );
         return;
       }
 
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
-      await _appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: selectedRules);
+      await _appDb.replaceRuleDao.insertReplaceRule(
+        replaceRulesList: selectedRules,
+      );
 
       state = state.copyWith(
         isLoading: false,
         successCount: selectedRules.length,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: I18nFmt.importFailedFormat(e));
+      state = state.copyWith(
+        isLoading: false,
+        error: I18nFmt.importFailedFormat(e),
+      );
     }
   }
 
@@ -304,5 +318,3 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
     state = const ImportReplaceRuleState();
   }
 }
-
-

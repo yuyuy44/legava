@@ -10,6 +10,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,6 +22,7 @@ import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/config/theme_config.dart';
 import 'import_theme_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入主题对话框
@@ -270,10 +272,11 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                   },
                   child: Text(
                     isSelectAll
-                        ? I18nFmt.unselectAllShortFormat(selectCount,
-                            totalCount,)
-                        : I18nFmt.selectAllFormat(selectCount,
-                            totalCount,),
+                        ? I18nFmt.unselectAllShortFormat(
+                            selectCount,
+                            totalCount,
+                          )
+                        : I18nFmt.selectAllFormat(selectCount, totalCount),
                   ),
                 ),
               ),

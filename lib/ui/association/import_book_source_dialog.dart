@@ -11,6 +11,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -27,6 +28,7 @@ import '../../helpers/config/app_config.dart';
 import '../book/source/edit/js_source_edit_page.dart'; // JsSourceEditPage
 import '../replace/replace_rule_activity.dart'; // 替换规则管理
 import 'import_book_source_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入书源对话框
@@ -876,9 +878,7 @@ class _ImportBookSourceDialogState
       final result = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(
-            I18nFmt.editBookSourceNameFormat(source.bookSourceName,),
-          ),
+          title: Text(I18nFmt.editBookSourceNameFormat(source.bookSourceName)),
           content: SizedBox(
             width: double.maxFinite,
             height: 400,
@@ -951,10 +951,8 @@ class _ImportBookSourceDialogState
               onPressed: () => notifier.toggleSelectAll(),
               child: Text(
                 selectAll
-                    ? I18nFmt.unselectAllFormat(selectCount,
-                        totalCount,)
-                    : I18nFmt.selectAllFormat(selectCount,
-                        totalCount,),
+                    ? I18nFmt.unselectAllFormat(selectCount, totalCount)
+                    : I18nFmt.selectAllFormat(selectCount, totalCount),
               ),
             ),
           ),
@@ -996,7 +994,7 @@ class _ImportBookSourceDialogState
         final successCount = ref
             .read(importBookSourceViewModelProvider)
             .successCount;
-        AppToast.showMessage(I18nFmt.importSuccessCountFormat(successCount),);
+        AppToast.showMessage(I18nFmt.importSuccessCountFormat(successCount));
 
         // 关闭对话框
         Navigator.of(context).pop();

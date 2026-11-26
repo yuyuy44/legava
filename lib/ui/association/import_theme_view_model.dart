@@ -9,6 +9,7 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../helpers/config/theme_config.dart';
 import '../../utils/json_utils.dart';
 import 'association_import_helper.dart';
@@ -257,9 +258,7 @@ class ImportThemeViewModel extends _$ImportThemeViewModel {
 
       state = state.copyWith(successCount: selectedThemes.length);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.importFailedFormat(e),
-      );
+      state = state.copyWith(error: I18nFmt.importFailedFormat(e));
     }
   }
 }

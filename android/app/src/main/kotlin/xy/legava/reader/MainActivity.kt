@@ -131,6 +131,25 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("SAF_READ_FAILED", e.message ?: e.toString(), null)
                     }
+                } else if (call.method == "readBytes") {
+                    // 二进制 SAF 读取：分享进来的备份 zip 是 content:// URI，
+                    // 必须拿到原始字节落临时文件才能交给 Restore 恢复。
+                    val uriString = call.argument<String>("uri")
+                    if (uriString.isNullOrEmpty()) {
+                        result.error("SAF_EMPTY_URI", "uri is empty", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val uri = Uri.parse(uriString)
+                        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        if (bytes == null) {
+                            result.error("SAF_READ_FAILED", "cannot open $uriString", null)
+                        } else {
+                            result.success(bytes)
+                        }
+                    } catch (e: Exception) {
+                        result.error("SAF_READ_FAILED", e.message ?: e.toString(), null)
+                    }
                 } else {
                     result.notImplemented()
                 }

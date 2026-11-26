@@ -9,8 +9,10 @@ import 'package:http/http.dart' as http;
 
 import '../../constants/app_const.dart';
 import '../config/app_config.dart';
+import '../config/local_config.dart';
 import 'app_update.dart';
 import 'app_release_info.dart';
+import 'app_update_selector.dart';
 
 /// GitHub 应用更新检查器（单例）
 ///
@@ -122,18 +124,51 @@ class AppUpdateGitHub implements AppUpdateInterface {
     // 查找第一个版本号大于当前版本的（对应原项目 .firstOrNull { it.versionName > AppConst.appInfo.versionName }）
     for (final release in matchingReleases) {
       if (_compareVersions(release.versionName, currentVersion) > 0) {
-        // 返回更新信息（对应原项目 return@async AppUpdate.UpdateInfo(...)）
-        return UpdateInfo(
-          tagName: release.versionName,
-          updateLog: release.note,
-          downloadUrl: release.downloadUrl,
-          fileName: release.name,
-        );
+        // 用户点「忽略此版本」后不再提示（对应 isIgnoredAppUpdate）
+        if (isIgnoredAppUpdate(
+          release.versionName,
+          LocalConfig.ignoreUpdateVersion,
+        )) {
+          throw Exception('已是最新版本');
+        }
+        // 返回更新信息（对应原项目 AppReleaseInfo.toUpdateInfo）
+        return _toUpdateInfo(release, isBeta: false);
       }
     }
 
     // 如果没有更新的版本，抛出异常（对应原项目 ?: throw NoStackTraceException("已是最新版本")）
     throw Exception('已是最新版本');
+  }
+
+  /// 与上游 `AppReleaseInfo.toUpdateInfo()` 对齐：
+  /// 正式版走 CDN 主地址 + GitHub 备用 + 两个镜像，测试版只用原地址。
+  UpdateInfo _toUpdateInfo(AppReleaseInfo release, {required bool isBeta}) {
+    final primaryUrl = isBeta
+        ? release.downloadUrl
+        : resolveAppUpdateDownloadUrl(release.name, release.downloadUrl);
+    final mirrorUrl = isBeta
+        ? null
+        : resolveAppUpdateMirrorUrl(release.name, primaryUrl);
+    return UpdateInfo(
+      tagName: release.versionName,
+      updateLog: release.note,
+      downloadUrl: primaryUrl,
+      fileName: release.name,
+      backupDownloadUrl: isBeta
+          ? null
+          : resolveAppUpdateBackupUrl(primaryUrl, release.downloadUrl),
+      mirrorDownloadUrl: mirrorUrl,
+      alternateMirrorDownloadUrl: isBeta
+          ? null
+          : resolveAppUpdateAlternateMirrorUrl(
+              release.name,
+              primaryUrl,
+              mirrorUrl,
+            ),
+      size: 0,
+      createdAt: release.createdAt,
+      isBeta: isBeta,
+    );
   }
 
   /// 检查最新测试版（对应上游关于页「检查并打开与当前安装包匹配的最新测试版」）
@@ -173,12 +208,7 @@ class AppUpdateGitHub implements AppUpdateInterface {
         .toList();
     for (final release in betaReleases) {
       if (_compareVersions(release.versionName, currentVersion) > 0) {
-        return UpdateInfo(
-          tagName: release.versionName,
-          updateLog: release.note,
-          downloadUrl: release.downloadUrl,
-          fileName: release.name,
-        );
+        return _toUpdateInfo(release, isBeta: true);
       }
     }
     throw Exception('已是最新版本');

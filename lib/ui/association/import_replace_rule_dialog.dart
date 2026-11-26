@@ -10,6 +10,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -25,6 +26,7 @@ import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
 import '../../helpers/config/app_config.dart';
 import 'import_replace_rule_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 导入替换规则对话框
@@ -458,10 +460,11 @@ class _ImportReplaceRuleDialogState
                   },
                   child: Text(
                     isSelectAll
-                        ? I18nFmt.unselectAllShortFormat(selectCount,
-                            totalCount,)
-                        : I18nFmt.selectAllFormat(selectCount,
-                            totalCount,),
+                        ? I18nFmt.unselectAllShortFormat(
+                            selectCount,
+                            totalCount,
+                          )
+                        : I18nFmt.selectAllFormat(selectCount, totalCount),
                   ),
                 ),
               ),

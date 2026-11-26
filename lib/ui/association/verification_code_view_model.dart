@@ -49,11 +49,10 @@ class VerificationCodeState {
 /// 验证码对话框 Notifier
 @Riverpod()
 class VerificationCodeViewModel extends _$VerificationCodeViewModel {
-
   /// family 参数（见 build）
   late final String _imageUrl;
   @override
-VerificationCodeState build(String imageUrl) {
+  VerificationCodeState build(String imageUrl) {
     _imageUrl = imageUrl;
     return const VerificationCodeState();
   }
@@ -101,5 +100,3 @@ VerificationCodeState build(String imageUrl) {
     }
   }
 }
-
-

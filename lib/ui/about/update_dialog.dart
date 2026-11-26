@@ -17,6 +17,9 @@ import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../helpers/config/local_config.dart';
 import '../../helpers/update/android_update_helper.dart';
 import '../../helpers/update/app_update.dart';
 import '../../helpers/update/platform_update_helper.dart';
@@ -65,13 +68,57 @@ class _UpdateDialogState extends State<UpdateDialog> {
     final title = '${AppI18n.t('new_version')} ${updateInfo.tagName}';
     final body = updateInfo.updateLog;
 
+    // 上游 UpdateDialog.kt:88-110 的菜单项：多下载源、浏览器打开、忽略版本
+    final sources = <String, String>{
+      if (updateInfo.downloadUrl.isNotEmpty)
+        'download_update': updateInfo.downloadUrl,
+      if (updateInfo.backupDownloadUrl != null)
+        'download_backup': updateInfo.backupDownloadUrl!,
+      if (updateInfo.mirrorDownloadUrl != null)
+        'download_mirror': updateInfo.mirrorDownloadUrl!,
+      if (updateInfo.alternateMirrorDownloadUrl != null)
+        'download_alternate_mirror': updateInfo.alternateMirrorDownloadUrl!,
+    };
+    final metadata = _buildMetadata(updateInfo);
+
     return AlertDialog(
-      title: Text(title),
+      title: Row(
+        children: [
+          Expanded(child: Text(title)),
+          if (!updateInfo.isBeta)
+            PopupMenuButton<String>(
+              itemBuilder: (_) => [
+                for (final entry in sources.entries)
+                  PopupMenuItem(
+                    value: entry.value,
+                    child: Text(AppI18n.t(entry.key)),
+                  ),
+                PopupMenuItem(
+                  value: '__open_browser',
+                  child: Text(AppI18n.t('open_in_browser')),
+                ),
+                PopupMenuItem(
+                  value: '__ignore',
+                  child: Text(AppI18n.t('ignore_this_version')),
+                ),
+              ],
+              onSelected: (value) => _onMenuSelected(value, updateInfo),
+            ),
+        ],
+      ),
       content: SizedBox(
         width: double.maxFinite,
         height: 400,
         child: Column(
           children: [
+            if (metadata != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  metadata,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             Expanded(
               child: body.isEmpty
                   ? EmptyView(text: AppI18n.t('update_log'))
@@ -108,6 +155,44 @@ class _UpdateDialogState extends State<UpdateDialog> {
     );
   }
 
+  /// 菜单项处理（对齐上游 UpdateDialog.kt:88-110）
+  Future<void> _onMenuSelected(String value, UpdateInfo info) async {
+    if (value == '__ignore') {
+      LocalConfig.ignoreUpdateVersion = info.tagName;
+      _showSnackBar(AppI18n.t('ignore_this_version'));
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    if (value == '__open_browser') {
+      final url = info.downloadUrl;
+      if (url.isEmpty) return;
+      try {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      } catch (e) {
+        _showSnackBar('${AppI18n.t('error')}: $e');
+      }
+      return;
+    }
+    // 其余值是下载源 URL
+    unawaited(_startDownload(info.withDownloadUrl(value)));
+  }
+
+  /// 元数据副标题（size / createdAt），上游 formatUpdateMetadata
+  String? _buildMetadata(UpdateInfo info) {
+    final parts = <String>[];
+    if (info.size > 0) {
+      parts.add('${(info.size / 1024 / 1024).toStringAsFixed(1)} MB');
+    }
+    if (info.createdAt > 0) {
+      final date = DateTime.fromMillisecondsSinceEpoch(info.createdAt);
+      parts.add(
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}',
+      );
+    }
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   /// 开始下载
   ///
   /// 对应原项目 UpdateDialog.kt:
@@ -121,8 +206,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
   ///     }
   /// }
   /// ```
-  Future<void> _startDownload() async {
-    if (widget.updateInfo.downloadUrl.isEmpty) {
+  Future<void> _startDownload([UpdateInfo? info]) async {
+    final target = info ?? widget.updateInfo;
+    if (target.downloadUrl.isEmpty) {
       _showSnackBar(AppI18n.t('non_update_url'));
       return;
     }
@@ -155,7 +241,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
     try {
       // 调用平台分发助手（对应原项目 Download.start）
-      await PlatformUpdateHelper.handleUpdate(widget.updateInfo);
+      await PlatformUpdateHelper.handleUpdate(target);
       if (!mounted) return;
       // 下载安装流程已结束（Android 触发系统安装器，Windows 打开文件夹）
       Navigator.pop(context);
