@@ -1,9 +1,10 @@
 /// ReplaceRuleDao - 使用 Drift ORM 实现
 ///
-/// 对应原项目的 ReplaceRuleDao.kt
+/// 的 ReplaceRuleDao.kt
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/replace_rule.dart' as rr;
 import '../../utils/string_extensions.dart'; // cnCompare 扩展方法
@@ -19,9 +20,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
-  /// 流式获取所有替换规则（对应原项目 flowAll）
+  /// 流式获取所有替换规则（flowAll）
   Stream<List<rr.ReplaceRule>> flowAll() {
-    // 对应原项目 ReplaceRuleDao.kt Line 22-23
+    // ReplaceRuleDao.kt Line 22-23
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC
     return (select(replaceRules)
           ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
@@ -29,9 +30,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 流式搜索替换规则（对应原项目 flowSearch）
+  /// 流式搜索替换规则（flowSearch）
   Stream<List<rr.ReplaceRule>> flowSearch(String key) {
-    // 对应原项目 ReplaceRuleDao.kt Line 25-26
+    // ReplaceRuleDao.kt Line 25-26
     // SELECT * FROM replace_rules where `group` like :key or name like :key ORDER BY sortOrder ASC
     return (select(replaceRules)
           ..where((t) => t.group.like('%$key%') | t.name.like('%$key%'))
@@ -40,9 +41,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 流式按分组搜索替换规则（对应原项目 flowGroupSearch）
+  /// 流式按分组搜索替换规则（flowGroupSearch）
   Stream<List<rr.ReplaceRule>> flowGroupSearch(String key) {
-    // 对应原项目 ReplaceRuleDao.kt Line 28-29
+    // ReplaceRuleDao.kt Line 28-29
     // SELECT * FROM replace_rules where `group` like :key ORDER BY sortOrder ASC
     return (select(replaceRules)
           ..where((t) => t.group.like('%$key%'))
@@ -53,13 +54,13 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 普通查询方法 ====================
 
-  /// 获取所有替换规则（对应原项目 val all）
+  /// 获取所有替换规则（val all）
   ///
-  /// 对应原项目 ReplaceRuleDao.kt Line 44:
+  /// ReplaceRuleDao.kt Line 44:
   /// @get:Query("SELECT * FROM replace_rules ORDER BY sortOrder ASC")
   /// val all: List< ReplaceRule >
   Future<List<rr.ReplaceRule>> get all async {
-    // 对应原项目 ReplaceRuleDao.kt Line 43-44
+    // ReplaceRuleDao.kt Line 43-44
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC
     final rows = await (select(
       replaceRules,
@@ -68,7 +69,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有启用的替换规则
-  ///对应原项目 ReplaceRuleDao.kt - val allEnabled:List< ReplaceRule >
+  ///ReplaceRuleDao.kt - val allEnabled:List< ReplaceRule >
   Future<List<rr.ReplaceRule>> get allEnabled async {
     final rows =
         await (select(replaceRules)
@@ -78,9 +79,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 根据 ID 查找替换规则（对应原项目 findById）
+  /// 根据 ID 查找替换规则（findById）
   Future<rr.ReplaceRule?> findById(int id) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 52-53
+    // ReplaceRuleDao.kt Line 52-53
     // SELECT * FROM replace_rules WHERE id = :id
     final row = await (select(
       replaceRules,
@@ -88,22 +89,29 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return row != null ? _mapToReplaceRule(row) : null;
   }
 
-  /// 根据 ID 列表查找替换规则（对应原项目 findByIds）
-  Future<List<rr.ReplaceRule>> findByIds(List<int> ids) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 55-56
-    // SELECT * FROM replace_rules WHERE id in (:ids)
-    if (ids.isEmpty) return [];
+  /// 根据 ID 列表查找替换规则
+  ///
+  /// 分片避开 SQLite 变量上限（isIn 会把每个 id 展开成一个绑定变量）
+  static const int _queryChunkSize = 900;
 
-    final rows = await (select(
-      replaceRules,
-    )..where((t) => t.id.isIn(ids))).get();
-    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  Future<List<rr.ReplaceRule>> findByIds(List<int> ids) async {
+    if (ids.isEmpty) return [];
+    final result = <rr.ReplaceRule>[];
+    for (var start = 0; start < ids.length; start += _queryChunkSize) {
+      final end = (start + _queryChunkSize).clamp(0, ids.length);
+      final chunk = ids.sublist(start, end);
+      final rows = await (select(
+        replaceRules,
+      )..where((t) => t.id.isIn(chunk))).get();
+      result.addAll(rows.map((row) => _mapToReplaceRule(row)));
+    }
+    return result;
   }
 
-  /// 查找可手动选择的替换规则（对应原项目 findManualCandidates）
+  /// 查找可手动选择的替换规则（findManualCandidates）
   ///
   /// 排除「既不作用标题也不作用正文」的规则——它们对本书排版没有任何影响，
-  /// 列出来只会让人误选。上游还有 scopeSource 维度（纯书源替换），
+  /// 列出来只会让人误选。还有 scopeSource 维度（纯书源替换），
   /// legava 的 replace_rules 表没有该列，用等价条件：
   /// ```sql
   /// SELECT * FROM replace_rules
@@ -113,20 +121,18 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   Future<List<rr.ReplaceRule>> findManualCandidates() async {
     final rows =
         await (select(replaceRules)
-              ..where(
-                (t) => t.scopeTitle.equals(1) | t.scopeContent.equals(1),
-              )
+              ..where((t) => t.scopeTitle.equals(1) | t.scopeContent.equals(1))
               ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
             .get();
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 根据内容作用域查找启用的替换规则（对应原项目 findEnabledByContentScope）
+  /// 根据内容作用域查找启用的替换规则（findEnabledByContentScope）
   Future<List<rr.ReplaceRule>> findEnabledByContentScope(
     String name,
     String origin,
   ) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 58-64
+    // ReplaceRuleDao.kt Line 58-64
     // SELECT * FROM replace_rules WHERE isEnabled = 1 and scopeContent = 1
     // AND (scope LIKE '%' || :name || '%' or scope LIKE '%' || :origin || '%' or scope is null or scope = '')
     // and (excludeScope is null or (excludeScope not LIKE '%' || :name || '%' and excludeScope not LIKE '%' || :origin || '%'))
@@ -150,12 +156,12 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 根据标题作用域查找启用的替换规则（对应原项目 findEnabledByTitleScope）
+  /// 根据标题作用域查找启用的替换规则（findEnabledByTitleScope）
   Future<List<rr.ReplaceRule>> findEnabledByTitleScope(
     String name,
     String origin,
   ) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 66-72
+    // ReplaceRuleDao.kt Line 66-72
     // SELECT * FROM replace_rules WHERE isEnabled = 1 and scopeTitle = 1
     // AND (scope LIKE '%' || :name || '%' or scope LIKE '%' || :origin || '%' or scope is null or scope = '')
     // and (excludeScope is null or (excludeScope not LIKE '%' || :name || '%' and excludeScope not LIKE '%' || :origin || '%'))
@@ -179,9 +185,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 根据分组获取替换规则（对应原项目 getByGroup）
+  /// 根据分组获取替换规则（getByGroup）
   Future<List<rr.ReplaceRule>> getByGroup(String group) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 74-75
+    // ReplaceRuleDao.kt Line 74-75
     // select * from replace_rules where `group` like '%' || :group || '%'
     final rows = await (select(
       replaceRules,
@@ -190,7 +196,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取未分组的替换规则
-  ///对应原项目 ReplaceRuleDao.kt - val noGroup:List< ReplaceRule >
+  ///ReplaceRuleDao.kt - val noGroup:List< ReplaceRule >
   Future<List<rr.ReplaceRule>> get noGroup async {
     final rows = await (select(
       replaceRules,
@@ -198,9 +204,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 流式获取未分组的替换规则（对应原项目 flowNoGroup）
+  /// 流式获取未分组的替换规则（flowNoGroup）
   Stream<List<rr.ReplaceRule>> flowNoGroup() {
-    // 对应原项目 ReplaceRuleDao.kt Line 34-35
+    // ReplaceRuleDao.kt Line 34-35
     // select * from replace_rules where `group` is null or trim(`group`) = '' or trim(`group`) like '%未分组%'
     return (select(replaceRules)..where(
           (t) => t.group.isNull() | t.group.equals('') | t.group.like('%未分组%'),
@@ -209,7 +215,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 流式获取已启用的替换规则（对应原项目 BookSourceDao.flowEnabled 模式）
+  /// 流式获取已启用的替换规则（BookSourceDao.flowEnabled 模式）
   Stream<List<rr.ReplaceRule>> flowEnabled() {
     return (select(replaceRules)
           ..where((t) => t.isEnabled.equals(1))
@@ -218,7 +224,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 流式获取已禁用的替换规则（对应原项目 BookSourceDao.flowDisabled 模式）
+  /// 流式获取已禁用的替换规则（BookSourceDao.flowDisabled 模式）
   Stream<List<rr.ReplaceRule>> flowDisabled() {
     return (select(replaceRules)
           ..where((t) => t.isEnabled.equals(0))
@@ -228,7 +234,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有未处理的分组列表
-  ///对应原项目 ReplaceRuleDao.kt - val allGroupsUnProcessed:List< String >
+  ///ReplaceRuleDao.kt - val allGroupsUnProcessed:List< String >
   Future<List<String>> get allGroupsUnProcessed async {
     final rows =
         await (select(replaceRules)
@@ -245,9 +251,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return groups;
   }
 
-  /// 流式获取未处理的分组列表（对应原项目 flowGroupsUnProcessed）
+  /// 流式获取未处理的分组列表（flowGroupsUnProcessed）
   Stream<List<String>> flowGroupsUnProcessed() {
-    // 对应原项目 ReplaceRuleDao.kt Line 31-32
+    // ReplaceRuleDao.kt Line 31-32
     // select `group` from replace_rules where `group` is not null and `group` <> ''
     return (select(replaceRules)
           ..where((t) => t.group.isNotNull() & t.group.equals('').not()))
@@ -262,7 +268,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 属性方法 ====================
 
   /// 获取最小排序序号
-  ///对应原项目 ReplaceRuleDao.kt - val minOrder:Int
+  ///ReplaceRuleDao.kt - val minOrder:Int
   Future<int?> get minOrder async {
     final result = await customSelect(
       'SELECT MIN(sort_order) as result FROM replace_rules',
@@ -273,7 +279,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取最大排序序号
-  ///对应原项目 ReplaceRuleDao.kt - val maxOrder:Int
+  ///ReplaceRuleDao.kt - val maxOrder:Int
   Future<int?> get maxOrder async {
     final result = await customSelect(
       'SELECT MAX(sort_order) as result FROM replace_rules',
@@ -284,7 +290,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取摘要统计
-  ///对应原项目 ReplaceRuleDao.kt - val summary:Int
+  ///ReplaceRuleDao.kt - val summary:Int
   Future<int> get summary async {
     final result = await customSelect(
       'SELECT COUNT(*) - SUM(is_enabled) as result FROM replace_rules',
@@ -296,7 +302,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 插入/更新/删除方法 ====================
 
-  /// 插入替换规则（对应原项目 insert）
+  /// 插入替换规则（insert）
   ///
   /// 支持单个插入和批量插入：
   /// - 单个插入：insertReplaceRule(replaceRule: rule1)
@@ -306,7 +312,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     rr.ReplaceRule? replaceRule,
     List<rr.ReplaceRule>? replaceRulesList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
+    // 使用 transaction 确保原子性（@Insert + vararg）
     await transaction(() async {
       if (replaceRule != null) {
         await into(replaceRules).insert(
@@ -319,14 +325,16 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         await batch((b) {
           b.insertAllOnConflictUpdate(
             replaceRules,
-            replaceRulesList.map((rule) => _replaceRuleToCompanion(rule)).toList(),
+            replaceRulesList
+                .map((rule) => _replaceRuleToCompanion(rule))
+                .toList(),
           );
         });
       }
     });
   }
 
-  /// 更新替换规则（对应原项目 update）
+  /// 更新替换规则（update）
   ///
   /// 支持单个更新和批量更新：
   /// - 单个更新：updateReplaceRule(replaceRule: rule1)
@@ -336,7 +344,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     rr.ReplaceRule? replaceRule,
     List<rr.ReplaceRule>? replaceRulesList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
+    // 使用 transaction 确保原子性（@Update + vararg）
     await transaction(() async {
       if (replaceRule != null) {
         await (update(replaceRules)
@@ -358,7 +366,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// 删除替换规则（对应原项目 delete）
+  /// 删除替换规则（delete）
   ///
   /// 支持单个删除和批量删除：
   /// - 单个删除：deleteReplaceRule(replaceRule: rule1)
@@ -368,7 +376,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     rr.ReplaceRule? replaceRule,
     List<rr.ReplaceRule>? replaceRulesList,
   }) async {
-    // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
+    // 使用 transaction 确保原子性（@Delete + vararg）
     await transaction(() async {
       if (replaceRule != null) {
         await (delete(
@@ -388,26 +396,25 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 更新方法 ====================
 
-  /// 启用/禁用所有替换规则（对应原项目 enableAll）
+  /// 启用/禁用所有替换规则（enableAll）
   Future<void> enableAll(bool enable) async {
-    // 对应原项目 ReplaceRuleDao.kt Line 83-84
+    // ReplaceRuleDao.kt Line 83-84
     // UPDATE replace_rules SET isEnabled = :enable
-    await (update(
-      replaceRules,
-    )).write(ReplaceRulesCompanion(isEnabled: Value(enable ? 1 : 0)));
+    await (update(replaceRules))
+        .write(ReplaceRulesCompanion(isEnabled: Value(enable ? 1 : 0)));
   }
 
-  /// 获取所有分组列表（对应原项目 allGroups）
+  /// 获取所有分组列表（allGroups）
   Future<List<String>> getAllGroups() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 107
+    // ReplaceRuleDao.kt Line 107
     // fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
     final rawGroups = await allGroupsUnProcessed;
     return _dealGroups(rawGroups);
   }
 
-  /// 流式获取所有分组列表（对应原项目 flowGroups）
+  /// 流式获取所有分组列表（flowGroups）
   Stream<List<String>> flowGroups() {
-    // 对应原项目 ReplaceRuleDao.kt Line 109-113
+    // ReplaceRuleDao.kt Line 109-113
     // fun flowGroups(): Flow<List<String>> {
     //     return flowGroupsUnProcessed().map { list ->
     //         dealGroups(list)
@@ -416,14 +423,14 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return flowGroupsUnProcessed().map((list) => _dealGroups(list));
   }
 
-  /// 处理分组列表（对应原项目 dealGroups）
+  /// 处理分组列表（dealGroups）
   ///
   /// 功能：
   /// 1. 分割分组字符串（支持逗号、分号、中文逗号、中文分号）
   /// 2. 去重并保持插入顺序
   /// 3. 中文排序
   List<String> _dealGroups(List<String> groups) {
-    // 对应原项目 ReplaceRuleDao.kt Line 95-105
+    // ReplaceRuleDao.kt Line 95-105
     final result = <String>{};
 
     for (final group in groups) {

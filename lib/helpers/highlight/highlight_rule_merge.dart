@@ -1,6 +1,6 @@
 /// 高亮规则的导入合并与重排
 ///
-/// 对应原项目: data/dao/HighlightRuleDao.kt Line 90-125
+/// : data/dao/HighlightRuleDao.kt Line 90-125
 /// （requireUniqueHighlightRuleUuids / mergeImportedHighlightRules /
 ///  reorderHighlightRules）
 ///
@@ -12,7 +12,7 @@ import 'dart:convert';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule, HighlightRuleFile, highlightRuleUuidPattern
 
-/// 导入状态（对应原项目 HighlightRuleImportStatus）
+/// 导入状态（HighlightRuleImportStatus）
 enum HighlightRuleImportStatus {
   /// 本地没有同 uuid 的规则
   newRule,
@@ -24,7 +24,7 @@ enum HighlightRuleImportStatus {
   update,
 }
 
-/// 导入预览项（对应原项目 HighlightRuleImportItem）
+/// 导入预览项（HighlightRuleImportItem）
 class HighlightRuleImportItem {
   const HighlightRuleImportItem(this.rule, this.status);
 
@@ -35,7 +35,7 @@ class HighlightRuleImportItem {
   bool get defaultSelected => status != HighlightRuleImportStatus.existing;
 }
 
-/// 比对导入规则与本地规则（对应原项目 compareImportedHighlightRules）
+/// 比对导入规则与本地规则（compareImportedHighlightRules）
 ///
 /// 判定完全相同时**忽略 id 与 order** —— 这两个是本地的存储字段，导入文件里
 /// 带的往往不同，若参与比较会把"其实一样"的规则误判成需要更新。
@@ -50,8 +50,7 @@ List<HighlightRuleImportItem> compareImportedHighlightRules(
     final existing = localByUuid[rule.uuid.toLowerCase()];
     final status = switch (existing) {
       null => HighlightRuleImportStatus.newRule,
-      _ when _sameRule(existing, rule) =>
-        HighlightRuleImportStatus.existing,
+      _ when _sameRule(existing, rule) => HighlightRuleImportStatus.existing,
       _ => HighlightRuleImportStatus.update,
     };
     return HighlightRuleImportItem(rule, status);
@@ -62,24 +61,54 @@ bool _sameRule(HighlightRule a, HighlightRule b) =>
     jsonEncode(a.copyWith(id: 0, order: 0).toJson()) ==
     jsonEncode(b.copyWith(id: 0, order: 0).toJson());
 
-/// 解析导入文件（对应原项目 parseHighlightRuleFile）
+/// 解析导入文件
 ///
 /// 非法内容直接抛异常，由调用方转成错误提示——导入必须"要么全成、要么明确
 /// 失败"，不能默默丢掉几条。
 List<HighlightRule> parseHighlightRuleFile(String text) {
   final decoded = jsonDecode(text);
+  if (decoded is List) {
+    // 裸数组：逐条校验必填字段并禁止 replacement，再包装成标准文件结构
+    final rules = <Map<String, dynamic>>[];
+    for (final item in decoded) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('导入文件含非对象规则');
+      }
+      for (final key in ['pattern', 'style', 'uuid']) {
+        if (item[key] is! String || (item[key] as String).isEmpty) {
+          throw FormatException('规则缺少必填字段: $key');
+        }
+      }
+      if (item.containsKey('replacement')) {
+        throw const FormatException('批注规则不能含 replacement 字段');
+      }
+      rules.add(item);
+    }
+    return validateHighlightRuleFile(
+      HighlightRuleFile(
+        type: HighlightRuleFile.typeValue,
+        rules: rules
+            .map((e) => HighlightRule.fromJson(e))
+            .cast<HighlightRule?>()
+            .toList(),
+      ),
+    );
+  }
   if (decoded is! Map<String, dynamic>) {
-    throw const FormatException('导入文件格式错误：根节点必须是对象');
+    throw const FormatException('导入文件格式错误：根节点必须是对象或数组');
+  }
+  // type 缺失时 HighlightRuleFile.fromJson 会补默认值，导致校验失效；
+  // 这里先检查原始 JSON，确保 type 必须显式存在且正确。
+  if (decoded['type'] != HighlightRuleFile.typeValue) {
+    throw FormatException('不是高亮规则文件：type=${decoded['type']}');
   }
   return validateHighlightRuleFile(HighlightRuleFile.fromJson(decoded));
 }
 
-/// 校验导入文件（对应原项目 validateHighlightRuleFile）
+/// 校验导入文件（validateHighlightRuleFile）
 List<HighlightRule> validateHighlightRuleFile(HighlightRuleFile file) {
   if (file.type != HighlightRuleFile.typeValue) {
-    throw FormatException(
-      '不是高亮规则文件：type=${file.type}',
-    );
+    throw FormatException('不是高亮规则文件：type=${file.type}');
   }
   final rules = file.rules;
   if (rules == null) {
@@ -92,7 +121,7 @@ List<HighlightRule> validateHighlightRuleFile(HighlightRuleFile file) {
     if (rule == null) {
       throw const FormatException('导入文件含有空的规则');
     }
-    // 与上游一致：uuid 规范化为小写后再去重
+    // 与一致：uuid 规范化为小写后再去重
     final uuid = rule.uuid.toLowerCase();
     if (!highlightRuleUuidPattern.hasMatch(uuid)) {
       throw FormatException('规则 uuid 无效: ${rule.uuid}');
@@ -113,7 +142,7 @@ List<HighlightRule> validateHighlightRuleFile(HighlightRuleFile file) {
 
 /// 校验 uuid 合法且互不重复，否则抛 [ArgumentError]
 ///
-/// 上游用 `UUID.fromString` 同时完成「格式校验」与「规范化」，并转小写去重。
+/// 用 `UUID.fromString` 同时完成「格式校验」与「规范化」，并转小写去重。
 /// 项目没有 uuid 依赖，这里用正则做等价的格式校验。
 void requireUniqueHighlightRuleUuids(List<HighlightRule> rules) {
   final canonical = <String>[];
@@ -129,7 +158,7 @@ void requireUniqueHighlightRuleUuids(List<HighlightRule> rules) {
   }
 }
 
-/// 把导入的规则并入本地列表（对应上游 mergeImportedHighlightRules）
+/// 把导入的规则并入本地列表（对应mergeImportedHighlightRules）
 ///
 /// 语义：
 /// - uuid 相同的**覆盖**本地那条，但**保留本地的 id**（否则会变成插入，
@@ -162,7 +191,7 @@ List<HighlightRule> mergeImportedHighlightRules(
   return _reindex([...existing, ...added]);
 }
 
-/// 把选中的规则移到最前或最后（对应上游 reorderHighlightRules）
+/// 把选中的规则移到最前或最后（对应reorderHighlightRules）
 /// 其余规则保持原有相对顺序，之后整体重新编号。
 List<HighlightRule> reorderHighlightRules(
   List<HighlightRule> rules,
@@ -185,7 +214,7 @@ List<HighlightRule> reorderHighlightRules(
   return _reindex(ordered);
 }
 
-/// 重新连续编号（对应上游 mapIndexed { index, rule -> rule.copy(order = index) }）
+/// 重新连续编号（对应mapIndexed { index, rule -> rule.copy(order = index) }）
 List<HighlightRule> _reindex(List<HighlightRule> rules) => [
-      for (var i = 0; i < rules.length; i++) rules[i].copyWith(order: i),
-    ];
+  for (var i = 0; i < rules.length; i++) rules[i].copyWith(order: i),
+];

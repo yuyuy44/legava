@@ -1,4 +1,4 @@
-/// 替换预览对话框 - 对应原项目 ReplaceEditActivity 的替换预览
+/// 替换预览对话框 - ReplaceEditActivity 的替换预览
 ///
 /// 左侧输入样例文本，右侧实时展示替换结果；同时显示规则的生效范围
 /// （标题/正文）与"未启用"提示，便于保存前确认。
@@ -34,7 +34,7 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
   @override
   void initState() {
     super.initState();
-    // 优先恢复上次编辑的示例（对应上游 ReplacePreviewConfig.sample），
+    // 优先恢复上次编辑的示例（对应ReplacePreviewConfig.sample），
     // 没有才用默认样例，降低试跑门槛。
     unawaited(_loadSample());
   }
@@ -50,9 +50,12 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
     unawaited(_run());
   }
 
+  Timer? _debounceTimer;
+
   @override
   void dispose() {
-    // 预览对话框里输入的样例就是该规则的持久示例（上游 previewText），
+    _debounceTimer?.cancel();
+    // 预览对话框里输入的样例就是该规则的持久示例
     // 退出时保存，备份/恢复才能带上。
     if (widget.rule.id > 0) {
       unawaited(
@@ -162,7 +165,12 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
                     onPressed: _running ? null : () => unawaited(_run()),
                   ),
                 ),
-                onChanged: (_) => unawaited(_run()),
+                onChanged: (_) {
+                  _debounceTimer?.cancel();
+                  _debounceTimer = Timer(const Duration(milliseconds: 250), () {
+                    if (mounted) unawaited(_run());
+                  });
+                },
               ),
               const SizedBox(height: 12),
               Text(

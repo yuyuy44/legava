@@ -28,10 +28,10 @@ import 'package:legava/utils/app_toast.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 class SourceLoginDialog extends ConsumerStatefulWidget {
-  /// 书源 key（对应原项目 intent.getStringExtra("key")）
+  /// 书源 key（intent.getStringExtra("key")）
   final String? sourceKey;
 
-  /// 书源类型（对应原项目 intent.getStringExtra("type")）
+  /// 书源类型（intent.getStringExtra("type")）
   /// 可选值: "bookSource", "rssSource", "httpTTS"
   final String? sourceType;
 
@@ -42,12 +42,26 @@ class SourceLoginDialog extends ConsumerStatefulWidget {
 }
 
 class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
-  /// 动态 `@js:` loginUi 求值得到的行（上游 renderLoginUi 的结果）
+  /// 动态 `@js:` loginUi 求值得到的行（renderLoginUi 的结果）
   List<RowUi>? _dynamicRows;
   String? _dynamicLoadedKey;
   bool _dynamicLoading = false;
 
   final Map<String, TextEditingController> _controllers = {};
+
+  /// 带 action 的输入框防抖：内容变化 600ms 后才触发对应按钮
+  final Map<String, Timer> _actionDebounceTimers = {};
+
+  void _onActionInputChanged(RowUi rowUi, List<RowUi>? loginUi, String value) {
+    _actionDebounceTimers[rowUi.name]?.cancel();
+    _actionDebounceTimers[rowUi.name] = Timer(
+      const Duration(milliseconds: 600),
+      () {
+        if (!mounted) return;
+        unawaited(_handleButtonClick(rowUi, loginUi ?? const []));
+      },
+    );
+  }
 
   /// RowUiType.toggle 的当前值，键为 rowUi.name
   final Map<String, bool> _toggleValues = {};
@@ -62,7 +76,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   void initState() {
     super.initState();
     // 如果传入了 sourceKey 和 sourceType，初始化 ViewModel
-    // 对应原项目 SourceLoginActivity 中 initData(intent)
+    // SourceLoginActivity 中 initData(intent)
     if (widget.sourceKey != null && widget.sourceType != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(
@@ -81,6 +95,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   @override
   void dispose() {
+    for (final timer in _actionDebounceTimers.values) {
+      timer.cancel();
+    }
+    _actionDebounceTimers.clear();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -101,7 +119,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return const SizedBox.shrink();
     }
 
-    // 动态 `@js:` loginUi：异步求值脚本拿到行配置（上游 renderLoginUi）
+    // 动态 `@js:` loginUi：异步求值脚本拿到行配置（renderLoginUi）
     final sourceKey = source.getTag();
     if (_dynamicLoadedKey != sourceKey && !_dynamicLoading) {
       final js = source.getLoginUiJs();
@@ -113,7 +131,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       }
     }
 
-    // 解析 loginUi 配置（对应原项目 Line 58: source.loginUi()）
+    // 解析 loginUi 配置（Line 58: source.loginUi()）
     // 注意: 因 Dart 不允许 getter 和方法同名，方法名保留为 parseLoginUi
     // 详见 base_source.dart 中的平台限制说明
     final loginUi = _dynamicRows ?? source.parseLoginUi();
@@ -163,7 +181,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     );
   }
 
-  /// 构建登录表单项（对应原项目 Line 60-101）
+  /// 构建登录表单项（Line 60-101）
   List<Widget> _buildLoginFormItems(
     List<RowUi>? loginUi,
     Map<String, String>? loginInfo,
@@ -195,9 +213,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
         switch (rowUi.type) {
           case RowUiType.text:
-            // 文本输入框（对应原项目 Line 62-71，ItemSourceEditBinding / TextInputLayout 下划线风格）
+            // 文本输入框（Line 62-71，ItemSourceEditBinding / TextInputLayout 下划线风格）
             // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
-            // 初值优先级：loginInfo > value > default（对应原项目 Line 181）
+            // 初值优先级：loginInfo > value > default（Line 181）
             final controller = _controllers.putIfAbsent(
               rowUi.name,
               () => TextEditingController(text: rowUi.resolveValue(loginInfo)),
@@ -208,6 +226,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: TextField(
                   controller: controller,
+                  onChanged: rowUi.action != null && rowUi.action!.isNotEmpty
+                      ? (v) => _onActionInputChanged(rowUi, loginUi, v)
+                      : null,
                   decoration: InputDecoration(
                     labelText: _labelFor(rowUi, loginUi, source),
                     border: const UnderlineInputBorder(),
@@ -218,7 +239,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.password:
-            // 密码输入框（对应原项目 Line 73-84，ItemSourceEditBinding / TextInputLayout 下划线风格）
+            // 密码输入框（Line 73-84，ItemSourceEditBinding / TextInputLayout 下划线风格）
             // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
             final controller = _controllers.putIfAbsent(
               rowUi.name,
@@ -231,6 +252,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                 child: TextField(
                   controller: controller,
                   obscureText: true,
+                  onChanged: rowUi.action != null && rowUi.action!.isNotEmpty
+                      ? (v) => _onActionInputChanged(rowUi, loginUi, v)
+                      : null,
                   decoration: InputDecoration(
                     labelText: _labelFor(rowUi, loginUi, source),
                     border: const UnderlineInputBorder(),
@@ -241,7 +265,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.label:
-            // 静态文本（对应原项目 Line 141-160）
+            // 静态文本（Line 141-160）
             widgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
@@ -251,7 +275,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.toggle:
-            // 开关（对应原项目 Line 162-190）
+            // 开关（Line 162-190）
             final selected = _toggleValues.putIfAbsent(
               rowUi.name,
               () => rowUi.defaultValue == 'true',
@@ -272,7 +296,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.select:
-            // 下拉选择，候选来自 chars（其次 options），对应原项目 Line 192-215
+            // 下拉选择，候选来自 chars（其次 options），Line 192-215
             final opts = rowUi.selectOptions;
             if (opts.isEmpty) break;
             final current = _selectValues.putIfAbsent(
@@ -331,7 +355,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
               ),
             );
 
-            // 应用 RowUi 的 style 配置（对应原项目 rowUi.style().apply(it.root)）
+            // 应用 RowUi 的 style 配置（rowUi.style().apply(it.root)）
             //
             // ⚠️ Flexible 必须是 Flex（Column/Row）的**直接子节点**。
             // 以前写成 Padding(child: _applyFlexChildStyle(...))，
@@ -358,7 +382,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return widgets;
   }
 
-  /// 应用 FlexChildStyle 样式到子组件（对应原项目 FlexChildStyle.apply(view)）
+  /// 应用 FlexChildStyle 样式到子组件（FlexChildStyle.apply(view)）
   ///
   /// 将 Android FlexboxLayout 的子项布局参数映射到 Flutter 的 Flexible/Expanded 组件：
   /// - layout_flexGrow -> flex 参数
@@ -366,12 +390,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   /// - layout_alignSelf -> 通过 Align 实现交叉轴对齐
   /// - layout_flexBasisPercent -> 通过 SizedBox 设置基础百分比宽度
   Widget _applyFlexChildStyle(Widget child, FlexChildStyle? style) {
-    // 如果没有样式，使用默认样式（对应原项目 rowUi.style() 返回 defaultStyle）
+    // 如果没有样式，使用默认样式（rowUi.style() 返回 defaultStyle）
     final flexStyle = style ?? FlexChildStyle.defaultStyle;
 
     Widget result = child;
 
-    // 应用 flexBasisPercent（对应原项目 lp.flexBasisPercent）
+    // 应用 flexBasisPercent（lp.flexBasisPercent）
     // 当 flexBasisPercent >= 0 时，设置基础宽度为父容器宽度的百分比
     if (flexStyle.layoutFlexBasisPercent >= 0) {
       result = FractionallySizedBox(
@@ -380,7 +404,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       );
     }
 
-    // 应用 alignSelf（对应原项目 lp.alignSelf）
+    // 应用 alignSelf（lp.alignSelf）
     // 通过 Align 实现交叉轴对齐
     final alignSelf = flexStyle.layoutAlignSelf;
     if (alignSelf != 'auto' && alignSelf != 'stretch') {
@@ -405,16 +429,16 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
 
     // 纵向 Column + 无界高度不能包 Flexible，会让登录页整页崩溃；
-    // flexGrow/flexShrink 属上游横向 FlexboxLayout，纵向布局中刻意忽略。
+    // flexGrow/flexShrink 属横向 FlexboxLayout，纵向布局中刻意忽略。
     // 同理 layout_wrapBefore 在 Flutter 无等价物。
 
     return result;
   }
 
-  /// 判断是否为绝对 URL（对应原项目 SourceLoginDialog.kt Line 133: rowUi.action.isAbsUrl()）
+  /// 判断是否为绝对 URL（SourceLoginDialog.kt Line 133: rowUi.action.isAbsUrl()）
   ///
-  /// http/https 部分走 [StringExtensions.isAbsUrl]（**大小写不敏感**，对齐原项目）。
-  /// `legado://` / `yuedu://` 是 Flutter 侧额外支持的内部 scheme——原项目里
+  /// http/https 部分走 [StringExtensions.isAbsUrl]（**大小写不敏感**，）。
+  /// `legado://` / `yuedu://` 是 Flutter 侧额外支持的内部 scheme——里
   /// 这两个会被当成 JavaScript 执行（Line 137），这里保留 URL 语义属移植适配。
   bool _isAbsUrl(String? url) {
     if (url == null || url.isEmpty) return false;
@@ -427,7 +451,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             uri.scheme == 'legava');
   }
 
-  /// 处理按钮点击（对应原项目 Line 131-151）
+  /// 处理按钮点击（Line 131-151）
   Future<void> _handleButtonClick(
     RowUi rowUi,
     List<RowUi> loginUi, {
@@ -443,7 +467,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
     if (source == null) return;
 
-    // 检查 action 是否为 URL（对应原项目 Line 133-134, 使用 isAbsUrl 判断）
+    // 检查 action 是否为 URL（Line 133-134, 使用 isAbsUrl 判断）
     if (_isAbsUrl(rowUi.action)) {
       // 打开 URL
       try {
@@ -457,7 +481,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         }
       }
     } else if (rowUi.action != null) {
-      // JavaScript 代码（对应原项目 Line 136-149）
+      // JavaScript 代码（Line 136-149）
       await _executeButtonJavaScript(
         rowUi,
         loginUi,
@@ -467,7 +491,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
   }
 
-  /// 执行按钮的 JavaScript 代码（对应原项目 Line 136-149）
+  /// 执行按钮的 JavaScript 代码（Line 136-149）
   Future<void> _executeButtonJavaScript(
     RowUi rowUi,
     List<RowUi> loginUi,
@@ -486,10 +510,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         return;
       }
 
-      // 获取登录数据（对应原项目 Line 142）
+      // 获取登录数据（Line 142）
       final loginData = _getLoginData(loginUi);
 
-      // 注入登录数据到 JS 上下文（对应原项目 put("result", getLoginData(loginUi))）
+      // 注入登录数据到 JS 上下文（put("result", getLoginData(loginUi))）
       // 走 source.evalJS：其内部用 JsEngineManager.withEngine，执行完自动释放
       // QuickJS 运行时。此前这里手动 createEngine 却从不释放，每次点击都会
       // 泄漏一个运行时（base_source.dart Line 403-409 明确警告过该模式）。
@@ -520,7 +544,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
   /// 把 SourceLoginJsExtensions 独有函数暴露给登录 UI 的 JS
   ///
-  /// 对应上游 jsHelp.md Line 74-99 / SourceLoginJsExtensions.kt：
+  /// 对应jsHelp.md Line 74-99 / SourceLoginJsExtensions.kt：
   /// copyText、upLoginData、reLoginView、clearTtsCache，以及从
   /// RssJsExtensions 继承来的四参 open(name, url, title, origin)。
   /// 这些都是**登录/发现按钮/图片 click 作用域**独有，不应加到通用 java 对象上。
@@ -534,12 +558,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return null;
     });
     bridge.register('javaReLoginView', (args) {
-      // deltaUp：上游用它做增量重排（只动变化的行）；本端直接整表重建，
+      // deltaUp：用它做增量重排（只动变化的行）；本端直接整表重建，
       // 行为一致但省掉按 name 的差分逻辑。
       if (mounted) setState(() {});
       return null;
     });
-    // TTS 登录脚本可主动清空朗读缓存（对应上游 clearTtsCache）
+    // TTS 登录脚本可主动清空朗读缓存（对应clearTtsCache）
     bridge.register('javaClearTtsCache', (args) {
       unawaited(HttpReadAloudService().clearAllCache());
       return null;
@@ -585,7 +609,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       java.reLoginView = function(d) { return javaReLoginView(d); };
       java.clearTtsCache = function() { return javaClearTtsCache(); };
       java.copyText = function(t) { return javaCopyText(t); };
-      // 上游 open 有两个重载：通用 open(url) 与四参 open(name,url,title,origin)，
+      // open 有两个重载：通用 open(url) 与四参 open(name,url,title,origin)，
       // 按实参个数分派（与 analyze_rule_tool_parts 的 RSS 作用域一致）。
       java.open = function(name, url, title, origin) {
         if (arguments.length === 1) return javaOpen(name);
@@ -605,7 +629,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return map;
   }
 
-  /// 应用 java.upLoginData 回传的字段值（对应原项目 handleUpUiData）
+  /// 应用 java.upLoginData 回传的字段值（handleUpUiData）
   void _applyUpUiData(Map<String, String> data) {
     if (data.isEmpty || !mounted) return;
     setState(() {
@@ -620,7 +644,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   }
 
   /// 执行 `@js:` loginUi 脚本，把返回的 JSON 变成登录表单行
-  /// 对应上游 SourceLoginDialog.renderLoginUi() L743-770
+  /// 对应SourceLoginDialog.renderLoginUi() L743-770
   Future<void> _loadDynamicLoginUi(
     dynamic source,
     String js,
@@ -629,7 +653,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     try {
       final loginJs = source.getLoginJs() as String? ?? '';
       final jsonData = _mapToJsonString(_getLoginData(null));
-      // 上游会把当前登录数据作为 result 注入；本端 evalJSAsync 无绑定钩子，
+      // 会把当前登录数据作为 result 注入；本端 evalJSAsync 无绑定钩子，
       // 直接在脚本前声明同名变量，效果等价。
       final result = await source.evalJSAsync(
         'var result = $jsonData;\n$loginJs\n$js',
@@ -657,9 +681,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
   }
 
-  /// 执行 loginUi 相关 JS 并取字符串结果（对应原项目 evalUiJs Line 225-256）
+  /// 执行 loginUi 相关 JS 并取字符串结果（evalUiJs Line 225-256）
   ///
-  /// 原项目注入 result/book/chapter 三个绑定；book/chapter 在本端 ViewModel
+  /// 注入 result/book/chapter 三个绑定；book/chapter 在本端 ViewModel
   /// 里不存在，故只注入 result（登录表单当前值）。
   /// 失败返回 null，由调用方决定兜底文案。
   Future<String?> _evalUiJs(
@@ -674,7 +698,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         '${loginJs ?? ''}\n$jsStr',
         bindingsConfig: (engine) {
           engine.evaluate('var result = $jsonData;');
-          // 上游还注入 book/chapter（当前阅读上下文）；本端登录页不携带
+          // 还注入 book/chapter（当前阅读上下文）；本端登录页不携带
           // 阅读上下文，用空对象占位，避免脚本引用时抛 ReferenceError。
           engine.evaluate('var book = {}; var chapter = {};');
           _registerLoginUiBridge(engine);
@@ -689,10 +713,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
   }
 
-  /// 计算一行的标题（对应原项目 Line 324-341）
+  /// 计算一行的标题（Line 324-341）
   ///
   /// viewName 若在 3-19 字符且首尾为单引号，视为字面量；否则当作 JS 求值，
-  /// 求值失败分别兜底为 'null' / 'err'，与原项目一致。
+  /// 求值失败分别兜底为 'null' / 'err'，与一致。
   String _labelFor(RowUi rowUi, List<RowUi>? loginUi, dynamic source) {
     final viewName = rowUi.viewName;
     if (viewName == null || viewName.isEmpty) return rowUi.hint ?? rowUi.name;
@@ -724,7 +748,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   /// 密码里带引号就会触发。
   String _mapToJsonString(Map<String, String> map) => jsonEncode(map);
 
-  /// 收集登录数据（对应原项目 Line 153-166）
+  /// 收集登录数据（Line 153-166）
   Map<String, String> _getLoginData(List<RowUi>? loginUi) {
     final loginData = <String, String>{};
 
@@ -742,7 +766,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return loginData;
   }
 
-  /// 处理登录（对应原项目 Line 168-191）
+  /// 处理登录（Line 168-191）
   Future<void> _onLogin(List<RowUi>? loginUi) async {
     final state = ref.read(
       sourceLoginViewModelProvider(
@@ -779,12 +803,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return;
     }
 
-    // 4. 执行登录 JS 脚本（对应原项目 Line 177-179）
+    // 4. 执行登录 JS 脚本（Line 177-179）
     try {
       final loginJS = source.getLoginJs();
 
       if (loginJS != null && loginJS.isNotEmpty) {
-        // 执行 login() 函数（对应原项目 BaseSource.login()）
+        // 执行 login() 函数（BaseSource.login()）
         // 同上：走 source.evalJS 以便执行完释放 QuickJS 运行时
         await source.evalJS('''$loginJS
 if(typeof login=='function'){
@@ -817,7 +841,7 @@ if(typeof login=='function'){
       case 'del_header':
         _deleteLoginHeader();
         break;
-      // 清除登录信息（对应上游 SourceLoginDialog.kt:687-698）
+      // 清除登录信息（对应SourceLoginDialog.kt:687-698）
       case 'clear_login_info':
         final confirmed = await showDialog<bool>(
           context: context,
@@ -845,13 +869,13 @@ if(typeof login=='function'){
               ),
             )
             .source;
-        // 上游同时清登录信息与 header，避免残留鉴权头
+        // 同时清登录信息与 header，避免残留鉴权头
         source?.removeLoginInfo();
         source?.removeLoginHeader();
         if (mounted) Navigator.of(context).pop();
         break;
       case 'log':
-        // 显示日志对话框（对应原项目 Line 125）
+        // 显示日志对话框（Line 125）
         unawaited(
           showDialog(
             context: context,
@@ -862,7 +886,7 @@ if(typeof login=='function'){
     }
   }
 
-  /// 显示登录 Header（对应原项目 Line 114-122）
+  /// 显示登录 Header（Line 114-122）
   void _showLoginHeader() {
     final state = ref.read(
       sourceLoginViewModelProvider(
@@ -885,7 +909,7 @@ if(typeof login=='function'){
           actions: [
             TextButton(
               onPressed: () {
-                // 复制到剪贴板（对应原项目 Line 119）
+                // 复制到剪贴板（Line 119）
                 if (loginHeader != null) {
                   unawaited(
                     Clipboard.setData(ClipboardData(text: loginHeader)),
@@ -901,7 +925,7 @@ if(typeof login=='function'){
     );
   }
 
-  /// 删除登录 Header（对应原项目 Line 124）
+  /// 删除登录 Header（Line 124）
   void _deleteLoginHeader() {
     final state = ref.read(
       sourceLoginViewModelProvider(
