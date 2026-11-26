@@ -2,6 +2,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/widget/history_toggle.dart';
 import 'package:legava/utils/import_url_cache.dart';
 import 'package:legava/utils/string_extensions.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -89,48 +91,70 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
               valueListenable: _filteredUrlsNotifier,
               builder: (context, filteredUrls, _) {
                 if (filteredUrls.isEmpty) return const SizedBox.shrink();
+                final showHistory = AppConfig.instance.showSearchHistory;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(height: 8),
                     const Divider(),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 200),
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: filteredUrls.length,
-                        itemBuilder: (context, index) {
-                          final url = filteredUrls[index];
-                          return ListTile(
-                            dense: true,
-                            title: Text(
-                              url,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.close, size: 16),
-                              onPressed: () {
-                                // 删除单条历史记录（对应原项目 editView.delCallBack）
-                                ImportUrlCache.removeUrl(widget.cacheKey, url);
-                                _allUrls.remove(url);
-                                // 触发重新过滤（对应原项目 editView.notify filter）
-                                _onTextChanged();
-                              },
-                            ),
-                            onTap: () {
-                              // 选择历史 URL 填入输入框
-                              _controller.text = url;
-                              _controller.selection =
-                                  TextSelection.fromPosition(
-                                    TextPosition(offset: url.length),
-                                  );
-                            },
-                          );
-                        },
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'history_record'.getString(context),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        HistoryToggle(
+                          value: showHistory,
+                          onChanged: (value) {
+                            AppConfig.instance.showSearchHistory = value;
+                            setState(() {});
+                          },
+                        ),
+                      ],
                     ),
+                    if (showHistory)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: filteredUrls.length,
+                          itemBuilder: (context, index) {
+                            final url = filteredUrls[index];
+                            return ListTile(
+                              dense: true,
+                              title: Text(
+                                url,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.close, size: 16),
+                                onPressed: () {
+                                  // 删除单条历史记录（对应原项目 editView.delCallBack）
+                                  ImportUrlCache.removeUrl(
+                                    widget.cacheKey,
+                                    url,
+                                  );
+                                  _allUrls.remove(url);
+                                  // 触发重新过滤（对应原项目 editView.notify filter）
+                                  _onTextChanged();
+                                },
+                              ),
+                              onTap: () {
+                                // 选择历史 URL 填入输入框
+                                _controller.text = url;
+                                _controller.selection =
+                                    TextSelection.fromPosition(
+                                  TextPosition(offset: url.length),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
                   ],
                 );
               },

@@ -225,8 +225,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         onStop: _stopLoading,
         onHistory: _showHistory,
         onCopy: _copyUrl,
-        onShare: _share,
-        onOpenExternal: _openExternal,
         onUrlSubmitted: _navigateTo,
       ),
     );

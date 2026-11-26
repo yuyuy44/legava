@@ -3406,5 +3406,8 @@
   "audio_cache_range": "Cache chapter range",
   "video_cache_current": "Cache this video",
   "video_cache_cleared": "Video cache cleared",
-  "video_cache_not_found": "No cache for this video"
+  "video_cache_not_found": "No cache for this video",
+  "show_search_history": "Hiện lịch sử tìm kiếm",
+  "search_engine_suggestions": "Gợi ý công cụ tìm kiếm",
+  "search_suggestion_url": "URL gợi ý (%s = từ khóa)"
 }

@@ -12,6 +12,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava/ui/widget/history_toggle.dart';
 import 'package:legava/helpers/default_data.dart'; // DefaultData
 import 'package:legava/view_models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
 import 'package:legava/view_models/read_book.dart'; // readBookProvider
@@ -291,57 +292,75 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     final prefs = AppConfig.instance.prefs;
     final cachedUrls = prefs.getStringList(_ttsUrlKey) ?? <String>[];
 
+    bool showHistory = AppConfig.instance.showSearchHistory;
     unawaited(
       showDialog(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('import_on_line'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  hintText: 'url',
-                  prefixIcon: Icon(Icons.link),
-                ),
-              ),
-              // 对应原项目: editView.setFilterValues(cacheUrls) 显示历史URL
-              if (cachedUrls.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                const Divider(height: 1),
-                const SizedBox(height: 4),
-                Text(
-                  'history_record'.getString(context),
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 4),
-                ...cachedUrls.map(
-                  (url) => ListTile(
-                    dense: true,
-                    title: Text(
-                      url,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: () {
-                        // 对应原项目: editView.delCallBack 删除历史URL
-                        cachedUrls.remove(url);
-                        unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
-                        Navigator.of(dialogContext).pop();
-                        _importOnline();
-                      },
-                    ),
-                    onTap: () {
-                      controller.text = url;
-                    },
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text('import_on_line'.getString(context)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    hintText: 'url',
+                    prefixIcon: Icon(Icons.link),
                   ),
                 ),
+                // 对应原项目: editView.setFilterValues(cacheUrls) 显示历史URL
+                if (cachedUrls.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Divider(height: 1),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'history_record'.getString(context),
+                          style: Theme.of(dialogContext).textTheme.bodySmall,
+                        ),
+                      ),
+                      HistoryToggle(
+                        value: showHistory,
+                        onChanged: (value) {
+                          setDialogState(() => showHistory = value);
+                          AppConfig.instance.showSearchHistory = value;
+                        },
+                      ),
+                    ],
+                  ),
+                  if (showHistory) ...[
+                    const SizedBox(height: 4),
+                    ...cachedUrls.map(
+                      (url) => ListTile(
+                        dense: true,
+                        title: Text(
+                          url,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.close, size: 16),
+                          onPressed: () {
+                            // 对应原项目: editView.delCallBack 删除历史URL
+                            cachedUrls.remove(url);
+                            unawaited(
+                              prefs.setStringList(_ttsUrlKey, cachedUrls),
+                            );
+                            Navigator.of(dialogContext).pop();
+                            _importOnline();
+                          },
+                        ),
+                        onTap: () {
+                          controller.text = url;
+                        },
+                      ),
+                    ),
+                  ],
+                ],
               ],
-            ],
-          ),
+            ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -371,6 +390,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

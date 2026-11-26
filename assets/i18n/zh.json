@@ -3406,5 +3406,8 @@
   "audio_cache_range": "缓存章节范围",
   "video_cache_current": "缓存当前视频",
   "video_cache_cleared": "已清除视频缓存",
-  "video_cache_not_found": "当前视频没有缓存"
+  "video_cache_not_found": "当前视频没有缓存",
+  "show_search_history": "显示搜索历史",
+  "search_engine_suggestions": "搜索引擎建议",
+  "search_suggestion_url": "建议接口地址（%s 为关键词）"
 }

@@ -3406,5 +3406,8 @@
   "audio_cache_range": "Cache chapter range",
   "video_cache_current": "Cache this video",
   "video_cache_cleared": "Video cache cleared",
-  "video_cache_not_found": "No cache for this video"
+  "video_cache_not_found": "No cache for this video",
+  "show_search_history": "検索履歴を表示",
+  "search_engine_suggestions": "検索エンジンの候補",
+  "search_suggestion_url": "候補URL（%s はキーワード）"
 }

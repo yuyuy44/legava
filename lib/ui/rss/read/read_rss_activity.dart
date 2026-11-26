@@ -615,8 +615,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             onStop: _stopLoading,
             onHistory: () => _showHistory(context),
             onCopy: _copyUrl,
-            onShare: _shareUrl,
-            onOpenExternal: _openExternal,
             onUrlSubmitted: _navigateTo,
           ),
         ),
@@ -1073,22 +1071,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     if (mounted) {
       AppToast.show(context, AppI18n.t('copied_to_clipboard'));
     }
-  }
-
-  Future<void> _shareUrl() async {
-    final url = _currentUrl ?? widget.link;
-    if (url == null || url.isEmpty) return;
-    await SharePlus.instance.share(
-      ShareParams(text: url, subject: widget.title),
-    );
-  }
-
-  Future<void> _openExternal() async {
-    final url = _currentUrl ?? widget.link;
-    if (url == null || url.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri == null || !await canLaunchUrl(uri)) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   /// 前进（仅前进 WebView 历史，不退出页面）

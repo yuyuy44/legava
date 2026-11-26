@@ -5,12 +5,15 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/browser/browser_page.dart';
+import 'package:legava/ui/widget/history_toggle.dart';
 
 /// 浏览器主页
 class BrowserHomePage extends StatefulWidget {
@@ -32,6 +35,12 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   /// 搜索框位置（top / bottom）
   late String _searchBarPosition;
 
+  /// 搜索引擎建议（自定义接口 + 内置接口解析）
+  final ValueNotifier<List<String>> _suggestions =
+      ValueNotifier<List<String>>(const []);
+  Timer? _suggestionDebounce;
+  int _suggestionGeneration = 0;
+
   /// 搜索引擎显示名
   static const Map<String, String> _engineNames = {
     'baidu': '百度',
@@ -50,12 +59,116 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     _searchBarPosition = AppConfig.instance.browserSearchBarPosition;
     _bookmarks = AppConfig.instance.browserBookmarks;
     _searchHistory = AppConfig.instance.browserSearchHistory;
+    _searchController.addListener(_onInputChanged);
   }
 
   @override
   void dispose() {
+    _suggestionDebounce?.cancel();
+    _searchController.removeListener(_onInputChanged);
+    _suggestions.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onInputChanged() {
+    _suggestionDebounce?.cancel();
+    final query = _searchController.text.trim();
+    if (query.isEmpty || _looksLikeUrl(query)) {
+      _suggestions.value = const [];
+      return;
+    }
+    // 历史匹配立即可见；搜索引擎建议走防抖，避免每次输入都发请求。
+    final history = AppConfig.instance.showSearchHistory
+        ? _searchHistory
+            .where((item) => item.toLowerCase().contains(query.toLowerCase()))
+            .toList()
+        : <String>[];
+    _suggestions.value = history;
+    if (!AppConfig.instance.browserSearchSuggestions) return;
+    final generation = ++_suggestionGeneration;
+    _suggestionDebounce = Timer(const Duration(milliseconds: 250), () {
+      unawaited(_loadEngineSuggestions(query, generation));
+    });
+  }
+
+  Future<void> _loadEngineSuggestions(String query, int generation) async {
+    try {
+      final template = AppConfig.instance.searchSuggestionUrl;
+      final uri = Uri.parse(template.replaceAll('%s', Uri.encodeComponent(query)));
+      if (!uri.isAbsolute ||
+          (uri.scheme != 'http' && uri.scheme != 'https')) {
+        return;
+      }
+      final response = await http.get(
+        uri,
+        headers: {'User-Agent': AppConfig.instance.userAgent},
+      ).timeout(const Duration(seconds: 4));
+      if (!mounted || generation != _suggestionGeneration ||
+          response.statusCode != 200) {
+        return;
+      }
+      final parsed = _parseSuggestions(response.body);
+      final merged = <String>[
+        ..._suggestions.value,
+        ...parsed.where((item) => item != query),
+      ];
+      final unique = <String>[];
+      for (final item in merged) {
+        if (!unique.contains(item)) unique.add(item);
+      }
+      _suggestions.value = unique.take(8).toList();
+    } catch (_) {
+      // 建议属于增强能力：接口失败时静默保留历史建议，不影响正常访问。
+    }
+  }
+
+  /// 兼容 JSON / JSONP / HTML suggestion 响应；只取短文本建议。
+  static List<String> _parseSuggestions(String body) {
+    final result = <String>[];
+    void addString(Object? value) {
+      if (value is! String) return;
+      final text = value.trim();
+      if (text.isEmpty || text.length > 120 || text.contains('<')) return;
+      if (!result.contains(text)) result.add(text);
+    }
+
+    void walk(Object? value, int depth) {
+      if (depth > 5) return;
+      if (value is String) {
+        addString(value);
+      } else if (value is List) {
+        for (final item in value) {
+          walk(item, depth + 1);
+          if (result.length >= 8) return;
+        }
+      } else if (value is Map) {
+        for (final key in ['s', 'data', 'suggestions', 'items', 'result']) {
+          final item = value[key];
+          if (item != null) walk(item, depth + 1);
+          if (result.length >= 8) return;
+        }
+      }
+    }
+
+    try {
+      walk(jsonDecode(body), 0);
+    } catch (_) {
+      // JSONP（如 suggestion.baidu.com）：取第一个 JSON 对象/数组片段。
+      final start = body.indexOf(RegExp(r'[\[{]'));
+      final end = body.lastIndexOf(RegExp(r'[\]}]'));
+      if (start >= 0 && end > start) {
+        try {
+          walk(jsonDecode(body.substring(start, end + 1)), 0);
+        } catch (_) {}
+      }
+      if (result.isEmpty) {
+        for (final match in RegExp(r'query="([^"]+)"').allMatches(body)) {
+          addString(match.group(1));
+        }
+      }
+    }
+    return result.take(8).toList();
   }
 
   /// 判断输入是否为网址/域名（而非搜索关键词）
@@ -72,6 +185,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   void _go() {
     final input = _searchController.text.trim();
     if (input.isEmpty) return;
+    _suggestions.value = const [];
+    _suggestionGeneration++;
     _addSearchHistory(input);
     FocusScope.of(context).unfocus();
 
@@ -118,45 +233,59 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     final history = _searchHistory;
     if (!mounted) return;
 
+    bool showHistory = AppConfig.instance.showSearchHistory;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('history'.getString(dialogContext)),
-        content: history.isEmpty
-            ? const SizedBox.shrink()
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: history.length,
-                  itemBuilder: (itemContext, index) => ListTile(
-                    title: Text(
-                      history[index],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Row(
+            children: [
+              Expanded(child: Text('history'.getString(dialogContext))),
+              HistoryToggle(
+                value: showHistory,
+                onChanged: (value) {
+                  setDialogState(() => showHistory = value);
+                  AppConfig.instance.showSearchHistory = value;
+                },
+              ),
+            ],
+          ),
+          content: !showHistory || history.isEmpty
+              ? const SizedBox.shrink()
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: history.length,
+                    itemBuilder: (itemContext, index) => ListTile(
+                      title: Text(
+                        history[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        Navigator.pop(dialogContext);
+                        _searchController.text = history[index];
+                        if (mounted) setState(() {});
+                        _go();
+                      },
                     ),
-                    onTap: () {
-                      Navigator.pop(dialogContext);
-                      _searchController.text = history[index];
-                      if (mounted) setState(() {});
-                      _go();
-                    },
                   ),
                 ),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await _clearSearchHistory();
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: Text('clear'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('close'.getString(dialogContext)),
-          ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await _clearSearchHistory();
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: Text('clear'.getString(dialogContext)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('close'.getString(dialogContext)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -164,8 +293,55 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   /// 清除输入并关闭键盘
   void _clear() {
     _searchController.clear();
+    _suggestions.value = const [];
+    _suggestionGeneration++;
     FocusScope.of(context).unfocus();
     if (mounted) setState(() {});
+  }
+
+  void _useSuggestion(String value) {
+    _searchController.text = value;
+    _suggestions.value = const [];
+    _suggestionGeneration++;
+    _go();
+  }
+
+  Widget _buildSuggestions(ThemeData theme) {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: _suggestions,
+      builder: (context, suggestions, _) {
+        if (suggestions.isEmpty) return const SizedBox.shrink();
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: suggestions.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final suggestion = suggestions[index];
+                final isHistory = _searchHistory.contains(suggestion);
+                return ListTile(
+                  dense: true,
+                  leading: Icon(
+                    isHistory ? Icons.history : Icons.search,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: Text(
+                    suggestion,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _useSuggestion(suggestion),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   /// 确认删除收藏（内容两行：标题信息一行、网址一行）
@@ -213,13 +389,17 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     AppConfig.instance.browserBookmarks = updated;
   }
 
-  /// 设置：搜索引擎 + 搜索框位置
+  /// 设置：搜索引擎 + 搜索引擎建议 + 搜索框位置
   Future<void> _showSettings() async {
     final customController = TextEditingController(
       text: AppConfig.instance.customSearchEngineUrl,
     );
+    final suggestionController = TextEditingController(
+      text: AppConfig.instance.browserSearchSuggestionUrl,
+    );
     String selected = AppConfig.instance.browserSearchEngine;
     String position = _searchBarPosition;
+    bool suggestions = AppConfig.instance.browserSearchSuggestions;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -274,6 +454,29 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                 ],
                 const Divider(height: 20),
                 Text(
+                  'search_engine_suggestions'.getString(context),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  value: suggestions,
+                  title: Text('search_engine_suggestions'.getString(context)),
+                  onChanged: (value) =>
+                      setDialogState(() => suggestions = value),
+                ),
+                TextField(
+                  controller: suggestionController,
+                  decoration: InputDecoration(
+                    labelText: 'search_suggestion_url'.getString(context),
+                    hintText: AppConfig.kSearchSuggestionUrls[selected] ?? '',
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.url,
+                  enabled: suggestions,
+                ),
+                const Divider(height: 20),
+                Text(
                   'search_bar_position'.getString(context),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
@@ -317,7 +520,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     );
 
     final customUrl = customController.text.trim();
+    final suggestionUrl = suggestionController.text.trim();
     customController.dispose();
+    suggestionController.dispose();
     if (ok != true) return;
 
     // 自定义但缺少占位符时回落百度，避免生成无效 URL
@@ -329,9 +534,12 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     setState(() => _searchBarPosition = position);
     AppConfig.instance.browserSearchEngine = selected;
     AppConfig.instance.browserSearchBarPosition = position;
+    AppConfig.instance.browserSearchSuggestions = suggestions;
+    AppConfig.instance.browserSearchSuggestionUrl = suggestionUrl;
     if (selected == 'custom') {
       AppConfig.instance.customSearchEngineUrl = customUrl;
     }
+    _suggestions.value = const [];
   }
 
   @override
@@ -350,9 +558,15 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       ),
       body: Column(
         children: [
-          if (_searchBarPosition == 'top') _buildSearchBar(theme),
+          if (_searchBarPosition == 'top') ...[
+            _buildSearchBar(theme),
+            _buildSuggestions(theme),
+          ],
           Expanded(child: _buildBookmarks(theme)),
-          if (_searchBarPosition == 'bottom') _buildSearchBar(theme),
+          if (_searchBarPosition == 'bottom') ...[
+            _buildSuggestions(theme),
+            _buildSearchBar(theme),
+          ],
         ],
       ),
     );
@@ -392,13 +606,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               onSubmitted: (_) => _go(),
             ),
           ),
-          // 历史记录入口：查看/复用历史输入，并可在弹窗内一键清空
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: 'history'.getString(context),
-            onPressed: _showSearchHistory,
-          ),
-          const SizedBox(width: 4),
           IconButton(
             icon: const Icon(Icons.close, size: 20),
             tooltip: 'clear'.getString(context),
@@ -410,6 +617,12 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
             tooltip: 'go'.getString(context),
             visualDensity: VisualDensity.compact,
             onPressed: _go,
+          ),
+          // 历史记录入口：查看/复用历史输入，开关在历史弹窗内最右侧
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'history'.getString(context),
+            onPressed: _showSearchHistory,
           ),
         ],
       ),

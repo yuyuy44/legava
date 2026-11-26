@@ -1,0 +1,78 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// 浏览器搜索设置、建议与历史展示开关护栏
+void main() {
+  String read(String path) => File(path).readAsStringSync();
+
+  test('浏览器地址栏按钮顺序为清除、访问、历史记录', () {
+    final source = read('lib/ui/browser/browser_home_page.dart');
+    final start = source.indexOf('Widget _buildSearchBar');
+    final body = source.substring(start, start + 1800);
+    final clear = body.indexOf("tooltip: 'clear'");
+    final go = body.indexOf("tooltip: 'go'");
+    final history = body.indexOf("tooltip: 'history'");
+    expect(clear, greaterThan(0));
+    expect(go, greaterThan(clear));
+    expect(history, greaterThan(go));
+  });
+
+  test('浏览器设置支持搜索引擎建议开关与自定义接口', () {
+    final source = read('lib/ui/browser/browser_home_page.dart');
+    expect(source.contains("'search_engine_suggestions'.getString"), isTrue);
+    expect(source.contains('suggestionController'), isTrue);
+    expect(source.contains('browserSearchSuggestions = suggestions'), isTrue);
+    expect(
+      source.contains('browserSearchSuggestionUrl = suggestionUrl'),
+      isTrue,
+    );
+
+    final config = read('lib/helpers/config/app_config.dart');
+    expect(config.contains('browserSearchSuggestions'), isTrue);
+    expect(config.contains('browserSearchSuggestionUrl'), isTrue);
+    expect(config.contains('kSearchSuggestionUrls'), isTrue);
+    expect(config.contains("contains('%s')"), isTrue);
+  });
+
+  test('搜索引擎建议兼容 JSON / JSONP / HTML 响应', () {
+    final source = read('lib/ui/browser/browser_home_page.dart');
+    expect(source.contains('static List<String> _parseSuggestions'), isTrue);
+    expect(source.contains('jsonDecode(body)'), isTrue);
+    expect(source.contains("RegExp(r'[\\]}]')"), isTrue);
+    expect(source.contains("RegExp(r'query=\"([^\"]+)\"')"), isTrue);
+  });
+
+  test('历史显示开关统一放在历史区域右侧', () {
+    for (final path in [
+      'lib/ui/browser/browser_home_page.dart',
+      'lib/ui/book/search/book_search_activity.dart',
+      'lib/ui/widget/dialog/import_url_dialog.dart',
+      'lib/ui/book/read/config/speak_engine_dialog.dart',
+      'lib/ui/book/read/config/speak_engine_list_dialog.dart',
+    ]) {
+      final source = read(path);
+      expect(source.contains('HistoryToggle('), isTrue, reason: path);
+    }
+
+    final browser = read('lib/ui/browser/browser_home_page.dart');
+    expect(browser.contains("'show_search_history'.getString"), isFalse);
+    expect(browser.contains('search_engine_suggestions'), isTrue);
+  });
+
+  test('所有语言都有新增设置文案', () {
+    for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+      final data = jsonDecode(
+        File('assets/i18n/$locale.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      for (final key in [
+        'show_search_history',
+        'search_engine_suggestions',
+        'search_suggestion_url',
+      ]) {
+        expect(data[key], isA<String>(), reason: '$locale/$key');
+      }
+    }
+  });
+}

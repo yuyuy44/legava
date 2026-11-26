@@ -304,6 +304,9 @@ class PreferKey {
   /// 搜索结果标识读过的书籍（对应原项目 PreferKey.showSearchReadRecord）
   static const String showSearchReadRecord = 'showSearchReadRecord';
 
+  /// 是否显示搜索/输入历史记录
+  static const String showSearchHistory = 'showSearchHistory';
+
   /// 搜索结果过滤词（对应原项目 PreferKey.searchResultFilter）
   ///
   /// 一行一个词，命中书名/作者/分类即剔除该条结果。
@@ -571,6 +574,12 @@ class PreferKey {
 
   /// 浏览器功能区的自定义搜索引擎 URL 模板（需含 %s 占位符）
   static const String customSearchEngineUrl = 'customSearchEngineUrl';
+
+  /// 浏览器是否启用搜索引擎建议
+  static const String browserSearchSuggestions = 'browserSearchSuggestions';
+
+  /// 自定义搜索引擎建议 URL 模板（需含 %s 占位符）
+  static const String browserSearchSuggestionUrl = 'browserSearchSuggestionUrl';
 
   /// 浏览器功能区的打开方式（false=应用内 WebView，true=外部浏览器）
   static const String browserUseExternal = 'browserUseExternal';

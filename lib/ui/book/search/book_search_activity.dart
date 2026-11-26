@@ -15,7 +15,8 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
+import 'package:legava/ui/book/info/book_info_activity.dart';
+import 'package:legava/ui/widget/history_toggle.dart'; // BookInfoActivity
 import 'package:legava/ui/book/source/manage/book_source_activity.dart';
 
 import 'search_result_filter.dart'; // filterSearchResults // BookSourceManageScreen
@@ -886,7 +887,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
           const SizedBox(height: 16),
         ],
 
-        // 搜索历史标题
+        // 搜索历史标题；显示开关固定放在历史区域最右侧
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -894,54 +895,69 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               'searchHistory'.getString(context),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            TextButton(
-              onPressed: _clearHistory,
-              child: Text('clear'.getString(context)),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: _clearHistory,
+                  child: Text('clear'.getString(context)),
+                ),
+                HistoryToggle(
+                  value: AppConfig.instance.showSearchHistory,
+                  onChanged: (value) {
+                    AppConfig.instance.showSearchHistory = value;
+                    setState(() {});
+                  },
+                ),
+              ],
             ),
           ],
         ),
 
-        const SizedBox(height: 8),
+        if (!AppConfig.instance.showSearchHistory)
+          const SizedBox.shrink()
+        else ...[
+          const SizedBox(height: 8),
 
-        // 历史记录列表（对应原项目 HistoryKeyAdapter，支持长按单条删除）
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _searchHistory.map((keyword) {
-            // 用 GestureDetector 而非 InkWell：只有它提供 onLongPressStart，
-            // 能拿到长按位置用于播放动画；点击反馈由 ActionChip 自身提供。
-            return GestureDetector(
-              onLongPressStart: (details) {
-                // 长按先播放爆炸动画，再删除该条
-                //（对应原项目 HistoryKeyAdapter L42-47：
-                //  explosionField.explode(this, true) -> callBack.deleteHistory(it)）
-                ExplosionField().explode(context, details.globalPosition);
-                unawaited(_deleteHistory(keyword));
-              },
-              child: ActionChip(
-                label: Text(keyword),
-                onPressed: () {
-                  unawaited(_searchHistoryClick(keyword));
+          // 历史记录列表（对应原项目 HistoryKeyAdapter，支持长按单条删除）
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _searchHistory.map((keyword) {
+              // 用 GestureDetector 而非 InkWell：只有它提供 onLongPressStart，
+              // 能拿到长按位置用于播放动画；点击反馈由 ActionChip 自身提供。
+              return GestureDetector(
+                onLongPressStart: (details) {
+                  // 长按先播放爆炸动画，再删除该条
+                  //（对应原项目 HistoryKeyAdapter L42-47：
+                  //  explosionField.explode(this, true) -> callBack.deleteHistory(it)）
+                  ExplosionField().explode(context, details.globalPosition);
+                  unawaited(_deleteHistory(keyword));
                 },
-              ),
-            );
-          }).toList(),
-        ),
+                child: ActionChip(
+                  label: Text(keyword),
+                  onPressed: () {
+                    unawaited(_searchHistoryClick(keyword));
+                  },
+                ),
+              );
+            }).toList(),
+          ),
 
-        if (_searchHistory.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Center(
-              child: Text(
-                'no_search_history'.getString(context),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.5),
+          if (_searchHistory.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text(
+                  'no_search_history'.getString(context),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface
+                        .withValues(alpha: 0.5),
+                  ),
                 ),
               ),
             ),
-          ),
+        ],
       ],
     );
   }

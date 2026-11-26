@@ -1366,6 +1366,14 @@ class AppConfig {
   set showSearchReadRecord(bool value) =>
       prefs.setBool(PreferKey.showSearchReadRecord, value);
 
+  /// 是否显示搜索/输入历史记录（默认 true）
+  ///
+  /// 只控制历史记录的展示，不停止记录；关闭后重新打开仍能看到原历史。
+  bool get showSearchHistory =>
+      prefs.getBool(PreferKey.showSearchHistory) ?? true;
+  set showSearchHistory(bool value) =>
+      prefs.setBool(PreferKey.showSearchHistory, value);
+
   /// 搜索结果过滤词（PreferKey.searchResultFilter）
   ///
   /// 一行一个词；命中书名/作者/分类（忽略大小写）的搜索结果会被剔除。
@@ -2544,6 +2552,37 @@ class AppConfig {
       prefs.getString(PreferKey.customSearchEngineUrl) ?? '';
   set customSearchEngineUrl(String value) =>
       prefs.setString(PreferKey.customSearchEngineUrl, value);
+
+  /// 是否启用搜索引擎建议（默认关闭，避免额外网络请求）
+  bool get browserSearchSuggestions =>
+      prefs.getBool(PreferKey.browserSearchSuggestions) ?? false;
+  set browserSearchSuggestions(bool value) =>
+      prefs.setBool(PreferKey.browserSearchSuggestions, value);
+
+  /// 搜索引擎建议接口模板；留空时按当前搜索引擎使用内置默认建议接口。
+  /// 必须包含 `%s` 关键词占位符才生效。
+  String get browserSearchSuggestionUrl =>
+      prefs.getString(PreferKey.browserSearchSuggestionUrl) ?? '';
+  set browserSearchSuggestionUrl(String value) =>
+      prefs.setString(PreferKey.browserSearchSuggestionUrl, value);
+
+  /// 内置建议接口（主流公开 suggestion 接口，`%s` 为关键词）
+  static const Map<String, String> kSearchSuggestionUrls = {
+    'baidu': 'https://suggestion.baidu.com/su?wd=%s',
+    'bing': 'https://www.bing.com/AS/Suggestions?pt=page.home&mkt=zh-CN&qry=%s',
+    'google': 'https://suggestqueries.google.com/complete/search?client=firefox&q=%s',
+    'duckduckgo': 'https://duckduckgo.com/ac/?q=%s&type=list',
+    'sogou': 'https://www.sogou.com/sugg/ajaj_json.jsp?key=%s&type=desc',
+    'so360': 'https://suggest.so.com/a?type=1&q=%s',
+  };
+
+  /// 当前生效的搜索引擎建议接口模板
+  String get searchSuggestionUrl {
+    final custom = browserSearchSuggestionUrl.trim();
+    if (custom.contains('%s')) return custom;
+    return kSearchSuggestionUrls[browserSearchEngine] ??
+        kSearchSuggestionUrls['baidu']!;
+  }
 
   /// 是否用系统外部浏览器打开（false 为应用内 WebView）
   ///
