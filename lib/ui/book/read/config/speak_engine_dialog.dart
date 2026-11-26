@@ -330,34 +330,44 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                       ),
                     ],
                   ),
-                  if (showHistory) ...[
-                    const SizedBox(height: 4),
-                    ...cachedUrls.map(
-                      (url) => ListTile(
-                        dense: true,
-                        title: Text(
-                          url,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close, size: 16),
-                          onPressed: () {
-                            // 对应原项目: editView.delCallBack 删除历史URL
-                            cachedUrls.remove(url);
-                            unawaited(
-                              prefs.setStringList(_ttsUrlKey, cachedUrls),
-                            );
-                            Navigator.of(dialogContext).pop();
-                            _importOnline();
-                          },
-                        ),
-                        onTap: () {
-                          controller.text = url;
+                  Visibility(
+                    visible: showHistory,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: SizedBox(
+                      height: 160,
+                      child: ListView.builder(
+                        itemCount: cachedUrls.length,
+                        itemBuilder: (context, index) {
+                          final url = cachedUrls[index];
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              url,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.close, size: 16),
+                              onPressed: () {
+                                // 对应原项目: editView.delCallBack 删除历史URL
+                                cachedUrls.remove(url);
+                                unawaited(
+                                  prefs.setStringList(_ttsUrlKey, cachedUrls),
+                                );
+                                Navigator.of(dialogContext).pop();
+                                _importOnline();
+                              },
+                            ),
+                            onTap: () {
+                              controller.text = url;
+                            },
+                          );
                         },
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ],
             ),

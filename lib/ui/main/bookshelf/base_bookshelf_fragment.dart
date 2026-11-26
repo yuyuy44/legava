@@ -581,8 +581,13 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       ),
                       // 显示书名：只对网格布局有意义（对应上游
                       // `bookshelfLayout < 2` 时隐藏该选项）
-                      if (bookshelfLayout >= 2)
-                        RadioGroup<int>(
+                      // 保留占位高度，避免切换布局时弹窗尺寸跳动。
+                      Visibility(
+                        visible: bookshelfLayout >= 2,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: RadioGroup<int>(
                           groupValue: showBookname,
                           onChanged: (value) {
                             if (value != null) {
@@ -617,6 +622,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                             ],
                           ),
                         ),
+                      ),
                       // 显示未读章节数（对应原项目 Line 185）
                       SwitchListTile(
                         title: Text(

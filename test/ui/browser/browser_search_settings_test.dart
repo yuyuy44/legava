@@ -106,6 +106,23 @@ void main() {
     expect(browser.contains('search_engine_suggestions'), isTrue);
   });
 
+  test('状态切换弹窗保留占位高度', () {
+    final browser = read('lib/ui/browser/browser_home_page.dart');
+    expect(browser.contains('height: dialogHeight'), isTrue);
+    expect(browser.contains('maintainSize: true'), isTrue);
+
+    for (final path in [
+      'lib/ui/widget/dialog/import_url_dialog.dart',
+      'lib/ui/book/read/config/speak_engine_dialog.dart',
+      'lib/ui/book/read/config/speak_engine_list_dialog.dart',
+      'lib/ui/main/bookshelf/base_bookshelf_fragment.dart',
+      'lib/ui/video/video_settings_dialog.dart',
+    ]) {
+      final source = read(path);
+      expect(source.contains('maintainSize: true'), isTrue, reason: path);
+    }
+  });
+
   test('所有语言都有新增设置文案', () {
     for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
       final data = jsonDecode(

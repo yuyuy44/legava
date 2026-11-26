@@ -228,57 +228,66 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     bool showHistory = AppConfig.instance.showSearchHistory;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Row(
-            children: [
-              Expanded(child: Text('history'.getString(dialogContext))),
-              HistoryToggle(
-                value: showHistory,
-                onChanged: (value) {
-                  setDialogState(() => showHistory = value);
-                  AppConfig.instance.showSearchHistory = value;
+      builder: (dialogContext) {
+        final historyHeight = (MediaQuery.sizeOf(dialogContext).height * 0.45)
+            .clamp(220.0, 380.0)
+            .toDouble();
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Row(
+              children: [
+                Expanded(child: Text('history'.getString(dialogContext))),
+                HistoryToggle(
+                  value: showHistory,
+                  onChanged: (value) {
+                    setDialogState(() => showHistory = value);
+                    AppConfig.instance.showSearchHistory = value;
+                  },
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: historyHeight,
+              child: Visibility(
+                visible: showHistory,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: ListView.builder(
+                  itemCount: history.length,
+                  itemBuilder: (itemContext, index) => ListTile(
+                    title: Text(
+                      history[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () {
+                      Navigator.pop(dialogContext);
+                      _searchController.text = history[index];
+                      if (mounted) setState(() {});
+                      _go();
+                    },
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await _clearSearchHistory();
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
                 },
+                child: Text('clear'.getString(dialogContext)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text('close'.getString(dialogContext)),
               ),
             ],
           ),
-          content: !showHistory || history.isEmpty
-              ? const SizedBox.shrink()
-              : SizedBox(
-                  width: double.maxFinite,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: history.length,
-                    itemBuilder: (itemContext, index) => ListTile(
-                      title: Text(
-                        history[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.pop(dialogContext);
-                        _searchController.text = history[index];
-                        if (mounted) setState(() {});
-                        _go();
-                      },
-                    ),
-                  ),
-                ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                await _clearSearchHistory();
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
-              child: Text('clear'.getString(dialogContext)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text('close'.getString(dialogContext)),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -404,10 +413,20 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     String position = _searchBarPosition;
     bool suggestions = AppConfig.instance.browserSearchSuggestions;
 
+    final dialogHeight = (MediaQuery.sizeOf(context).height * 0.62)
+        .clamp(360.0, 560.0)
+        .toDouble();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
+          Widget engineCheck(bool active) => Icon(
+            Icons.check,
+            color: Theme.of(context).colorScheme.primary.withValues(
+              alpha: active ? 1 : 0,
+            ),
+          );
+
           void selectEngine(String value) {
             setDialogState(() {
               final oldDefault = AppConfig.suggestionUrlFor(selected);
@@ -425,114 +444,106 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
 
           return AlertDialog(
             title: Text('browser_settings'.getString(context)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'search_engine'.getString(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                // 用 ListTile + 勾选图标，规避 RadioListTile 的弃用 API
-                for (final key in AppConfig.kSearchEngines.keys)
-                  ListTile(
-                    dense: true,
-                    title: Text(_engineName(key)),
-                    trailing: selected == key
-                        ? Icon(
-                            Icons.check,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                    onTap: () => selectEngine(key),
-                  ),
-                ListTile(
-                  dense: true,
-                  title: Text('custom'.getString(context)),
-                  trailing: selected == 'custom'
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () => selectEngine('custom'),
-                ),
-                if (selected == 'custom') ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: customController,
-                    // labelText 用示例表明 %s 为关键词占位符
-                    decoration: const InputDecoration(
-                      labelText: 'https://example.com/search?q=%s',
-                      isDense: true,
-                      border: OutlineInputBorder(),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: dialogHeight,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'search_engine'.getString(context),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    keyboardType: TextInputType.url,
-                  ),
-                ],
-                const Divider(height: 20),
-                Text(
-                  'search_engine_suggestions'.getString(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                    // 固定勾选图标占位，避免切换引擎时行宽/高度抖动。
+                    for (final key in AppConfig.kSearchEngines.keys)
+                      ListTile(
+                        dense: true,
+                        title: Text(_engineName(key)),
+                        trailing: engineCheck(selected == key),
+                        onTap: () => selectEngine(key),
+                      ),
+                    ListTile(
+                      dense: true,
+                      title: Text('custom'.getString(context)),
+                      trailing: engineCheck(selected == 'custom'),
+                      onTap: () => selectEngine('custom'),
+                    ),
+                    // 即使未选择自定义引擎也保留输入框高度。
+                    Visibility(
+                      visible: selected == 'custom',
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TextField(
+                          controller: customController,
+                          decoration: const InputDecoration(
+                            labelText: 'https://example.com/search?q=%s',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.url,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 20),
+                    Text(
+                      'search_engine_suggestions'.getString(context),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      value: suggestions,
+                      title: Text(
+                        'search_engine_suggestions'.getString(context),
+                      ),
+                      onChanged: (value) =>
+                          setDialogState(() => suggestions = value),
+                    ),
+                    TextField(
+                      controller: suggestionController,
+                      decoration: InputDecoration(
+                        labelText: 'search_suggestion_url'.getString(context),
+                        hintText: defaultSuggestionUrl,
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.url,
+                      enabled: suggestions,
+                    ),
+                    const Divider(height: 20),
+                    Text(
+                      'search_bar_position'.getString(context),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text('top'.getString(context)),
+                      trailing: engineCheck(position == 'top'),
+                      onTap: () => setDialogState(() => position = 'top'),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text('bottom'.getString(context)),
+                      trailing: engineCheck(position == 'bottom'),
+                      onTap: () => setDialogState(() => position = 'bottom'),
+                    ),
+                  ],
                 ),
-                SwitchListTile(
-                  dense: true,
-                  value: suggestions,
-                  title: Text('search_engine_suggestions'.getString(context)),
-                  onChanged: (value) =>
-                      setDialogState(() => suggestions = value),
-                ),
-                TextField(
-                  controller: suggestionController,
-                  decoration: InputDecoration(
-                    labelText: 'search_suggestion_url'.getString(context),
-                    hintText: defaultSuggestionUrl,
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                  ),
-                  keyboardType: TextInputType.url,
-                  enabled: suggestions,
-                ),
-                const Divider(height: 20),
-                Text(
-                  'search_bar_position'.getString(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                ListTile(
-                  dense: true,
-                  title: Text('top'.getString(context)),
-                  trailing: position == 'top'
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () => setDialogState(() => position = 'top'),
-                ),
-                ListTile(
-                  dense: true,
-                  title: Text('bottom'.getString(context)),
-                  trailing: position == 'bottom'
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () => setDialogState(() => position = 'bottom'),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('cancel'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('confirm'.getString(context)),
-            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text('cancel'.getString(context)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text('confirm'.getString(context)),
+              ),
             ],
           );
         },

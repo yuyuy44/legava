@@ -67,15 +67,21 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
                   setState(() => _config.defaultFloatWindow = value);
                 },
               ),
-              // 对应上游 ctStartFull：自动播放关闭时整行隐藏
-              if (_config.autoPlay)
-                SwitchListTile(
+              // 对应上游 ctStartFull：自动播放关闭时保留占位高度，
+              // 避免切换开关时弹窗尺寸跳动。
+              Visibility(
+                visible: _config.autoPlay,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: SwitchListTile(
                   title: Text('start_full'.getString(context)),
                   value: _config.startFull,
                   onChanged: (value) {
                     setState(() => _config.startFull = value);
                   },
                 ),
+              ),
               SwitchListTile(
                 title: Text('full_bottom_progress'.getString(context)),
                 value: _config.fullBottomProgressBar,

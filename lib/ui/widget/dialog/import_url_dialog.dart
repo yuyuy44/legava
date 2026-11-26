@@ -90,7 +90,7 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
             ValueListenableBuilder<List<String>>(
               valueListenable: _filteredUrlsNotifier,
               builder: (context, filteredUrls, _) {
-                if (filteredUrls.isEmpty) return const SizedBox.shrink();
+                if (_allUrls.isEmpty) return const SizedBox.shrink();
                 final showHistory = AppConfig.instance.showSearchHistory;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
@@ -114,11 +114,14 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
                         ),
                       ],
                     ),
-                    if (showHistory)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 200),
+                    Visibility(
+                      visible: showHistory,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: SizedBox(
+                        height: 180,
                         child: ListView.builder(
-                          shrinkWrap: true,
                           itemCount: filteredUrls.length,
                           itemBuilder: (context, index) {
                             final url = filteredUrls[index];
@@ -155,6 +158,7 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
                           },
                         ),
                       ),
+                    ),
                   ],
                 );
               },
