@@ -15,7 +15,8 @@ void main() {
     expect(source.contains('Icons.arrow_forward'), isTrue);
     expect(source.contains('Icons.refresh'), isTrue);
     expect(source.contains('Icons.close'), isTrue);
-    expect(source.contains("value: 'history'"), isTrue);
+    expect(source.contains('Icons.history'), isTrue);
+    expect(source.contains("value: 'history'"), isFalse);
     expect(source.contains("value: 'copy'"), isTrue);
     expect(source.contains("value: 'share'"), isTrue);
     expect(source.contains("value: 'external'"), isTrue);

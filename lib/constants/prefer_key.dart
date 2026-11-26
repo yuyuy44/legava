@@ -578,6 +578,13 @@ class PreferKey {
   /// 浏览器是否启用搜索引擎建议
   static const String browserSearchSuggestions = 'browserSearchSuggestions';
 
+  /// 搜索引擎建议默认值迁移标记
+  ///
+  /// 旧版本默认关闭且写入过 false；加标记后一次性迁移为默认开启，
+  /// 之后完全尊重用户在设置里的选择。
+  static const String browserSearchSuggestionsMigrated =
+      'browserSearchSuggestionsMigrated';
+
   /// 自定义搜索引擎建议 URL 模板（需含 %s 占位符）
   static const String browserSearchSuggestionUrl = 'browserSearchSuggestionUrl';
 

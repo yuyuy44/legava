@@ -74,18 +74,27 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   void _onInputChanged() {
     _suggestionDebounce?.cancel();
     final query = _searchController.text.trim();
-    if (query.isEmpty || _looksLikeUrl(query)) {
+    if (query.isEmpty) {
       _suggestions.value = const [];
       return;
     }
-    // 历史匹配立即可见；搜索引擎建议走防抖，避免每次输入都发请求。
-    final history = AppConfig.instance.showSearchHistory
-        ? _searchHistory
-            .where((item) => item.toLowerCase().contains(query.toLowerCase()))
-            .toList()
-        : <String>[];
-    _suggestions.value = history;
-    if (!AppConfig.instance.browserSearchSuggestions) return;
+
+    // 真实浏览器会在地址栏下方先显示“当前输入项”，再显示历史匹配；
+    // 搜索引擎建议属于异步补充，网络失败也不能让候选区完全空白。
+    final local = <String>[query];
+    if (AppConfig.instance.showSearchHistory) {
+      for (final item in _searchHistory) {
+        if (item != query && item.toLowerCase().contains(query.toLowerCase())) {
+          local.add(item);
+        }
+      }
+    }
+    _suggestions.value = local.take(8).toList();
+
+    // URL 输入不需要搜索引擎关键词建议；历史/当前输入项已显示。
+    if (_looksLikeUrl(query) || !AppConfig.instance.browserSearchSuggestions) {
+      return;
+    }
     final generation = ++_suggestionGeneration;
     _suggestionDebounce = Timer(const Duration(milliseconds: 250), () {
       unawaited(_loadEngineSuggestions(query, generation));

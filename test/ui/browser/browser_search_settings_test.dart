@@ -36,6 +36,7 @@ void main() {
     expect(config.contains('browserSearchSuggestionUrl'), isTrue);
     expect(config.contains('kSearchSuggestionUrls'), isTrue);
     expect(config.contains("contains('%s')"), isTrue);
+    expect(config.contains('browserSearchSuggestionsMigrated'), isTrue);
   });
 
   test('历史显示开关带文字标签', () {
@@ -55,6 +56,17 @@ void main() {
     expect(search.contains('SearchKeywordInput.clean(rawKey)'), isTrue);
     final analyzeUrl = read('lib/models/analyze_rule/analyze_url.dart');
     expect(analyzeUrl.contains('_jsResultToString'), isTrue);
+  });
+
+  test('输入时始终显示当前输入项作为即时候选', () {
+    final source = read('lib/ui/browser/browser_home_page.dart');
+    expect(source.contains('final local = <String>[query];'), isTrue);
+    expect(source.contains('_suggestions.value = local.take(8).toList();'), isTrue);
+    expect(
+      source.contains('browserSearchSuggestionsMigrated'),
+      isFalse,
+      reason: '迁移标记属于 AppConfig，不应散落在页面',
+    );
   });
 
   test('搜索引擎建议兼容 JSON / JSONP / HTML 响应', () {

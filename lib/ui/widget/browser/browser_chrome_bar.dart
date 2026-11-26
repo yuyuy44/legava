@@ -174,13 +174,18 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.isLoading ? widget.onStop : widget.onReload,
                 ),
+                if (widget.onHistory != null)
+                  IconButton(
+                    icon: const Icon(Icons.history),
+                    tooltip: AppI18n.t('history'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.onHistory,
+                  ),
                 PopupMenuButton<String>(
                   iconColor: theme.colorScheme.onSurfaceVariant,
                   tooltip: AppI18n.t('menu'),
                   onSelected: (value) {
                     switch (value) {
-                      case 'history':
-                        widget.onHistory?.call();
                       case 'copy':
                         widget.onCopy?.call();
                       case 'share':
@@ -190,11 +195,6 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (widget.onHistory != null)
-                      PopupMenuItem(
-                        value: 'history',
-                        child: Text(AppI18n.t('history')),
-                      ),
                     if (widget.onCopy != null)
                       PopupMenuItem(
                         value: 'copy',

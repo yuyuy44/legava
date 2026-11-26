@@ -2554,10 +2554,26 @@ class AppConfig {
       prefs.setString(PreferKey.customSearchEngineUrl, value);
 
   /// 是否启用搜索引擎建议（默认开启）
-  bool get browserSearchSuggestions =>
-      prefs.getBool(PreferKey.browserSearchSuggestions) ?? true;
-  set browserSearchSuggestions(bool value) =>
-      prefs.setBool(PreferKey.browserSearchSuggestions, value);
+  ///
+  /// 旧版本写入过 false，但当时没有“建议”设置入口；迁移一次到默认开启，
+  /// 之后用户的显式选择会被保留。
+  bool get browserSearchSuggestions {
+    if (!prefs.containsKey(PreferKey.browserSearchSuggestionsMigrated)) {
+      unawaited(
+        prefs.setBool(PreferKey.browserSearchSuggestionsMigrated, true),
+      );
+      unawaited(prefs.setBool(PreferKey.browserSearchSuggestions, true));
+      return true;
+    }
+    return prefs.getBool(PreferKey.browserSearchSuggestions) ?? true;
+  }
+
+  set browserSearchSuggestions(bool value) {
+    unawaited(
+      prefs.setBool(PreferKey.browserSearchSuggestionsMigrated, true),
+    );
+    unawaited(prefs.setBool(PreferKey.browserSearchSuggestions, value));
+  }
 
   /// 用户自定义的搜索引擎建议接口模板；留空表示跟随当前搜索引擎。
   /// 必须包含 `%s` 关键词占位符才生效。
