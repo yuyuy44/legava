@@ -15,9 +15,16 @@ class HistoryToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: AppI18n.t('show_search_history'),
-      child: Switch(value: value, onChanged: onChanged),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          AppI18n.t('show_search_history'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(width: 4),
+        Switch(value: value, onChanged: onChanged),
+      ],
     );
   }
 }

@@ -1578,8 +1578,8 @@ $bindingsScript
     // 仅 RSS 作用域会绑定这些方法。
     _jsBridge!.register('javaSearchBook', (args) {
       final list = args is List ? args : <dynamic>[args];
-      final key = list.isNotEmpty ? list[0]?.toString() ?? '' : '';
-      if (key.isEmpty) return null;
+      final key = SearchKeywordInput.clean(list.isNotEmpty ? list[0] : null);
+      if (key == null) return null;
       // 上游 java.searchBook(key, source) 的第二参可指定单源。
       String? origin;
       if (list.length > 1 && list[1] is Map) {

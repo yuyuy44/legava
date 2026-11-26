@@ -2553,13 +2553,13 @@ class AppConfig {
   set customSearchEngineUrl(String value) =>
       prefs.setString(PreferKey.customSearchEngineUrl, value);
 
-  /// 是否启用搜索引擎建议（默认关闭，避免额外网络请求）
+  /// 是否启用搜索引擎建议（默认开启）
   bool get browserSearchSuggestions =>
-      prefs.getBool(PreferKey.browserSearchSuggestions) ?? false;
+      prefs.getBool(PreferKey.browserSearchSuggestions) ?? true;
   set browserSearchSuggestions(bool value) =>
       prefs.setBool(PreferKey.browserSearchSuggestions, value);
 
-  /// 搜索引擎建议接口模板；留空时按当前搜索引擎使用内置默认建议接口。
+  /// 用户自定义的搜索引擎建议接口模板；留空表示跟随当前搜索引擎。
   /// 必须包含 `%s` 关键词占位符才生效。
   String get browserSearchSuggestionUrl =>
       prefs.getString(PreferKey.browserSearchSuggestionUrl) ?? '';
@@ -2580,9 +2580,12 @@ class AppConfig {
   String get searchSuggestionUrl {
     final custom = browserSearchSuggestionUrl.trim();
     if (custom.contains('%s')) return custom;
-    return kSearchSuggestionUrls[browserSearchEngine] ??
-        kSearchSuggestionUrls['baidu']!;
+    return suggestionUrlFor(browserSearchEngine);
   }
+
+  /// 搜索引擎的默认建议接口；当前引擎没有内置接口时回退百度。
+  static String suggestionUrlFor(String engine) =>
+      kSearchSuggestionUrls[engine] ?? kSearchSuggestionUrls['baidu']!;
 
   /// 是否用系统外部浏览器打开（false 为应用内 WebView）
   ///

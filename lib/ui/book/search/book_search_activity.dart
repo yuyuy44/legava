@@ -16,7 +16,8 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/view_models/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legava/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legava/ui/book/info/book_info_activity.dart';
-import 'package:legava/ui/widget/history_toggle.dart'; // BookInfoActivity
+import 'package:legava/ui/widget/history_toggle.dart';
+import 'package:legava/utils/search_keyword.dart'; // BookInfoActivity
 import 'package:legava/ui/book/source/manage/book_source_activity.dart';
 
 import 'search_result_filter.dart'; // filterSearchResults // BookSourceManageScreen
@@ -261,7 +262,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       ) {
         if (mounted) {
           setState(() {
-            _searchHistory = keywords.map((k) => k.word).toList();
+            _searchHistory = keywords
+                .map((k) => k.word)
+                .where(SearchKeywordInput.isValid)
+                .toList();
           });
         }
       });
@@ -277,7 +281,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       ) {
         if (mounted) {
           setState(() {
-            _searchHistory = keywords.map((k) => k.word).toList();
+            _searchHistory = keywords
+                .map((k) => k.word)
+                .where(SearchKeywordInput.isValid)
+                .toList();
           });
         }
       });
@@ -294,8 +301,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   Future<void> _performSearch(String keyword) async {
     // 对应原项目 SearchViewModel.search Line 98-112
     // 空字符串表示继续搜索下一页（对应原项目 viewModel.search("")）
-    final searchKey = keyword.isEmpty ? _searchController.text.trim() : keyword;
-    if (searchKey.isEmpty) return;
+    final rawKey = keyword.isEmpty ? _searchController.text.trim() : keyword;
+    final searchKey = SearchKeywordInput.clean(rawKey);
+    if (searchKey == null) return;
 
     final isNewSearch = keyword.isNotEmpty;
 

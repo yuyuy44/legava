@@ -25,15 +25,36 @@ void main() {
     expect(source.contains('suggestionController'), isTrue);
     expect(source.contains('browserSearchSuggestions = suggestions'), isTrue);
     expect(
-      source.contains('browserSearchSuggestionUrl = suggestionUrl'),
+      source.contains('browserSearchSuggestionUrl = customSuggestionUrl'),
       isTrue,
     );
+    expect(source.contains('AppConfig.suggestionUrlFor(selected)'), isTrue);
+    expect(source.contains('hintText: defaultSuggestionUrl'), isTrue);
 
     final config = read('lib/helpers/config/app_config.dart');
     expect(config.contains('browserSearchSuggestions'), isTrue);
     expect(config.contains('browserSearchSuggestionUrl'), isTrue);
     expect(config.contains('kSearchSuggestionUrls'), isTrue);
     expect(config.contains("contains('%s')"), isTrue);
+  });
+
+  test('历史显示开关带文字标签', () {
+    final source = read('lib/ui/widget/history_toggle.dart');
+    expect(source.contains("AppI18n.t('show_search_history')"), isTrue);
+    expect(source.contains('Switch(value: value'), isTrue);
+  });
+
+  test('无效 Future 关键词不会写入搜索或 URL', () {
+    final util = read('lib/utils/search_keyword.dart');
+    expect(util.contains('value is Future'), isTrue);
+    expect(util.contains("instance of 'future"), isTrue);
+
+    final jsExt = read('lib/helpers/js_extensions.dart');
+    expect(jsExt.contains('SearchKeywordInput.clean(key)'), isTrue);
+    final search = read('lib/ui/book/search/book_search_activity.dart');
+    expect(search.contains('SearchKeywordInput.clean(rawKey)'), isTrue);
+    final analyzeUrl = read('lib/models/analyze_rule/analyze_url.dart');
+    expect(analyzeUrl.contains('_jsResultToString'), isTrue);
   });
 
   test('搜索引擎建议兼容 JSON / JSONP / HTML 响应', () {

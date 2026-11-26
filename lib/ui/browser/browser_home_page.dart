@@ -143,7 +143,14 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
           if (result.length >= 8) return;
         }
       } else if (value is Map) {
-        for (final key in ['s', 'data', 'suggestions', 'items', 'result']) {
+        for (final key in [
+          's',
+          'data',
+          'suggestions',
+          'items',
+          'result',
+          'phrase',
+        ]) {
           final item = value[key];
           if (item != null) walk(item, depth + 1);
           if (result.length >= 8) return;
@@ -394,18 +401,43 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     final customController = TextEditingController(
       text: AppConfig.instance.customSearchEngineUrl,
     );
-    final suggestionController = TextEditingController(
-      text: AppConfig.instance.browserSearchSuggestionUrl,
-    );
     String selected = AppConfig.instance.browserSearchEngine;
+    String defaultSuggestionUrl = AppConfig.suggestionUrlFor(selected);
+    bool suggestionEdited = false;
+    final savedSuggestionUrl = AppConfig.instance.browserSearchSuggestionUrl;
+    final initialSuggestionUrl = savedSuggestionUrl.contains('%s')
+        ? savedSuggestionUrl
+        : defaultSuggestionUrl;
+    final suggestionController = TextEditingController(
+      text: initialSuggestionUrl,
+    );
+    suggestionController.addListener(() {
+      if (suggestionController.text == defaultSuggestionUrl) return;
+      suggestionEdited = true;
+    });
     String position = _searchBarPosition;
     bool suggestions = AppConfig.instance.browserSearchSuggestions;
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('browser_settings'.getString(context)),
+        builder: (context, setDialogState) {
+          void selectEngine(String value) {
+            setDialogState(() {
+              final oldDefault = AppConfig.suggestionUrlFor(selected);
+              if (!suggestionEdited ||
+                  suggestionController.text.isEmpty ||
+                  suggestionController.text == oldDefault) {
+                defaultSuggestionUrl = AppConfig.suggestionUrlFor(value);
+                suggestionController.text = defaultSuggestionUrl;
+                suggestionEdited = false;
+              }
+              selected = value;
+            });
+          }
+
+          return AlertDialog(
+            title: Text('browser_settings'.getString(context)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -426,7 +458,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                             color: Theme.of(context).colorScheme.primary,
                           )
                         : null,
-                    onTap: () => setDialogState(() => selected = key),
+                    onTap: () => selectEngine(key),
                   ),
                 ListTile(
                   dense: true,
@@ -437,7 +469,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                           color: Theme.of(context).colorScheme.primary,
                         )
                       : null,
-                  onTap: () => setDialogState(() => selected = 'custom'),
+                  onTap: () => selectEngine('custom'),
                 ),
                 if (selected == 'custom') ...[
                   const SizedBox(height: 8),
@@ -468,7 +500,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                   controller: suggestionController,
                   decoration: InputDecoration(
                     labelText: 'search_suggestion_url'.getString(context),
-                    hintText: AppConfig.kSearchSuggestionUrls[selected] ?? '',
+                    hintText: defaultSuggestionUrl,
                     isDense: true,
                     border: const OutlineInputBorder(),
                   ),
@@ -514,8 +546,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               onPressed: () => Navigator.of(context).pop(true),
               child: Text('confirm'.getString(context)),
             ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
 
@@ -530,12 +563,20 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       selected = 'baidu';
     }
 
+    final effectiveSuggestionUrl = AppConfig.suggestionUrlFor(selected);
+    final customSuggestionUrl =
+        suggestionUrl.isNotEmpty &&
+            suggestionUrl != effectiveSuggestionUrl &&
+            suggestionUrl.contains('%s')
+        ? suggestionUrl
+        : '';
+
     if (!mounted) return;
     setState(() => _searchBarPosition = position);
     AppConfig.instance.browserSearchEngine = selected;
     AppConfig.instance.browserSearchBarPosition = position;
     AppConfig.instance.browserSearchSuggestions = suggestions;
-    AppConfig.instance.browserSearchSuggestionUrl = suggestionUrl;
+    AppConfig.instance.browserSearchSuggestionUrl = customSuggestionUrl;
     if (selected == 'custom') {
       AppConfig.instance.customSearchEngineUrl = customUrl;
     }

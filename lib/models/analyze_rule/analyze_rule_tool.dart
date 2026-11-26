@@ -67,6 +67,7 @@ import 'analyze_by_xpath.dart';
 import 'rule_data_interface.dart';
 import 'source_rule.dart';
 import 'package:legava/utils/html_entities.dart';
+import 'package:legava/utils/search_keyword.dart';
 import 'js_eval_profiler.dart';
 part 'analyze_rule_tool_parts.dart';
 

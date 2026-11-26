@@ -419,7 +419,7 @@ class AnalyzeUrl {
       }
 
       final jsCode = match.group(1) ?? match.group(2) ?? '';
-      result = _evalJsSync(jsCode, result).toString();
+      result = _jsResultToString(_evalJsSync(jsCode, result));
       start = match.end;
     }
 
@@ -480,7 +480,7 @@ class AnalyzeUrl {
             // 对应上游 `evalJS(it) ?: ""`：无返回值的副作用调用
             //（如 {{cookie.removeCookie(source.key)}}）应替换成空串，
             // 而不是字符串 'null'（会让 URL 前缀变成 "null/..."）。
-            return _emptyToSentinel(jsResult?.toString() ?? '');
+            return _emptyToSentinel(_jsResultToString(jsResult));
           }
         },
       );
@@ -507,6 +507,24 @@ class AnalyzeUrl {
 
   static String _stripEmptySentinels(String value) =>
       value.replaceAll(_emptySentinel, '');
+
+  /// JS 求值结果转 URL 字符串。
+  ///
+  /// QuickJS 的异步桥返回 Promise；同步路径下它可能以 `Future<dynamic>` 对象
+  /// 出现。直接 `toString()` 会把 `Instance of 'Future<dynamic>'` 拼进 URL，
+  /// 发起请求后才报 unknown host。这里统一当作“未取值”处理为空串。
+  static String _jsResultToString(Object? value) {
+    if (value == null || value is Future) return '';
+    final text = value.toString().trim();
+    final lower = text.toLowerCase();
+    if (lower.contains("instance of 'future") ||
+        lower.contains('future<') ||
+        lower.contains('futuredynamic') ||
+        lower == '[object promise]') {
+      return '';
+    }
+    return text;
+  }
 
   /// 替换页数区间（对应上游 `pagePattern = Pattern.compile("<(.*?)>")`）
   void _replacePageNumbers() {
@@ -559,7 +577,7 @@ class AnalyzeUrl {
 
       final jsCode = match.group(1) ?? match.group(2) ?? '';
       final evaluated = await _evalJsAsync(jsCode, result);
-      result = evaluated?.toString() ?? '';
+      result = _jsResultToString(evaluated);
       start = match.end;
     }
 
@@ -624,7 +642,7 @@ class AnalyzeUrl {
     if (jsResult is num && jsResult % 1 == 0) {
       return jsResult.toInt().toString();
     }
-    return jsResult?.toString() ?? '';
+    return _jsResultToString(jsResult);
   }
 
   /// 异步执行一段 JS（URL 求值用）
@@ -817,7 +835,7 @@ class AnalyzeUrl {
             final jsStr = options['js'] as String?;
             if (jsStr != null && jsStr.isNotEmpty) {
               final jsResult = _evalJsSync(jsStr, url);
-              url = jsResult.toString();
+              url = _jsResultToString(jsResult);
             }
           }
 

@@ -30,6 +30,7 @@ import '../models/analyze_rule/query_ttf.dart';
 
 import 'package:legava/utils/app_navigator.dart'; // AppNavigator
 import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
+import 'package:legava/utils/search_keyword.dart'; // SearchKeywordInput
 import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp（queryTTF 的 URL 分支）
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen（java.searchBook）
 import 'package:legava/ui/widget/dialog/bottom_web_view_sheet.dart'; // 半屏内置浏览器
@@ -1833,8 +1834,8 @@ mixin JsExtensions {
   /// 的 `source` 对象（含 bookSourceUrl / bookSourceName），到 Dart 桥是 Map。
   /// 取不到时退回「全局搜索」，不会让按钮完全失效。
   bool searchBook(dynamic key, [dynamic bookSource]) {
-    final keyword = key?.toString().trim() ?? '';
-    if (keyword.isEmpty) return false;
+    final keyword = SearchKeywordInput.clean(key);
+    if (keyword == null) return false;
 
     String? scope;
     if (bookSource is Map) {
