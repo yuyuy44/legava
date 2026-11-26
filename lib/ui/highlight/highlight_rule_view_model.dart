@@ -14,13 +14,14 @@ import 'package:legava/data/dao/highlight_rule_dao.dart'; // HighlightRuleDao
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava/helpers/highlight/highlight_rule_loader.dart'; // HighlightRuleLoader
+
 // AppI18n
 
 /// 高亮规则列表
-final highlightRuleListProvider = AsyncNotifierProvider<
-    HighlightRuleListViewModel, List<HighlightRule>>(
-  HighlightRuleListViewModel.new,
-);
+final highlightRuleListProvider =
+    AsyncNotifierProvider<HighlightRuleListViewModel, List<HighlightRule>>(
+      HighlightRuleListViewModel.new,
+    );
 
 class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
   @override
@@ -75,6 +76,23 @@ class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
   /// 启停
   Future<void> setEnabled(HighlightRule rule, bool enabled) async {
     await _dao.updateRule(rule.copyWith(isEnabled: enabled));
+    await reload();
+  }
+
+  /// 批量启用/禁用（对应上游 viewModel.enableSelection）
+  Future<void> setEnabledBatch(Set<String> uuids, bool enabled) async {
+    final targets = (await _dao.all).where((r) => uuids.contains(r.uuid));
+    for (final rule in targets) {
+      await _dao.updateRule(rule.copyWith(isEnabled: enabled));
+    }
+    await reload();
+  }
+
+  /// 批量删除（对应上游 SelectActionBar 主操作 delete）
+  Future<void> deleteBatch(Set<String> uuids) async {
+    for (final rule in await _dao.all) {
+      if (uuids.contains(rule.uuid)) await _dao.deleteRule(rule);
+    }
     await reload();
   }
 

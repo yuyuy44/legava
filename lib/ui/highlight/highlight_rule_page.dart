@@ -4,7 +4,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
@@ -14,6 +16,7 @@ import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGrou
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/helpers/highlight/highlight_action_trigger.dart';
 import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // showHighlightRuleEditDialog
@@ -34,6 +37,10 @@ class HighlightRulePage extends ConsumerStatefulWidget {
 class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
   /// 当前分组筛选，空串表示全部
   String _groupFilter = '';
+
+  /// 批量选择（对应上游 SelectActionBar）
+  final Set<String> _selected = {};
+  bool _isSelectionMode = false;
 
   /// 导出规则为 JSON（对应原项目 exportRules Line 175-190）
   ///
@@ -60,10 +67,33 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       // 与替换规则页一致：路径进剪贴板，方便用户找到文件
       await Clipboard.setData(ClipboardData(text: savedPath));
       if (!mounted) return;
-      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath),);
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath));
     } catch (e) {
       if (!mounted) return;
       AppToast.showMessage(I18nFmt.exportFailedArg(e));
+    }
+  }
+
+  /// 从本地 JSON 文件导入（对应上游 HighlightRuleActivity.kt:57-59,120-125）
+  Future<void> _importFromFile() async {
+    try {
+      final files = await openFiles(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (files.isEmpty || !mounted) return;
+      final bytes = await files.first.readAsBytes();
+      final text = utf8.decode(bytes, allowMalformed: true);
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => ImportHighlightRuleDialog(initialText: text),
+      );
+      if (ok == true && mounted) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.showMessage(I18nFmt.importFailedArg(e));
     }
   }
 
@@ -75,16 +105,11 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
       appBar: AppBar(
         title: Text(AppI18n.t('highlight_rule')),
         actions: [
+          // 对应上游 menu_import_local：先选 .json 文件，再传入导入对话框
           IconButton(
             icon: const Icon(Icons.file_upload),
             tooltip: AppI18n.t('import'),
-            onPressed: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (_) => const ImportHighlightRuleDialog(),
-              );
-              if (ok == true && mounted) setState(() {});
-            },
+            onPressed: _importFromFile,
           ),
           // 导出全部（对应原项目 menu_export_all）
           IconButton(
@@ -115,10 +140,17 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
           if (shown.isEmpty) {
             return EmptyView(text: AppI18n.t('highlight_rule_empty'));
           }
-          return ListView.builder(
-            itemCount: shown.length,
-            itemBuilder: (context, index) =>
-                _buildTile(context, ref, shown[index]),
+          return Column(
+            children: [
+              if (_isSelectionMode) _buildSelectActionBar(),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (context, index) =>
+                      _buildTile(context, ref, shown[index]),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -127,6 +159,97 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  /// 批量选择操作栏（对应上游 SelectActionBar + replace_rule_sel.xml）
+  Widget _buildSelectActionBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.1),
+      child: Row(
+        children: [
+          Text('${_selected.length}'),
+          const Spacer(),
+          IconButton(
+            icon: const Icon(Icons.select_all),
+            tooltip: AppI18n.t('select_all'),
+            onPressed: () => setState(() {
+              _selected.addAll(
+                ref.read(highlightRuleListProvider).value?.map((r) => r.uuid) ??
+                    const <String>[],
+              );
+            }),
+          ),
+          IconButton(
+            icon: const Icon(Icons.deselect),
+            onPressed: () => setState(() => _selected.clear()),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: AppI18n.t('select_action'),
+            onSelected: _onSelectionMenuSelected,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'enable',
+                child: Text(AppI18n.t('enable_selected')),
+              ),
+              PopupMenuItem(
+                value: 'disable',
+                child: Text(AppI18n.t('disable_selected')),
+              ),
+              PopupMenuItem(
+                value: 'top',
+                child: Text(AppI18n.t('top_selected')),
+              ),
+              PopupMenuItem(
+                value: 'bottom',
+                child: Text(AppI18n.t('bottom_selected')),
+              ),
+              PopupMenuItem(value: 'delete', child: Text(AppI18n.t('delete'))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onSelectionMenuSelected(String value) async {
+    final notifier = ref.read(highlightRuleListProvider.notifier);
+    switch (value) {
+      case 'enable':
+        await notifier.setEnabledBatch(_selected, true);
+      case 'disable':
+        await notifier.setEnabledBatch(_selected, false);
+      case 'top':
+        await notifier.move(_selected, true);
+      case 'bottom':
+        await notifier.move(_selected, false);
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(AppI18n.t('delete')),
+            content: Text('${_selected.length}'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(AppI18n.t('cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(AppI18n.t('ok')),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        await notifier.deleteBatch(_selected);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _isSelectionMode = false;
+    });
   }
 
   /// 高亮唤起方式选择（对应上游 highlightActionTrigger 四取值）
@@ -271,12 +394,38 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      leading: Switch(
-        value: rule.isEnabled,
-        onChanged: (v) => unawaited(
-          ref.read(highlightRuleListProvider.notifier).setEnabled(rule, v),
-        ),
-      ),
+      leading: _isSelectionMode
+          ? Checkbox(
+              value: _selected.contains(rule.uuid),
+              onChanged: (checked) => setState(() {
+                if (checked == true) {
+                  _selected.add(rule.uuid);
+                } else {
+                  _selected.remove(rule.uuid);
+                }
+              }),
+            )
+          : Switch(
+              value: rule.isEnabled,
+              onChanged: (v) => unawaited(
+                ref
+                    .read(highlightRuleListProvider.notifier)
+                    .setEnabled(rule, v),
+              ),
+            ),
+      onLongPress: () => setState(() {
+        _isSelectionMode = true;
+        _selected.add(rule.uuid);
+      }),
+      onTap: _isSelectionMode
+          ? () => setState(() {
+              if (_selected.contains(rule.uuid)) {
+                _selected.remove(rule.uuid);
+              } else {
+                _selected.add(rule.uuid);
+              }
+            })
+          : null,
       trailing: PopupMenuButton<_RuleAction>(
         onSelected: (action) => _onAction(context, ref, action, rule),
         itemBuilder: (context) => [
