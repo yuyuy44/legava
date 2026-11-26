@@ -9,6 +9,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -25,7 +26,9 @@ import 'package:legava/helpers/source_share_passphrase.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
 import 'package:legava/models/auto_task/cron_schedule.dart';
 import 'package:legava/services/auto_task_runner.dart';
+import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'auto_task_debug_page.dart';
@@ -176,9 +179,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
         icon: const Icon(Icons.close),
         onPressed: notifier.exitMultiSelect,
       ),
-      title: Text(
-        I18nFmt.selectedCountArg(state.selectedIds.length),
-      ),
+      title: Text(I18nFmt.selectedCountArg(state.selectedIds.length)),
       actions: [
         IconButton(
           icon: Icon(
@@ -245,6 +246,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
                   unawaited(_handleItemMenu(value, task, notifier)),
               itemBuilder: (context) => [
                 PopupMenuItem(value: 'edit', child: Text(AppI18n.t('edit'))),
+                PopupMenuItem(value: 'login', child: Text(AppI18n.t('login'))),
                 PopupMenuItem(
                   value: 'run',
                   child: Text(AppI18n.t('auto_task_run_now')),
@@ -433,9 +435,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
       // 路径进剪贴板，方便用户找到文件（与其他导出页一致）
       await Clipboard.setData(ClipboardData(text: savedPath));
       if (!mounted) return;
-      _showSnack(
-        I18nFmt.exportSuccessPathCopiedArg(savedPath),
-      );
+      _showSnack(I18nFmt.exportSuccessPathCopiedArg(savedPath));
     } catch (e) {
       if (!mounted) return;
       _showSnack(I18nFmt.exportFailedArg(e));
@@ -535,16 +535,37 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
     switch (value) {
       case 'edit':
         await _openEditor(task);
+      case 'login':
+        await _openLogin(task);
       case 'run':
         await _runNow(task);
       case 'clear_log':
         await notifier.clearRunLog(task.id);
       case 'delete':
         final ok = await _confirm(
-          I18nFmt.autoTaskDeleteConfirm(task.name.isEmpty ? task.id : task.name,),
+          I18nFmt.autoTaskDeleteConfirm(
+            task.name.isEmpty ? task.id : task.name,
+          ),
         );
         if (ok) await notifier.deleteOne(task.id);
     }
+  }
+
+  /// 登录（对应上游 AutoTaskAdapter.kt:134 menu_login，type=autoTask）
+  Future<void> _openLogin(AutoTaskRule task) async {
+    final source = AutoTask.buildSource(task);
+    if (!source.hasLogin()) {
+      if (!mounted) return;
+      AppToast.showMessage(AppI18n.t('source_no_login'));
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            SourceLoginActivity(sourceKey: task.id, sourceType: 'autoTask'),
+      ),
+    );
   }
 
   /// 立即运行（对应上游调试页的运行入口）

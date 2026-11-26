@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert'; // jsonEncode
 
@@ -22,6 +23,7 @@ import 'package:legava/services/http_read_aloud_service.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
 
 import 'source_login_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
@@ -40,6 +42,11 @@ class SourceLoginDialog extends ConsumerStatefulWidget {
 }
 
 class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
+  /// 动态 `@js:` loginUi 求值得到的行（上游 renderLoginUi 的结果）
+  List<RowUi>? _dynamicRows;
+  String? _dynamicLoadedKey;
+  bool _dynamicLoading = false;
+
   final Map<String, TextEditingController> _controllers = {};
 
   /// RowUiType.toggle 的当前值，键为 rowUi.name
@@ -94,10 +101,22 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return const SizedBox.shrink();
     }
 
+    // 动态 `@js:` loginUi：异步求值脚本拿到行配置（上游 renderLoginUi）
+    final sourceKey = source.getTag();
+    if (_dynamicLoadedKey != sourceKey && !_dynamicLoading) {
+      final js = source.getLoginUiJs();
+      if (js != null && js.isNotEmpty) {
+        _dynamicLoading = true;
+        unawaited(_loadDynamicLoginUi(source, js, sourceKey));
+      } else {
+        _dynamicLoadedKey = sourceKey;
+      }
+    }
+
     // 解析 loginUi 配置（对应原项目 Line 58: source.loginUi()）
     // 注意: 因 Dart 不允许 getter 和方法同名，方法名保留为 parseLoginUi
     // 详见 base_source.dart 中的平台限制说明
-    final loginUi = source.parseLoginUi();
+    final loginUi = _dynamicRows ?? source.parseLoginUi();
     final loginInfo = source.getLoginInfoMap();
 
     return Dialog.fullscreen(
@@ -459,16 +478,17 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         '$loginJS\n$buttonFunctionJS',
         bindingsConfig: (engine) {
           engine.evaluate('var result = $jsonData;');
+          engine.evaluate('var book = {}; var chapter = {};');
           _registerLoginUiBridge(engine);
         },
       );
 
       if (mounted) {
-        AppToast.showMessage(I18nFmt.buttonExecuteSuccessFormat(rowUi.name),);
+        AppToast.showMessage(I18nFmt.buttonExecuteSuccessFormat(rowUi.name));
       }
     } catch (e) {
       if (mounted) {
-        AppToast.showMessage(I18nFmt.buttonExecuteFailedFormat(rowUi.name, e),);
+        AppToast.showMessage(I18nFmt.buttonExecuteFailedFormat(rowUi.name, e));
       }
       AppLog().put(
         'LoginUI Button ${rowUi.name} JavaScript error\n$e',
@@ -578,6 +598,44 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     });
   }
 
+  /// 执行 `@js:` loginUi 脚本，把返回的 JSON 变成登录表单行
+  /// 对应上游 SourceLoginDialog.renderLoginUi() L743-770
+  Future<void> _loadDynamicLoginUi(
+    dynamic source,
+    String js,
+    String sourceKey,
+  ) async {
+    try {
+      final loginJs = source.getLoginJs() as String? ?? '';
+      final jsonData = _mapToJsonString(_getLoginData(null));
+      // 上游会把当前登录数据作为 result 注入；本端 evalJSAsync 无绑定钩子，
+      // 直接在脚本前声明同名变量，效果等价。
+      final result = await source.evalJSAsync(
+        'var result = $jsonData;\n$loginJs\n$js',
+      );
+      String? rowsText;
+      if (result is String) {
+        rowsText = result;
+      } else if (result != null) {
+        rowsText = jsonEncode(result);
+      }
+      final rows = rowsText == null ? null : source.parseLoginUiText(rowsText);
+      if (!mounted) return;
+      setState(() {
+        _dynamicRows = rows;
+        _dynamicLoadedKey = sourceKey;
+        _dynamicLoading = false;
+      });
+    } catch (e) {
+      AppLog().put('动态 loginUi 求值失败\n$e', error: e);
+      if (!mounted) return;
+      setState(() {
+        _dynamicLoadedKey = sourceKey;
+        _dynamicLoading = false;
+      });
+    }
+  }
+
   /// 执行 loginUi 相关 JS 并取字符串结果（对应原项目 evalUiJs Line 225-256）
   ///
   /// 原项目注入 result/book/chapter 三个绑定；book/chapter 在本端 ViewModel
@@ -595,6 +653,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         '${loginJs ?? ''}\n$jsStr',
         bindingsConfig: (engine) {
           engine.evaluate('var result = $jsonData;');
+          // 上游还注入 book/chapter（当前阅读上下文）；本端登录页不携带
+          // 阅读上下文，用空对象占位，避免脚本引用时抛 ReferenceError。
+          engine.evaluate('var book = {}; var chapter = {};');
           _registerLoginUiBridge(engine);
         },
       );

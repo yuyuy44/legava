@@ -86,13 +86,16 @@ mixin BaseSource on JsExtensions {
     if (loginUi == null || loginUi!.isEmpty) {
       return null;
     }
+    return parseLoginUiText(loginUi!);
+  }
 
+  /// 解析任意来源的 loginUi JSON（动态 `@js:` 脚本求值结果也走这里）
+  /// 对应上游 `parseLoginUi(String)` 可被 renderLoginUi 复用的语义。
+  List<RowUi>? parseLoginUiText(String text) {
+    if (text.isEmpty) return null;
     try {
-      final decoded = jsonDecode(loginUi!);
-      if (decoded is! List) {
-        return null;
-      }
-
+      final decoded = jsonDecode(text);
+      if (decoded is! List) return null;
       return decoded
           .whereType<Map<String, dynamic>>()
           .map((e) => RowUi.fromJson(e))

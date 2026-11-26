@@ -4,6 +4,7 @@ library;
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/base_source.dart'; // BaseSource
+import 'package:legava/models/auto_task/auto_task.dart'; // AutoTask.buildSource
 import 'package:legava/utils/app_i18n.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -82,6 +83,11 @@ class SourceLoginViewModel extends _$SourceLoginViewModel {
           if (id != null) {
             source = await _appDb.httpTTSDao.get(id);
           }
+          break;
+        case 'autoTask':
+          // 上游 SourceLoginViewModel.kt:61 —— 定时任务按 buildSource 转成书源
+          final task = await AutoTask.get(key);
+          if (task != null) source = AutoTask.buildSource(task);
           break;
         default:
           throw Exception('未知的书源类型: $type');

@@ -1,6 +1,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
-import 'package:legava/ui/login/source_login_v2_dialog.dart';
+import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/toc/toc_activity.dart';
 import 'package:legava/ui/book/audio/audio_play_view_model.dart';
@@ -28,6 +29,7 @@ import 'package:legava/utils/throttle.dart';
 
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import 'audio_skip_credits_dialog.dart'; // 跳过片头片尾
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'audio_play_activity_parts.dart';
@@ -928,11 +930,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          (
-            removed
-                ? 'audio_cache_current_chapter_cleared'
-                : 'audio_cache_current_chapter_not_found'
-          ).getString(context),
+          (removed
+                  ? 'audio_cache_current_chapter_cleared'
+                  : 'audio_cache_current_chapter_not_found')
+              .getString(context),
         ),
         duration: const Duration(seconds: 1),
       ),
@@ -958,12 +959,15 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       case 'login':
         final bookSource = audioState.bookSource;
         if (bookSource != null) {
+          // 统一走 SourceLoginActivity 分派 v1/v2/WebView，
+          // 直接弹 V2Dialog 会让 v1 源和纯 WebView 源的入口失效。
           unawaited(
-            showDialog(
-              context: context,
-              builder: (context) => SourceLoginV2Dialog(
-                sourceKey: bookSource.bookSourceUrl,
-                sourceType: 'bookSource',
+            Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => SourceLoginActivity(
+                  sourceKey: bookSource.bookSourceUrl,
+                  sourceType: 'bookSource',
+                ),
               ),
             ),
           );

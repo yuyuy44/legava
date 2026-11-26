@@ -18,6 +18,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -41,7 +42,7 @@ import '../../helpers/config/video_play_config.dart';
 import '../../helpers/source/source_call_back.dart';
 import '../../ui/about/app_log_dialog.dart';
 import '../../ui/book/source/edit/book_source_edit_activity.dart';
-import '../../ui/login/source_login_v2_dialog.dart';
+import '../login/source_login_activity.dart';
 import '../../helpers/videoplayer/video_pip.dart';
 import '../../helpers/videoplayer/video_player_helper.dart';
 import '../../helpers/videoplayer/video_cache_manager.dart';
@@ -50,7 +51,9 @@ import '../../helpers/videoplayer/mpd_temp_file.dart';
 import '../../receivers/media_button_receiver.dart';
 import '../../services/audio_service_handler.dart';
 import '../../helpers/media_help.dart';
+
 import 'package:audio_session/audio_session.dart';
+
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rss_star.dart';
 import '../../models/video/danmaku.dart';
@@ -86,10 +89,13 @@ class VideoPlayerActivity extends StatefulWidget {
 
   /// RSS 源 URL（sourceType=rss 时的 sourceKey）
   final String? origin;
+
   /// RSS 记录 link（对应上游 record extra）
   final String? record;
+
   /// RSS 文章里解析出的视频直链（阶段1：已解析好直接播）
   final String? directUrl;
+
   /// RSS 视频标题
   final String? videoTitle;
 
@@ -107,15 +113,16 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
   /// 章节正文解析后的真实播放地址（对应上游 VideoPlay.videoUrl）
   /// 外开/复制/播放器都用它，不能用未解析的章节 URL。
   String? _resolvedPlayUrl;
+
   /// 当前已注册到 HLS 代理的原始 URL（切集/退出时注销）
   String? _proxyRegisteredUrl;
+
   /// 音频焦点中断订阅（来电/其它 App 抢占时暂停）
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   bool _wasPlayingBeforeInterruption = false;
 
   /// RSS 视频模式（直链 + 源 URL 齐全）
-  bool get _isRssMode =>
-      widget.directUrl != null && widget.origin != null;
+  bool get _isRssMode => widget.directUrl != null && widget.origin != null;
 
   /// HLS 分段流：需走本地代理边播边缓存（progressive 走整文件缓存）
   static bool _isHlsUrl(String url) {
@@ -424,10 +431,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         final source = _book != null
             ? await appDb.bookSourceDao.getBookSource(_book!.origin)
             : null;
-        playUrl = await HttpCacheProxy.instance.register(
-          info.url,
-          source,
-        );
+        playUrl = await HttpCacheProxy.instance.register(info.url, source);
         _proxyRegisteredUrl = info.url;
         // header 由代理回源时注入，播放器请求本地地址无需鉴权头
         playHeaders = const {};
@@ -476,7 +480,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         unawaited(controller.play());
         // 直接全屏播放（对应上游 ctStartFull）：必须先开 autoPlay，
         // 且不能与「默认小窗」同时生效——全屏优先，避免启动即被 PiP 接管。
-        if (_config.startFull && !_config.defaultFloatWindow && !_isFullscreen) {
+        if (_config.startFull &&
+            !_config.defaultFloatWindow &&
+            !_isFullscreen) {
           unawaited(_toggleFullscreen());
         }
       }
@@ -794,9 +800,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(AppI18n.t('add_to_bookshelf')),
-        content: Text(
-          I18nFmt.checkAddBookshelf(book.name),
-        ),
+        content: Text(I18nFmt.checkAddBookshelf(book.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -876,7 +880,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         await appDb.rssStarDao.deleteRssStar(origin: origin, link: record);
       } else {
         final rec = await appDb.rssReadRecordDao.getRecord(record, origin);
-        final star = rec?.toStar() ??
+        final star =
+            rec?.toStar() ??
             RssStar(
               origin: origin,
               link: record,
@@ -947,9 +952,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppI18n.t(
-            removed ? 'video_cache_cleared' : 'video_cache_not_found',
-          ),
+          AppI18n.t(removed ? 'video_cache_cleared' : 'video_cache_not_found'),
         ),
         duration: const Duration(seconds: 1),
       ),
@@ -1000,8 +1003,14 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
           value: 'clear_video_cache',
           child: Text(AppI18n.t('clear_cache')),
         ),
-        PopupMenuItem(value: 'copy_url', child: Text(AppI18n.t('copy_play_url'))),
-        PopupMenuItem(value: 'edit_source', child: Text(AppI18n.t('edit_source'))),
+        PopupMenuItem(
+          value: 'copy_url',
+          child: Text(AppI18n.t('copy_play_url')),
+        ),
+        PopupMenuItem(
+          value: 'edit_source',
+          child: Text(AppI18n.t('edit_source')),
+        ),
         PopupMenuItem(value: 'log', child: Text(AppI18n.t('app_log'))),
         PopupMenuItem(
           value: 'open_other',
@@ -1035,12 +1044,15 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
         );
       case 'login':
         if (source != null) {
+          // 统一走 SourceLoginActivity 分派 v1/v2/WebView，
+          // 直接弹 V2Dialog 会让 v1 源和纯 WebView 源的入口失效。
           unawaited(
-            showDialog(
-              context: context,
-              builder: (context) => SourceLoginV2Dialog(
-                sourceKey: source.bookSourceUrl,
-                sourceType: 'bookSource',
+            Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => SourceLoginActivity(
+                  sourceKey: source.bookSourceUrl,
+                  sourceType: 'bookSource',
+                ),
               ),
             ),
           );
@@ -1062,9 +1074,8 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => BookSourceEditActivity(
-                  bookSourceUrl: source.bookSourceUrl,
-                ),
+                builder: (context) =>
+                    BookSourceEditActivity(bookSourceUrl: source.bookSourceUrl),
               ),
             ),
           );
