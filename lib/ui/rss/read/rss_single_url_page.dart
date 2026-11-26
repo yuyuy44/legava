@@ -16,6 +16,7 @@ import '../../../helpers/source/source_login_visibility.dart';
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -29,6 +30,7 @@ import '../../../helpers/webview/webview_utils.dart' as wv;
 import '../../../helpers/webview/webview_history.dart';
 import '../../about/app_log_dialog.dart';
 import '../../login/source_login_activity.dart';
+import '../../widget/browser/browser_chrome_bar.dart';
 import '../article/read_record_dialog.dart';
 import '../article/rss_read_record_navigator.dart';
 import '../source/edit/rss_source_edit_activity.dart';
@@ -67,14 +69,10 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
   /// 当前页面地址（分享 / 浏览器打开用，跟随重定向后的最终地址）
   String _currentUrl = '';
 
-  /// 底部网址状态栏显示的内容（增强功能，用户要求保留）
-  String _statusBarText = '';
-
   @override
   void initState() {
     super.initState();
     _currentUrl = widget.url;
-    _statusBarText = widget.url;
     _startLoadWatchdog();
   }
 
@@ -100,7 +98,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         // 左上角关闭按钮（对应上游 AppBar leading 的关闭）
@@ -176,7 +173,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
               setState(() {
                 _isLoading = true;
                 _currentUrl = current;
-                _statusBarText = current;
               });
             },
             onPageFinished: (current) {
@@ -189,7 +185,6 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
               setState(() {
                 _isLoading = false;
                 _currentUrl = current;
-                _statusBarText = current;
               });
             },
             // 加载进度（对应原项目 onProgressChanged → progressBar）
@@ -217,80 +212,22 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
             ),
         ],
       ),
-      // 底部：网址状态栏 + 导航工具栏
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 网址状态栏（增强功能：显示当前地址与加载状态，用户要求保留）
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 28),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: _isLoading
-                      ? ValueListenableBuilder<double>(
-                          valueListenable: _progress,
-                          builder: (context, progress, _) =>
-                              CircularProgressIndicator(
-                                value: progress > 0 && progress < 1
-                                    ? progress
-                                    : null,
-                                strokeWidth: 2,
-                              ),
-                        )
-                      : Icon(
-                          Icons.link,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _statusBarText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // 导航作为底部工具栏：后退 / 前进 / 历史（与 RSS 阅读页一致）
-          // 刷新已由顶部 AppBar 提供，此处不再重复
-          Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border(top: BorderSide(color: theme.dividerColor)),
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'back'.getString(context),
-                  onPressed: _canGoBack ? _goBack : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_forward),
-                  tooltip: 'forward'.getString(context),
-                  onPressed: _canGoForward ? _goGoForward : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.history),
-                  tooltip: 'history'.getString(context),
-                  onPressed: _showHistory,
-                ),
-              ],
-            ),
-          ),
-        ],
+      // 地址栏与导航按钮统一使用浏览器底栏，贴近真实浏览器操作习惯。
+      bottomNavigationBar: BrowserChromeBar(
+        url: _currentUrl.isNotEmpty ? _currentUrl : widget.url,
+        canGoBack: _canGoBack,
+        canGoForward: _canGoForward,
+        isLoading: _isLoading,
+        progress: _progress,
+        onBack: _goBack,
+        onForward: _goForward,
+        onReload: _reload,
+        onStop: _stopLoading,
+        onHistory: _showHistory,
+        onCopy: _copyUrl,
+        onShare: _share,
+        onOpenExternal: _openExternal,
+        onUrlSubmitted: _navigateTo,
       ),
     );
   }
@@ -328,7 +265,7 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
     } catch (_) {}
   }
 
-  Future<void> _goGoForward() async {
+  Future<void> _goForward() async {
     final controller = _controller;
     if (controller == null) return;
     try {
@@ -347,6 +284,44 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
       // 不能重新加载 widget.url（可能是 http://），否则会再次触发首屏重定向。
       await wv.withWebViewTimeout(controller.reload(), 'reload');
     } catch (_) {}
+  }
+
+  Future<void> _stopLoading() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.stopLoading();
+    } catch (_) {}
+    _stopLoadWatchdog();
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _progress.value = 1;
+    });
+  }
+
+  Future<void> _navigateTo(String value) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final url = value.trim();
+    if (url.isEmpty) return;
+    final normalized = url.startsWith('http://') || url.startsWith('https://')
+        ? url
+        : 'https://$url';
+    await wv.loadUrl(
+      controller,
+      normalized,
+      headers: widget.source.getHeaderMap(),
+    );
+  }
+
+  Future<void> _copyUrl() async {
+    final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+    if (url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      AppToast.show(context, AppI18n.t('copied_to_clipboard'));
+    }
   }
 
   /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）

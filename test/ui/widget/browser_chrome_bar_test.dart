@@ -1,0 +1,55 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// 浏览器式 WebView 底栏接线护栏
+void main() {
+  String read(String path) => File(path).readAsStringSync();
+
+  test('共用底栏具备地址栏、导航、刷新/停止与浏览器菜单', () {
+    final source = read('lib/ui/widget/browser/browser_chrome_bar.dart');
+    expect(source.contains('class BrowserChromeBar'), isTrue);
+    expect(source.contains('TextEditingController'), isTrue);
+    expect(source.contains('TextInputType.url'), isTrue);
+    expect(source.contains('Icons.arrow_back'), isTrue);
+    expect(source.contains('Icons.arrow_forward'), isTrue);
+    expect(source.contains('Icons.refresh'), isTrue);
+    expect(source.contains('Icons.close'), isTrue);
+    expect(source.contains("value: 'history'"), isTrue);
+    expect(source.contains("value: 'copy'"), isTrue);
+    expect(source.contains("value: 'share'"), isTrue);
+    expect(source.contains("value: 'external'"), isTrue);
+  });
+
+  test('通用浏览器页接入共用底栏并有真实进度与停止', () {
+    final source = read('lib/ui/browser/browser_page.dart');
+    expect(source.contains('BrowserChromeBar('), isTrue);
+    expect(source.contains('onProgress: (progress)'), isTrue);
+    expect(source.contains('stopLoading()'), isTrue);
+    expect(source.contains('userAgent: AppConfig.instance.userAgent'), isTrue);
+    expect(source.contains('cookieStore.getCookie(initialUrl)'), isTrue);
+    expect(source.contains('static String _resolveInput'), isTrue);
+    expect(source.contains('AppConfig.instance.searchEngineUrl'), isTrue);
+  });
+
+  test('单 URL 订阅源页用地址栏替换旧状态栏', () {
+    final source = read('lib/ui/rss/read/rss_single_url_page.dart');
+    expect(source.contains('BrowserChromeBar('), isTrue);
+    expect(source.contains('_statusBarText'), isFalse);
+    expect(source.contains('onUrlSubmitted: _navigateTo'), isTrue);
+    expect(source.contains('getHeaderMap()'), isTrue);
+  });
+
+  test('RSS 正文页与书源半屏 WebView 使用同一底栏', () {
+    final article = read('lib/ui/rss/read/read_rss_activity.dart');
+    expect(article.contains('BrowserChromeBar('), isTrue);
+    expect(article.contains('_buildNavToolbar'), isFalse);
+    expect(article.contains('onUrlSubmitted: _navigateTo'), isTrue);
+
+    final sheet = read('lib/ui/widget/dialog/bottom_web_view_sheet.dart');
+    expect(sheet.contains('BrowserChromeBar('), isTrue);
+    expect(sheet.contains('_handleNavigationRequest'), isTrue);
+    expect(sheet.contains("scheme == 'legado'"), isTrue);
+    expect(sheet.contains('_currentUrl.isNotEmpty ? _currentUrl : widget.url'), isTrue);
+  });
+}

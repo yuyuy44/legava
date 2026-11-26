@@ -9,10 +9,14 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
+import 'package:legava/helpers/http/cookie_store.dart';
+import 'package:legava/ui/widget/browser/browser_chrome_bar.dart';
 // String.getString(context) 扩展由 flutter_localization 提供
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -49,6 +53,9 @@ class _BrowserPageState extends State<BrowserPage> {
   String? _currentTitle;
   bool _isLoading = true;
   String? _errorMessage;
+
+  /// 加载进度（0-1），用 ValueNotifier 避免进度回调频繁重建整个页面。
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
 
   /// 是否可后退 / 前进（用于禁用左下角导航按钮，而不是点击后才提示）
   bool _canGoBack = false;
@@ -110,16 +117,36 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void dispose() {
     _navigationFallbackTimer?.cancel();
+    _progress.dispose();
     super.dispose();
   }
 
   /// 创建控制器、装配导航回调，并加载首个地址
   Future<void> _initWebView() async {
-    final controller = await wv.createWebViewController();
+    final initialUrl = _normalize(widget.url);
+    final controller = await wv.createWebViewController(
+      // 与其它 WebView 页一致：使用用户配置的 UA，避免站点返回移动/降级页面。
+      userAgent: AppConfig.instance.userAgent,
+    );
     if (!mounted) return;
     _controller = controller;
 
     _history.titleProvider = () => controller.getTitle();
+
+    // 单 URL 订阅源/浏览器入口共用的 Cookie 上下文。
+    try {
+      final cookieStr = cookieStore.getCookie(initialUrl);
+      final host = Uri.tryParse(initialUrl)?.host ?? '';
+      if (cookieStr != null && cookieStr.isNotEmpty && host.isNotEmpty) {
+        await wv.applyCookiesToWebView(
+          cookieManager: WebViewCookieManager(),
+          cookieStr: cookieStr,
+          host: host,
+        );
+      }
+    } catch (_) {
+      // Cookie 注入失败不阻断页面加载
+    }
 
     await controller.setNavigationDelegate(
       NavigationDelegate(
@@ -129,6 +156,7 @@ class _BrowserPageState extends State<BrowserPage> {
           if (!mounted) return;
           setState(() {
             _isLoading = true;
+            _progress.value = 0;
             _errorMessage = null;
             if (url.isNotEmpty) _currentUrl = url;
           });
@@ -140,6 +168,7 @@ class _BrowserPageState extends State<BrowserPage> {
           if (mounted) {
             setState(() {
               _isLoading = false;
+              _progress.value = 1;
               if (url.isNotEmpty) _currentUrl = url;
             });
           }
@@ -152,6 +181,9 @@ class _BrowserPageState extends State<BrowserPage> {
           } catch (_) {
             // 忽略标题获取失败
           }
+        },
+        onProgress: (progress) {
+          _progress.value = progress / 100.0;
         },
         onNavigationRequest: _handleNavigationRequest,
         onWebResourceError: (error) {
@@ -242,7 +274,24 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  /// 规范化 URL：缺少 scheme 时补 https
+  /// 地址栏输入解析：域名直接访问，关键词走浏览器设置的搜索引擎。
+  static String _resolveInput(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return trimmed;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final looksLikeUrl = !trimmed.contains(' ') &&
+        RegExp(r'^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:\d+)?(/.*)?$')
+            .hasMatch(trimmed);
+    if (looksLikeUrl) return 'https://$trimmed';
+    return AppConfig.instance.searchEngineUrl.replaceAll(
+      '%s',
+      Uri.encodeComponent(trimmed),
+    );
+  }
+
+  /// 规范化 URL：缺少 scheme 时补 https（保留给历史等 URL 场景）
   static String _normalize(String url) {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return trimmed;
@@ -348,40 +397,43 @@ class _BrowserPageState extends State<BrowserPage> {
     }
   }
 
-  /// 底部导航工具栏：后退 / 前进 / 历史记录
-  ///
-  /// 作为 Scaffold 的 bottomNavigationBar，占据独立空间（内容区自动上移），
-  /// 比悬浮按钮更整洁，也不会遮挡网页内容。按钮靠左排列。
-  Widget _buildNavToolbar(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
-          // 不再点击后弹提示——提示出现在底部会遮挡工具栏。
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: AppI18n.t('prev_page'),
-            onPressed: _canGoBack ? _goBack : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.arrow_forward),
-            tooltip: AppI18n.t('next_page'),
-            onPressed: _canGoForward ? _goForward : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: AppI18n.t('history'),
-            onPressed: () => _showHistory(context),
-          ),
-        ],
-      ),
+  /// 停止加载（对应真实浏览器的刷新/停止切换）
+  Future<void> _stopLoading() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.stopLoading();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _progress.value = 1;
+    });
+  }
+
+  /// 在地址栏输入新地址后导航
+  Future<void> _navigateTo(String value) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final url = _resolveInput(value);
+    if (url.isEmpty) return;
+    await wv.loadUrl(controller, url);
+  }
+
+  Future<void> _copyUrl() async {
+    final url = _currentUrl ?? widget.url;
+    if (url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      AppToast.show(context, AppI18n.t('copied_to_clipboard'));
+    }
+  }
+
+  Future<void> _share() async {
+    final url = _currentUrl ?? widget.url;
+    if (url.isEmpty) return;
+    await SharePlus.instance.share(
+      ShareParams(text: url, subject: _currentTitle ?? widget.title),
     );
   }
 
@@ -403,28 +455,11 @@ class _BrowserPageState extends State<BrowserPage> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _currentTitle ?? widget.title ?? AppI18n.t('browser'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15),
-            ),
-            if (_currentUrl != null)
-              Text(
-                _currentUrl!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: theme.textTheme.bodySmall?.color?.withValues(
-                    alpha: 0.6,
-                  ),
-                ),
-              ),
-          ],
+        title: Text(
+          _currentTitle ?? widget.title ?? AppI18n.t('browser'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 15),
         ),
         // 左上角固定为「关闭」（直接退出页面，不回退历史）。
         // 页面内的后退/前进/历史统一放在左下角按钮组，与 RSS 阅读页一致，
@@ -450,16 +485,6 @@ class _BrowserPageState extends State<BrowserPage> {
                 : AppI18n.t('add_bookmark'),
             onPressed: _toggleBookmark,
           ),
-          IconButton(
-            icon: const Icon(Icons.open_in_browser),
-            tooltip: AppI18n.t('open_in_external_browser'),
-            onPressed: _openExternal,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'refresh'.getString(context),
-            onPressed: () => _controller?.reload(),
-          ),
         ],
       ),
       body: Stack(
@@ -471,13 +496,6 @@ class _BrowserPageState extends State<BrowserPage> {
           // 导航按钮组已改为底部工具栏（Scaffold.bottomNavigationBar），
           // 不再悬浮在内容之上：悬浮既遮挡内容，又要为避开 SnackBar 而
           // 抬得很高，观感不佳。作为独立工具栏时内容区自动上移，不重叠。
-          if (_isLoading)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(minHeight: 2),
-            ),
           if (_errorMessage != null)
             // 铺满不透明背景：原先错误层透明地叠在 WebView 上，网页内容
             // 仍从下方透出，观感像是一层"去不掉的透明浮层"。
@@ -545,7 +563,22 @@ class _BrowserPageState extends State<BrowserPage> {
       // 关闭按钮已统一移到 AppBar 左上角（leading），
       // 原先右下角的悬浮关闭按钮会造成两个「关闭」入口，故删除。
       // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡网页内容。
-      bottomNavigationBar: _buildNavToolbar(context),
+      bottomNavigationBar: BrowserChromeBar(
+        url: _currentUrl ?? widget.url,
+        canGoBack: _canGoBack,
+        canGoForward: _canGoForward,
+        isLoading: _isLoading,
+        progress: _progress,
+        onBack: _goBack,
+        onForward: _goForward,
+        onReload: () => unawaited(_controller?.reload() ?? Future<void>.value()),
+        onStop: _stopLoading,
+        onHistory: () => _showHistory(context),
+        onCopy: _copyUrl,
+        onShare: _share,
+        onOpenExternal: _openExternal,
+        onUrlSubmitted: _navigateTo,
+      ),
     );
   }
 }

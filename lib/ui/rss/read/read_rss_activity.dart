@@ -8,6 +8,8 @@ import '../../../helpers/http/unified_http.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -35,6 +37,7 @@ import 'package:legava/ui/rss/read/read_rss_view_model.dart';
 import 'package:legava/ui/rss/read/rss_webview_java_bridge.dart';
 import 'package:legava/ui/rss/read/visible_web_view.dart';
 import 'package:legava/ui/video/video_player_activity.dart';
+import 'package:legava/ui/widget/browser/browser_chrome_bar.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/network_utils.dart';
 import 'package:share_plus/share_plus.dart';
@@ -83,6 +86,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 页面标题（对应原项目 onPageFinished 中更新标题）
   String? _pageTitle;
 
+  /// 当前页面地址（地址栏/分享/复制使用）
+  String? _currentUrl;
+
   /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
   ///
   /// 用 ValueNotifier 而不是 setState：进度事件很密集，重建整个页面（含
@@ -129,6 +135,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   @override
   void initState() {
     super.initState();
+    _currentUrl = widget.link;
 
     // 初始化数据。
     //
@@ -585,7 +592,34 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         // 关闭按钮已移到 AppBar 左上角（leading），
         // 原先右下角的悬浮关闭按钮造成两个「关闭」入口，故删除。
         // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
-        bottomNavigationBar: _buildNavToolbar(context),
+        bottomNavigationBar: ValueListenableBuilder<int>(
+          valueListenable: _loadingProgress,
+          builder: (context, progress, _) => BrowserChromeBar(
+            url: _currentUrl ?? widget.link ?? '',
+            canGoBack: _canGoBack,
+            canGoForward: _canGoForward,
+            isLoading: progress < 100,
+            onBack: _goBack,
+            onForward: _goForward,
+            onReload: () async {
+              await _webViewController?.reload();
+              unawaited(
+                ref
+                    .read(
+                      readRssViewModelProvider(widget.origin, widget.link)
+                          .notifier,
+                    )
+                    .refresh(),
+              );
+            },
+            onStop: _stopLoading,
+            onHistory: () => _showHistory(context),
+            onCopy: _copyUrl,
+            onShare: _shareUrl,
+            onOpenExternal: _openExternal,
+            onUrlSubmitted: _navigateTo,
+          ),
+        ),
       ),
     );
   }
@@ -861,10 +895,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           !(url?.toString() ?? '').contains(title)) {
         setState(() {
           _pageTitle = title;
+          if (url != null && url.toString().isNotEmpty) {
+            _currentUrl = url.toString();
+          }
         });
       } else {
         setState(() {
           _pageTitle = widget.title;
+          if (url != null && url.toString().isNotEmpty) {
+            _currentUrl = url.toString();
+          }
         });
       }
     } catch (e) {
@@ -1003,41 +1043,52 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
-  /// 底部导航工具栏：后退 / 前进 / 历史记录
-  ///
-  /// 作为 Scaffold 的 bottomNavigationBar，占据独立空间（内容区自动上移），
-  /// 不遮挡正文；按钮靠左排列。与浏览器页保持一致。
-  Widget _buildNavToolbar(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // 无上一页/下一页时置灰不可点（onPressed 为 null 即禁用），
-          // 不再点击后弹提示——提示出现在底部会遮挡工具栏。
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'prev_page'.getString(context),
-            onPressed: _canGoBack ? _goBack : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.arrow_forward),
-            tooltip: 'next_page'.getString(context),
-            onPressed: _canGoForward ? _goForward : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: 'history'.getString(context),
-            onPressed: () => _showHistory(context),
-          ),
-        ],
-      ),
+  /// 停止加载（真实浏览器的刷新/停止切换）
+  Future<void> _stopLoading() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    try {
+      await controller.stopLoading();
+    } catch (_) {}
+    if (!mounted) return;
+    _loadingProgress.value = 100;
+  }
+
+  /// 在地址栏输入新地址后，直接让 WebView 导航过去
+  Future<void> _navigateTo(String value) async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    final url = value.trim();
+    if (url.isEmpty) return;
+    final normalized = url.startsWith('http://') || url.startsWith('https://')
+        ? url
+        : 'https://$url';
+    await wv.loadUrl(controller, normalized);
+  }
+
+  Future<void> _copyUrl() async {
+    final url = _currentUrl ?? widget.link;
+    if (url == null || url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      AppToast.show(context, AppI18n.t('copied_to_clipboard'));
+    }
+  }
+
+  Future<void> _shareUrl() async {
+    final url = _currentUrl ?? widget.link;
+    if (url == null || url.isEmpty) return;
+    await SharePlus.instance.share(
+      ShareParams(text: url, subject: widget.title),
     );
+  }
+
+  Future<void> _openExternal() async {
+    final url = _currentUrl ?? widget.link;
+    if (url == null || url.isEmpty) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !await canLaunchUrl(uri)) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   /// 前进（仅前进 WebView 历史，不退出页面）

@@ -1,0 +1,222 @@
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../utils/app_i18n.dart';
+
+/// 共用浏览器底栏。
+///
+/// 供浏览器页、单 URL 订阅源页、RSS 正文页和半屏书源 WebView 使用。
+/// 目标是提供接近真实浏览器的地址栏与导航能力，同时只依赖回调，不绑定
+/// 具体页面状态。
+class BrowserChromeBar extends StatefulWidget {
+  const BrowserChromeBar({
+    super.key,
+    required this.url,
+    this.canGoBack = false,
+    this.canGoForward = false,
+    this.isLoading = false,
+    this.progress,
+    this.onBack,
+    this.onForward,
+    this.onReload,
+    this.onStop,
+    this.onHistory,
+    this.onCopy,
+    this.onShare,
+    this.onOpenExternal,
+    this.onUrlSubmitted,
+  });
+
+  final String url;
+  final bool canGoBack;
+  final bool canGoForward;
+  final bool isLoading;
+
+  /// 0.0 - 1.0。为空且 [isLoading] 为 true 时显示不确定进度。
+  final ValueListenable<double>? progress;
+
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
+  final VoidCallback? onReload;
+  final VoidCallback? onStop;
+  final VoidCallback? onHistory;
+  final VoidCallback? onCopy;
+  final VoidCallback? onShare;
+  final VoidCallback? onOpenExternal;
+  final ValueChanged<String>? onUrlSubmitted;
+
+  @override
+  State<BrowserChromeBar> createState() => _BrowserChromeBarState();
+}
+
+class _BrowserChromeBarState extends State<BrowserChromeBar> {
+  late final TextEditingController _controller;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.url);
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowserChromeBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.url != oldWidget.url && !_focused) {
+      _controller.text = widget.url;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) return;
+    _focused = false;
+    FocusScope.of(context).unfocus();
+    widget.onUrlSubmitted?.call(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final progress = widget.progress;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.isLoading)
+          SizedBox(
+            height: 2,
+            child: progress == null
+                ? const LinearProgressIndicator(minHeight: 2)
+                : ValueListenableBuilder<double>(
+                    valueListenable: progress,
+                    builder: (context, value, _) => LinearProgressIndicator(
+                      value: value > 0 && value < 1 ? value : null,
+                      minHeight: 2,
+                    ),
+                  ),
+          ),
+        Container(
+          height: 52,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border(top: BorderSide(color: theme.dividerColor)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                const SizedBox(width: 4),
+                IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: AppI18n.t('prev_page'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.canGoBack ? widget.onBack : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.arrow_forward),
+                  tooltip: AppI18n.t('next_page'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.canGoForward ? widget.onForward : null,
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.go,
+                    onSubmitted: (_) => _submit(),
+                    onTap: () {
+                      _focused = true;
+                      _controller.selection = TextSelection(
+                        baseOffset: 0,
+                        extentOffset: _controller.text.length,
+                      );
+                    },
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: true,
+                      fillColor: theme.colorScheme.surfaceContainerHighest,
+                      hintText: AppI18n.t('search_or_enter_url'),
+                      prefixIcon: Icon(
+                        Icons.public,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    widget.isLoading ? Icons.close : Icons.refresh,
+                  ),
+                  tooltip: widget.isLoading
+                      ? AppI18n.t('stop')
+                      : AppI18n.t('refresh'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.isLoading ? widget.onStop : widget.onReload,
+                ),
+                PopupMenuButton<String>(
+                  iconColor: theme.colorScheme.onSurfaceVariant,
+                  tooltip: AppI18n.t('menu'),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'history':
+                        widget.onHistory?.call();
+                      case 'copy':
+                        widget.onCopy?.call();
+                      case 'share':
+                        widget.onShare?.call();
+                      case 'external':
+                        widget.onOpenExternal?.call();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (widget.onHistory != null)
+                      PopupMenuItem(
+                        value: 'history',
+                        child: Text(AppI18n.t('history')),
+                      ),
+                    if (widget.onCopy != null)
+                      PopupMenuItem(
+                        value: 'copy',
+                        child: Text(AppI18n.t('copy_url')),
+                      ),
+                    if (widget.onShare != null)
+                      PopupMenuItem(
+                        value: 'share',
+                        child: Text(AppI18n.t('share')),
+                      ),
+                    if (widget.onOpenExternal != null)
+                      PopupMenuItem(
+                        value: 'external',
+                        child: Text(AppI18n.t('open_in_external_browser')),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

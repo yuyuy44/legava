@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
+import 'package:legava/ui/association/on_line_import_activity.dart';
+import 'package:legava/ui/widget/browser/browser_chrome_bar.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:legava/utils/app_toast.dart';
 
@@ -89,7 +93,17 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
   WebViewController? _controller;
   bool _ready = false;
   String? _error;
-  double _progress = 0;
+  String _currentUrl = '';
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _isLoading = true;
+  final ValueNotifier<double> _chromeProgress = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _chromeProgress.dispose();
+    super.dispose();
+  }
 
   /// preloadJs 是否已注入（只在首个页面注入，避免重定向链重复执行）
   bool _preloadInjected = false;
@@ -118,6 +132,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
   }
 
   Future<void> _init() async {
+    _currentUrl = widget.url ?? '';
     try {
       final controller = await wv.createWebViewController(
         userAgent: widget.userAgent,
@@ -128,24 +143,34 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
           onPageStarted: (url) {
             if (!mounted) return;
             setState(() {
-              _progress = 0;
+              _currentUrl = url;
+              _isLoading = true;
+              _chromeProgress.value = 0;
               _error = null;
             });
             _injectPreloadJs();
           },
-          onPageFinished: (url) {
+          onPageFinished: (url) async {
             if (!mounted) return;
-            setState(() => _progress = 1);
+            setState(() {
+              _currentUrl = url;
+              _isLoading = false;
+              _chromeProgress.value = 1;
+            });
+            unawaited(_updateNavState());
           },
           onProgress: (progress) {
-            if (!mounted) return;
-            setState(() => _progress = progress / 100.0);
+            _chromeProgress.value = progress / 100.0;
           },
+          onNavigationRequest: _handleNavigationRequest,
           onWebResourceError: (error) {
             if (!mounted) return;
             // 主框架失败才提示；子框架（广告/iframe）失败忽略
             if (error.isForMainFrame == false) return;
-            setState(() => _error = error.description);
+            setState(() {
+              _isLoading = false;
+              _error = error.description;
+            });
           },
         ),
       );
@@ -170,13 +195,150 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
     }
   }
 
+  Future<void> _updateNavState() async {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    try {
+      final back = await controller.canGoBack();
+      final forward = await controller.canGoForward();
+      if (!mounted) return;
+      setState(() {
+        _canGoBack = back;
+        _canGoForward = forward;
+      });
+    } catch (_) {}
+  }
+
+  /// scheme 分流：下载 / legado 导入 / 其它应用外跳，与全屏浏览器一致。
+  Future<NavigationDecision> _handleNavigationRequest(
+    NavigationRequest request,
+  ) async {
+    if (!wv.shouldHandleNavigationRequest(request)) {
+      return NavigationDecision.navigate;
+    }
+    if (wv.isLikelyDownloadUrl(request.url)) {
+      _showJumpConfirmSnackBar(request.url, download: true);
+      return NavigationDecision.prevent;
+    }
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.navigate;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'http' || scheme == 'https') {
+      return NavigationDecision.navigate;
+    }
+    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+      if (mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OnLineImportActivity(url: request.url),
+          ),
+        );
+      }
+      return NavigationDecision.prevent;
+    }
+    _showJumpConfirmSnackBar(request.url);
+    return NavigationDecision.prevent;
+  }
+
+  void _showJumpConfirmSnackBar(String url, {bool download = false}) {
+    if (!mounted) return;
+    AppToast.showActionContext(
+      context,
+      message: download
+          ? '${'download'.getString(context)}: ${Uri.tryParse(url)?.pathSegments.lastOrNull ?? url}'
+          : 'jump_to_other_app'.getString(context),
+      actionLabel: 'confirm'.getString(context),
+      duration: const Duration(seconds: 10),
+      onAction: () async {
+        final uri = Uri.tryParse(url);
+        if (uri == null) return;
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      },
+    );
+  }
+
+  Future<void> _goBack() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      if (await controller.canGoBack()) {
+        await controller.goBack();
+        await _updateNavState();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _goForward() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      if (await controller.canGoForward()) {
+        await controller.goForward();
+        await _updateNavState();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _reload() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      if (_currentUrl.isNotEmpty) {
+        await wv.loadUrl(controller, _currentUrl, headers: widget.headers);
+      } else {
+        await controller.reload();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopLoading() async {
+    final controller = _controller;
+    if (controller == null) return;
+    try {
+      await controller.stopLoading();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _chromeProgress.value = 1;
+    });
+  }
+
+  Future<void> _navigateTo(String value) async {
+    final controller = _controller;
+    if (controller == null) return;
+    var url = value.trim();
+    if (url.isEmpty) return;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://$url';
+    }
+    await wv.loadUrl(controller, url, headers: widget.headers);
+  }
+
   Future<void> _copyUrl() async {
-    // webview_all 没有暴露 getUrl，退回复制打开时的地址
-    final url = widget.url;
+    final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
     if (url == null || url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     AppToast.showMessage('copied_to_clipboard'.getString(context));
+  }
+
+  Future<void> _share() async {
+    final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+    if (url == null || url.isEmpty) return;
+    await SharePlus.instance.share(
+      ShareParams(text: url, subject: widget.title),
+    );
+  }
+
+  Future<void> _openExternal() async {
+    final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+    if (url == null || url.isEmpty) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !await canLaunchUrl(uri)) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -208,20 +370,28 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
               ),
             ),
             IconButton(
-              onPressed: () => unawaited(_copyUrl()),
-              icon: const Icon(Icons.link),
-              tooltip: 'copy_url_label'.getString(context),
-            ),
-            IconButton(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
               tooltip: 'close'.getString(context),
             ),
           ],
         ),
-        if (_progress > 0 && _progress < 1)
-          LinearProgressIndicator(value: _progress, minHeight: 2),
         Expanded(child: _buildBody()),
+        BrowserChromeBar(
+          url: _currentUrl,
+          canGoBack: _canGoBack,
+          canGoForward: _canGoForward,
+          isLoading: _isLoading,
+          progress: _chromeProgress,
+          onBack: _goBack,
+          onForward: _goForward,
+          onReload: _reload,
+          onStop: _stopLoading,
+          onCopy: _copyUrl,
+          onShare: _share,
+          onOpenExternal: _openExternal,
+          onUrlSubmitted: _navigateTo,
+        ),
       ],
     );
   }
