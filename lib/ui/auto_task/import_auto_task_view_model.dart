@@ -66,8 +66,8 @@ class ImportAutoTaskState {
 /// 定时任务导入 Provider
 final importAutoTaskProvider =
     NotifierProvider<ImportAutoTaskViewModel, ImportAutoTaskState>(
-  ImportAutoTaskViewModel.new,
-);
+      ImportAutoTaskViewModel.new,
+    );
 
 class ImportAutoTaskViewModel extends Notifier<ImportAutoTaskState> {
   @override
@@ -128,16 +128,20 @@ class ImportAutoTaskViewModel extends Notifier<ImportAutoTaskState> {
       if (decoded is! List) throw Exception('wrong_format');
       return decoded
           .whereType<Map>()
-          .map((item) => validateImportedTask(
-                AutoTaskRule.fromJson(Map<String, dynamic>.from(item)),
-              ))
+          .map(
+            (item) => validateImportedTask(
+              AutoTaskRule.fromJson(Map<String, dynamic>.from(item)),
+            ),
+          )
           .toList();
     }
     if (text.isAbsUrl()) {
       return _importSourceUrl(text);
     }
     // URI / 文件路径
-    return _importSourceAwait(await AssociationImportHelper.importFromUri(text));
+    return _importSourceAwait(
+      await AssociationImportHelper.importFromUri(text),
+    );
   }
 
   Future<List<AutoTaskRule>> _importSourceUrl(String url) async {
@@ -223,9 +227,9 @@ class ImportAutoTaskViewModel extends Notifier<ImportAutoTaskState> {
 
   /// 导入配置是否与本地一致（对应上游 sameAutoTaskForImport）
   static bool isSameForImport(AutoTaskRule left, AutoTaskRule right) {
-    return left.copyWith(customOrder: 0, lastRunAt: 0).equal(
-      right.copyWith(customOrder: 0, lastRunAt: 0),
-    );
+    return left
+        .copyWith(customOrder: 0, lastRunAt: 0)
+        .equal(right.copyWith(customOrder: 0, lastRunAt: 0));
   }
 
   static bool _sameForImport(AutoTaskRule left, AutoTaskRule right) =>

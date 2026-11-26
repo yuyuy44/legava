@@ -56,10 +56,7 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
     // 退出时保存，备份/恢复才能带上。
     if (widget.rule.id > 0) {
       unawaited(
-        ReplacePreviewConfig.saveSample(
-          widget.rule.id,
-          _sampleController.text,
-        ),
+        ReplacePreviewConfig.saveSample(widget.rule.id, _sampleController.text),
       );
     }
     _sampleController.dispose();

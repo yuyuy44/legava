@@ -66,8 +66,8 @@ class AutoTaskManageState {
 /// 定时任务管理 Provider
 final autoTaskManageProvider =
     NotifierProvider<AutoTaskManageViewModel, AutoTaskManageState>(
-  AutoTaskManageViewModel.new,
-);
+      AutoTaskManageViewModel.new,
+    );
 
 class AutoTaskManageViewModel extends Notifier<AutoTaskManageState> {
   @override
@@ -88,10 +88,7 @@ class AutoTaskManageViewModel extends Notifier<AutoTaskManageState> {
 
   /// 进入多选模式并选中首个（对应上游 selectActionBar 交互）
   void enterMultiSelect(String id) {
-    state = state.copyWith(
-      isMultiSelectMode: true,
-      selectedIds: {id},
-    );
+    state = state.copyWith(isMultiSelectMode: true, selectedIds: {id});
   }
 
   /// 切换选中

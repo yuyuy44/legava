@@ -4,6 +4,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,6 +17,8 @@ import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rule/row_ui.dart';
 import 'package:legava/helpers/login/login_ui_v2.dart';
 import 'package:legava/utils/app_i18n.dart';
+
+import '../about/app_log_dialog.dart';
 
 import 'source_login_view_model.dart';
 
@@ -548,6 +551,10 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
         Navigator.of(context).pop();
         break;
       case 'log':
+        // 上游 SourceLoginDialog.kt:702 打开 AppLogDialog
+        unawaited(
+          showDialog(context: context, builder: (_) => const AppLogDialog()),
+        );
         break;
     }
   }

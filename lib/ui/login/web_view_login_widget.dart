@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -317,9 +318,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    EmptyView(
-                      text: I18nFmt.loadFailedFormat(_initError!,),
-                    ),
+                    EmptyView(text: I18nFmt.loadFailedFormat(_initError!)),
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: () {

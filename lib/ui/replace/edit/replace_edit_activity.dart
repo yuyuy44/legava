@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -18,6 +19,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 
 import 'replace_edit_view_model.dart';
 import 'replace_preview_dialog.dart'; // ReplacePreviewDialog
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 编辑替换规则页面

@@ -2,7 +2,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:convert';
+
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/utils/app_i18n.dart';

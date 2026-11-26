@@ -13,6 +13,7 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGroup
+import 'package:share_plus/share_plus.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule
 import 'package:legava/helpers/config/app_config.dart';
@@ -205,6 +206,10 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
                 value: 'bottom',
                 child: Text(AppI18n.t('bottom_selected')),
               ),
+              PopupMenuItem(
+                value: 'share',
+                child: Text(AppI18n.t('share_selected')),
+              ),
               PopupMenuItem(value: 'delete', child: Text(AppI18n.t('delete'))),
             ],
           ),
@@ -224,6 +229,16 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
         await notifier.move(_selected, true);
       case 'bottom':
         await notifier.move(_selected, false);
+      case 'share':
+        final rules = (ref.read(highlightRuleListProvider).value ?? const [])
+            .where((r) => _selected.contains(r.uuid))
+            .toList();
+        if (rules.isEmpty) return;
+        final jsonStr = encodeRulesForExport(rules);
+        await SharePlus.instance.share(
+          ShareParams(text: jsonStr, subject: AppI18n.t('highlight_rule')),
+        );
+        break;
       case 'delete':
         final ok = await showDialog<bool>(
           context: context,

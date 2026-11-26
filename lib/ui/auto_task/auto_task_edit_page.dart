@@ -12,6 +12,8 @@ import 'dart:async';
 import 'package:code_forge/code_forge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:legava/utils/json_extensions.dart';
 
 import 'package:legava/data/entities/auto_task_rule.dart';
 import 'package:legava/models/auto_task/auto_task.dart';
@@ -122,6 +124,23 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
               icon: const Icon(Icons.fullscreen),
               tooltip: AppI18n.t('auto_task_fullscreen_edit'),
               onPressed: _openFullscreenScriptEditor,
+            ),
+            // 上游 menu_copy_rule / menu_paste_rule
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              tooltip: AppI18n.t('more_options'),
+              onSelected: (value) =>
+                  unawaited(value == 'copy' ? _copyRule() : _pasteRule()),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'copy',
+                  child: Text(AppI18n.t('copy_rule')),
+                ),
+                PopupMenuItem(
+                  value: 'paste',
+                  child: Text(AppI18n.t('paste_rule')),
+                ),
+              ],
             ),
           ],
         ),
@@ -318,6 +337,87 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     }
   }
 
+  /// 当前编辑框内容构成的规则草稿（保存/复制共用）
+  AutoTaskRule _buildDraftRule() => AutoTaskRule(
+    id: widget.task?.id,
+    name: _nameController.text.trim(),
+    enable: widget.task?.enable ?? true,
+    cron: _cronController.text.trim(),
+    loginUrl: _emptyToNull(_loginUrlController.text),
+    loginUi: _emptyToNull(_loginUiController.text),
+    loginCheckJs: _emptyToNull(_loginCheckJsController.text),
+    comment: _emptyToNull(_commentController.text),
+    header: _emptyToNull(_headerController.text),
+    jsLib: _emptyToNull(_jsLibController.text),
+    concurrentRate: _emptyToNull(_concurrentRateController.text),
+    enabledCookieJar: _enabledCookieJar,
+    script: _currentScript.trim(),
+  );
+
+  /// 复制规则为 JSON 到剪贴板（对应上游 AutoTaskEditActivity.copyRule）
+  Future<void> _copyRule() async {
+    if (_isNew) {
+      if (mounted) AppToast.showMessage(AppI18n.t('loading'));
+      return;
+    }
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: AutoTask.exportJson([_buildDraftRule()])),
+      );
+      if (mounted) AppToast.showMessage(AppI18n.t('copy_complete'));
+    } catch (e) {
+      if (mounted) AppToast.showMessage('${AppI18n.t('error')}: $e');
+    }
+  }
+
+  /// 从剪贴板粘贴规则（对应上游 AutoTaskEditActivity.pasteRule）
+  Future<void> _pasteRule() async {
+    if (_isNew) {
+      if (mounted) AppToast.showMessage(AppI18n.t('loading'));
+      return;
+    }
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text?.trim();
+      if (text == null || text.isEmpty) {
+        if (mounted) AppToast.showMessage(AppI18n.t('wrong_format'));
+        return;
+      }
+      final decoded = await JsonExtensions.decodeInIsolate(text);
+      Map<String, dynamic>? map;
+      if (decoded is Map<String, dynamic>) {
+        map = decoded;
+      } else if (decoded is List && decoded.length == 1) {
+        map = decoded.first is Map<String, dynamic>
+            ? decoded.first as Map<String, dynamic>
+            : null;
+      }
+      if (map == null) {
+        if (mounted) AppToast.showMessage(AppI18n.t('wrong_format'));
+        return;
+      }
+      final pasted = AutoTaskRule.fromJson(map);
+      if (!mounted) return;
+      setState(() {
+        _nameController.text = pasted.name;
+        _cronController.text = pasted.cron ?? AutoTask.defaultCron;
+        _commentController.text = pasted.comment ?? '';
+        _headerController.text = pasted.header ?? '';
+        _jsLibController.text = pasted.jsLib ?? '';
+        _concurrentRateController.text = pasted.concurrentRate ?? '';
+        _enabledCookieJar = pasted.enabledCookieJar;
+        _loginUrlController.text = pasted.loginUrl ?? '';
+        _loginUiController.text = pasted.loginUi ?? '';
+        _loginCheckJsController.text = pasted.loginCheckJs ?? '';
+        _scriptController.text = pasted.script;
+        _scriptOverride = pasted.script;
+        _scriptOverrideKey = GlobalKey<CodeViewState>();
+      });
+    } catch (e) {
+      if (mounted) AppToast.showMessage(AppI18n.t('wrong_format'));
+    }
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final cron = _cronController.text.trim();
@@ -327,22 +427,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     }
     setState(() => _saving = true);
     try {
-      final base = widget.task;
-      final rule = AutoTaskRule(
-        id: base?.id,
-        name: _nameController.text.trim(),
-        enable: base?.enable ?? true,
-        cron: cron,
-        loginUrl: _emptyToNull(_loginUrlController.text),
-        loginUi: _emptyToNull(_loginUiController.text),
-        loginCheckJs: _emptyToNull(_loginCheckJsController.text),
-        comment: _emptyToNull(_commentController.text),
-        header: _emptyToNull(_headerController.text),
-        jsLib: _emptyToNull(_jsLibController.text),
-        concurrentRate: _emptyToNull(_concurrentRateController.text),
-        enabledCookieJar: _enabledCookieJar,
-        script: _currentScript.trim(),
-      );
+      final rule = _buildDraftRule();
       await ref.read(autoTaskManageProvider.notifier).save(rule);
       if (!mounted) return;
       Navigator.of(context).pop();

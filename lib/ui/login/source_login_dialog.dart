@@ -788,7 +788,7 @@ if(typeof login=='function'){
   }
 
   /// 处理菜单选择
-  void _onMenuSelected(String value) {
+  Future<void> _onMenuSelected(String value) async {
     switch (value) {
       case 'show_header':
         _showLoginHeader();
@@ -798,16 +798,36 @@ if(typeof login=='function'){
         break;
       // 清除登录信息（对应上游 SourceLoginDialog.kt:687-698）
       case 'clear_login_info':
-        ref
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('clear_login_info'.getString(ctx)),
+            content: Text('sure_del'.getString(ctx)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text('cancel'.getString(ctx)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text('ok'.getString(ctx)),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) break;
+        final source = ref
             .read(
               sourceLoginViewModelProvider(
                 widget.sourceKey ?? '',
                 widget.sourceType ?? '',
               ),
             )
-            .source
-            ?.removeLoginInfo();
-        Navigator.of(context).pop();
+            .source;
+        // 上游同时清登录信息与 header，避免残留鉴权头
+        source?.removeLoginInfo();
+        source?.removeLoginHeader();
+        if (mounted) Navigator.of(context).pop();
         break;
       case 'log':
         // 显示日志对话框（对应原项目 Line 125）

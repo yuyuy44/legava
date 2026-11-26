@@ -2,7 +2,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
+
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/data/repository/replace_rule_repository.dart';
 import 'package:legava/data/repository/repository_providers.dart';
@@ -58,7 +60,8 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
   StreamSubscription<List<String>>? _groupsSubscription;
 
   /// 数据仓库（可在测试中注入替身）
-  ReplaceRuleRepository get _repository => ref.read(replaceRuleRepositoryProvider);
+  ReplaceRuleRepository get _repository =>
+      ref.read(replaceRuleRepositoryProvider);
 
   /// 当前查询模式
   ReplaceRuleQueryMode _queryMode = ReplaceRuleQueryMode.all;
@@ -71,10 +74,12 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
   @override
   ReplaceRuleState build() {
     // 原构造函数 body：build() 期间不允许读写 state，延迟到下一个 microtask
-    unawaited(Future.microtask(() {
-      // 初始化时监听全部规则
-      _subscribeRules();
-    }));
+    unawaited(
+      Future.microtask(() {
+        // 初始化时监听全部规则
+        _subscribeRules();
+      }),
+    );
     // 原 dispose()：Notifier 无 dispose 可覆写，改为注册销毁回调
     ref.onDispose(() {
       unawaited(_rulesSubscription?.cancel());
@@ -120,10 +125,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.save(rule);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.updateReplaceRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.updateReplaceRuleFailedArg(e), print: false);
     }
   }
 
@@ -132,10 +134,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.saveAll(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.batchUpdateReplaceRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.batchUpdateReplaceRuleFailedArg(e), print: false);
     }
   }
 
@@ -144,10 +143,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.remove(rule);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.deleteReplaceRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.deleteReplaceRuleFailedArg(e), print: false);
     }
   }
 
@@ -156,10 +152,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.removeAll(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.batchDeleteReplaceRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.batchDeleteReplaceRuleFailedArg(e), print: false);
     }
   }
 
@@ -177,10 +170,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.moveSelectionToTop(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.topSelectedRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.topSelectedRuleFailedArg(e), print: false);
     }
   }
 
@@ -189,10 +179,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.moveToBottom(rule);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.bottomRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.bottomRuleFailedArg(e), print: false);
     }
   }
 
@@ -201,10 +188,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.moveSelectionToBottom(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.bottomSelectedRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.bottomSelectedRuleFailedArg(e), print: false);
     }
   }
 
@@ -224,10 +208,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.reorder(oldIndex, newIndex);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.dragSortFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.dragSortFailedArg(e), print: false);
     }
   }
 
@@ -236,10 +217,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.setEnabled(rules, enabled: true);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.enableSelectedRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.enableSelectedRuleFailedArg(e), print: false);
     }
   }
 
@@ -248,10 +226,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.setEnabled(rules, enabled: false);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.disableSelectedRuleFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.disableSelectedRuleFailedArg(e), print: false);
     }
   }
 
@@ -266,10 +241,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       }
       await _repository.saveAll(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.addGroupFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.addGroupFailedArg(e), print: false);
     }
   }
 
@@ -281,10 +253,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
       }
       await _repository.saveAll(rules);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.removeGroupFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.removeGroupFailedArg(e), print: false);
     }
   }
 
@@ -298,10 +267,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.assignGroupToNoGroup(group);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.addGroupFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.addGroupFailedArg(e), print: false);
     }
   }
 
@@ -310,10 +276,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.renameGroup(oldGroup, newGroup);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.updateGroupFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.updateGroupFailedArg(e), print: false);
     }
   }
 
@@ -322,10 +285,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       await _repository.removeGroup(group);
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.deleteGroupFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.deleteGroupFailedArg(e), print: false);
     }
   }
 
@@ -372,10 +332,7 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     try {
       return await _repository.allGroups();
     } catch (e) {
-      Debug.log(
-        msg: I18nFmt.getGroupsFailedArg(e),
-        print: false,
-      );
+      Debug.log(msg: I18nFmt.getGroupsFailedArg(e), print: false);
       return [];
     }
   }
@@ -385,5 +342,3 @@ class ReplaceRuleViewModel extends _$ReplaceRuleViewModel {
     return _repository.watchGroups();
   }
 }
-
-

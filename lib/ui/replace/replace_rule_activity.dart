@@ -2,8 +2,11 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:share_plus/share_plus.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +28,7 @@ import 'group_manage_dialog.dart';
 import 'replace_rule_adapter.dart';
 import 'replace_rule_view_model.dart';
 import 'edit/replace_edit_activity.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 替换规则管理页面
@@ -261,8 +265,10 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       child: Row(
         children: [
           Text(
-            I18nFmt.selectedCountTotal(_selected.length,
-              ref.read(replaceRuleViewModelProvider).rules.length,),
+            I18nFmt.selectedCountTotal(
+              _selected.length,
+              ref.read(replaceRuleViewModelProvider).rules.length,
+            ),
           ),
           const Spacer(),
           IconButton(icon: const Icon(Icons.select_all), onPressed: _selectAll),
@@ -357,6 +363,20 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                     ),
                     const SizedBox(width: 8),
                     Text('bottom_selected'.getString(context)),
+                  ],
+                ),
+              ),
+              // 分享选中（对应原项目 menu_share_source）
+              PopupMenuItem(
+                value: 'share_selection',
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.share,
+                      color: ColorUtils.popupMenuForeground(Theme.of(context)),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('share_selected'.getString(context)),
                   ],
                 ),
               ),
@@ -550,6 +570,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           _selected.clear();
           _isSelectionMode = false;
         });
+        break;
+
+      // 分享选中（对应原项目 menu_share_source）
+      case 'share_selection':
+        await _shareSelection();
         break;
 
       // 导出选中（对应原项目 Line 253-260）
@@ -773,6 +798,21 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     }
   }
 
+  /// 分享选中规则为 JSON 文本（对应上游 ReplaceRuleActivity.shareRules）
+  Future<void> _shareSelection() async {
+    if (_selected.isEmpty) return;
+    try {
+      final jsonStr = const JsonEncoder.withIndent('  ')
+          .convert(_selected.map((r) => r.toJson()).toList());
+      await SharePlus.instance.share(
+        ShareParams(text: jsonStr, subject: AppI18n.t('replace_rule')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.showMessage(I18nFmt.exportFailedArg(e));
+    }
+  }
+
   /// 导出选中规则为 JSON（对应原项目 ReplaceRuleActivity.onMenuItemClick Line 253-260）
   Future<void> _exportSelection() async {
     if (_selected.isEmpty) return;
@@ -798,7 +838,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
       if (!mounted) return;
 
-      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath,),);
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath));
     } catch (e) {
       if (!mounted) return;
       AppToast.showMessage(I18nFmt.exportFailedArg(e));
