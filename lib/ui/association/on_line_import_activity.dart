@@ -24,6 +24,7 @@ import 'import_book_source_dialog.dart';
 import 'import_replace_rule_dialog.dart';
 import 'import_rss_source_dialog.dart';
 import 'import_txt_toc_rule_dialog.dart';
+import '../auto_task/import_auto_task_dialog.dart';
 
 /// 网络导入 Screen
 class OnLineImportActivity extends ConsumerStatefulWidget {
@@ -101,6 +102,9 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
           break;
         case '/theme':
           await _showImportDialog(ImportThemeDialog(source: srcUrl));
+          break;
+        case '/autoTask':
+          await _showImportDialog(ImportAutoTaskDialog(source: srcUrl));
           break;
         case '/readConfig':
           // 导入阅读配置
@@ -206,14 +210,38 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
     try {
       final notifier = ref.read(onLineImportViewModelProvider.notifier);
       final bytes = await notifier.getBytes(url);
+      if (bytes == null || !mounted) return;
 
-      if (bytes != null && mounted) {
-        await notifier.importReadConfig(bytes);
-        _showSuccessDialog(
-          AppI18n.t('success'),
-          AppI18n.t('import_layout_success'),
-        );
+      // 上游 confirmReadConfigImport()：导入阅读配置会覆盖现有设置，先确认
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('import'.getString(ctx)),
+          content: Text('confirm_read_config_import'.getString(ctx)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('cancel'.getString(ctx)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('ok'.getString(ctx)),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) {
+        // 取消时按上游 cancelReadConfigImport() 清掉待导入状态
+        notifier.cancelReadConfigImport();
+        return;
       }
+
+      await notifier.importReadConfig(bytes);
+      if (!mounted) return;
+      _showSuccessDialog(
+        AppI18n.t('success'),
+        AppI18n.t('import_layout_success'),
+      );
     } catch (e) {
       if (!mounted) return;
 

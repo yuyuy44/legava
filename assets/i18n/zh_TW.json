@@ -1402,6 +1402,7 @@
   "import_http_tts": "匯入 HTTP TTS",
   "import_json_failed_format": "匯入 JSON 失敗\n%s",
   "import_layout_success": "匯入排版成功",
+  "confirm_read_config_import": "確認匯入閱讀設定？這將覆蓋目前的閱讀介面設定。",
   "import_local": "本機匯入",
   "import_local_book": "匯入本地書籍",
   "import_local_file": "導入本地文件",

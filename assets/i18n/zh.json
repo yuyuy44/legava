@@ -1399,6 +1399,7 @@
   "import_http_tts": "导入 HTTP TTS",
   "import_json_failed_format": "导入 JSON 失败\n%s",
   "import_layout_success": "导入排版成功",
+  "confirm_read_config_import": "确认导入阅读配置？这将覆盖当前的阅读界面设置。",
   "import_local": "本地导入",
   "import_local_book": "导入本地书籍",
   "import_local_file": "导入本地文件",

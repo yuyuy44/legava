@@ -150,6 +150,19 @@ class ImportBookSourceState {
   List<BookSourceAdapter> get visibleSources {
     final key = searchKey.trim().toLowerCase();
     if (key.isEmpty) return sources;
+
+    // 上游 SourceImportFilter.matchesSourceImportSearch：group: 前缀精确
+    // 匹配某个分组名（按 ,;，； 拆分），不是整串包含。
+    if (key.startsWith('group:')) {
+      final wanted = key.substring(6).trim();
+      return sources.where((item) {
+        final group = item.source.bookSourceGroup ?? '';
+        return group
+            .splitNotBlankRegex(AppPattern.splitGroupRegex.pattern)
+            .any((g) => g.trim().toLowerCase() == wanted);
+      }).toList();
+    }
+
     return sources.where((item) {
       final source = item.source;
       return source.bookSourceName.toLowerCase().contains(key) ||

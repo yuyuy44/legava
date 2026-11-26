@@ -17,6 +17,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/source/source_verification_help.dart';
+
+import 'package:legava/helpers/image_loader.dart';
+
 import '../widget/dialog/photo_dialog.dart';
 import 'verification_code_view_model.dart';
 
@@ -134,9 +137,14 @@ class _VerificationCodeDialogState
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: Image.network(
-                  state.imageUrl,
-                  cacheHeight: 300,
+                // 上游用 OkHttpModelLoader.sourceOriginOption 带源 UA/Cookie；
+                // 本端用 RustNetworkImageProvider(sourceOrigin:) 生成等价 Referer，
+                // 裸 Image.network 会让需要登录的验证码图加载失败。
+                child: Image(
+                  image: RustNetworkImageProvider(
+                    state.imageUrl,
+                    sourceOrigin: widget.sourceOrigin,
+                  ),
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     return Center(

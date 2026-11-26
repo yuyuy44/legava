@@ -1,0 +1,65 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// P2-B 护栏：在线导入 /autoTask 路径、readConfig 确认、
+/// determineType 统一识别、group: 过滤、验证码鉴权、配置回滚。
+void main() {
+  test('在线导入含 /autoTask 路径与 readConfig 确认', () {
+    final src = File('lib/ui/association/on_line_import_activity.dart')
+        .readAsStringSync();
+    expect(src.contains("case '/autoTask':"), isTrue);
+    expect(src.contains('ImportAutoTaskDialog('), isTrue);
+    expect(src.contains('confirm_read_config_import'), isTrue);
+    expect(src.contains('cancelReadConfigImport()'), isTrue);
+  });
+
+  test('determineType 复用统一识别而非重复判定', () {
+    final src = File('lib/ui/association/on_line_import_view_model.dart')
+        .readAsStringSync();
+    expect(src.contains('return detectImportType(map);'), isTrue);
+    // 不应再有散落的 pattern/themeName 判定
+    final detect = src.substring(src.indexOf('Future<String?> determineType'));
+    expect(detect.contains("map.containsKey('themeName')"), isFalse);
+  });
+
+  test('书源导入支持 group: 前缀精确过滤', () {
+    final src = File('lib/ui/association/import_book_source_view_model.dart')
+        .readAsStringSync();
+    expect(src.contains("key.startsWith('group:')"), isTrue);
+    expect(src.contains('splitNotBlankRegex('), isTrue);
+    expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
+  });
+
+  test('验证码图用带源鉴权的图片 provider', () {
+    final src = File('lib/ui/association/verification_code_dialog.dart')
+        .readAsStringSync();
+    expect(src.contains('RustNetworkImageProvider('), isTrue);
+    expect(src.contains('sourceOrigin: widget.sourceOrigin'), isTrue);
+    expect(src.contains('Image.network('), isFalse);
+  });
+
+  test('阅读配置导入有事务回滚与最少配置兜底', () {
+    final src = File('lib/ui/association/on_line_import_view_model.dart')
+        .readAsStringSync();
+    final m = src.substring(src.indexOf('Future<void> importReadConfig'));
+    expect(
+      m.contains('final previous = ReadBookConfig.configList.toList()'),
+      isTrue,
+    );
+    expect(m.contains('ReadBookConfig.configList.length < 5'), isTrue);
+    expect(m.contains('ReadBookConfig.resetAll()'), isTrue);
+    expect(m.contains('..addAll(previous)'), isTrue);
+  });
+
+  test('8 语言含 readConfig 确认文案', () {
+    for (final lang in ['zh', 'zh_TW', 'zh_HK', 'en', 'ja', 'pt', 'es', 'vi']) {
+      final s = File('assets/i18n/$lang.json').readAsStringSync();
+      expect(
+        s.contains('"confirm_read_config_import"'),
+        isTrue,
+        reason: '$lang 缺确认文案',
+      );
+    }
+  });
+}

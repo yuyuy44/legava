@@ -1402,6 +1402,7 @@
   "import_http_tts": "HTTP TTSをインポート",
   "import_json_failed_format": "JSONのインポートに失敗しました\n%s",
   "import_layout_success": "レイアウトのインポートに成功しました",
+  "confirm_read_config_import": "阅读設定をインポートしますか？現在の設定を上書きします。",
   "import_local": "Import local",
   "import_local_book": "ローカル書籍をインポート",
   "import_local_file": "Import local file",

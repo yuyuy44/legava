@@ -1402,6 +1402,7 @@
   "import_http_tts": "Nhập HTTP TTS",
   "import_json_failed_format": "Nhập JSON thất bại\n%s",
   "import_layout_success": "Nhập bố cục thành công",
+  "confirm_read_config_import": "Nhập cấu hình đọc? Điều này sẽ ghi đè cài đặt hiện tại.",
   "import_local": "Nhập từ máy",
   "import_local_book": "Nhập sách cục bộ",
   "import_local_file": "Import local file",

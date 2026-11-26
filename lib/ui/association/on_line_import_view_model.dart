@@ -120,27 +120,34 @@ class OnLineImportViewModel extends _$OnLineImportViewModel
   /// 导入阅读配置
   ///
   /// 对应原项目: OnLineImportViewModel.importReadConfig() L57-76
+  /// 取消阅读配置导入（对应上游 OnLineImportViewModel.cancelReadConfigImport）
+  /// 本端 readConfig 不走 LiveData 中转，取消时无需清状态。
+  void cancelReadConfigImport() {}
+
   Future<void> importReadConfig(Uint8List bytes) async {
+    // 对齐上游 applyImportedReadConfig：事务回滚 + 配置过少时用默认补齐
+    final previous = ReadBookConfig.configList.toList();
     try {
-      // 使用 ReadBookConfig 导入配置
       final config = await ReadBookConfig.import(bytes);
 
-      // 更新配置列表：如果名称相同则替换，否则添加
+      if (ReadBookConfig.configList.length < 5) {
+        ReadBookConfig.resetAll();
+      }
       final existingIndex = ReadBookConfig.configList.indexWhere(
         (c) => c.name == config.name,
       );
-
       if (existingIndex != -1) {
-        // 替换现有配置
         ReadBookConfig.configList[existingIndex] = config;
       } else {
-        // 添加新配置
         ReadBookConfig.configList.add(config);
       }
-
-      // 保存配置列表
       await ReadBookConfig.saveConfigList();
     } catch (e) {
+      // 回滚到导入前状态，避免半写入的坏配置
+      ReadBookConfig.configList
+        ..clear()
+        ..addAll(previous);
+      await ReadBookConfig.saveConfigList();
       state = state.copyWith(error: e.toString());
       rethrow;
     }
@@ -212,24 +219,9 @@ class OnLineImportViewModel extends _$OnLineImportViewModel
           return null;
         }
 
-        // 根据 JSON 内容判断类型（对应原项目 BaseAssociationViewModel._detectImportType）
-        if (map.containsKey('bookSourceUrl')) {
-          return 'bookSource';
-        } else if (map.containsKey('sourceUrl')) {
-          return 'rssSource';
-        } else if (map.containsKey('pattern')) {
-          return 'replaceRule';
-        } else if (map.containsKey('themeName')) {
-          return 'theme';
-        } else if (map.containsKey('showRule')) {
-          return 'dictRule';
-        } else if (map.containsKey('name') && map.containsKey('rule')) {
-          return 'txtRule';
-        } else if (map.containsKey('name') && map.containsKey('url')) {
-          return 'httpTTS';
-        }
-
-        return null;
+        // 复用基类的统一识别（含 highlightRule/autoTask/bookshelf 与
+        // snake_case 兼容），避免两处判定规则漂移。
+        return detectImportType(map);
       }
     } catch (e) {
       state = state.copyWith(error: e.toString());

@@ -64,7 +64,7 @@ mixin BaseAssociationViewModel {
       }
 
       // 根据 JSON 内容判断类型并分发
-      final type = _detectImportType(map);
+      final type = detectImportType(map);
       if (type == null) {
         throw Exception('格式不对');
       }
@@ -80,7 +80,7 @@ mixin BaseAssociationViewModel {
   /// 检测导入类型
   ///
   /// 对应原项目: BaseAssociationViewModel.importJson() L22-44
-  String? _detectImportType(Map<String, dynamic> map) {
+  String? detectImportType(Map<String, dynamic> map) {
     // 本端 toJson() 用 snake_case，上游 Gson 用 camelCase；
     // 两种键名都必须认，否则自己导出的文件再从系统「打开方式」导入
     // 会被判成「格式不对」。

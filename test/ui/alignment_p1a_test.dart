@@ -26,7 +26,7 @@ void main() {
   test('关联导入识别上游 10 种类型', () {
     final src = File('lib/ui/association/base_association_view_model.dart')
         .readAsStringSync();
-    final detect = src.substring(src.indexOf('String? _detectImportType'));
+    final detect = src.substring(src.indexOf('String? detectImportType'));
     // 上游 jsonImportType 的返回值（3 个新增 + 批注规则的精细判定）
     for (final type in [
       'highlightRule',

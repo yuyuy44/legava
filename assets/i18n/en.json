@@ -1402,6 +1402,7 @@
   "import_http_tts": "Import HTTP TTS",
   "import_json_failed_format": "Failed to import JSON\n%s",
   "import_layout_success": "Layout imported successfully",
+  "confirm_read_config_import": "Import reading configuration? This will overwrite current reading settings.",
   "import_local": "Import local",
   "import_local_book": "Import local books",
   "import_local_file": "Import local file",
