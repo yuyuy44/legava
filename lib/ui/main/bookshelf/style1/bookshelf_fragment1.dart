@@ -10,12 +10,12 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-
 
 import 'package:file_selector/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
@@ -44,6 +44,7 @@ import 'package:legava/ui/book/group/group_edit_dialog.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'books/books_fragment.dart' as books_frag;
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 样式1书架 Fragment（对应原项目 BookshelfFragment1.kt）
@@ -310,10 +311,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                       );
                       if (savedPath == null) return;
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath,),);
+                      AppToast.showMessage(
+                        I18nFmt.exportSuccessPathArg(savedPath),
+                      );
                     } catch (e) {
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportFailedArg(e),);
+                      AppToast.showMessage(I18nFmt.exportFailedArg(e));
                     }
                   });
                   break;
@@ -681,12 +684,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   }
 
   /// 获取书架样式（对应原项目 BooksFragment.kt Line 65-72）
-  /// bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
+  /// bookshelfLayout: 0=列表, 1..4=网格3..6列, 5=紧凑列表
   books_frag.BookshelfStyle _getBookshelfStyle() {
     final layout = AppConfig.instance.bookshelfLayout;
-    if (layout == 0) {
-      return books_frag.BookshelfStyle.list;
-    }
+    if (layout == 0) return books_frag.BookshelfStyle.list;
+    if (layout == 5) return books_frag.BookshelfStyle.compactList;
     return books_frag.BookshelfStyle.grid;
   }
 

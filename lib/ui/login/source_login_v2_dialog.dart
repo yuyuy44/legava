@@ -46,6 +46,7 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
   final Map<String, String> _v2ButtonLabels = {};
   final Map<String, int> _v2CountdownLeft = {};
   final Map<String, Timer> _v2CountdownTimers = {};
+  final Map<String, String> _v2FieldErrors = {};
   String _v2StateJson = '{}';
   bool _v2Rendering = false;
   bool _v2Loading = false;
@@ -208,10 +209,23 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
       child: TextField(
         controller: controller,
         obscureText: row.type == RowUiType.password,
+        onChanged: (_) {
+          if (_v2FieldErrors.isNotEmpty) {
+            setState(() {
+              _v2FieldErrors.remove(key);
+              _v2FieldErrors.remove(row.name);
+              _v2FieldErrors.remove(row.displayName);
+            });
+          }
+        },
         decoration: InputDecoration(
           labelText: row.displayName,
           hintText: row.hint,
           border: const UnderlineInputBorder(),
+          errorText:
+              _v2FieldErrors[key] ??
+              _v2FieldErrors[row.name] ??
+              _v2FieldErrors[row.displayName],
         ),
       ),
     );
@@ -529,7 +543,23 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
   }
 
   void _showV2Errors(Map<String, String> errors) {
-    errors.forEach((key, message) => _showV2Toast(message));
+    if (!mounted) return;
+    setState(() {
+      _v2FieldErrors.clear();
+      _v2FieldErrors.addAll(errors);
+    });
+    // 没有对应字段的错误用提示兜底，避免用户看不到
+    for (final entry in errors.entries) {
+      final matched =
+          _v2Rows?.any(
+            (r) =>
+                r.key == entry.key ||
+                r.name == entry.key ||
+                r.displayName == entry.key,
+          ) ??
+          false;
+      if (!matched) _showV2Toast(entry.value);
+    }
   }
 
   Future<void> _onMenuSelected(String value) async {

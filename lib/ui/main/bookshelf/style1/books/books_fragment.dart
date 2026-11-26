@@ -19,6 +19,7 @@ import 'books_adapter_list.dart';
 enum BookshelfStyle {
   grid, // 网格视图
   list, // 列表视图
+  compactList, // 紧凑列表视图
 }
 
 /// 样式1书籍 Fragment 回调接口
@@ -99,7 +100,7 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   void _startLastUpdateTimeJob() {
     _lastUpdateTimeTimer?.cancel();
     if (!AppConfig.instance.showLastUpdateTime ||
-        widget.style != BookshelfStyle.list) {
+        widget.style == BookshelfStyle.grid) {
       return;
     }
     _lastUpdateTimeTimer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -150,6 +151,7 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
         books: widget.books,
         callback: widget.callback,
         scrollController: _scrollController,
+        compact: widget.style == BookshelfStyle.compactList,
         updateTimeTick: _updateTimeTick,
       );
     }

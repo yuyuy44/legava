@@ -24,6 +24,7 @@ import 'package:legava/ui/highlight/edit/highlight_rule_edit_dialog.dart'; // sh
 import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart'; // ImportHighlightRuleDialog
 import 'package:legava/ui/highlight/highlight_group_manage_dialog.dart'; // HighlightGroupManageDialog
 import 'package:legava/ui/highlight/highlight_rule_view_model.dart'; // highlightRuleListProvider
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/app_toast.dart';
 
@@ -145,11 +146,55 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
             children: [
               if (_isSelectionMode) _buildSelectActionBar(),
               Expanded(
-                child: ListView.builder(
-                  itemCount: shown.length,
-                  itemBuilder: (context, index) =>
-                      _buildTile(context, ref, shown[index]),
-                ),
+                // 分组筛选下显示索引与全量 order 不一致，禁用拖拽避免错位
+                child: _groupFilter.isEmpty
+                    ? DragSelectReorderableListView(
+                        itemCount: shown.length,
+                        callback: _HighlightDragSelectCallback(shown, (
+                          index,
+                          selected,
+                        ) {
+                          if (index < 0 || index >= shown.length) return;
+                          if (!mounted) return;
+                          setState(() {
+                            _isSelectionMode = true;
+                            if (selected) {
+                              _selected.add(shown[index].uuid);
+                            } else {
+                              _selected.remove(shown[index].uuid);
+                            }
+                          });
+                        }),
+                        selectedIndices: _selectedIndices(shown),
+                        onReorder: (oldIndex, newIndex) {
+                          if (oldIndex < 0 ||
+                              oldIndex >= shown.length ||
+                              newIndex < 0 ||
+                              newIndex > shown.length) {
+                            return;
+                          }
+                          final target = newIndex > oldIndex
+                              ? newIndex - 1
+                              : newIndex;
+                          if (target < 0 || target >= shown.length) return;
+                          unawaited(
+                            ref
+                                .read(highlightRuleListProvider.notifier)
+                                .reorder(
+                                  shown[oldIndex].uuid,
+                                  shown[target].uuid,
+                                ),
+                          );
+                        },
+                        keyBuilder: (index) => ValueKey(shown[index].uuid),
+                        itemBuilder: (context, index) =>
+                            _buildTile(context, ref, shown[index]),
+                      )
+                    : ListView.builder(
+                        itemCount: shown.length,
+                        itemBuilder: (context, index) =>
+                            _buildTile(context, ref, shown[index]),
+                      ),
               ),
             ],
           );
@@ -162,7 +207,15 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
     );
   }
 
-  /// 批量选择操作栏（对应上游 SelectActionBar + replace_rule_sel.xml）
+  Set<int> _selectedIndices(List<HighlightRule> shown) {
+    final indices = <int>{};
+    for (var i = 0; i < shown.length; i++) {
+      if (_selected.contains(shown[i].uuid)) indices.add(i);
+    }
+    return indices;
+  }
+
+  /// 批量选择操作栏
   Widget _buildSelectActionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -491,3 +544,18 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
 
 /// 单条规则的操作
 enum _RuleAction { edit, moveToTop, moveToBottom, delete }
+
+/// 拖拽选择回调：把索引变化映射回规则集合
+class _HighlightDragSelectCallback extends DragSelectCallback {
+  _HighlightDragSelectCallback(this.rules, this._onSelect);
+
+  final List<HighlightRule> rules;
+  final void Function(int index, bool selected) _onSelect;
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < rules.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelect(index, selected);
+}

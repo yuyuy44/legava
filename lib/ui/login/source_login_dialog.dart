@@ -306,19 +306,29 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.button:
-            // 按钮（对应原项目 Line 86-99，ItemFilletTextBinding 圆角按钮风格）
-            final buttonWidget = ElevatedButton(
-              onPressed: () => _handleButtonClick(rowUi, loginUi),
-              style: ElevatedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+            // 长按超过 666ms 时给脚本注入 isLongClick=true
+            bool longPressed = false;
+            final buttonWidget = GestureDetector(
+              onLongPress: () => longPressed = true,
+              child: ElevatedButton(
+                onPressed: () {
+                  final isLong = longPressed;
+                  longPressed = false;
+                  unawaited(
+                    _handleButtonClick(rowUi, loginUi, isLongClick: isLong),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
+                child: Text(rowUi.name),
               ),
-              child: Text(rowUi.name),
             );
 
             // 应用 RowUi 的 style 配置（对应原项目 rowUi.style().apply(it.root)）
@@ -418,7 +428,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   }
 
   /// 处理按钮点击（对应原项目 Line 131-151）
-  Future<void> _handleButtonClick(RowUi rowUi, List<RowUi> loginUi) async {
+  Future<void> _handleButtonClick(
+    RowUi rowUi,
+    List<RowUi> loginUi, {
+    bool isLongClick = false,
+  }) async {
     final state = ref.read(
       sourceLoginViewModelProvider(
         widget.sourceKey ?? '',
@@ -444,7 +458,12 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       }
     } else if (rowUi.action != null) {
       // JavaScript 代码（对应原项目 Line 136-149）
-      await _executeButtonJavaScript(rowUi, loginUi, source);
+      await _executeButtonJavaScript(
+        rowUi,
+        loginUi,
+        source,
+        isLongClick: isLongClick,
+      );
     }
   }
 
@@ -452,8 +471,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   Future<void> _executeButtonJavaScript(
     RowUi rowUi,
     List<RowUi> loginUi,
-    dynamic source,
-  ) async {
+    dynamic source, {
+    bool isLongClick = false,
+  }) async {
     try {
       final buttonFunctionJS = rowUi.action;
       final loginJS = source.getLoginJs();
@@ -479,6 +499,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         bindingsConfig: (engine) {
           engine.evaluate('var result = $jsonData;');
           engine.evaluate('var book = {}; var chapter = {};');
+          engine.evaluate('var isLongClick = $isLongClick;');
           _registerLoginUiBridge(engine);
         },
       );

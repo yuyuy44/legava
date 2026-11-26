@@ -14,6 +14,7 @@ import 'package:legava/utils/string_extensions.dart'; // splitNotBlankByRegex
 
 import '../../data/app_database.dart';
 import '../../data/entities/replace_rule.dart';
+import '../../helpers/config/replace_preview_config.dart';
 import '../../utils/json_utils.dart';
 import 'association_import_helper.dart';
 
@@ -280,6 +281,11 @@ class ImportReplaceRuleViewModel extends _$ImportReplaceRuleViewModel {
       // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
       await _appDb.replaceRuleDao.insertReplaceRule(
         replaceRulesList: selectedRules,
+      );
+      // 示例存 prefs 不入库，按实际入库 id 回写（clearMissing 保持 false）
+      await ReplacePreviewConfig.saveImportedSamples(
+        selectedRules,
+        selectedRules.map((r) => r.id).toList(),
       );
 
       state = state.copyWith(

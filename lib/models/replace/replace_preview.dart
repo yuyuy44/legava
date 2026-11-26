@@ -1,17 +1,15 @@
-/// 替换规则预览 - 对应原项目 ui/replace/edit/ReplacePreview.kt
+/// 替换规则预览
 ///
 /// 在编辑页用一段样例文本试跑规则，展示「替换前 / 替换后」，
 /// 帮助用户在保存前确认正则与替换串是否符合预期。
-///
-/// 与自动替换的联动：
-/// - 规则未启用时仍可预览（仅演示效果），由调用方提示"未启用"；
-/// - 作用范围（标题/正文）不影响预览本身，但会作为"起效"信息展示。
 library;
 
 import 'dart:async';
 
 import '../../data/entities/replace_rule.dart';
+import '../../exceptions/regex_timeout_exception.dart';
 import '../../utils/java_regex.dart';
+import '../../utils/regex_extensions.dart';
 
 /// 样例文本最大长度（对应上游 ReplacePreview.MIN/MAX_SAMPLE_LENGTH 的量级）
 const int maxPreviewSampleLength = 2000;
@@ -23,6 +21,12 @@ enum ReplacePreviewError {
 
   /// 匹配耗时超过规则超时
   timeout,
+
+  /// 替换串引用了预览中不可用的上下文（book/chapter）
+  contextUnavailable,
+
+  /// JS 替换串执行出错
+  jsEvaluation,
 }
 
 /// 预览异常
@@ -71,13 +75,39 @@ class ReplacePreview {
     if (text.isEmpty || rule.pattern.isEmpty) return text;
 
     if (!rule.isRegex) {
-      return text.replaceAll(rule.pattern, _normalizePlainReplacement(rule.replacement));
+      return text.replaceAll(
+        rule.pattern,
+        _normalizePlainReplacement(rule.replacement),
+      );
     }
 
     final regex = _compile(rule.pattern);
-    final timeout = Duration(
-      milliseconds: rule.timeoutMillisecond <= 0 ? 3000 : rule.timeoutMillisecond,
-    );
+    final timeoutMs = rule.timeoutMillisecond <= 0
+        ? 3000
+        : rule.timeoutMillisecond;
+
+    // @js: 替换串：复用正则工具已有的 JS 执行能力（引擎用完即关）
+    if (rule.replacement.startsWith('@js:')) {
+      if (_referencesContext(rule.replacement.substring(4))) {
+        throw const ReplacePreviewException(
+          ReplacePreviewError.contextUnavailable,
+        );
+      }
+      try {
+        return await RegexExtensions.replaceWithTimeout(
+          text,
+          regex,
+          rule.replacement,
+          timeout: timeoutMs,
+        );
+      } on RegexTimeoutException {
+        throw const ReplacePreviewException(ReplacePreviewError.timeout);
+      } catch (_) {
+        throw const ReplacePreviewException(ReplacePreviewError.jsEvaluation);
+      }
+    }
+
+    final timeout = Duration(milliseconds: timeoutMs);
     try {
       return await Future<String>(() {
         final buffer = StringBuffer();
@@ -95,6 +125,15 @@ class ReplacePreview {
     }
   }
 
+  /// 检测 JS 替换串是否引用预览中不可用的上下文（book/chapter）
+  static bool _referencesContext(String js) {
+    // 去掉字符串字面量，避免把 "book" 这样的文本误判为变量引用
+    final stripped = js
+        .replaceAll(RegExp(r"'(?:[^'\\]|\\.)*'"), "''")
+        .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), '""');
+    return RegExp(r'\b(?:book|chapter)\b').hasMatch(stripped);
+  }
+
   /// 编译正则（失败抛 invalidRegex）
   static RegExp _compile(String pattern) {
     try {
@@ -106,9 +145,7 @@ class ReplacePreview {
 
   /// 普通替换串：把 `\n`/`\t` 等转义还原（与自动替换保持一致）
   static String _normalizePlainReplacement(String replacement) {
-    return replacement
-        .replaceAll(r'\n', '\n')
-        .replaceAll(r'\t', '\t');
+    return replacement.replaceAll(r'\n', '\n').replaceAll(r'\t', '\t');
   }
 
   /// 正则替换串插值：`$1` / `\1` / `${name}`

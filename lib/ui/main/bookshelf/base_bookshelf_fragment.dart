@@ -11,6 +11,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async'; // StreamSubscription
 import 'dart:io'; // File
 
@@ -50,6 +51,7 @@ import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIs
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
 import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle
+
 import 'package:legava/utils/app_toast.dart';
 
 export 'style1/books/base_books_adapter.dart' show BookItem;
@@ -158,7 +160,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       unawaited(
         showWaitDialog(
           context,
-          message: I18nFmt.addBookProgressArg(state.addBookProgress,),
+          message: I18nFmt.addBookProgressArg(state.addBookProgress),
         ),
       );
     }
@@ -429,9 +431,11 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
       // 显示结果（对应原项目 Line 90-94）
       if (!mounted) return;
-      AppToast.showMessage(successCount > 0
-                ? 'success'.getString(context)
-                : AppI18n.t('add_book_url_failed'),);
+      AppToast.showMessage(
+        successCount > 0
+            ? 'success'.getString(context)
+            : AppI18n.t('add_book_url_failed'),
+      );
     } catch (e) {
       // 错误处理（对应原项目 Line 95-96）
       AppLog().put('添加网址出错\n$e', error: e, toast: true);
@@ -485,7 +489,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
               bookGroupStyle >= AppArrays.groupStyle.length) {
             bookGroupStyle = 0;
           }
-          if (bookshelfLayout < 0 || bookshelfLayout > 4) {
+          if (bookshelfLayout < 0 || bookshelfLayout > 5) {
             bookshelfLayout = 0;
           }
           if (bookshelfSort < 0 || bookshelfSort > 5) {
@@ -781,6 +785,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                                       dense: true,
                                       contentPadding: EdgeInsets.zero,
                                     ),
+                                    RadioListTile<int>(
+                                      value: 5,
+                                      title: Text(
+                                        'layout_compact'.getString(context),
+                                      ),
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1068,7 +1080,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         } catch (e) {
                           // 显示错误信息
                           if (!dialogContext.mounted) return;
-                          AppToast.showMessage(I18nFmt.readFileFailedArg(e),);
+                          AppToast.showMessage(I18nFmt.readFileFailedArg(e));
                         }
                       }
                     },
@@ -1090,7 +1102,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       } catch (e) {
                         // 显示错误信息
                         if (!dialogContext.mounted) return;
-                        AppToast.showMessage(I18nFmt.importFailedArg(e),);
+                        AppToast.showMessage(I18nFmt.importFailedArg(e));
                       }
                     },
                     child: Text('ok'.getString(context)),
@@ -1294,9 +1306,7 @@ class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      I18nFmt.addingBooksProgressArg(state.addBookProgress,),
-                    ),
+                    Text(I18nFmt.addingBooksProgressArg(state.addBookProgress)),
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(),
                   ],

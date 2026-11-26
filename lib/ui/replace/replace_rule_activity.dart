@@ -16,6 +16,7 @@ import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/content_processor.dart';
 import 'package:legava/helpers/config/theme_config.dart';
+import 'package:legava/helpers/config/replace_preview_config.dart';
 import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/ui/association/import_replace_rule_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
@@ -802,8 +803,9 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   Future<void> _shareSelection() async {
     if (_selected.isEmpty) return;
     try {
+      final withSamples = await ReplacePreviewConfig.withSamples(_selected);
       final jsonStr = const JsonEncoder.withIndent('  ')
-          .convert(_selected.map((r) => r.toJson()).toList());
+          .convert(withSamples.map((r) => r.toJson()).toList());
       await SharePlus.instance.share(
         ShareParams(text: jsonStr, subject: AppI18n.t('replace_rule')),
       );
@@ -818,8 +820,9 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     if (_selected.isEmpty) return;
 
     try {
-      // 生成 JSON 数据（对应原项目 GSON.toJson(adapter.selection)）
-      final jsonList = _selected.map((rule) => rule.toJson()).toList();
+      // 生成 JSON 数据，附上预览示例（示例存 prefs，需异步读取）
+      final withSamples = await ReplacePreviewConfig.withSamples(_selected);
+      final jsonList = withSamples.map((rule) => rule.toJson()).toList();
       final jsonStr = const JsonEncoder.withIndent('  ').convert(jsonList);
 
       // 桌面选保存位置；移动端写入导出目录（对应原项目 exportResult.launch）

@@ -102,6 +102,23 @@ class HighlightRuleListViewModel extends AsyncNotifier<List<HighlightRule>> {
     await reload();
   }
 
+  /// 两条规则互换位置（拖拽排序），按 uuid 定位避免筛选后索引错位
+  Future<void> reorder(String sourceUuid, String targetUuid) async {
+    final current = await _dao.all;
+    final from = current.indexWhere((r) => r.uuid == sourceUuid);
+    final to = current.indexWhere((r) => r.uuid == targetUuid);
+    if (from < 0 || to < 0 || from == to) return;
+    final reordered = List<HighlightRule>.from(current);
+    final moved = reordered.removeAt(from);
+    reordered.insert(to, moved);
+    for (var i = 0; i < reordered.length; i++) {
+      if (reordered[i].order != i) {
+        await _dao.updateRule(reordered[i].copyWith(order: i));
+      }
+    }
+    await reload();
+  }
+
   /// 分组重命名
   Future<void> renameGroup(String source, String? target) async {
     await _dao.moveGroup(source, target);

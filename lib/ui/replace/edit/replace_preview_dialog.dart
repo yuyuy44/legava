@@ -85,6 +85,9 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
         _errorKey = switch (e.reason) {
           ReplacePreviewError.invalidRegex => 'replace_preview_invalid_regex',
           ReplacePreviewError.timeout => 'replace_preview_timeout',
+          ReplacePreviewError.contextUnavailable =>
+            'replace_preview_context_unavailable',
+          ReplacePreviewError.jsEvaluation => 'replace_preview_js_error',
         };
       });
     } catch (e) {

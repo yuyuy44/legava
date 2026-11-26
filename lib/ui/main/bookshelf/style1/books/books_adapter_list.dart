@@ -16,11 +16,15 @@ import 'base_books_adapter.dart';
 class BooksAdapterList extends BaseBooksAdapter {
   final ScrollController? scrollController;
 
+  /// 紧凑布局：封面更小，作者与阅读进度合并到同一行
+  final bool compact;
+
   const BooksAdapterList({
     super.key,
     required super.books,
     required super.callback,
     this.scrollController,
+    this.compact = false,
     super.updateTimeTick,
   });
 
@@ -118,8 +122,8 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
             // 封面图片（对应原项目 iv_cover: 66dp x 92.4dp）
             // 原项目 XML 为 66dp x 90dp，但 CoverImageView.onMeasure 强制 height = width * 7/5 = 92.4dp
             SizedBox(
-              width: 66,
-              height: 66 * 7 / 5, // 92.4，对齐原项目 onMeasure 强制 5:7 比例
+              width: widget.compact ? 48 : 66,
+              height: (widget.compact ? 48 : 66) * 7 / 5,
               child: Stack(
                 children: [
                   // 封面（对应原项目 ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)）
@@ -241,6 +245,20 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                             ),
                           ),
                         ),
+                        if (widget.compact && readProgress.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '• $readProgress',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                         if (showLastUpdateTime &&
                             book.latestChapterTime > 0) ...[
                           const SizedBox(width: 8),
@@ -249,8 +267,8 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       ],
                     ),
                   ),
-                  // 阅读进度（对应原项目 tv_read: 13sp, tv_text_summary，图标 ic_history）
-                  if (readProgress.isNotEmpty)
+                  // 阅读进度（紧凑模式已并入作者行，不再单独占一行）
+                  if (readProgress.isNotEmpty && !widget.compact)
                     _buildInfoRow(Icons.schedule, readProgress),
                   // 最新章节（对应原项目 tv_last: 13sp, tv_text_summary，图标 ic_book_last）
                   if (latestChapter != null && latestChapter.isNotEmpty)
@@ -265,7 +283,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                   if (showWaitUpCount && book.lastCheckCount > 0)
                     _buildInfoRow(
                       Icons.update_outlined,
-                      I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount,),
+                      I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount),
                       color: Theme.of(context).colorScheme.error,
                     ),
                   // 阅读进度条（对应上游 BookshelfReadProgress：列表档位+百分比）

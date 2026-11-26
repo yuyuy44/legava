@@ -4,9 +4,11 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:convert'; // jsonDecode, JsonEncoder
 import 'dart:io'; // File
 import 'dart:async'; // StreamSubscription
+
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
@@ -284,9 +286,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       await _books.insert(book);
       // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.addBookFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.addBookFailedArg(e));
     }
   }
 
@@ -301,9 +301,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.deleteBookFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.deleteBookFailedArg(e));
     }
   }
 
@@ -314,9 +312,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.updateBookFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.updateBookFailedArg(e));
     }
   }
 
@@ -335,9 +331,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     try {
       return await _books.findByUrl(bookUrl);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.getBooksFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.getBooksFailedArg(e));
       return null;
     }
   }
@@ -353,9 +347,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       }
       await _books.updateAll(reorderedBooks);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.updateSortFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.updateSortFailedArg(e));
     }
   }
 
@@ -405,8 +397,10 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   ///
   /// `group` 是位掩码，一本书可同时属于多个分组，所以用 `or` 合并而不是覆盖。
   /// `groupId <= 0` 是「全部 / 本地 / 未分组」这类虚拟分组，不参与合并。
-  int _mergeBookGroupForUrlAdd(int currentGroupMask, int selectedShelfGroupId) =>
-      selectedShelfGroupId > 0
+  int _mergeBookGroupForUrlAdd(
+    int currentGroupMask,
+    int selectedShelfGroupId,
+  ) => selectedShelfGroupId > 0
       ? currentGroupMask | selectedShelfGroupId
       : currentGroupMask;
 
@@ -627,9 +621,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       await loadBooks();
       postEvent(EventBus.upBookShelf); // 发出刷新事件
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.jsonImportFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.jsonImportFailedArg(e));
       rethrow;
     }
   }
@@ -684,9 +676,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       // 调用成功回调（对应原项目 Line 124-125）
       success(filePath);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.exportBookErrorArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.exportBookErrorArg(e));
       rethrow;
     }
   }

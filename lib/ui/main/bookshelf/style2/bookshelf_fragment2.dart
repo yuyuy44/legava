@@ -654,10 +654,12 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       );
                       if (savedPath == null) return;
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportSuccessPathArg(savedPath,),);
+                      AppToast.showMessage(
+                        I18nFmt.exportSuccessPathArg(savedPath),
+                      );
                     } catch (e) {
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.exportFailedArg(e),);
+                      AppToast.showMessage(I18nFmt.exportFailedArg(e));
                     }
                   });
                   break;
@@ -1433,7 +1435,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     if (showWaitUpCount && book.lastCheckCount > 0) ...[
                       const SizedBox(height: 2),
                       Text(
-                        I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount,),
+                        I18nFmt.chaptersPendingUpdateArg(book.lastCheckCount),
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 11,
