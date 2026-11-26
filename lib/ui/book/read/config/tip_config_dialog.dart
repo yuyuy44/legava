@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -188,7 +189,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   @override
@@ -309,7 +310,9 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           if (ReadBookConfig.durConfig.splitChapterTitle) ...[
                             _buildDivider(),
                             _buildSliderRow(
-                              label: 'title_number_font_size'.getString(context),
+                              label: 'title_number_font_size'.getString(
+                                context,
+                              ),
                               value: _titleNumberSize.toDouble(),
                               min: 0,
                               max: 20,
@@ -349,9 +352,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                               valueText: '$_tipTextSize',
                               textColor: textColor,
                               onChanged: (value) {
-                                setState(
-                                  () => _tipTextSize = value.toInt(),
-                                );
+                                setState(() => _tipTextSize = value.toInt());
                                 ReadTipConfig.tipTextSize = _tipTextSize;
                                 _saveConfig();
                               },

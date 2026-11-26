@@ -202,7 +202,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
   /// 对应原项目 accentColor（ThemeStore.accentColor）
-  Color _getAccentColor() => Color(theme_config_helper.ThemeConfig.getAccentColor());
+  Color _getAccentColor() =>
+      Color(theme_config_helper.ThemeConfig.getAccentColor());
 
   /// 构建顶部按钮行（对应原项目第一行按钮）
   ///

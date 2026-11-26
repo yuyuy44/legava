@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/services.dart'; // Clipboard, VoidCallback
@@ -13,14 +14,12 @@ part 'http_tts_edit_view_model.g.dart';
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
 @Riverpod(keepAlive: true)
 class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
   int? id;
 
   @override
-
   HttpTTS? build() => null;
 
   /// 初始化数据（对应原项目 Line 19-34）
@@ -111,5 +110,3 @@ class HttpTtsEditViewModel extends _$HttpTtsEditViewModel {
     }
   }
 }
-
-

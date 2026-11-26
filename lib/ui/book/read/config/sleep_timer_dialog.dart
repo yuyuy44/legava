@@ -201,7 +201,7 @@ class _SleepTimerDialogState extends State<SleepTimerDialog> {
               children: [
                 for (final value in _chapterPresets)
                   _PresetChip(
-                    label: I18nFmt.sleepTimerChapterShort(value,),
+                    label: I18nFmt.sleepTimerChapterShort(value),
                     selected: _selectedChapter == value,
                     onTap: () => _applyChapter(value),
                   ),

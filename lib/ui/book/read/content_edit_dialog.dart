@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,13 +10,15 @@ import 'package:legava/view_models/read_book.dart'; // ReadBook, readBookProvide
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
 import 'package:legava/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava/helpers/book/content_edit_projection.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
 import 'package:legava/view_models/web_book.dart'; // WebBook
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 
-/// 内容编辑对话框 - 对应原 Android 项目的 ContentEditDialog.kt
+/// 内容编辑对话框 - 的 ContentEditDialog.kt
 ///
 /// 主要用于本地书籍的内容修正
 class ContentEditDialog extends ConsumerStatefulWidget {
@@ -33,12 +36,17 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
   String? _originalContent;
   BookChapter? _currentChapter;
 
+  /// 纯文本编辑：隐藏图片标记，保存时再放回
+  bool _plainText = false;
+  ContentEditProjection? _projection;
+
   @override
   void initState() {
     super.initState();
     _contentController = TextEditingController();
     _titleController = TextEditingController();
     _scrollController = ScrollController(); // 初始化 ScrollController
+    _plainText = AppConfig.instance.contentEditPlainText;
     unawaited(_loadContent());
   }
 
@@ -51,7 +59,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     super.dispose();
   }
 
-  // ==================== 内容搜索（对应上游内容编辑搜索：正则/大小写/循环定位/匹配计数） ====================
+  // ==================== 内容搜索（对应内容编辑搜索：正则/大小写/循环定位/匹配计数） ====================
 
   /// 搜索栏可见性
   bool _searchVisible = false;
@@ -71,9 +79,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
   /// 匹配总数
   int _searchTotal = 0;
 
-  /// 计算内容中所有匹配（对应上游匹配计数）
+  /// 计算内容中所有匹配（对应匹配计数）
   ///
-  /// 正则写错时返回空列表而不是崩溃（对应上游对 FormatException 的兜底）。
+  /// 正则写错时返回空列表而不是崩溃（对应对 FormatException 的兜底）。
   List<RegExpMatch> _findMatches(String content) {
     final query = _searchController.text;
     if (query.isEmpty) {
@@ -98,7 +106,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     }
   }
 
-  /// 定位到指定匹配（循环定位，对应上游循环查找）
+  /// 定位到指定匹配（循环定位，对应循环查找）
   void _goToMatch(int target) {
     final content = _contentController.text;
     final matches = _findMatches(content);
@@ -154,7 +162,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     });
   }
 
-  /// 加载章节内容（对应原项目 ContentEditViewModel.initContent Line 139-166）
+  /// 加载章节内容（ContentEditViewModel.initContent Line 139-166）
   Future<void> _loadContent({bool reset = false}) async {
     setState(() {
       _isLoading = true;
@@ -218,9 +226,11 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
         );
 
         _originalContent = processedContent.toString();
-        _contentController.text = _originalContent ?? '';
+        final raw = _originalContent ?? '';
+        _projection = _plainText ? ContentEditProjection(raw) : null;
+        _contentController.text = _projection?.text ?? raw;
 
-        // 滚动到当前位置（对应原项目 Line 70-75）
+        // 滚动到当前位置（Line 70-75）
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _scrollToCurrentPosition();
         });
@@ -236,7 +246,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     }
   }
 
-  /// 滚动到当前位置（对应原项目 Line 70-75）
+  /// 滚动到当前位置（Line 70-75）
   ///
   /// 使用 TextPainter 根据字符偏移量（durChapterPos）计算精确的滚动位置
   void _scrollToCurrentPosition() {
@@ -250,8 +260,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     // 如果字符位置为 0 或内容为空，不滚动
     if (durChapterPos <= 0 || content.isEmpty) return;
 
-    // 限制字符位置在内容范围内
-    final charIndex = durChapterPos.clamp(0, content.length);
+    // 纯文本模式下 durChapterPos 是原文坐标，需映射到显示坐标
+    final charIndex =
+        (_projection?.displayOffset(durChapterPos) ?? durChapterPos).clamp(
+          0,
+          content.length,
+        );
 
     // 使用 TextPainter 计算精确的滚动位置
     final textBeforeCursor = content.substring(0, charIndex);
@@ -287,10 +301,15 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     );
   }
 
-  /// 保存内容（对应原项目 save Line 123-133）
+  /// 保存内容（save Line 123-133）
   Future<void> _save() async {
-    final content = _contentController.text;
-    if (content.isEmpty) return;
+    final edited = _contentController.text;
+    if (edited.isEmpty) return;
+    // 纯文本模式：把编辑结果写回投影，放回区间内的图片标记
+    final projection = _projection;
+    final content = projection != null
+        ? projection.replace(0, projection.text.length, edited)
+        : edited;
 
     final readState = ref.read(readBookProvider);
     final book = readState.book;
@@ -323,7 +342,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     }
   }
 
-  /// 编辑标题（对应原项目 editTitle Line 99-116）
+  /// 编辑标题（editTitle Line 99-116）
   Future<void> _editTitle() async {
     final chapter = _currentChapter;
     if (chapter == null) return;
@@ -374,7 +393,21 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     }
   }
 
-  /// 复制全部内容（对应原项目 Line 92-93）
+  /// 切换纯文本编辑：先把当前编辑内容还原成带标记的原文，再按新模式投影
+  void _togglePlainText() {
+    final edited = _contentController.text;
+    final old = _projection;
+    final raw = old != null ? old.replace(0, old.text.length, edited) : edited;
+    setState(() {
+      _plainText = !_plainText;
+      AppConfig.instance.contentEditPlainText = _plainText;
+      _projection = _plainText ? ContentEditProjection(raw) : null;
+      _contentController.text = _projection?.text ?? raw;
+      _originalContent = raw;
+    });
+  }
+
+  /// 复制全部内容
   void _copyAll() {
     final title = _titleController.text;
     final content = _contentController.text;
@@ -389,7 +422,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // 对应原项目 setLayout(1f, MATCH_PARENT) - 全屏对话框
+    // setLayout(1f, MATCH_PARENT) - 全屏对话框
     return Dialog(
       alignment: Alignment.center,
       insetPadding: EdgeInsets.zero,
@@ -398,7 +431,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
         height: MediaQuery.sizeOf(context).height,
         child: Column(
           children: [
-            // 工具栏（对应原项目 toolBar）
+            // 工具栏（toolBar）
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
@@ -422,7 +455,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                     ),
                   ),
-                  // 保存按钮（对应原项目 menu_save showAsAction="always"，常驻显示在 Toolbar）
+                  // 保存按钮（menu_save showAsAction="always"，常驻显示在 Toolbar）
                   IconButton(
                     icon: Icon(
                       Icons.save,
@@ -447,6 +480,9 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                           break;
                         case 'copy':
                           _copyAll();
+                          break;
+                        case 'plain_text':
+                          _togglePlainText();
                           break;
                       }
                     },
@@ -481,9 +517,26 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                           ],
                         ),
                       ),
+                      PopupMenuItem(
+                        value: 'plain_text',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _plainText
+                                  ? Icons.check_box
+                                  : Icons.check_box_outline_blank,
+                              color: ColorUtils.popupMenuForeground(
+                                Theme.of(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text('content_edit_plain_text'.getString(context)),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  // 搜索按钮（对应上游内容编辑的搜索入口）
+                  // 搜索按钮（对应内容编辑的搜索入口）
                   IconButton(
                     icon: Icon(
                       Icons.search,
@@ -496,7 +549,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
               ),
             ),
 
-            // 搜索栏（对应上游内容编辑搜索：正则/大小写/循环定位/匹配计数）
+            // 搜索栏（对应内容编辑搜索：正则/大小写/循环定位/匹配计数）
             if (_searchVisible)
               Material(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -523,7 +576,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                           ),
                         ),
                       ),
-                      // 匹配计数（对应上游 "n/N" 展示）
+                      // 匹配计数（对应"n/N" 展示）
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
@@ -533,7 +586,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                       ),
-                      // 区分大小写（对应上游搜索选项）
+                      // 区分大小写（对应搜索选项）
                       IconButton(
                         icon: const Icon(Icons.text_fields, size: 20),
                         isSelected: _searchCaseSensitive,
@@ -542,7 +595,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                           () => _searchCaseSensitive = !_searchCaseSensitive,
                         ),
                       ),
-                      // 正则（对应上游搜索选项）
+                      // 正则（对应搜索选项）
                       IconButton(
                         icon: const Icon(Icons.code, size: 20),
                         isSelected: _searchRegex,

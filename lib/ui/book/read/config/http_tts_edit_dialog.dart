@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -35,6 +36,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
   final TextEditingController _contentTypeController = TextEditingController();
   final TextEditingController _concurrentRateController =
       TextEditingController();
+
   /// 引擎级段落间隔（对应上游 HttpTTS.pauseDuration）
   final TextEditingController _pauseDurationController =
       TextEditingController();
@@ -66,10 +68,9 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       _urlController.text = widget.httpTTS!.url;
       _contentTypeController.text = widget.httpTTS!.contentType ?? '';
       _concurrentRateController.text = widget.httpTTS!.concurrentRate ?? '';
-    _pauseDurationController.text =
-        widget.httpTTS!.pauseDuration > 0
-            ? widget.httpTTS!.pauseDuration.toString()
-            : '';
+      _pauseDurationController.text = widget.httpTTS!.pauseDuration > 0
+          ? widget.httpTTS!.pauseDuration.toString()
+          : '';
       _loginUrlController.text = widget.httpTTS!.loginUrl ?? '';
       _loginUiController.text = widget.httpTTS!.loginUi ?? '';
       _loginCheckJsController.text = widget.httpTTS!.loginCheckJs ?? '';
@@ -104,11 +105,8 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           ? null
           : _concurrentRateController.text.trim(),
       // 段落间隔 clamp 到上游的 0-10000 毫秒
-      pauseDuration:
-          (int.tryParse(_pauseDurationController.text.trim()) ?? 0).clamp(
-            0,
-            10000,
-          ),
+      pauseDuration: (int.tryParse(_pauseDurationController.text.trim()) ?? 0)
+          .clamp(0, 10000),
       loginUrl: _loginUrlController.text.trim().isEmpty
           ? null
           : _loginUrlController.text.trim(),
@@ -288,10 +286,9 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           _urlController.text = httpTTS.url;
           _contentTypeController.text = httpTTS.contentType ?? '';
           _concurrentRateController.text = httpTTS.concurrentRate ?? '';
-          _pauseDurationController.text =
-              httpTTS.pauseDuration > 0
-                  ? httpTTS.pauseDuration.toString()
-                  : '';
+          _pauseDurationController.text = httpTTS.pauseDuration > 0
+              ? httpTTS.pauseDuration.toString()
+              : '';
           _loginUrlController.text = httpTTS.loginUrl ?? '';
           _loginUiController.text = httpTTS.loginUi ?? '';
           _loginCheckJsController.text = httpTTS.loginCheckJs ?? '';

@@ -2261,6 +2261,7 @@
   "required_field": "必填",
   "reselect": "重新選擇",
   "reset": "重置",
+  "content_edit_plain_text": "純文字編輯（隱藏圖片標記）",
   "respondTime": "響應時間：%1$d ms",
   "response_time_arg": "回應時間: %s ms",
   "restore": "還原",

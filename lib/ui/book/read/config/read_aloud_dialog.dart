@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,7 @@ import 'speak_engine_dialog.dart'; // SpeakEngineDialog / speakEngineSummary
 
 import 'package:legava/ui/login/source_login_v2_dialog.dart';
 
-/// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
+/// 朗读对话框回调（ReadAloudDialog.CallBack）
 class ReadAloudDialogCallBack {
   final VoidCallback? showMenuBar;
   final VoidCallback? openChapterList;
@@ -32,7 +33,7 @@ class ReadAloudDialogCallBack {
   });
 }
 
-/// 朗读对话框 - 对应原 Android 项目的 ReadAloudDialog.kt
+/// 朗读对话框 - 的 ReadAloudDialog.kt
 ///
 /// 布局对应 dialog_read_aloud.xml：
 /// 1. Row1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章
@@ -48,7 +49,7 @@ class ReadAloudDialog extends ConsumerStatefulWidget {
 
   const ReadAloudDialog({super.key, this.callBack, this.onDismiss});
 
-  /// 以可拖动悬浮窗形式显示（对应原项目 showReadAloudDialog）
+  /// 以可拖动悬浮窗形式显示（showReadAloudDialog）
   static void show(
     BuildContext context, {
     required ReadAloudDialogCallBack callBack,
@@ -71,7 +72,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   late int _ttsTimer;
   late bool _ttsFlowSys;
 
-  /// 按章节定时的剩余章节数（对应原项目 BaseReadAloudService.chapterToStop）
+  /// 按章节定时的剩余章节数（BaseReadAloudService.chapterToStop）
   ///
   /// 与 [_ttsTimer] 互斥：>0 时定时行展示「还剩 N 章」且分钟滑块归零。
   int _chapterToStop = 0;
@@ -108,12 +109,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           setState(() => _ttsTimer = minute);
         }
       }),
-      // 章节定时剩余数变化（对应原项目 observeEvent READ_ALOUD_CHAPTER_STOP）
+      // 章节定时剩余数变化（observeEvent READ_ALOUD_CHAPTER_STOP）
       observeEvent(EventBus.readAloudChapterStop, (count) {
         if (mounted && count is int) {
           setState(() {
             _chapterToStop = count;
-            // 章节定时生效时分钟滑块归零（对应原项目 upSeekTimer 的排序）
+            // 章节定时生效时分钟滑块归零（upSeekTimer 的排序）
             if (count > 0) _ttsTimer = 0;
           });
         }
@@ -194,9 +195,9 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     action();
   }
 
-  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  /// 获取底部背景色（context.bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 应用透明度到背景色（A#24 背景透明度）
@@ -211,16 +212,16 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     // 仅订阅 isSpeaking 字段，避免 paragraphIndex 等高频字段变化导致整对话框重建
     final isPlaying = ref.watch(readAloudProvider.select((s) => s.isSpeaking));
     final speechRateEnabled = !_ttsFlowSys;
-    // 对应原项目 upTtsSpeechRateText: ((value + 5) / 10f).toString()
+    // upTtsSpeechRateText: ((value + 5) / 10f).toString()
     // Kotlin Float.toString() 在整数值时输出 "1.0" "2.0"，与 toStringAsFixed(1) 等价
     final speechRateValueText = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
 
     final bgColor = _getBackgroundColorWithOpacity();
     final isLight = !ColorUtils.isDarkColor(bgColor);
-    // 对应原项目 getPrimaryTextColor(isLight): 浅色背景用 #DE000000 (87%黑)，深色背景用 #FFFFFFFF (纯白)
-    // 注意: 不使用 Colors.white70，原项目 md_dark_primary_text 为纯白
+    // getPrimaryTextColor(isLight): 浅色背景用 #DE000000 (87%黑)，深色背景用 #FFFFFFFF (纯白)
+    // 注意: 不使用 Colors.white70，md_dark_primary_text 为纯白
     final textColor = ColorUtils.getPrimaryTextColor(isLight);
-    // 对应原项目 Kotlin: 所有图标 setColorFilter(textColor) 使用全不透明 textColor，无 alpha 衰减
+    // Kotlin: 所有图标 setColorFilter(textColor) 使用全不透明 textColor，无 alpha 衰减
     final iconColor = textColor;
 
     final isDragEnabled = AppConfig.instance.readAloudControlsDrag;
@@ -242,7 +243,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+          // 点击弹窗外部区域关闭弹窗（BaseDialogFragment 的外部点击关闭）
           Positioned.fill(
             child: GestureDetector(
               onTap: _closeDialog,
@@ -357,7 +358,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       child: SafeArea(
         top: false,
         child: Padding(
-          // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
+          // paddingLeft/Right=16dp, paddingTop/Bottom=6dp
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -393,7 +394,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
   }
 
-  /// Row 0: 引擎行（对应上游朗读面板顶部引擎行）
+  /// Row 0: 引擎行（对应朗读面板顶部引擎行）
   ///
   /// 显示当前 TTS 引擎摘要，点击直接打开引擎选择对话框；
   /// 此前切换引擎只能先进「设置」再进配置页，朗读中改引擎要多步操作。
@@ -436,7 +437,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// Row 1: 章节导航 + 媒体控制（单行）
-  /// 对应原项目 LinearLayout(horizontal, gravity=center)
+  /// LinearLayout(horizontal, gravity=center)
   Widget _buildChapterAndMediaRow(
     Color textColor,
     bool isPlaying, {
@@ -453,9 +454,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           // 上一章（对应 tv_pre，14sp，padding 10/10，margin 10/10）
           TextButton(
             onPressed: () async {
+              // 朗读位置跟随时，按朗读推进的翻章处理，新章就绪后续接朗读
+              final follow = ref
+                  .read(readAloudProvider)
+                  .followReadAloudPosition;
               await ref
                   .read(readBookProvider.notifier)
-                  .moveToPrevChapter(true, toLast: false);
+                  .moveToPrevChapter(true, toLast: false, byReadAloud: follow);
             },
             style: TextButton.styleFrom(
               foregroundColor: textColor,
@@ -525,7 +530,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
           // 下一章（对应 tv_next）
           TextButton(
             onPressed: () async {
-              await ref.read(readBookProvider.notifier).moveToNextChapter(true);
+              final follow = ref
+                  .read(readAloudProvider)
+                  .followReadAloudPosition;
+              await ref
+                  .read(readBookProvider.notifier)
+                  .moveToNextChapter(true, byReadAloud: follow);
             },
             style: TextButton.styleFrom(
               foregroundColor: textColor,
@@ -543,7 +553,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
   }
 
-  /// 媒体图标按钮（对应原项目 ImageView 30dp + marginLeft/Right 8dp）
+  /// 媒体图标按钮（ImageView 30dp + marginLeft/Right 8dp）
   Widget _buildMediaIconButton({
     required IconData icon,
     required String tooltip,
@@ -564,20 +574,20 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// Row 2: 定时器行
-  /// 对应原项目 LinearLayout(horizontal, gravity=center, padding=6dp)
+  /// LinearLayout(horizontal, gravity=center, padding=6dp)
   /// - iv_timer (30x30, ic_time_add_24dp, tooltip=定时): 保存当前 seekbar 值为定时（toast 提示）
   /// - seek_timer (weight=1, max=180): 拖动改变定时值
   /// - tv_timer ("%d 分钟"): 点击弹出预设时间选择器
   Widget _buildTimerRow(Color textColor, Color iconColor) {
     return Padding(
-      // 对应原项目 padding=6dp
+      // padding=6dp
       padding: const EdgeInsets.all(6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // iv_timer 30x30 (ic_time_add_24dp) - 保存设定时间（对应原项目 ivTimer.setOnClickListener）
+          // iv_timer 30x30 (ic_time_add_24dp) - 保存设定时间（ivTimer.setOnClickListener）
           IconButton(
-            // 对应原项目 ic_time_add_24dp（时钟+加号）
+            // ic_time_add_24dp（时钟+加号）
             icon: Icon(Icons.add_alarm, color: iconColor),
             iconSize: 30,
             padding: EdgeInsets.zero,
@@ -594,17 +604,17 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               );
             },
           ),
-          // seek_timer weight=1, max=180（原项目 SeekBar 连续，无 divisions）
+          // seek_timer weight=1, max=180（SeekBar 连续，无 divisions）
           Expanded(
             child: Slider(
-              // 章节定时生效时滑块归零（对应原项目 upSeekTimer：
+              // 章节定时生效时滑块归零（upSeekTimer：
               // chapterToStop > 0 -> 0，两者互斥）
               value: (_chapterToStop > 0 ? 0 : _ttsTimer).toDouble().clamp(
                 0,
                 180,
               ),
               max: 180,
-              // 对应原项目 SeekBar 连续滑动，无 divisions
+              // SeekBar 连续滑动，无 divisions
               onChanged: (value) {
                 final minute = value.toInt();
                 setState(() => _ttsTimer = minute);
@@ -627,7 +637,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
   }
 
-  /// 定时行文本（对应原项目 upStopText）
+  /// 定时行文本（upStopText）
   ///
   /// 优先级：章节定时 > 分钟定时 > 未设置。
   String _timerText() {
@@ -641,7 +651,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// Row 3: 语速区域
-  /// 对应原项目 LinearLayout(vertical)
+  /// LinearLayout(vertical)
   ///   - LinearLayout(horizontal, padding=8): 朗读语速 | 值 | spacer(weight=1) | Switch跟随系统
   ///   - LinearLayout(horizontal, center, paddingLeft/Right=6): 减icon(30x30) | seekbar(max=45) | 加icon(30x30)
   Widget _buildSpeechRateSection(
@@ -655,7 +665,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       children: [
         // Sub-row 3a: 朗读语速 + 值 + spacer + Switch跟随系统
         Padding(
-          // 对应原项目 padding=8dp
+          // padding=8dp
           padding: const EdgeInsets.all(8),
           child: Row(
             children: [
@@ -663,10 +673,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 'read_aloud_speed'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
-              // 对应原项目 tvTtsSpeedValue.visible(enabled)
-              // 跟随系统开启时隐藏语速值（原项目 upTtsSpeechRateEnabled）
+              // tvTtsSpeedValue.visible(enabled)
+              // 跟随系统开启时隐藏语速值（upTtsSpeechRateEnabled）
               if (speechRateEnabled) ...[
-                // 对应原项目 paddingHorizontal=3dp
+                // paddingHorizontal=3dp
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: Text(
@@ -676,7 +686,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 ),
               ],
               const Spacer(),
-              // 对应原项目 ThemeSwitch "跟随系统"
+              // ThemeSwitch "跟随系统"
               Text(
                 'flow_sys'.getString(context),
                 style: TextStyle(color: textColor, fontSize: 14),
@@ -698,7 +708,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
         ),
         // Sub-row 3b: 减icon | seekbar(max=45) | 加icon
         Padding(
-          // 对应原项目 paddingLeft/Right=6dp
+          // paddingLeft/Right=6dp
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -714,13 +724,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                     ? () => _changeSpeechRate(_ttsSpeechRate - 1, save: true)
                     : null,
               ),
-              // seek_tts_speechRate weight=1, max=45（原项目 SeekBar 连续，无 divisions）
+              // seek_tts_speechRate weight=1, max=45（SeekBar 连续，无 divisions）
               Expanded(
                 child: Slider(
                   value: _ttsSpeechRate.toDouble().clamp(0, 45),
                   max: 45,
-                  // 对应原项目 SeekBar 连续滑动，无 divisions
-                  // 对应原项目 onStopTrackingTouch 保存：onChanged 仅更新文本，onChangeEnd 保存
+                  // SeekBar 连续滑动，无 divisions
+                  // onStopTrackingTouch 保存：onChanged 仅更新文本，onChangeEnd 保存
                   onChanged: speechRateEnabled
                       ? (v) => _changeSpeechRate(v.toInt(), save: false)
                       : null,
@@ -748,7 +758,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// Row 4: 底部按钮行
-  /// 对应原项目 LinearLayout(horizontal, marginTop=8dp)
+  /// LinearLayout(horizontal, marginTop=8dp)
   /// - 目录(60dp) | spacer(weight=2) | 主菜单(60dp) | spacer(weight=2) | 后台(60dp) | spacer(weight=2) | 设置(60dp)
   Widget _buildBottomButtons(
     Color iconColor,
@@ -756,7 +766,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     required double buttonWidth,
   }) {
     return Padding(
-      // 对应原项目 marginTop=8dp
+      // marginTop=8dp
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
@@ -807,9 +817,9 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               iconColor: iconColor,
               textColor: textColor,
               onPressed: () {
-                // 对应原项目 Kotlin llSetting.setOnClickListener:
+                // Kotlin llSetting.setOnClickListener:
                 // ReadAloudConfigDialog().show(childFragmentManager, "readAloudConfigDialog")
-                // 原项目使用 childFragmentManager，父对话框保持打开
+                // 使用 childFragmentManager，父对话框保持打开
                 unawaited(
                   showModalBottomSheet(
                     context: context,
@@ -827,8 +837,8 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   /// 修改语速
-  /// [save] 为 true 时保存到 AppConfig（对应原项目 onStopTrackingTouch 保存）
-  /// [save] 为 false 时仅更新 UI（对应原项目 onProgressChanged 仅更新文本）
+  /// [save] 为 true 时保存到 AppConfig（onStopTrackingTouch 保存）
+  /// [save] 为 false 时仅更新 UI（onProgressChanged 仅更新文本）
   void _changeSpeechRate(int value, {required bool save}) {
     setState(() => _ttsSpeechRate = value);
     if (save) {
@@ -838,7 +848,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 
   Future<void> _showTimerSelector() async {
-    // 对应原项目 tvTimer 点击 -> SleepTimerDialog.newInstance(timeMinute, chapterToStop)
+    // tvTimer 点击 -> SleepTimerDialog.newInstance(timeMinute, chapterToStop)
     // 分钟与章节定时互斥，两者当前只有一个非零。
     await showDialog<void>(
       context: context,
@@ -862,7 +872,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 }
 
-/// 底部垂直图标+文字按钮，固定 60dp 宽，对应原项目 LinearLayout(vertical, width=60dp)
+/// 底部垂直图标+文字按钮，固定 60dp 宽，LinearLayout(vertical, width=60dp)
 class _BottomButton extends StatelessWidget {
   final IconData icon;
   final String label;

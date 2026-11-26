@@ -2266,6 +2266,7 @@
   "required_field": "Required",
   "reselect": "Reseleccionar",
   "reset": "Restablecer",
+  "content_edit_plain_text": "Texto plano (ocultar etiquetas de imagen)",
   "respondTime": "tiempo de respuesta: %1$d ms",
   "response_time_arg": "Tiempo de respuesta: %s ms",
   "restore": "Restaurar",

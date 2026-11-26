@@ -11,7 +11,7 @@ import '../../exceptions/regex_timeout_exception.dart';
 import '../../utils/java_regex.dart';
 import '../../utils/regex_extensions.dart';
 
-/// 样例文本最大长度（对应上游 ReplacePreview.MIN/MAX_SAMPLE_LENGTH 的量级）
+/// 样例文本最大长度（对应ReplacePreview.MIN/MAX_SAMPLE_LENGTH 的量级）
 const int maxPreviewSampleLength = 2000;
 
 /// 预览失败原因
@@ -126,12 +126,81 @@ class ReplacePreview {
   }
 
   /// 检测 JS 替换串是否引用预览中不可用的上下文（book/chapter）
+  ///
+  /// 逐字符扫描，跳过字符串字面量与注释，只把真正的标识符算作引用，
+  /// 避免 "book" 这类字符串内容或注释文字造成误判。
   static bool _referencesContext(String js) {
-    // 去掉字符串字面量，避免把 "book" 这样的文本误判为变量引用
-    final stripped = js
-        .replaceAll(RegExp(r"'(?:[^'\\]|\\.)*'"), "''")
-        .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), '""');
-    return RegExp(r'\b(?:book|chapter)\b').hasMatch(stripped);
+    var index = 0;
+    String? quote;
+    var escaped = false;
+    var lineComment = false;
+    var blockComment = false;
+
+    bool isIdentStart(String c) =>
+        (c.codeUnitAt(0) >= 65 && c.codeUnitAt(0) <= 90) ||
+        (c.codeUnitAt(0) >= 97 && c.codeUnitAt(0) <= 122) ||
+        c == '_' ||
+        c == r'$';
+    bool isIdentPart(String c) =>
+        isIdentStart(c) || (c.codeUnitAt(0) >= 48 && c.codeUnitAt(0) <= 57);
+
+    while (index < js.length) {
+      final current = js[index];
+      final next = index + 1 < js.length ? js[index + 1] : null;
+
+      if (lineComment) {
+        if (current == '\n' || current == '\r') lineComment = false;
+        index++;
+        continue;
+      }
+      if (blockComment) {
+        if (current == '*' && next == '/') {
+          blockComment = false;
+          index += 2;
+        } else {
+          index++;
+        }
+        continue;
+      }
+      if (quote != null) {
+        if (escaped) {
+          escaped = false;
+        } else if (current == '\\') {
+          escaped = true;
+        } else if (current == quote) {
+          quote = null;
+        }
+        index++;
+        continue;
+      }
+      if (current == "'" || current == '"' || current == '`') {
+        quote = current;
+        index++;
+        continue;
+      }
+      if (current == '/' && next == '/') {
+        lineComment = true;
+        index += 2;
+        continue;
+      }
+      if (current == '/' && next == '*') {
+        blockComment = true;
+        index += 2;
+        continue;
+      }
+      if (isIdentStart(current)) {
+        final start = index;
+        index++;
+        while (index < js.length && isIdentPart(js[index])) {
+          index++;
+        }
+        final word = js.substring(start, index);
+        if (word == 'book' || word == 'chapter') return true;
+        continue;
+      }
+      index++;
+    }
+    return false;
   }
 
   /// 编译正则（失败抛 invalidRegex）

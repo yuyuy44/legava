@@ -10,9 +10,9 @@ import 'dart:async';
 
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
-/// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
+/// 朗读配置对话框 - 的 ReadAloudConfigDialog.kt
 ///
-/// 对齐原项目 pref_config_aloud.xml 中的所有设置项：
+/// pref_config_aloud.xml 中的所有设置项：
 /// - ignoreAudioFocus - 忽略音频焦点
 /// - pauseReadAloudWhilePhoneCalls - 来电暂停朗读
 /// - readAloudWakeLock - 朗读唤醒锁
@@ -38,7 +38,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   late bool _readAloudFollowManualPage;
 
   /// 首次朗读起始位置：true=句首（默认），false=页首
-  /// 对应原项目 AppConfig.readAloudStartAtSentence
+  /// AppConfig.readAloudStartAtSentence
   late bool _readAloudStartAtSentence;
 
   // ==================== 读 aloud 浮动控件设置（A#24） ====================
@@ -90,12 +90,12 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _controlsPosition = AppConfig.instance.readAloudControlsPosition;
   }
 
-  /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
+  /// 获取 TTS 引擎摘要（speakEngineSummary）
   ///
   /// 复用 [speakEngineSummary]，与朗读面板引擎行保持同一口径。
   String get _speakEngineSummary => speakEngineSummary();
 
-  /// 打开朗读引擎选择对话框（对应原项目 PreferKey.ttsEngine -> SpeakEngineDialog）
+  /// 打开朗读引擎选择对话框（PreferKey.ttsEngine -> SpeakEngineDialog）
   void _openSpeakEngineDialog() {
     unawaited(
       showModalBottomSheet(
@@ -121,9 +121,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                I18nFmt.readAloudControlsThresholdValue(value),
-              ),
+              Text(I18nFmt.readAloudControlsThresholdValue(value)),
               Slider(
                 value: value.toDouble(),
                 min: 10,
@@ -224,9 +222,11 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _readAloudByPage = value);
                   AppConfig.instance.readAloudByPage = value;
+                  // 切换朗读方式后刷新媒体会话，让系统媒体按钮立即反映新状态
+                  postEvent(EventBus.mediaButton, 0);
                 },
               ),
-              // 手动翻页时跟随朗读（对应原项目 pref_config_aloud.xml 的
+              // 手动翻页时跟随朗读（pref_config_aloud.xml 的
               // readAloudFollowManualPage，默认关闭）
               SwitchListTile(
                 title: Text('read_aloud_follow_manual_page'.getString(context)),
@@ -246,9 +246,10 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _streamReadAloudAudio = value);
                   AppConfig.instance.streamReadAloudAudio = value;
+                  postEvent(EventBus.mediaButton, 0);
                 },
               ),
-              // 首次朗读起始位置（对应原项目 pref_config_aloud.xml 的
+              // 首次朗读起始位置（pref_config_aloud.xml 的
               // readAloudStart NameListPreference：页首 / 句首，默认句首）
               ListTile(
                 title: Text('read_aloud_start'.getString(context)),
@@ -311,7 +312,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   AppConfig.instance.readAloudStartAtSentence = selected;
                 },
               ),
-              // TTS 引擎选择（对应原项目 pref_config_aloud.xml 中 appTtsEngine Preference）
+              // TTS 引擎选择（pref_config_aloud.xml 中 appTtsEngine Preference）
               ListTile(
                 title: Text('speak_engine'.getString(context)),
                 subtitle: Text(_speakEngineSummary),
@@ -321,7 +322,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_paragraph_interval'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.readAloudParagraphIntervalValue(AppConfig.instance.readAloudParagraphInterval,),
+                  I18nFmt.readAloudParagraphIntervalValue(
+                    AppConfig.instance.readAloudParagraphInterval,
+                  ),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -408,7 +411,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   AppConfig.instance.readAloudControlsAutoHide = value;
                 },
               ),
-              // 贴靠左右边缘（对应上游 readAloudControlsDock）
+              // 贴靠左右边缘（对应readAloudControlsDock）
               SwitchListTile(
                 title: Text('read_aloud_controls_dock'.getString(context)),
                 value: AppConfig.instance.readAloudControlsDock,
@@ -417,11 +420,13 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   AppConfig.instance.readAloudControlsDock = value;
                 },
               ),
-              // 自动隐藏阈值（对应上游 readAloudControlsThreshold，10..500，默认 100）
+              // 自动隐藏阈值（对应readAloudControlsThreshold，10..500，默认 100）
               ListTile(
                 title: Text('read_aloud_controls_threshold'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.readAloudControlsThresholdValue(AppConfig.instance.readAloudControlsThreshold,),
+                  I18nFmt.readAloudControlsThresholdValue(
+                    AppConfig.instance.readAloudControlsThreshold,
+                  ),
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.tune),
@@ -429,7 +434,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   onPressed: () => unawaited(_showThresholdPicker(context)),
                 ),
               ),
-              // 重新显示控件 / 恢复默认位置（对应上游 reveal / reset）
+              // 重新显示控件 / 恢复默认位置（对应reveal / reset）
               ListTile(
                 title: Text('read_aloud_controls_reveal'.getString(context)),
                 subtitle: Text(
@@ -489,7 +494,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_opacity'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.readAloudControlsOpacityValue(_controlsOpacity,),
+                  I18nFmt.readAloudControlsOpacityValue(_controlsOpacity),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -544,7 +549,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_size'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.readAloudControlsSizeValue(_controlsSize,),
+                  I18nFmt.readAloudControlsSizeValue(_controlsSize),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -599,7 +604,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
               ListTile(
                 title: Text('read_aloud_controls_width'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.readAloudControlsWidthValue(_controlsWidth,),
+                  I18nFmt.readAloudControlsWidthValue(_controlsWidth),
                 ),
                 onTap: () async {
                   final selected = await showDialog<int>(
@@ -661,7 +666,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
         ),
         ElevatedButton(
           onPressed: () {
-            // 保存朗读配置（对应原项目 Line 116-128）
+            // 保存朗读配置（Line 116-128）
             // 注意：AppConfig 自动保存，无需手动调用 save()
             final navigator = Navigator.of(context);
             if (!mounted) return;

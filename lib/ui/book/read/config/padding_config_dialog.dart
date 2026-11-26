@@ -80,7 +80,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   @override

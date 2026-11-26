@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -228,11 +229,12 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
   /// 对应原项目 accentColor（ThemeStore.accentColor）
-  Color _getAccentColor() => Color(theme_config_helper.ThemeConfig.getAccentColor());
+  Color _getAccentColor() =>
+      Color(theme_config_helper.ThemeConfig.getAccentColor());
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   @override
@@ -635,10 +637,9 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         return;
       }
       final nameController = TextEditingController(
-        text: AppI18n.t('review_icon_template_default_name').replaceFirst(
-          '%1\$d',
-          '${config.reviewIconSvgTemplates.length + 1}',
-        ),
+        text: AppI18n.t(
+          'review_icon_template_default_name',
+        ).replaceFirst('%1\$d', '${config.reviewIconSvgTemplates.length + 1}'),
       );
       final name = await showDialog<String>(
         context: context,
@@ -656,7 +657,8 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               child: Text(AppI18n.t('cancel')),
             ),
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(nameController.text.trim()),
+              onPressed: () =>
+                  Navigator.of(ctx).pop(nameController.text.trim()),
               child: Text(AppI18n.t('ok')),
             ),
           ],
@@ -936,9 +938,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               padding: const EdgeInsets.symmetric(vertical: 6),
             ),
             onPressed: () => _showCustomColorPicker(curColor, (color) {
-              ReadBookConfig.durConfig.setCurTextAccentColor(
-                color.toARGB32(),
-              );
+              ReadBookConfig.durConfig.setCurTextAccentColor(color.toARGB32());
               unawaited(ReadBookConfig.saveConfigList());
               _notifyConfigChanged([6, 9, 11]);
             }),
@@ -1621,9 +1621,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            I18nFmt.exportSuccessArg(exportFileName),
-          ),
+          content: Text(I18nFmt.exportSuccessArg(exportFileName)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1727,9 +1725,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(AppI18n.t('delete_config')),
-          content: Text(
-            I18nFmt.confirmDeleteConfig(_config.name),
-          ),
+          content: Text(I18nFmt.confirmDeleteConfig(_config.name)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),

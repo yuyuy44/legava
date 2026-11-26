@@ -2266,6 +2266,7 @@
   "required_field": "Required",
   "reselect": "Reselect",
   "reset": "重置",
+  "content_edit_plain_text": "プレーンテキスト（画像タグを隠す）",
   "respondTime": "respondTime: %1$d ms",
   "response_time_arg": "応答時間: %s ms",
   "restore": "Restore",

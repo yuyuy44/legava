@@ -2266,6 +2266,7 @@
   "required_field": "Required",
   "reselect": "Chọn lại",
   "reset": "Đặt lại",
+  "content_edit_plain_text": "Văn bản thuần (ẩn thẻ ảnh)",
   "respondTime": "Thời gian phản hồi: %1$d ms",
   "response_time_arg": "Thời gian phản hồi: %s ms",
   "restore": "Khôi phục",

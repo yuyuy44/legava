@@ -320,10 +320,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               title: 'pull_bookmark_distance_title'.getString(
                                 context,
                               ),
-                              subtitle: I18nFmt.pullBookmarkDistanceSummary(resolvePullBookmarkDistance(
-                                    0,
-                                    defaultPullBookmarkTouchSlop,
-                                  ).round().toString(),),
+                              subtitle: I18nFmt.pullBookmarkDistanceSummary(
+                                resolvePullBookmarkDistance(
+                                  0,
+                                  defaultPullBookmarkTouchSlop,
+                                ).round().toString(),
+                              ),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () =>
@@ -504,7 +506,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             // 16. pageTouchSlop
                             _buildTapTile(
                               title: 'page_touch_slop_title'.getString(context),
-                              subtitle: I18nFmt.pageTouchSlopSummary(AppConfig.instance.pageTouchSlop),
+                              subtitle: I18nFmt.pageTouchSlopSummary(
+                                AppConfig.instance.pageTouchSlop,
+                              ),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () => _showPageTouchSlopDialog(),
@@ -514,7 +518,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                               title: 'page_touch_click_title'.getString(
                                 context,
                               ),
-                              subtitle: I18nFmt.pageTouchClickSummary(AppConfig.instance.pageTouchClick),
+                              subtitle: I18nFmt.pageTouchClickSummary(
+                                AppConfig.instance.pageTouchClick,
+                              ),
                               textColor: textColor,
                               accentColor: accentColor,
                               onTap: () => _showPageTouchClickDialog(),
@@ -804,7 +810,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 构建顶部标题栏
@@ -1003,9 +1009,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    I18nFmt.currentValueWithDefault(selectedValue,),
-                  ),
+                  Text(I18nFmt.currentValueWithDefault(selectedValue)),
                   const SizedBox(height: 8),
                   Slider(
                     value: selectedValue.toDouble(),

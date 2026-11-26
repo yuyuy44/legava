@@ -213,7 +213,7 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
 
   /// 获取底部背景色（对应原项目 requireContext().bottomBackground）
   Color _getBottomBackgroundColor() {
-        return Color(AppConfig.instance.curBottomBackgroundColor);
+    return Color(AppConfig.instance.curBottomBackgroundColor);
   }
 
   /// 构建底部按钮 (对应原项目 ll_catalog/ll_main_menu/ll_auto_page_stop/ll_setting)
