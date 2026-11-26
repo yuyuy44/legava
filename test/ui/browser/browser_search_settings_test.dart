@@ -30,6 +30,11 @@ void main() {
     );
     expect(source.contains('AppConfig.suggestionUrlFor(selected)'), isTrue);
     expect(source.contains('hintText: defaultSuggestionUrl'), isTrue);
+    expect(
+      source.contains("? savedSuggestionUrl\n        : '';"),
+      isTrue,
+      reason: '跟随搜索引擎时 suggestion value 必须为空',
+    );
 
     final config = read('lib/helpers/config/app_config.dart');
     expect(config.contains('browserSearchSuggestions'), isTrue);
@@ -58,9 +63,11 @@ void main() {
     expect(analyzeUrl.contains('_jsResultToString'), isTrue);
   });
 
-  test('输入时始终显示当前输入项作为即时候选', () {
+  test('输入时始终显示当前输入项与搜索动作候选项', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
-    expect(source.contains('final local = <String>[query];'), isTrue);
+    expect(source.contains('class _SuggestionItem'), isTrue);
+    expect(source.contains('isSearchAction: true'), isTrue);
+    expect(source.contains('final local = <_SuggestionItem>['), isTrue);
     expect(source.contains('_suggestions.value = local.take(8).toList();'), isTrue);
     expect(
       source.contains('browserSearchSuggestionsMigrated'),

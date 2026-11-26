@@ -15,6 +15,24 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/browser/browser_page.dart';
 import 'package:legava/ui/widget/history_toggle.dart';
 
+/// 地址栏候选项
+class _SuggestionItem {
+  const _SuggestionItem({
+    required this.value,
+    required this.label,
+    this.isHistory = false,
+    this.isSearchAction = false,
+  });
+
+  /// 点击候选项后填入输入框/执行搜索的文本
+  final String value;
+
+  /// 列表中显示的文本
+  final String label;
+  final bool isHistory;
+  final bool isSearchAction;
+}
+
 /// 浏览器主页
 class BrowserHomePage extends StatefulWidget {
   const BrowserHomePage({super.key});
@@ -36,8 +54,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   late String _searchBarPosition;
 
   /// 搜索引擎建议（自定义接口 + 内置接口解析）
-  final ValueNotifier<List<String>> _suggestions =
-      ValueNotifier<List<String>>(const []);
+  final ValueNotifier<List<_SuggestionItem>> _suggestions =
+      ValueNotifier<List<_SuggestionItem>>(const []);
   Timer? _suggestionDebounce;
   int _suggestionGeneration = 0;
 
@@ -79,13 +97,22 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       return;
     }
 
-    // 真实浏览器会在地址栏下方先显示“当前输入项”，再显示历史匹配；
-    // 搜索引擎建议属于异步补充，网络失败也不能让候选区完全空白。
-    final local = <String>[query];
+    // 真实浏览器会显示“当前输入项 + 搜索该项 + 历史匹配”；
+    // 搜索引擎建议属于异步补充，网络失败也不能让候选区只有一条。
+    final local = <_SuggestionItem>[
+      _SuggestionItem(value: query, label: query),
+      _SuggestionItem(
+        value: query,
+        label: '${'search'.getString(context)}: $query',
+        isSearchAction: true,
+      ),
+    ];
     if (AppConfig.instance.showSearchHistory) {
       for (final item in _searchHistory) {
         if (item != query && item.toLowerCase().contains(query.toLowerCase())) {
-          local.add(item);
+          local.add(
+            _SuggestionItem(value: item, label: item, isHistory: true),
+          );
         }
       }
     }
@@ -118,15 +145,15 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
         return;
       }
       final parsed = _parseSuggestions(response.body);
-      final merged = <String>[
-        ..._suggestions.value,
-        ...parsed.where((item) => item != query),
-      ];
-      final unique = <String>[];
-      for (final item in merged) {
-        if (!unique.contains(item)) unique.add(item);
+      final merged = <_SuggestionItem>[..._suggestions.value];
+      for (final item in parsed) {
+        if (item == query ||
+            merged.any((candidate) => candidate.value == item)) {
+          continue;
+        }
+        merged.add(_SuggestionItem(value: item, label: item));
       }
-      _suggestions.value = unique.take(8).toList();
+      _suggestions.value = merged.take(8).toList();
     } catch (_) {
       // 建议属于增强能力：接口失败时静默保留历史建议，不影响正常访问。
     }
@@ -323,7 +350,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   }
 
   Widget _buildSuggestions(ThemeData theme) {
-    return ValueListenableBuilder<List<String>>(
+    return ValueListenableBuilder<List<_SuggestionItem>>(
       valueListenable: _suggestions,
       builder: (context, suggestions, _) {
         if (suggestions.isEmpty) return const SizedBox.shrink();
@@ -337,20 +364,23 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final suggestion = suggestions[index];
-                final isHistory = _searchHistory.contains(suggestion);
                 return ListTile(
                   dense: true,
                   leading: Icon(
-                    isHistory ? Icons.history : Icons.search,
+                    suggestion.isHistory
+                        ? Icons.history
+                        : (suggestion.isSearchAction
+                            ? Icons.search
+                            : Icons.north_east),
                     size: 18,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   title: Text(
-                    suggestion,
+                    suggestion.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onTap: () => _useSuggestion(suggestion),
+                  onTap: () => _useSuggestion(suggestion.value),
                 );
               },
             ),
@@ -414,9 +444,11 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     String defaultSuggestionUrl = AppConfig.suggestionUrlFor(selected);
     bool suggestionEdited = false;
     final savedSuggestionUrl = AppConfig.instance.browserSearchSuggestionUrl;
+    // 跟随搜索引擎时输入框为空，当前接口只在 placeholder 展示；
+    // 只有用户手动填写过 %s 模板才作为 value 回填。
     final initialSuggestionUrl = savedSuggestionUrl.contains('%s')
         ? savedSuggestionUrl
-        : defaultSuggestionUrl;
+        : '';
     final suggestionController = TextEditingController(
       text: initialSuggestionUrl,
     );
@@ -438,7 +470,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                   suggestionController.text.isEmpty ||
                   suggestionController.text == oldDefault) {
                 defaultSuggestionUrl = AppConfig.suggestionUrlFor(value);
-                suggestionController.text = defaultSuggestionUrl;
+                // 跟随引擎不写入 value，只更新 placeholder。
+                suggestionController.clear();
                 suggestionEdited = false;
               }
               selected = value;
@@ -575,8 +608,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     final effectiveSuggestionUrl = AppConfig.suggestionUrlFor(selected);
     final customSuggestionUrl =
         suggestionUrl.isNotEmpty &&
-            suggestionUrl != effectiveSuggestionUrl &&
-            suggestionUrl.contains('%s')
+            suggestionUrl.contains('%s') &&
+            suggestionUrl != effectiveSuggestionUrl
         ? suggestionUrl
         : '';
 
