@@ -1,4 +1,4 @@
-/// 关于页面 - 对应原项目 AboutActivity + AboutFragment
+/// 关于页面 - AboutActivity + AboutFragment
 ///
 /// 功能：
 /// - 显示应用信息（版本号、更新日志）
@@ -14,6 +14,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -49,13 +50,17 @@ class _AboutActivityState extends State<AboutActivity> {
   String _versionName = '';
 
   // ==================== 项目相关链接 ====================
-  // 原项目这些信息指向 gedoor/legado；本项目为独立仓库，故填入自己的地址。
+  // 这些信息指向 gedoor/legado；本项目为独立仓库，故填入自己的地址。
   static const String _repoUrl = 'https://github.com/yuyuy44/legava';
   static const String _releasesUrl =
       'https://github.com/yuyuy44/legava/releases';
   static const String _contributorsUrl =
       'https://github.com/yuyuy44/legava/graphs/contributors';
   static const String _developerUrl = 'https://github.com/yuyuy44';
+  // TODO: 填入本项目官方公众号名称；为空时不展示该入口。
+  static const String _officialAccount = '';
+  static const String _scoringUrl =
+      'https://github.com/yuyuy44/legava/releases';
 
   @override
   void initState() {
@@ -86,7 +91,7 @@ class _AboutActivityState extends State<AboutActivity> {
       appBar: AppBar(
         title: Text('about'.getString(context)),
         actions: [
-          // 分享菜单（对应原项目 about.xml menu_share_it，showAsAction="always"）
+          // 分享菜单（about.xml menu_share_it，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'share'.getString(context),
@@ -100,7 +105,7 @@ class _AboutActivityState extends State<AboutActivity> {
           _buildAppInfoCard(context),
           const SizedBox(height: 16),
 
-          // 顶层列表项（对应原项目 about.xml 中 PreferenceCategory 外的项，iconSpaceReserved=false）
+          // 顶层列表项（about.xml 中 PreferenceCategory 外的项，iconSpaceReserved=false）
           _buildListAdapter(
             context,
             title: 'contributors'.getString(context),
@@ -145,6 +150,15 @@ class _AboutActivityState extends State<AboutActivity> {
             onTap: () => _checkUpdate(context),
           ),
           const Divider(height: 1),
+          // AboutActivity menu_scoring：market:// 评分；
+          // 桌面/开源版无应用商店，指向发布页。
+          _buildListAdapter(
+            context,
+            title: 'scoring'.getString(context),
+            subtitle: 'github.com/yuyuy44/legava/releases',
+            onTap: () => _openUrl(context, _scoringUrl),
+          ),
+          const Divider(height: 1),
           // 帮助文档中心（D8）
           _buildListAdapter(
             context,
@@ -156,7 +170,7 @@ class _AboutActivityState extends State<AboutActivity> {
             },
           ),
 
-          // "其他"分组（对应原项目 PreferenceCategory "other"）
+          // "其他"分组（PreferenceCategory "other"）
           _buildSection(context, 'other'.getString(context), [
             _buildListAdapter(
               context,
@@ -195,6 +209,14 @@ class _AboutActivityState extends State<AboutActivity> {
                 'assets/docs/disclaimer.md',
               ),
             ),
+            // TODO: 本项目暂无官方公众号，填入名称后恢复此入口。
+            if (_officialAccount.isNotEmpty)
+              _buildListAdapter(
+                context,
+                title: 'official_account'.getString(context),
+                subtitle: _officialAccount,
+                onTap: () => _copyToClipboard(context, _officialAccount),
+              ),
           ]),
 
           const SizedBox(height: 16),
@@ -233,7 +255,7 @@ class _AboutActivityState extends State<AboutActivity> {
     );
   }
 
-  /// 构建分组（对应原项目 PreferenceCategory，无 Card 外框）
+  /// 构建分组（PreferenceCategory，无 Card 外框）
   Widget _buildSection(
     BuildContext context,
     String title,
@@ -249,12 +271,12 @@ class _AboutActivityState extends State<AboutActivity> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              // 对齐原项目 AboutActivity.kt: PreferenceCategory title 色 = accentColor
+              // AboutActivity.kt: PreferenceCategory title 色 = accentColor
               color: Color(ThemeConfig.getAccentColor()),
             ),
           ),
         ),
-        // 对应原项目 PreferenceCategory，无 Card 外框，仅包含列表项和分隔线
+        // PreferenceCategory，无 Card 外框，仅包含列表项和分隔线
         ..._insertDividers(children),
       ],
     );
@@ -272,9 +294,9 @@ class _AboutActivityState extends State<AboutActivity> {
     return result;
   }
 
-  /// 构建列表项（对应原项目 iconSpaceReserved=false，不保留图标空间）
+  /// 构建列表项（iconSpaceReserved=false，不保留图标空间）
   ///
-  /// [highlightSubstring] 用于精确高亮副标题中的指定子串（对应原项目 ForegroundColorSpan）。
+  /// [highlightSubstring] 用于精确高亮副标题中的指定子串（ForegroundColorSpan）。
   /// 当指定时，仅高亮该子串部分，其余部分使用默认颜色。
   Widget _buildListAdapter(
     BuildContext context, {
@@ -289,11 +311,11 @@ class _AboutActivityState extends State<AboutActivity> {
     Widget? subtitleWidget;
     if (subtitle != null) {
       final defaultColor = enabled ? Colors.grey[600] : Colors.grey;
-      // 对齐原项目 AboutActivity.kt: ForegroundColorSpan(accentColor) 高亮公众号名
+      // AboutActivity.kt: ForegroundColorSpan(accentColor) 高亮公众号名
       final highlightColor = Color(ThemeConfig.getAccentColor());
 
       if (highlightSubstring != null && highlightSubstring.isNotEmpty) {
-        // 精确子串高亮（对应原项目 AboutActivity.kt ForegroundColorSpan）
+        // 精确子串高亮（AboutActivity.kt ForegroundColorSpan）
         // 使用 RichText + TextSpan 仅高亮指定子串部分
         final startIndex = subtitle.indexOf(highlightSubstring);
         if (startIndex >= 0) {
@@ -365,7 +387,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 检查更新
   ///
-  /// 对应原项目: AboutFragment.checkUpdate() 调用 AppUpdate.check()
+  /// : AboutFragment.checkUpdate() 调用 AppUpdate.check()
   Future<void> _checkUpdate(BuildContext context) async {
     // 显示加载对话框
     unawaited(
@@ -415,10 +437,7 @@ class _AboutActivityState extends State<AboutActivity> {
       if (msg.contains('已是最新版本')) {
         _showToast(context, 'is_latest_version'.getString(context));
       } else {
-        _showToast(
-          context,
-          I18nFmt.checkUpdateFailedFormat(msg),
-        );
+        _showToast(context, I18nFmt.checkUpdateFailedFormat(msg));
       }
     }
   }
@@ -502,10 +521,7 @@ class _AboutActivityState extends State<AboutActivity> {
             builder: (context) => AlertDialog(
               title: Text(title),
               content: SingleChildScrollView(
-                child: Text(
-                  I18nFmt.loadFailedWithPathFormat(e,
-                    assetPath,),
-                ),
+                child: Text(I18nFmt.loadFailedWithPathFormat(e, assetPath)),
               ),
               actions: [
                 TextButton(
@@ -569,10 +585,10 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 分享应用
   ///
-  /// 对应原项目 `AboutActivity` 的 `menu_share_it` →
+  /// `AboutActivity` 的 `menu_share_it` →
   /// `share(getString(R.string.app_share_description), getString(R.string.app_name))`。
   ///
-  /// 文案走 `share_app_text_format`（应用名 + 版本 + 下载地址）而不是上游的
+  /// 文案走 `share_app_text_format`（应用名 + 版本 + 下载地址）而不是的
   /// 固定文本 `app_share_description`：版本号随构建变化，写死会过期。
   Future<void> _shareApp(BuildContext context) async {
     try {
@@ -593,6 +609,13 @@ class _AboutActivityState extends State<AboutActivity> {
     }
   }
 
+  /// 复制到剪贴板（对应sendToClip）
+  Future<void> _copyToClipboard(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    _showToast(context, 'copy_complete'.getString(context));
+  }
+
   /// 显示 Toast
   void _showToast(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -600,11 +623,11 @@ class _AboutActivityState extends State<AboutActivity> {
     );
   }
 
-  // ==================== 日志保存功能（对齐原项目 AboutFragment）====================
+  // ==================== 日志保存功能（AboutFragment）====================
 
   /// 保存日志到备份目录
   ///
-  /// 对应原项目: AboutFragment.saveLog() L124-141
+  /// : AboutFragment.saveLog() L124-141
   Future<void> _saveLogInternal() async {
     try {
       final backupPath = AppConfig.instance.backupPath;
@@ -619,7 +642,7 @@ class _AboutActivityState extends State<AboutActivity> {
         await Future.delayed(const Duration(seconds: 3));
       }
 
-      // 判断备份路径是否为 SAF URI（对应原项目 FileDoc.fromUri(Uri.parse(backupPath), true)）
+      // 判断备份路径是否为 SAF URI（FileDoc.fromUri(Uri.parse(backupPath), true)）
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
         // Android SAF 支持 - 使用 MethodChannel 调用原生代码
@@ -652,7 +675,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 复制日志文件到备份目录
   ///
-  /// 对应原项目: AboutFragment.copyLogs() L167-187
+  /// : AboutFragment.copyLogs() L167-187
   Future<void> _copyLogs(Directory backupDir) async {
     try {
       final cacheDirs = await getExternalCacheDirectories();
@@ -690,13 +713,13 @@ class _AboutActivityState extends State<AboutActivity> {
         await zipFile.delete();
       }
     } catch (e) {
-      // 对齐原项目：copyLogs 没有 try-catch
+      // ：copyLogs 没有 try-catch
     }
   }
 
   /// 复制堆转储文件到备份目录
   ///
-  /// 对应原项目: AboutFragment.copyHeapDump() L189-201
+  /// : AboutFragment.copyHeapDump() L189-201
   Future<bool> _copyHeapDump(Directory backupDir) async {
     try {
       final cacheDirs = await getExternalCacheDirectories();
@@ -734,14 +757,14 @@ class _AboutActivityState extends State<AboutActivity> {
 
       return true;
     } catch (e) {
-      // 对齐原项目：copyHeapDump 没有 try-catch，返回 false 即可
+      // ：copyHeapDump 没有 try-catch，返回 false 即可
       return false;
     }
   }
 
   /// 导出 logcat 日志
   ///
-  /// 对应原项目: AboutFragment.dumpLogcat() L203-212
+  /// : AboutFragment.dumpLogcat() L203-212
   Future<void> _dumpLogcat(File logcatFile) async {
     try {
       if (Platform.isAndroid) {
@@ -765,7 +788,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 通过 SAF 复制日志文件到备份目录
   ///
-  /// 对应原项目: AboutFragment.copyLogs(doc: FileDoc) L167-187
+  /// : AboutFragment.copyLogs(doc: FileDoc) L167-187
   /// 使用 MethodChannel 调用 Android 原生 SAF 操作
   Future<void> _copyLogsSaf(String backupUri) async {
     try {
@@ -794,13 +817,13 @@ class _AboutActivityState extends State<AboutActivity> {
         // 读取 zip 文件字节
         final zipBytes = await zipFile.readAsBytes();
 
-        // 删除备份目录中已有的 logs.zip（对应原项目 doc.find("logs.zip")?.delete()）
+        // 删除备份目录中已有的 logs.zip（doc.find("logs.zip")?.delete()）
         await _safChannel.invokeMethod<void>('deleteFile', {
           'uri': backupUri,
           'fileName': 'logs.zip',
         });
 
-        // 通过 SAF 写入 zip 文件（对应原项目 doc.createFileIfNotExist("logs.zip").openOutputStream()）
+        // 通过 SAF 写入 zip 文件（doc.createFileIfNotExist("logs.zip").openOutputStream()）
         await _safChannel.invokeMethod<void>('writeFile', {
           'uri': backupUri,
           'fileName': 'logs.zip',
@@ -819,7 +842,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 通过 SAF 复制堆转储文件到备份目录
   ///
-  /// 对应原项目: AboutFragment.copyHeapDump(doc: FileDoc) L189-201
+  /// : AboutFragment.copyHeapDump(doc: FileDoc) L189-201
   /// 使用 MethodChannel 调用 Android 原生 SAF 操作
   Future<bool> _copyHeapDumpSaf(String backupUri) async {
     try {
@@ -840,13 +863,13 @@ class _AboutActivityState extends State<AboutActivity> {
       // 读取堆转储文件字节
       final heapBytes = await heapFile.readAsBytes();
 
-      // 删除备份目录中已有的 heapDump 文件夹（对应原项目 doc.find("heapDump")?.delete()）
+      // 删除备份目录中已有的 heapDump 文件夹（doc.find("heapDump")?.delete()）
       await _safChannel.invokeMethod<void>('deleteFile', {
         'uri': backupUri,
         'fileName': 'heapDump',
       });
 
-      // 创建 heapDump 文件夹并写入堆转储文件（对应原项目 doc.createFolderIfNotExist("heapDump") + createFileIfNotExist）
+      // 创建 heapDump 文件夹并写入堆转储文件（doc.createFolderIfNotExist("heapDump") + createFileIfNotExist）
       await _safChannel.invokeMethod<void>('writeFile', {
         'uri': backupUri,
         'fileName': heapFile.uri.pathSegments.last,

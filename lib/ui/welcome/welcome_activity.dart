@@ -1,4 +1,4 @@
-/// 欢迎页 - 对应原项目的 WelcomeActivity.kt
+/// 欢迎页 - 的 WelcomeActivity.kt
 library;
 
 import 'dart:async';
@@ -52,7 +52,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
   /// 初始化欢迎页
   Future<void> _initWelcomePage() async {
     // FLAG_ACTIVITY_BROUGHT_TO_FRONT 处理
-    // 对应原项目 WelcomeActivity：从桌面重启时直接 finish，避免重复实例化入口类
+    // WelcomeActivity：从桌面重启时直接 finish，避免重复实例化入口类
     if (Platform.isAndroid) {
       try {
         const platform = MethodChannel('com.legava.flutter/platform');
@@ -68,7 +68,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     // 加载自定义背景图片配置
     await _loadBackgroundConfig();
 
-    // 对应原项目 WelcomeActivity: getPrefInt(PreferKey.welcomeShowTime, 500)，
+    // WelcomeActivity: getPrefInt(PreferKey.welcomeShowTime, 500)，
     // 0 表示不显示欢迎页、直接进主界面；此前本端硬编码 600ms 且不可配。
     final showTime = AppConfig.instance.welcomeShowTime;
     if (showTime <= 0) {
@@ -81,9 +81,9 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     });
   }
 
-  /// 加载背景图片与文字/图标开关（对应原项目 upBackgroundImage）
+  /// 加载背景图片与文字/图标开关（upBackgroundImage）
   ///
-  /// 上游 08/04 修复：文字/图标开关必须在非自定义背景下也读取，
+  /// 08/04 修复：文字/图标开关必须在非自定义背景下也读取，
   /// 否则用户关闭「显示文字」后仍会看到文字。
   Future<void> _loadBackgroundConfig() async {
     final prefs = AppConfig.instance.prefs;
@@ -122,7 +122,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     }
   }
 
-  /// 跳转到主页面（对应原项目 startMainActivity）
+  /// 跳转到主页面（startMainActivity）
   Future<void> _startMainActivity() async {
     Navigator.of(
       context,
@@ -141,7 +141,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
   @override
   Widget build(BuildContext context) {
-    // 对齐原项目 WelcomeActivity.kt:33-34:
+    // WelcomeActivity.kt:33-34:
     //   binding.ivBook.setColorFilter(accentColor)
     //   binding.vwTitleLine.setBackgroundColor(accentColor)
     // accentColor 来自 ThemeStore.accentColor(context) = ThemeConfig.getAccentColor()
@@ -153,7 +153,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
             ? BoxDecoration(
                 image: DecorationImage(
                   // 按屏幕宽度降采样，避免高分辨率背景图全量解码浪费内存
-                  // （对应原项目 Glide 自动降采样到 View 尺寸）
+                  // （Glide 自动降采样到 View 尺寸）
                   image: ResizeImage(
                     FileImage(File(_backgroundImagePath!)),
                     width:
@@ -165,21 +165,21 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                 ),
               )
             : const BoxDecoration(),
-        // 对应原项目 activity_welcome.xml: ConstraintLayout 竖直排列
+        // activity_welcome.xml: ConstraintLayout 竖直排列
         child: Column(
           children: [
-            // 上方弹性空间（对应原项目 vertical_bias="0.4"）
+            // 上方弹性空间（vertical_bias="0.4"）
             const Spacer(flex: 4),
             // 标题区域：竖线 + 竖排"阅读" + 竖排"享受美好时光"
-            // 对应原项目 activity_welcome.xml: ConstraintLayout(tv_legado)
-            // 原项目使用 android:ems="1" 实现竖排文字
+            // activity_welcome.xml: ConstraintLayout(tv_legado)
+            // 使用 android:ems="1" 实现竖排文字
             if (_showText)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 左侧竖线装饰（对应原项目 vw_title_line: 6dp宽，accent颜色）
+                    // 左侧竖线装饰（vw_title_line: 6dp宽，accent颜色）
                     Container(
                       width: 6,
                       constraints: const BoxConstraints(
@@ -189,7 +189,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                       color: accentColor,
                     ),
                     const SizedBox(width: 6),
-                    // 竖排标题"阅读"（对应原项目 tv_title: 49sp, ems="1"）
+                    // 竖排标题"阅读"（tv_title: 49sp, ems="1"）
                     // ems="1" 表示每行只显示一个字符，实现竖排效果
                     Text(
                       'welcome_title'.getString(context),
@@ -203,7 +203,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(width: 6),
-                    // 竖排副标题"享受美好时光"（对应原项目 tv_sub_title: 16sp, marginTop=60dp, ems="1"）
+                    // 竖排副标题"享受美好时光"（tv_sub_title: 16sp, marginTop=60dp, ems="1"）
                     Padding(
                       padding: const EdgeInsets.only(top: 60),
                       child: Text(
@@ -222,13 +222,12 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
               ),
             // 中间弹性空间
             const Spacer(),
-            // 图标（对应原项目 iv_book: 120dp, icon_read_book, accent颜色滤镜）
+            // 图标（iv_book: 120dp, icon_read_book, accent颜色滤镜）
             if (_showIcon)
               Icon(Icons.auto_stories, size: 120, color: accentColor),
             const Spacer(),
-            // 底部公众号信息（对应原项目 tv_gzh: AccentTextView, marginBottom=32dp）
-            // 原项目文本: "关注公众号[开源阅读]\n看文章点广告支持作者"
-            if (_showText)
+            // TODO: 配置公众号名称后恢复展示；为空时不渲染可点击区域。
+            if (_showText && AppI18n.t('official_account').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 32),
                 child: Column(
@@ -256,7 +255,9 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                                     ),
                                   ),
                                 );
-                                AppToast.showMessage(AppI18n.t('official_account_copied'),);
+                                AppToast.showMessage(
+                                  AppI18n.t('official_account_copied'),
+                                );
                               },
                           ),
                         ],

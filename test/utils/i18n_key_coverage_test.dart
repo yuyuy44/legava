@@ -76,9 +76,7 @@ void main() {
       }
       localeMaps[locale] = loadLocale(locale);
     }
-    final knownKeys = localeMaps.values
-        .expand((map) => map.keys)
-        .toSet();
+    final knownKeys = localeMaps.values.expand((map) => map.keys).toSet();
     final referenced = collectReferencedKeys(knownKeys);
     expect(referenced, isNotEmpty, reason: '未收集到任何 i18n 引用，扫描逻辑可能失效');
 
@@ -120,9 +118,12 @@ void main() {
   });
 
   test('8 个语言文件没有空文案', () {
-    // 上游 follow_public_account_summary 是「关注【开源阅读】点击广告支持我」，
-    // 本端没有公众号入口，该 key 有意留空（且代码里没有引用）。
-    const intentionalEmpty = {'follow_public_account_summary'};
+    // 这两个 key 有意留空：本项目暂无公众号，文案待填。
+    // 代码里对空值做了不可点击/不渲染处理。
+    const intentionalEmpty = {
+      'follow_public_account_summary',
+      'official_account',
+    };
     final empty = <String>[];
     for (final locale in locales) {
       for (final entry in loadLocale(locale).entries) {
@@ -134,10 +135,6 @@ void main() {
         }
       }
     }
-    expect(
-      empty,
-      isEmpty,
-      reason: '以下文案为空，界面会显示空白:\n${empty.join('\n')}',
-    );
+    expect(empty, isEmpty, reason: '以下文案为空，界面会显示空白:\n${empty.join('\n')}');
   });
 }
