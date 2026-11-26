@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -18,6 +19,7 @@ import 'package:legava/utils/string_extensions.dart';
 
 // AppStrings
 import 'font_adapter.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 字体选择对话框回调接口
@@ -184,6 +186,77 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
     return items;
   }
 
+  /// 导入字体文件到应用字体目录（对应上游 FontImport.installFontFile）
+  ///
+  /// 上游做 ttf/otf 校验、临时文件写入、内容去重与唯一命名；
+  /// Flutter 这里用 XFile.readAsBytes + 先写 .part 再 rename 等价实现。
+  Future<void> _importFont() async {
+    try {
+      final files = await openFiles(
+        acceptedTypeGroups: [
+          const XTypeGroup(label: 'Fonts', extensions: ['ttf', 'otf']),
+        ],
+      );
+      if (files.isEmpty || !mounted) return;
+
+      Directory? fontDir;
+      final externalDir = await getExternalStorageDirectory();
+      if (externalDir != null) {
+        fontDir = Directory('${externalDir.path}/font');
+      } else {
+        // 桌面端无 external 目录，回退到文档目录
+        final docs = await getApplicationDocumentsDirectory();
+        fontDir = Directory('${docs.path}/font');
+      }
+      if (!await fontDir.exists()) {
+        await fontDir.create(recursive: true);
+      }
+      if (!mounted) return;
+      final wrongFormatMsg = 'wrong_format'.getString(context);
+
+      for (final file in files) {
+        final name = file.name.replaceAll(r'\', '/').split('/').last.trim();
+        if (!_fontRegex.hasMatch(name)) {
+          AppToast.showMessage(wrongFormatMsg);
+          continue;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) continue;
+
+        var target = File('${fontDir.path}${Platform.pathSeparator}$name');
+        if (await target.exists()) {
+          // 内容相同则复用，否则生成 name (1).ttf 这样的唯一名
+          if (await target.readAsBytes() == bytes) continue;
+          final dot = name.lastIndexOf('.');
+          final base = name.substring(0, dot);
+          final ext = name.substring(dot);
+          var index = 1;
+          while (await target.exists()) {
+            target = File(
+              '${fontDir.path}${Platform.pathSeparator}$base ($index)$ext',
+            );
+            index++;
+          }
+        }
+        final pending = File('${target.path}.part');
+        await pending.writeAsBytes(bytes);
+        await pending.rename(target.path);
+      }
+
+      if (!mounted) return;
+      AppToast.showMessage('success'.getString(context));
+      await _loadFonts();
+    } catch (e) {
+      AppLog().put('导入字体失败: $e', error: e);
+      if (!mounted) return;
+      AppToast.showMessage(
+        e is ArgumentError
+            ? 'wrong_format'.getString(context)
+            : 'error_read_file'.getString(context),
+      );
+    }
+  }
+
   /// 打开文件夹选择器（对应原项目 Line 126-133）
   Future<void> _openFolder() async {
     try {
@@ -276,6 +349,12 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
                   icon: const Icon(Icons.folder_open),
                   onPressed: _openFolder,
                   tooltip: 'other'.getString(context),
+                ),
+                // 对应上游 menu_import：导入字体到应用字体目录
+                IconButton(
+                  icon: const Icon(Icons.add_to_photos),
+                  onPressed: _importFont,
+                  tooltip: 'import_str'.getString(context),
                 ),
               ],
             ),

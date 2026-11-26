@@ -130,7 +130,7 @@ dependencies:
   lpinyin: ^2.0.3 # 中文拼音排序
   crypto: ^3.0.8 # 加密工具（MD5/SHA/HMAC）
   pointycastle: ^4.0.0 # 加密算法（encrypter_plus 依赖）
-  asn1lib: ^1.6.8 # ASN.1 DER解析
+  asn1lib: ^1.6.9 # ASN.1 DER解析
   encrypter_plus: ^5.1.0 # 对称/非对称加密（替代 encrypt，支持 pointycastle 4.0.0）
   dart_des: ^1.0.2 # DES 加密支持（pointycastle 不支持 DES）
   package_info_plus: ^10.2.2 # 应用信息（版本、包名等）

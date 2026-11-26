@@ -55,7 +55,15 @@ class _RuleSubActivityState extends State<RuleSubActivity>
   Future<void> _showEditDialog([RuleSub? ruleSub]) async {
     final nameController = TextEditingController(text: ruleSub?.name ?? '');
     final urlController = TextEditingController(text: ruleSub?.url ?? '');
+    final intervalController = TextEditingController(
+      text: (ruleSub?.updateInterval ?? 0).toString(),
+    );
     int selectedType = ruleSub?.type ?? 0;
+    bool autoUpdate = ruleSub?.autoUpdate ?? false;
+    bool silentUpdate = ruleSub?.silentUpdate ?? false;
+    if (autoUpdate && ruleSub?.updateInterval == 0) {
+      intervalController.text = '24';
+    }
 
     try {
       final result = await showDialog<Map<String, dynamic>>(
@@ -64,50 +72,94 @@ class _RuleSubActivityState extends State<RuleSubActivity>
           // 对齐原项目 RuleSubActivity.kt:95: alert(R.string.rule_subscription)
           // R.string.rule_subscription = "规则订阅"
           title: Text('rule_subscription'.getString(context)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 类型选择
-              DropdownButtonFormField<int>(
-                initialValue: selectedType,
-                decoration: InputDecoration(
-                  labelText: 'type'.getString(context),
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: 0,
-                    child: Text('book_source'.getString(context)),
+          content: StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              // 上游 dialog_rule_sub_edit.xml 的联动：
+              // autoUpdate 关 → interval=0 且 silent 禁用；interval=0 → silent 关。
+              void onAutoChanged(bool value) {
+                setDialogState(() {
+                  autoUpdate = value;
+                  if (!value) {
+                    intervalController.text = '0';
+                    silentUpdate = false;
+                  } else if (intervalController.text == '0' ||
+                      intervalController.text.isEmpty) {
+                    intervalController.text = '24';
+                  }
+                });
+              }
+
+              void onIntervalChanged(String value) {
+                setDialogState(() {
+                  if (int.tryParse(value) == 0) silentUpdate = false;
+                });
+              }
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedType,
+                    decoration: InputDecoration(
+                      labelText: 'type'.getString(dialogContext),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text('book_source'.getString(dialogContext)),
+                      ),
+                      DropdownMenuItem(
+                        value: 1,
+                        child: Text('rss_source'.getString(dialogContext)),
+                      ),
+                      DropdownMenuItem(
+                        value: 2,
+                        child: Text('replace_rule'.getString(dialogContext)),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) selectedType = value;
+                    },
                   ),
-                  DropdownMenuItem(
-                    value: 1,
-                    child: Text('rss_source'.getString(context)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'name'.getString(dialogContext),
+                    ),
                   ),
-                  DropdownMenuItem(
-                    value: 2,
-                    child: Text('replace_rule'.getString(context)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: urlController,
+                    decoration: const InputDecoration(labelText: 'URL'),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('auto_update'.getString(dialogContext)),
+                    value: autoUpdate,
+                    onChanged: onAutoChanged,
+                  ),
+                  TextField(
+                    controller: intervalController,
+                    enabled: autoUpdate,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'update_interval'.getString(dialogContext),
+                    ),
+                    onChanged: onIntervalChanged,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('silent_update'.getString(dialogContext)),
+                    value: silentUpdate,
+                    onChanged: autoUpdate
+                        ? (value) => setDialogState(() => silentUpdate = value)
+                        : null,
                   ),
                 ],
-                onChanged: (value) {
-                  if (value != null) {
-                    selectedType = value;
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-              // 名称输入
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: 'name'.getString(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // URL输入
-              TextField(
-                controller: urlController,
-                decoration: const InputDecoration(labelText: 'URL'),
-              ),
-            ],
+              );
+            },
           ),
           actions: [
             TextButton(
@@ -120,6 +172,9 @@ class _RuleSubActivityState extends State<RuleSubActivity>
                   'type': selectedType,
                   'name': nameController.text,
                   'url': urlController.text,
+                  'autoUpdate': autoUpdate,
+                  'silentUpdate': silentUpdate,
+                  'updateInterval': int.tryParse(intervalController.text) ?? 0,
                 });
               },
               child: Text('confirm'.getString(context)),
@@ -134,6 +189,9 @@ class _RuleSubActivityState extends State<RuleSubActivity>
       newRuleSub.type = result['type'] as int;
       newRuleSub.name = result['name'] as String;
       newRuleSub.url = result['url'] as String;
+      newRuleSub.autoUpdate = result['autoUpdate'] as bool;
+      newRuleSub.silentUpdate = result['silentUpdate'] as bool;
+      newRuleSub.updateInterval = result['updateInterval'] as int;
 
       // 检查URL是否已存在
       final existing = await appDb.ruleSubDao.findByUrl(newRuleSub.url);
@@ -142,7 +200,11 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         // 对齐原项目 RuleSubActivity.kt:114:
         //   "${getString(R.string.url_already)}(${rs.name})"
         // R.string.url_already = "此 URL 已订阅"
-        AppToast.showMessage('url_already_subscribed_arg'.getStringFormat(context, [existing.name]),);
+        AppToast.showMessage(
+          'url_already_subscribed_arg'.getStringFormat(context, [
+            existing.name,
+          ]),
+        );
         return;
       }
 
@@ -157,6 +219,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     } finally {
       nameController.dispose();
       urlController.dispose();
+      intervalController.dispose();
     }
   }
 

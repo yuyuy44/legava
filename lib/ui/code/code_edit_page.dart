@@ -58,26 +58,10 @@ class _CodeEditPageState extends State<CodeEditPage> {
     );
     if (inserted == null || inserted.isEmpty) return;
     if (!mounted) return;
-    // 上游是把结果交给编辑器插入；这里直接替换全文，行为更可预期
+    // 对齐上游 onCurlAnalyzeUrlInsert：结果写回编辑器（转换结果即完整文本），
+    // 之前只弹预览 Dialog 不去写回，等于点了「插入」什么都没发生。
+    _codeViewKey.currentState?.setTextHighlighted(inserted);
     setState(() {});
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('curl_analyze_url_converter'.getString(dialogContext)),
-        content: SingleChildScrollView(
-          child: SelectableText(
-            inserted,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('ok'.getString(dialogContext)),
-          ),
-        ],
-      ),
-    );
   }
 
   @override

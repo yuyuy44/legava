@@ -6,7 +6,10 @@
 library;
 
 import 'dart:io';
+
 import 'package:legava/constants/app_log.dart'; // AppLog
+import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRuleFile.typeValue
+
 import '../../utils/json_extensions.dart'; // JsonExtensions
 
 /// 基础关联 Notifier
@@ -15,7 +18,6 @@ import '../../utils/json_extensions.dart'; // JsonExtensions
 /// 注解式 Notifier 要求被标注的类 `extends _$Xxx`（单继承），无法再继承泛型基类，
 /// 因此改为 mixin 由具体子类 `with` 混入。本基类不读写 `state`，故无需约束 `on`。
 mixin BaseAssociationViewModel {
-
   /// 导入 JSON 文件
   ///
   /// 对应原项目: BaseAssociationViewModel.importJson() L15-46
@@ -85,10 +87,23 @@ mixin BaseAssociationViewModel {
     bool has(String camel, String snake) =>
         map.containsKey(camel) || map.containsKey(snake);
 
-    if (has('bookSourceUrl', 'book_source_url')) {
+    // 对应上游 jsonImportType() L29-66 的判定顺序，不能调换：
+    // 批注规则与替换规则都含 pattern，靠 style/uuid 区分。
+    if (map['type'] == HighlightRuleFile.typeValue) {
+      return 'highlightRule';
+    } else if (has('bookSourceUrl', 'book_source_url')) {
       return 'bookSource';
     } else if (has('sourceUrl', 'source_url')) {
       return 'rssSource';
+    } else if (map.containsKey('pattern') &&
+        map.containsKey('style') &&
+        map.containsKey('uuid') &&
+        !map.containsKey('replacement')) {
+      return 'highlightRule';
+    } else if (map.containsKey('pattern') &&
+        (map.containsKey('style') || map.containsKey('uuid'))) {
+      // 上游明确返回 null：风格不完整的批注规则不误判为替换规则
+      return null;
     } else if (map.containsKey('pattern')) {
       return 'replaceRule';
     } else if (has('themeName', 'theme_name')) {
@@ -98,8 +113,12 @@ mixin BaseAssociationViewModel {
     } else if (map.containsKey('name') &&
         (map.containsKey('rule') || map.containsKey('rulePattern'))) {
       return 'txtRule';
+    } else if (map.containsKey('cron') && map.containsKey('script')) {
+      return 'autoTask';
     } else if (map.containsKey('name') && map.containsKey('url')) {
       return 'httpTTS';
+    } else if (map.containsKey('name') && map.containsKey('author')) {
+      return 'bookshelf';
     } else {
       return null;
     }

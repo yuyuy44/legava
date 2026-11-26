@@ -22,6 +22,7 @@ import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 import 'auto_task_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 定时任务编辑页
@@ -40,6 +41,9 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
   final _nameController = TextEditingController();
   final _cronController = TextEditingController();
   final _commentController = TextEditingController();
+  final _headerController = TextEditingController();
+  final _jsLibController = TextEditingController();
+  final _concurrentRateController = TextEditingController();
   final _loginUrlController = TextEditingController();
   final _loginUiController = CodeHighlightController(
     applyJsonPattern: true,
@@ -61,6 +65,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
   GlobalKey<CodeViewState>? _scriptOverrideKey;
   String _initialScript = '';
   bool _saving = false;
+  bool _enabledCookieJar = true;
 
   bool get _isNew => widget.task == null;
 
@@ -71,6 +76,10 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     _nameController.text = task?.name ?? '';
     _cronController.text = task?.cron ?? AutoTask.defaultCron;
     _commentController.text = task?.comment ?? '';
+    _headerController.text = task?.header ?? '';
+    _jsLibController.text = task?.jsLib ?? '';
+    _concurrentRateController.text = task?.concurrentRate ?? '';
+    _enabledCookieJar = task?.enabledCookieJar ?? true;
     _loginUrlController.text = task?.loginUrl ?? '';
     _loginUiController.text = task?.loginUi ?? '';
     _loginCheckJsController.text = task?.loginCheckJs ?? '';
@@ -82,6 +91,9 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     _nameController.dispose();
     _cronController.dispose();
     _commentController.dispose();
+    _headerController.dispose();
+    _jsLibController.dispose();
+    _concurrentRateController.dispose();
     _loginUrlController.dispose();
     _loginUiController.dispose();
     _loginCheckJsController.dispose();
@@ -158,6 +170,39 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
                 ),
               ),
               const SizedBox(height: 8),
+              // 上游 AutoTaskEditActivity 的请求头/共享 JS 库/并发率/CookieJar
+              ExpansionTile(
+                title: Text(AppI18n.t('auto_task_advanced')),
+                initiallyExpanded: _hasAdvancedFields(),
+                children: [
+                  TextFormField(
+                    controller: _headerController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('auto_task_header'),
+                    ),
+                    maxLines: 2,
+                  ),
+                  TextFormField(
+                    controller: _jsLibController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('auto_task_js_lib'),
+                    ),
+                  ),
+                  TextFormField(
+                    controller: _concurrentRateController,
+                    decoration: InputDecoration(
+                      labelText: AppI18n.t('auto_task_concurrent_rate'),
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(AppI18n.t('auto_task_cookie_jar')),
+                    value: _enabledCookieJar,
+                    onChanged: (value) =>
+                        setState(() => _enabledCookieJar = value),
+                  ),
+                ],
+              ),
               ExpansionTile(
                 title: Text(AppI18n.t('login')),
                 initiallyExpanded: _isNew ? false : _hasLoginFields(),
@@ -209,6 +254,15 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     );
   }
 
+  bool _hasAdvancedFields() {
+    final task = widget.task;
+    if (task == null) return false;
+    return (task.header ?? '').isNotEmpty ||
+        (task.jsLib ?? '').isNotEmpty ||
+        (task.concurrentRate ?? '').isNotEmpty ||
+        task.enabledCookieJar != true;
+  }
+
   bool _hasLoginFields() {
     final task = widget.task;
     if (task == null) return false;
@@ -231,6 +285,10 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
     return _nameController.text != (task?.name ?? '') ||
         _cronController.text.trim() != (task?.cron ?? AutoTask.defaultCron) ||
         _commentController.text != (task?.comment ?? '') ||
+        _headerController.text != (task?.header ?? '') ||
+        _jsLibController.text != (task?.jsLib ?? '') ||
+        _concurrentRateController.text != (task?.concurrentRate ?? '') ||
+        _enabledCookieJar != (task?.enabledCookieJar ?? true) ||
         _currentScript.trim() != _initialScript.trim() ||
         _loginUrlController.text != (task?.loginUrl ?? '') ||
         _loginUiController.text != (task?.loginUi ?? '') ||
@@ -279,6 +337,10 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
         loginUi: _emptyToNull(_loginUiController.text),
         loginCheckJs: _emptyToNull(_loginCheckJsController.text),
         comment: _emptyToNull(_commentController.text),
+        header: _emptyToNull(_headerController.text),
+        jsLib: _emptyToNull(_jsLibController.text),
+        concurrentRate: _emptyToNull(_concurrentRateController.text),
+        enabledCookieJar: _enabledCookieJar,
         script: _currentScript.trim(),
       );
       await ref.read(autoTaskManageProvider.notifier).save(rule);
