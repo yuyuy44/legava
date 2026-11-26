@@ -63,10 +63,10 @@ void main() {
     expect(analyzeUrl.contains('_jsResultToString'), isTrue);
   });
 
-  test('输入时始终显示当前输入项与搜索动作候选项', () {
+  test('输入时始终显示当前输入项作为即时候选', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
     expect(source.contains('class _SuggestionItem'), isTrue);
-    expect(source.contains('isSearchAction: true'), isTrue);
+    expect(source.contains('isSearchAction'), isFalse);
     expect(source.contains('final local = <_SuggestionItem>['), isTrue);
     expect(source.contains('_suggestions.value = local.take(8).toList();'), isTrue);
     expect(
@@ -77,11 +77,16 @@ void main() {
   });
 
   test('搜索引擎建议兼容 JSON / JSONP / HTML 响应', () {
-    final source = read('lib/ui/browser/browser_home_page.dart');
-    expect(source.contains('static List<String> _parseSuggestions'), isTrue);
-    expect(source.contains('jsonDecode(body)'), isTrue);
-    expect(source.contains("RegExp(r'[\\]}]')"), isTrue);
-    expect(source.contains("RegExp(r'query=\"([^\"]+)\"')"), isTrue);
+    final parser = read('lib/helpers/browser/search_suggestion_parser.dart');
+    expect(parser.contains('class SearchSuggestionParser'), isTrue);
+    expect(parser.contains('jsonDecode(body)'), isTrue);
+    expect(parser.contains(r"\bs\s*:\s*(\[[\s\S]*?\])"), isTrue);
+    expect(parser.contains('_decodeUnquotedJson'), isTrue);
+    expect(parser.contains(r'query="([^"]+)"'), isTrue);
+
+    final page = read('lib/ui/browser/browser_home_page.dart');
+    expect(page.contains('AppCharset.getByName'), isTrue);
+    expect(page.contains("AppLog().put('搜索建议"), isFalse);
   });
 
   test('历史显示开关统一放在历史区域右侧', () {

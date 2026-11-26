@@ -5,15 +5,17 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
+import 'dart:convert' show utf8;
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:legava/helpers/browser/search_suggestion_parser.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/browser/browser_page.dart';
 import 'package:legava/ui/widget/history_toggle.dart';
+import 'package:legava/utils/app_charset.dart';
 
 /// 地址栏候选项
 class _SuggestionItem {
@@ -21,7 +23,6 @@ class _SuggestionItem {
     required this.value,
     required this.label,
     this.isHistory = false,
-    this.isSearchAction = false,
   });
 
   /// 点击候选项后填入输入框/执行搜索的文本
@@ -29,8 +30,8 @@ class _SuggestionItem {
 
   /// 列表中显示的文本
   final String label;
+
   final bool isHistory;
-  final bool isSearchAction;
 }
 
 /// 浏览器主页
@@ -101,11 +102,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     // 搜索引擎建议属于异步补充，网络失败也不能让候选区只有一条。
     final local = <_SuggestionItem>[
       _SuggestionItem(value: query, label: query),
-      _SuggestionItem(
-        value: query,
-        label: '${'search'.getString(context)}: $query',
-        isSearchAction: true,
-      ),
     ];
     if (AppConfig.instance.showSearchHistory) {
       for (final item in _searchHistory) {
@@ -129,22 +125,30 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   }
 
   Future<void> _loadEngineSuggestions(String query, int generation) async {
+    final template = AppConfig.instance.searchSuggestionUrl;
+    final uri = Uri.parse(
+      template.replaceAll('%s', Uri.encodeComponent(query)),
+    );
+    if (!uri.isAbsolute || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return;
+    }
     try {
-      final template = AppConfig.instance.searchSuggestionUrl;
-      final uri = Uri.parse(template.replaceAll('%s', Uri.encodeComponent(query)));
-      if (!uri.isAbsolute ||
-          (uri.scheme != 'http' && uri.scheme != 'https')) {
-        return;
-      }
       final response = await http.get(
         uri,
         headers: {'User-Agent': AppConfig.instance.userAgent},
       ).timeout(const Duration(seconds: 4));
-      if (!mounted || generation != _suggestionGeneration ||
-          response.statusCode != 200) {
-        return;
-      }
-      final parsed = _parseSuggestions(response.body);
+      if (!mounted || generation != _suggestionGeneration) return;
+      if (response.statusCode != 200) return;
+
+      final contentType = response.headers['content-type'] ?? '';
+      final charset = RegExp(
+        r'charset\s*=\s*([A-Za-z0-9_-]+)',
+        caseSensitive: false,
+      ).firstMatch(contentType)?.group(1);
+      final encoding = AppCharset.getByName(charset, utf8) ?? utf8;
+      final body = encoding.decode(response.bodyBytes);
+
+      final parsed = SearchSuggestionParser.parse(body);
       final merged = <_SuggestionItem>[..._suggestions.value];
       for (final item in parsed) {
         if (item == query ||
@@ -157,61 +161,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     } catch (_) {
       // 建议属于增强能力：接口失败时静默保留历史建议，不影响正常访问。
     }
-  }
-
-  /// 兼容 JSON / JSONP / HTML suggestion 响应；只取短文本建议。
-  static List<String> _parseSuggestions(String body) {
-    final result = <String>[];
-    void addString(Object? value) {
-      if (value is! String) return;
-      final text = value.trim();
-      if (text.isEmpty || text.length > 120 || text.contains('<')) return;
-      if (!result.contains(text)) result.add(text);
-    }
-
-    void walk(Object? value, int depth) {
-      if (depth > 5) return;
-      if (value is String) {
-        addString(value);
-      } else if (value is List) {
-        for (final item in value) {
-          walk(item, depth + 1);
-          if (result.length >= 8) return;
-        }
-      } else if (value is Map) {
-        for (final key in [
-          's',
-          'data',
-          'suggestions',
-          'items',
-          'result',
-          'phrase',
-        ]) {
-          final item = value[key];
-          if (item != null) walk(item, depth + 1);
-          if (result.length >= 8) return;
-        }
-      }
-    }
-
-    try {
-      walk(jsonDecode(body), 0);
-    } catch (_) {
-      // JSONP（如 suggestion.baidu.com）：取第一个 JSON 对象/数组片段。
-      final start = body.indexOf(RegExp(r'[\[{]'));
-      final end = body.lastIndexOf(RegExp(r'[\]}]'));
-      if (start >= 0 && end > start) {
-        try {
-          walk(jsonDecode(body.substring(start, end + 1)), 0);
-        } catch (_) {}
-      }
-      if (result.isEmpty) {
-        for (final match in RegExp(r'query="([^"]+)"').allMatches(body)) {
-          addString(match.group(1));
-        }
-      }
-    }
-    return result.take(8).toList();
   }
 
   /// 判断输入是否为网址/域名（而非搜索关键词）
@@ -367,11 +316,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                 return ListTile(
                   dense: true,
                   leading: Icon(
-                    suggestion.isHistory
-                        ? Icons.history
-                        : (suggestion.isSearchAction
-                            ? Icons.search
-                            : Icons.north_east),
+                    suggestion.isHistory ? Icons.history : Icons.north_east,
                     size: 18,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
