@@ -4996,6 +4996,18 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   double _wrappedHeightEstimate = 0.0, _cachedRtlContentWidth = 0.0;
   double _cachedTotalHeight = 0.0;
   Timer? _resizeTimer, _layoutDebounceTimer, _bracketHighlightResumeTimer;
+
+  /// 补全候选是否由 code_forge 自己拥有。
+  ///
+  /// legava 的 CodeView 关闭了 code_forge 本地建议，并独占
+  /// `suggestionNotifier` 实现 RuleCompletion；此时不能在鼠标按下/抬起/
+  /// 拖动时清空外部候选，否则鼠标聚焦会出现“闪烁后消失”。
+  bool get _ownsSuggestions =>
+      controller.enableLocalSuggestions || lspConfig != null;
+
+  void _clearSuggestionsIfOwned() {
+    if (_ownsSuggestions) suggestionNotifier.value = null;
+  }
   int _lastSemanticTokenRequestVersion = -1;
   int _lastSemanticTokenRequestStartLine = -1;
   int _lastSemanticTokenRequestEndLine = -1, _semanticTokenRequestSerial = 0;
@@ -12181,7 +12193,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       _openedLspActionFromBulbTap = false;
       _onetap.addPointer(event);
       try {
-        suggestionNotifier.value = null;
+        _clearSuggestionsIfOwned();
         signatureNotifier.value = null;
       } catch (e) {
         debugPrint(e.toString());
@@ -12194,7 +12206,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         for (final entry in _actionBulbRects.entries) {
           if (entry.value.contains(localPosition)) {
             _openedLspActionFromBulbTap = true;
-            suggestionNotifier.value = null;
+            _clearSuggestionsIfOwned();
             lspActionOffsetNotifier.value = event.localPosition;
             return;
           }
@@ -12314,9 +12326,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
             return;
           }
 
-          if (suggestionNotifier.value != null) {
-            suggestionNotifier.value = null;
-          }
+          _clearSuggestionsIfOwned();
           if (signatureNotifier.value != null) {
             signatureNotifier.value = null;
           }
@@ -12407,7 +12417,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         if ((localPosition - (_pointerDownPosition ?? localPosition)).distance >
             10) {
           _isDragging = true;
-          suggestionNotifier.value = null;
+          _clearSuggestionsIfOwned();
 
           _selectionTimer?.cancel();
         }

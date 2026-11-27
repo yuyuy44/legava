@@ -275,6 +275,24 @@ void main() {
     expect(adapter.contains('state?.setErrorLine('), isTrue);
   });
 
+  test('鼠标聚焦不清除 CodeView 外部补全候选', () {
+    final codeArea = read(
+      'third_party/code_forge/lib/code_forge/code_area.dart',
+    );
+    expect(codeArea.contains('bool get _ownsSuggestions'), isTrue);
+    expect(codeArea.contains('void _clearSuggestionsIfOwned()'), isTrue);
+    expect(
+      codeArea.contains(
+        'controller.enableLocalSuggestions || lspConfig != null',
+      ),
+      isTrue,
+    );
+    expect(codeArea.contains('_clearSuggestionsIfOwned();'), isTrue);
+
+    final codeView = read('lib/ui/widget/code/code_view.dart');
+    expect(codeView.contains('enableLocalSuggestions: false'), isTrue);
+  });
+
   test('所有语言都有新增设置文案', () {
     for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
       final data = jsonDecode(
