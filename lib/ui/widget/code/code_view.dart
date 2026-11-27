@@ -690,11 +690,11 @@ class CodeViewState extends State<CodeView> {
       enabled: true,
       child: KeyboardField(
         focusNode: _focusNode,
-        toolbarButtons: KeyboardShortcutBar.forSourceEditor(
+        footer: KeyboardShortcutBar.sourceEditorFooter(
           _keyboardAssists,
           _insertShortcutText,
         ),
-        showArrows: false,
+        showBar: false,
         child: editor,
       ),
     );

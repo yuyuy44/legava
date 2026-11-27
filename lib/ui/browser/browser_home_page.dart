@@ -627,8 +627,8 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
           Expanded(
             child: KeyboardField(
               focusNode: _searchFocusNode,
-              toolbarButtons: KeyboardShortcutBar.forBrowser(_searchController),
-              showArrows: false,
+              footer: KeyboardShortcutBar.browserFooter(_searchController),
+              showBar: false,
               child: TextField(
               focusNode: _searchFocusNode,
               controller: _searchController,

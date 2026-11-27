@@ -133,8 +133,8 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                 Expanded(
                   child: KeyboardField(
                     focusNode: _urlFocusNode,
-                    toolbarButtons: KeyboardShortcutBar.forBrowser(_controller),
-                    showArrows: false,
+                    footer: KeyboardShortcutBar.browserFooter(_controller),
+                    showBar: false,
                     child: TextField(
                     focusNode: _urlFocusNode,
                     controller: _controller,

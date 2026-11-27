@@ -147,17 +147,23 @@ void main() {
     expect(shortcuts.contains("key: '@js:'"), isTrue);
     expect(shortcuts.contains("value: '<js></js>'"), isTrue);
     expect(shortcuts.contains("key: '@'"), isTrue);
+    expect(shortcuts.contains('Width = double.infinity'), isFalse);
+    expect(shortcuts.contains('width: double.infinity'), isTrue);
+    expect(shortcuts.contains('Axis.horizontal'), isTrue);
 
     final browserHome = read('lib/ui/browser/browser_home_page.dart');
     expect(browserHome.contains('KeyboardActions('), isTrue);
     expect(browserHome.contains('enabled: true'), isTrue);
-    expect(browserHome.contains('KeyboardShortcutBar.forBrowser'), isTrue);
+    expect(browserHome.contains('KeyboardShortcutBar.browserFooter'), isTrue);
+    expect(browserHome.contains('showBar: false'), isTrue);
 
     final chromeBar = read('lib/ui/widget/browser/browser_chrome_bar.dart');
-    expect(chromeBar.contains('KeyboardShortcutBar.forBrowser'), isTrue);
+    expect(chromeBar.contains('KeyboardShortcutBar.browserFooter'), isTrue);
+    expect(chromeBar.contains('showBar: false'), isTrue);
 
     final codeView = read('lib/ui/widget/code/code_view.dart');
-    expect(codeView.contains('KeyboardShortcutBar.forSourceEditor'), isTrue);
+    expect(codeView.contains('KeyboardShortcutBar.sourceEditorFooter'), isTrue);
+    expect(codeView.contains('showBar: false'), isTrue);
     expect(codeView.contains('KeyboardAssistsRepository().all()'), isTrue);
   });
 

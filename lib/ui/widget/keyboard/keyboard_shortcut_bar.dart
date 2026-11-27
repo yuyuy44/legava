@@ -1,13 +1,10 @@
 /// 输入法上方快捷输入栏。
 ///
-/// 使用 keyboard_actions 的自定义 toolbarButtons，并在所有平台显式启用：
-/// 移动端显示在软键盘上方，Windows 显示在窗口底部。按钮点击后在光标位置
-/// 插入文本，不改变焦点。
+/// 使用 keyboard_actions 的自定义 footer 占满整行，按钮从左到右排列并可
+/// 横向滚动；不放在 toolbarButtons 里，避免默认 Spacer 造成左侧空白和溢出。
+/// 在所有平台显式启用：移动端显示在软键盘上方，Windows 显示在窗口底部。
 library;
 
-import 'dart:math' as math;
-
-import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/data/entities/keyboard_assist.dart';
@@ -30,20 +27,20 @@ class KeyboardShortcutBar {
     KeyboardAssist(key: ':', value: ':', serialNo: 9),
   ];
 
-  /// 浏览器地址栏按钮
-  static List<KeyboardBarButtonBuilder> forBrowser(
+  /// 浏览器地址栏快捷栏
+  static PreferredSizeWidget browserFooter(
     TextEditingController controller,
   ) {
-    return _build(
+    return _footer(
       browserAssists,
       (value) => insertIntoTextField(controller, value),
     );
   }
 
-  /// 源规则编辑器按钮
+  /// 源规则编辑器快捷栏
   ///
   /// [assists] 来自原项目同款 KeyboardAssists 配置；为空时给出常用兜底项。
-  static List<KeyboardBarButtonBuilder> forSourceEditor(
+  static PreferredSizeWidget sourceEditorFooter(
     List<KeyboardAssist> assists,
     void Function(String value) insert,
   ) {
@@ -55,7 +52,7 @@ class KeyboardShortcutBar {
         KeyboardAssist(key: '@js:', value: '@js:', serialNo: -1),
       );
     }
-    return _build(items, insert);
+    return _footer(items, insert);
   }
 
   static final List<KeyboardAssist> _fallbackSourceAssists = [
@@ -70,61 +67,12 @@ class KeyboardShortcutBar {
     KeyboardAssist(key: '/', value: '/', serialNo: 8),
   ];
 
-  static List<KeyboardBarButtonBuilder> _build(
+  static PreferredSizeWidget _footer(
     List<KeyboardAssist> assists,
     void Function(String value) insert,
   ) {
     final items = [...assists]..sort((a, b) => a.serialNo.compareTo(b.serialNo));
-    return [
-      (focusNode) => Builder(
-        builder: (context) {
-          final maxWidth = math.max(
-            160.0,
-            MediaQuery.sizeOf(context).width - 120,
-          );
-          return SizedBox(
-            width: maxWidth,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final assist in items)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: SizedBox(
-                        height: 32,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            insert(assist.value);
-                            focusNode.requestFocus();
-                          },
-                          style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            assist.key,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                      ),
-                    ),
-                  IconButton(
-                    tooltip: AppI18n.t('ok'),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.keyboard_hide),
-                    onPressed: () => focusNode.unfocus(),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    ];
+    return _ShortcutBarFooter(items: items, insert: insert);
   }
 
   /// 在光标处插入文本，选中区会被替换。
@@ -143,6 +91,63 @@ class KeyboardShortcutBar {
     controller.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: start + value.length),
+    );
+  }
+}
+
+class _ShortcutBarFooter extends StatelessWidget implements PreferredSizeWidget {
+  const _ShortcutBarFooter({required this.items, required this.insert});
+
+  final List<KeyboardAssist> items;
+  final void Function(String value) insert;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(44);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: SizedBox(
+        height: preferredSize.height,
+        width: double.infinity,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final assist in items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: SizedBox(
+                    height: 32,
+                    child: OutlinedButton(
+                      onPressed: () => insert(assist.value),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        assist.key,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
+                ),
+              IconButton(
+                tooltip: AppI18n.t('ok'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.keyboard_hide),
+                onPressed: () => FocusScope.of(context).unfocus(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
