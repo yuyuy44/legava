@@ -346,6 +346,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return KeyboardActions(
+      enabled: true,
       child: Column(
         children: [
           // 拖动条

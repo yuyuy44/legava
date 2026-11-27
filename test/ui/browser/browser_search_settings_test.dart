@@ -130,7 +130,18 @@ void main() {
     final shortcuts = read(
       'lib/ui/widget/keyboard/keyboard_shortcut_bar.dart',
     );
-    for (final value in ['https://', 'www.', '.', '/', '.com']) {
+    for (final value in [
+      'https://',
+      'www.',
+      '.',
+      '/',
+      '.com',
+      '?',
+      '=',
+      '&',
+      '#',
+      ':',
+    ]) {
       expect(shortcuts.contains("value: '$value'"), isTrue, reason: value);
     }
     expect(shortcuts.contains("key: '@js:'"), isTrue);
@@ -139,6 +150,7 @@ void main() {
 
     final browserHome = read('lib/ui/browser/browser_home_page.dart');
     expect(browserHome.contains('KeyboardActions('), isTrue);
+    expect(browserHome.contains('enabled: true'), isTrue);
     expect(browserHome.contains('KeyboardShortcutBar.forBrowser'), isTrue);
 
     final chromeBar = read('lib/ui/widget/browser/browser_chrome_bar.dart');

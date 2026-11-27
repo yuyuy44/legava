@@ -455,6 +455,7 @@ class _BrowserPageState extends State<BrowserPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return KeyboardActions(
+      enabled: true,
       child: Scaffold(
         appBar: AppBar(
         title: Text(

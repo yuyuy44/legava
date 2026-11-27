@@ -1,7 +1,8 @@
 /// 输入法上方快捷输入栏。
 ///
-/// 使用 keyboard_actions 的自定义 toolbarButtons：默认只在 iOS/Android 显示，
-/// 桌面端会保持原样。按钮点击后在光标位置插入文本，不改变焦点。
+/// 使用 keyboard_actions 的自定义 toolbarButtons，并在所有平台显式启用：
+/// 移动端显示在软键盘上方，Windows 显示在窗口底部。按钮点击后在光标位置
+/// 插入文本，不改变焦点。
 library;
 
 import 'dart:math' as math;
@@ -22,6 +23,11 @@ class KeyboardShortcutBar {
     KeyboardAssist(key: '.', value: '.', serialNo: 2),
     KeyboardAssist(key: '/', value: '/', serialNo: 3),
     KeyboardAssist(key: '.com', value: '.com', serialNo: 4),
+    KeyboardAssist(key: '?', value: '?', serialNo: 5),
+    KeyboardAssist(key: '=', value: '=', serialNo: 6),
+    KeyboardAssist(key: '&', value: '&', serialNo: 7),
+    KeyboardAssist(key: '#', value: '#', serialNo: 8),
+    KeyboardAssist(key: ':', value: ':', serialNo: 9),
   ];
 
   /// 浏览器地址栏按钮

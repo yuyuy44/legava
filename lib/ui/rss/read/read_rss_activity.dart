@@ -236,6 +236,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     );
 
     return KeyboardActions(
+      enabled: true,
       child: PopScope(
       // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
       canPop: false,

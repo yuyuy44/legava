@@ -687,6 +687,7 @@ class CodeViewState extends State<CodeView> {
       return editor;
     }
     return KeyboardActions(
+      enabled: true,
       child: KeyboardField(
         focusNode: _focusNode,
         toolbarButtons: KeyboardShortcutBar.forSourceEditor(

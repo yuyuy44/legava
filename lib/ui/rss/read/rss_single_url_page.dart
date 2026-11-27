@@ -100,6 +100,7 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
   @override
   Widget build(BuildContext context) {
     return KeyboardActions(
+      enabled: true,
       child: Scaffold(
         appBar: AppBar(
         // 左上角关闭按钮（对应上游 AppBar leading 的关闭）
