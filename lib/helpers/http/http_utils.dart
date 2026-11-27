@@ -13,7 +13,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:archive/archive.dart'; // ZIP解压
-import 'package:charset/charset.dart';
 import 'package:legava/utils/app_charset.dart';
 import '../../utils/encoding_detect.dart'; // 编码检测
 import '../../utils/utf8_bom_utils.dart'; // UTF-8 BOM处理
@@ -190,11 +189,9 @@ class HttpUtils {
   /// 之前这里只认 utf-8 / gbk / latin1，其余全部静默降级成 UTF-8，
   /// 于是书源或网页声明 `shift_jis`、`euc-jp`、`utf-16` 时整页乱码。
   ///
-  /// 现改为 `charset` 包的 [Charset.getByName]（约 330 个编码名，大小写不敏感）。
-  /// 实测两个必须知道的点：
-  /// - `utf8`（无连字符）它识别不了，返回 null —— 所以默认参数给 `utf8`；
-  /// - **big5 它没有实现**（Dart 生态缺 codec），仍会降级到 UTF-8，
-  ///   这是依赖限制，不是本函数能补的。
+  /// 现统一走 [AppCharset.getByName]：内置码表（含 Big5）→ `charset` 包 →
+  /// Rust 编码实现。`charset` 包识别不了无连字符的 `utf8`，因此默认参数
+  /// 仍使用 Dart 内置的 `utf8`。
   static Encoding _getEncoding(String charset) {
     return AppCharset.getByName(charset, utf8) ?? utf8;
   }

@@ -963,8 +963,8 @@ class JsBridge {
       return jsExt.formatDate(_getInt(args));
     });
 
-    // 上游 JsExtensions.log 会把内容写到调试面板。此前这里是空实现，
-    // 书源里的 java.log(...) 全部静默丢弃，排查规则时完全没有输出。
+    // 对齐上游 JsExtensions.log：书源里的 java.log(...) 写入调试面板，
+    // 供规则排查使用。
     _register('log', (args) {
       final msg = _getArgAt(args, 0)?.toString() ?? '';
       if (msg.isEmpty) return null;
@@ -1184,10 +1184,8 @@ class JsBridge {
     // java.refreshExplore() / source.refreshExplore()
     //
     // 上游任何一个脚本作用域都能调用它来要求重新生成发现页分类。
-    // 之前只有发现页作用域注册了真实现，evalJS / JS 单文件源是恒空占位，
-    // 规则作用域压根没注册（直接 ReferenceError）。这里放到全局注册，
-    // 所有 JsBridge 作用域自动拥有；发现页随后会用更精确的
-    // onRefreshExplore 回调覆盖同名通道。
+    // 这里注册为全局通道，所有 JsBridge 作用域均可调用；发现页随后会用
+    // 更精确的 onRefreshExplore 回调覆盖同名通道。
     _register('javaRefreshExplore', (args) {
       postRefresh(EventBus.refreshExplore);
       return true;

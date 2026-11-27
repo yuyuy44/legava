@@ -2,11 +2,10 @@
 ///
 /// **由本机 JDK 25 的 `Charset.forName("EUC-KR")` 导出**（反射取
 /// `sun.nio.cs.DoubleByte$Decoder` 的 `b2c` / `b2cSB`），不要手改。
-/// 背景见 `legava_architecture_review.md` 待办 25-C：`charset` 2.0.1 的
-/// `EucKRCodec` 把两张码表**用反了**（`utf8ToEucKr` 装着 EUC-KR→Unicode，
-/// 却被编码器按 Unicode 查），实测编码 63488 组里错 63360 组、解码 8836 组里
-/// 错 8827 组。只有从 JDK 导出才能保证与原项目结果一致（与待办 25-A
-/// 的 Big5 同一个办法）。
+/// `charset` 2.0.1 的 `EucKRCodec` 把两张码表**用反了**
+/// （`utf8ToEucKr` 装着 EUC-KR→Unicode，却被编码器按 Unicode 查），实测编码
+/// 63488 组里错 63360 组、解码 8836 组里错 8827 组。只有从 JDK 导出才能
+/// 保证与原项目结果一致。
 ///
 /// 为控制文件体积，表都存成紧凑的十六进制字符串，由 `euc_kr_codec.dart`
 /// 在首次使用时解析（懒加载）。

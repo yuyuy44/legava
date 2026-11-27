@@ -675,7 +675,7 @@ class Book with RuleDataInterface, BaseBook {
   /// 改用 `charset` 包的 [Charset.getByName]（约 330 个编码名）。
   /// 该包没有实现 big5，由 [AppCharset] 顶上 legava 自带的 Big5 码表
   /// （见 lib/utils/big5_codec.dart，码表从 JDK 25 导出并与 JDK 全码位对拍通过）。
-  /// 剩余未覆盖的编码见评审文档待办 25-C（EUC-KR 不全、EUC-JP 半角/全角取舍）。
+  /// 长尾编码差异仍有：EUC-KR 扩展别名、EUC-JP 半角/全角取舍。
   Encoding fileCharset() {
     final charsetName = charset ?? 'UTF-8';
     try {

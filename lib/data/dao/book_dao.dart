@@ -295,7 +295,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     });
   }
 
-  // ==================== 待实现方法（需要位运算支持）====================
+  // ==================== 书架查询 ====================
 
   /// 根据分组获取书籍流（对应原项目 flowByGroup）
   /// 书架列表专用的精简查询（对应原项目 `flowBookshelfBooks`）

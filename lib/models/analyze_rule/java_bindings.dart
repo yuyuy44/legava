@@ -3,10 +3,8 @@
 /// 原项目把 JsExtensions 实例直接作为 `java` 变量注入 Rhino 作用域，
 /// 因此 **JsExtensions 上所有公开方法都能用 java.xxx() 调用**。
 ///
-/// 本端需要显式列出映射，早期只暴露了其中一部分，书源里调用
-/// 未列出的 java 方法会得到 undefined 而静默失败（如 java.md5Encode、
-/// java.htmlFormat、java.unzipFile 等），排查起来极困难。
-/// 故集中在此维护，供各 JS 作用域复用。
+/// 本端需要显式列出映射，因此集中在此维护供各 JS 作用域复用，
+/// 避免不同作用域暴露的 java 方法不一致。
 library;
 
 /// `java` 对象绑定脚本

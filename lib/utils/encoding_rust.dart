@@ -33,13 +33,10 @@ typedef DartBytesFree = void Function(Pointer<Uint8> ptr, int len);
 
 /// 字符编码：探测 + 编解码（Rust 实现，三端一份）
 ///
-/// 取代原本各平台各一套的探测：
-/// - Android `flutter_charset_detector_android` → juniversalchardet
-/// - iOS `flutter_charset_detector_darwin` → `NSString.stringEncoding`
-/// - Windows **没有实现**（抛 UnimplementedError 后被 catch 成 UTF-8）
+/// 统一 Android/iOS/Windows 的编码探测与编解码，避免各平台原生实现结果不同。
 ///
 /// 同时补上 Dart `charset` 包缺失的编码（GB18030 / Shift_JIS /
-/// windows-125x / ISO-8859-x …），这些以前会静默回退 UTF-8 变成乱码。
+/// windows-125x / ISO-8859-x …）。
 ///
 /// 原生库不可用时所有方法返回 null，调用方必须回落纯 Dart 实现。
 class RustEncoding {

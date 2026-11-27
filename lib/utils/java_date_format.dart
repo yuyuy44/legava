@@ -21,13 +21,8 @@
 ///    好在偏移就是 [offsetMillis]，可以替成字面量。
 /// 3. **替换时要跳过单引号字面量**：`'Z'` 是字母 Z 本身，不是时区字段。
 ///
-/// 背景见 `legava_architecture_review.md` 待办 35。
-///
-/// 更早的历史（2026-09-26）：`timeFormatUTC` 原来是 7 个占位符的手写替换，
-/// 表外的原样输出——`SSS` 会被替换三遍、`yy`/`M`/`d`/`H` 原样输出成 "yy"/"M"、
-/// `E`/`a`/`Z`/`D` 完全不支持。那一版已经换成 intl 的 [DateFormat]，
-/// 常见 pattern 实测与改前输出一致（纯修复）。本文件是在那之上再补
-/// 「偏移单位」与「时区字段」两块。
+/// `timeFormatUTC` 使用 intl 的 [DateFormat] 处理常见 pattern，本文件在其上
+/// 补齐「偏移单位」与「时区字段」，以贴近 JDK SimpleDateFormat 的输出。
 library;
 
 import 'package:intl/intl.dart';

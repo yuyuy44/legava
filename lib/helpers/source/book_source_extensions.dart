@@ -479,8 +479,7 @@ extension BookSourceExtensions on BookSource {
         : '';
 
     if (WorkerJsEvaluator.exploreEnabled) {
-      // worker 路径：JS 求值不占主 isolate，兑现 279e76d2 留下的
-      // 「把规则 JS 搬到后台 isolate」TODO。setup 只在 worker 首次创建时
+      // worker 路径：JS 求值不占主 isolate。setup 只在 worker 首次创建时
       // 注入，之后三个入口共用同一份持久全局状态。
       try {
         final worker = await WorkerJsEvaluator.forScopeWithGrace(

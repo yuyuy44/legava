@@ -155,10 +155,10 @@ abstract class ReadViewCallBack {
 /// - ReadViewCallBack 扩展接口 - hasPrevChapter/hasNextChapter/moveToNext/moveToPrev/msg
 /// - onChapterLoadComplete/onChapterLoadError - 章节加载回调
 ///
-/// ## 待实现功能 🔄
-/// - ReadBookNotifier 数据集成 - prevChapter/nextChapter getter（需要外部提供数据）
-/// - ContentTextView 文本选择模块 - 核心逻辑已完成
-/// - PageViewState.cancelSelect() - 取消文本选择方法
+/// ## 已接入能力
+/// - ReadBookNotifier 数据集成：prevChapter/nextChapter getter
+/// - ContentTextView 文本选择核心逻辑
+/// - PageViewState.cancelSelect() 取消文本选择
 class ReadView extends ConsumerStatefulWidget {
   final ReadViewCallBack callBack;
 

@@ -8,10 +8,8 @@ import 'encoding_rust.dart'; // RustEncoding（chardetng，三端同一份）
 
 /// 编码检测工具类 - 对应原项目的 EncodingDetect.kt
 ///
-/// 探测优先走 Rust（`chardetng`，Firefox 在用的探测器）：Android 的
-/// juniversalchardet、iOS 的 `NSString.stringEncoding`、Windows 的
-/// 「没有实现」三者结果不一致，同一页面在不同平台可能一页乱码一页正常。
-/// 原生库不可用时回落到 `flutter_charset_detector`。
+/// 探测优先走 Rust（`chardetng`，Firefox 在用的探测器），保证 Android/iOS/
+/// Windows 使用同一套结果；原生库不可用时回落到 `flutter_charset_detector`。
 class EncodingDetect {
   /// UTF-8 BOM
   static const List<int> utf8Bom = [0xEF, 0xBB, 0xBF];

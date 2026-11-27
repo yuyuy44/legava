@@ -4,11 +4,8 @@
 /// Flutter 的图片解码是异步的，而排版层是在 Canvas 上直接画的，所以必须
 /// 「先解码成 ui.Image，再在 ImageColumn.draw 里同步绘制」。
 ///
-/// 此前这块是空的：`ImageColumn.loadImage()` 是空实现、注释里提到的
-/// `ContentTextView._loadImage` 与 `_TextPagePainter._drawImageColumn`
-/// 都不存在 —— 结果 `_cachedImage` 永远是 null，`draw` 直接 return，
-/// **所有正文图片从不显示**。非漫画源（bookSourceType=0）的图集类书源
-/// 整章空白就是这个原因。
+/// 本模块在排版前完成解码并缓存 `ui.Image`，供 `ImageColumn.draw`
+/// 同步绘制；解码失败时保留原有的空图占位行为。
 library;
 
 import 'dart:typed_data';

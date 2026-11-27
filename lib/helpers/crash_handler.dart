@@ -170,12 +170,10 @@ class CrashHandler {
   ///
   /// 对应原项目: shouldAbsorb() L61-71
   ///
-  /// **网络类异常单独吸收（评审文档待办 4）**：quickjs_engine 的 `enableXhr()`
-  /// 用 `pendingCalls.forEach((e) async {...})` 发请求，async 回调的异常无人接管，
-  /// 会冒泡到根 zone 被 [PlatformDispatcher.onError] 接住。若不区分，
-  /// 书源 JS 里 `fetch()` 一个不可达主机会置 `LocalConfig.appCrash = true`，
-  /// 下次启动走进崩溃恢复流程——用户看到的是"用着用着被重置了"。
-  /// 上游是 pub 依赖改不动，只能在这一层按类型吸收。
+  /// 网络类异常单独吸收：quickjs_engine 的 `enableXhr()` 在 async 回调里
+  /// 发请求，异常会冒泡到根 zone。若不区分，书源 JS 里 `fetch()` 一个
+  /// 不可达主机会被误判为崩溃，下次启动错误地进入崩溃恢复流程。
+  /// 该 pub 依赖无法在此修改，故按异常类型在本层吸收。
   ///
   /// 网络类判据用**异常类型**而不是堆栈文本：release 构建会混淆符号，堆栈里
   /// 匹配不到包名；而"网络失败"本身就是非致命的，无论来自哪条代码路径都不该

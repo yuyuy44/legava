@@ -187,8 +187,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
 
   /// 保存大变量（对应上游 BaseRssArticle.putBigVariable）
   ///
-  /// 此前是空实现，与 RssStar 的 RuleBigDataHelp 实现不对称，
-  /// 导致书源规则在文章对象上写的大变量读不回来。
+  /// 与 RssStar 共用 RuleBigDataHelp，保证书源规则写入的大变量可读回。
   @override
   void putBigVariable(String key, String? value) {
     // 大变量写盘失败不能中断规则执行（同步 void 无法等待 initDirs）

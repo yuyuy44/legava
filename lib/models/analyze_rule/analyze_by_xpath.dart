@@ -176,10 +176,8 @@ class AnalyzeByXPath {
 
   /// 执行XPath求值，返回未经过滤的原始结果序列
   ///
-  /// xml 包的 `xpath()` 内部有 `.whereType<XmlNode>()`，会丢弃
-  /// `string()` / `count()` 等返回的标量，使这类表达式静默返回空。
-  /// `xpathEvaluate()` 不做该过滤，可拿到标量。
-  /// 原项目（Java XPath）支持返回标量，此处对齐之。
+  /// xml 包的 `xpath()` 会过滤掉 `string()` / `count()` 等标量结果，
+  /// 因此这里使用 `xpathEvaluate()` 保留标量，对齐原项目 Java XPath 行为。
   XPathSequence? _evaluate(String xPath) {
     try {
       if (_element != null) {

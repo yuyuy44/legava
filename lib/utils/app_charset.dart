@@ -4,8 +4,7 @@
 /// `charset` 包代替，但它**不支持 Big5**（`Charset.getByName('BIG5')` 会静默
 /// 回退 UTF-8，导致繁体书源的请求参数与网页内容全错），EUC-KR 的码表也不全
 /// （缺希腊字母等映射，`encode` 直接返回**空**）。所以这里在委托给 `charset`
-/// 包之前先补上这两张自带的码表。背景见 `legava_architecture_review.md`
-/// 待办 25-A（Big5）与待办 25-C（EUC-KR）。
+/// 包之前先补上这两张自带的码表。
 ///
 /// **为什么用统一入口而不是在启动时 `Charset.register`**：legava 有后台 isolate
 /// 走自己的入口、不执行 `main()`，注册会漏掉；统一入口没有时序依赖。

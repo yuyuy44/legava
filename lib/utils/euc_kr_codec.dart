@@ -2,14 +2,12 @@
 ///
 /// 原项目跑在 Android JVM 上，书源声明的编码名直接交给 `Charset.forName`，
 /// 编解码全部由 **JDK 的 EUC-KR** 决定。legava 用的 `charset` 包的 EUC-KR
-/// 码表是坏的：`charset` 2.0.1 把两张码表**用反了**（详见
-/// `legava_architecture_review.md` 待办 25-C），非 ASCII 字符 `encode`
-/// 直接返回**空**（原项目给 `%A5%C1`），实测编码 63488 组里错 63360 组、
-/// 解码 8836 组里错 8827 组——不是「缺几条映射」，是整体不可用。
+/// 码表是坏的：`charset` 2.0.1 把两张码表**用反了**，非 ASCII 字符
+/// `encode` 直接返回**空**（原项目给 `%A5%C1`），实测编码 63488 组里错
+/// 63360 组、解码 8836 组里错 8827 组——不是「缺几条映射」，是整体不可用。
 ///
 /// 所以这里用**从本机 JDK 25 导出**的码表（见 `euc_kr_table.dart`），
-/// 保证与原项目逐字节一致。背景见 `legava_architecture_review.md` 待办 25-C
-/// （与待办 25-A 的 Big5 是同一个办法）。
+/// 保证与原项目逐字节一致。
 ///
 /// 全量对拍（全 BMP 逐码位编码 + 全部双字节组合 + 三字节序列）73349 组、
 /// 固定 seed 的模糊语料 80020 组，**0 差异**。
@@ -42,7 +40,6 @@ class EucKrCodec extends Encoding {
   /// **不含 `cp949` / `ms949` / `windows949` / `949` / `korean`**：`charset` 包
   /// 把它们也指向 euc-kr，但 JDK 里它们是**另外两张表**（`x-IBM949`、
   /// `x-windows-949`，都是 EUC-KR 的超集），拿这里的码表顶替会算错扩展区字符。
-  /// 记在 `legava_architecture_review.md` 待办 25-C 的「未修」里。
   static const List<String> names = [
     'euc-kr',
     '5601',

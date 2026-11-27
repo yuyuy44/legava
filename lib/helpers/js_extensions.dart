@@ -981,9 +981,7 @@ mixin JsExtensions {
   ///
   /// 走 [JavaDateFormat.formatWithOffset]：`sh` 是**毫秒**偏移
   ///（`SimpleTimeZone(sh, "UTC")` 的 rawOffset），并且要补 intl 不支持的
-  /// `Z` / `z` / `X` 时区字段。之前写的是 `sh ~/ 3600000`（小时），会把
-  /// `+05:30`、`+05:45`、`-03:30` 这类非整小时时区砍成整小时。
-  /// 详见 `legava_architecture_review.md` 待办 35。
+  /// `Z` / `z` / `X` 时区字段，保留非整小时时区。
   String? timeFormatUTC(int time, String format, int sh) {
     try {
       return JavaDateFormat.formatWithOffset(time, format, sh);
@@ -2712,9 +2710,8 @@ mixin JsExtensions {
   /// 其余（书源写 `shift_jis`、`euc-jp`、`utf-16` …）一律按 UTF-8 解，
   /// 等于**书源指定的编码被静默忽略**，表现为整段乱码。
   ///
-  /// 改用 `charset` 包的 [Charset.getByName]（约 330 个编码名，大小写不敏感），
-  /// 与 `http_utils._getEncoding` 保持同一套解析。
-  /// 已知限制：`big5` 该包没有实现，仍会降级到 UTF-8。
+  /// 改用 [AppCharset.getByName]：先查内置码表（含 Big5），再查 `charset` 包，
+  /// 最后回落 Rust 编码实现，与 `http_utils._getEncoding` 保持同一套解析。
   String _decodeBytes(Uint8List bytes, String charsetName) {
     final encoding = AppCharset.getByName(charsetName, utf8) ?? utf8;
     try {
