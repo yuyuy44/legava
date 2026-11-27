@@ -123,6 +123,32 @@ void main() {
     }
   });
 
+  test('移动端快捷输入栏已接入浏览器与源编辑器', () {
+    final pubspec = read('pubspec.yaml');
+    expect(pubspec.contains('keyboard_actions:'), isTrue);
+
+    final shortcuts = read(
+      'lib/ui/widget/keyboard/keyboard_shortcut_bar.dart',
+    );
+    for (final value in ['https://', 'www.', '.', '/', '.com']) {
+      expect(shortcuts.contains("value: '$value'"), isTrue, reason: value);
+    }
+    expect(shortcuts.contains("key: '@js:'"), isTrue);
+    expect(shortcuts.contains("value: '<js></js>'"), isTrue);
+    expect(shortcuts.contains("key: '@'"), isTrue);
+
+    final browserHome = read('lib/ui/browser/browser_home_page.dart');
+    expect(browserHome.contains('KeyboardActions('), isTrue);
+    expect(browserHome.contains('KeyboardShortcutBar.forBrowser'), isTrue);
+
+    final chromeBar = read('lib/ui/widget/browser/browser_chrome_bar.dart');
+    expect(chromeBar.contains('KeyboardShortcutBar.forBrowser'), isTrue);
+
+    final codeView = read('lib/ui/widget/code/code_view.dart');
+    expect(codeView.contains('KeyboardShortcutBar.forSourceEditor'), isTrue);
+    expect(codeView.contains('KeyboardAssistsRepository().all()'), isTrue);
+  });
+
   test('所有语言都有新增设置文案', () {
     for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
       final data = jsonDecode(

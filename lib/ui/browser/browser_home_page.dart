@@ -13,8 +13,10 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legava/helpers/browser/search_suggestion_parser.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:legava/ui/browser/browser_page.dart';
 import 'package:legava/ui/widget/history_toggle.dart';
+import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/utils/app_charset.dart';
 
 /// 地址栏候选项
@@ -44,6 +46,7 @@ class BrowserHomePage extends StatefulWidget {
 
 class _BrowserHomePageState extends State<BrowserHomePage> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   /// 网址收藏
   List<Map<String, String>> _bookmarks = [];
@@ -86,6 +89,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     _suggestionDebounce?.cancel();
     _searchController.removeListener(_onInputChanged);
     _suggestions.dispose();
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -584,8 +588,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
+    return KeyboardActions(
+      child: Scaffold(
+        appBar: AppBar(
         title: Text('browser'.getString(context)),
         actions: [
           IconButton(
@@ -595,18 +600,19 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_searchBarPosition == 'top') ...[
-            _buildSearchBar(theme),
-            _buildSuggestions(theme),
+        body: Column(
+          children: [
+            if (_searchBarPosition == 'top') ...[
+              _buildSearchBar(theme),
+              _buildSuggestions(theme),
+            ],
+            Expanded(child: _buildBookmarks(theme)),
+            if (_searchBarPosition == 'bottom') ...[
+              _buildSuggestions(theme),
+              _buildSearchBar(theme),
+            ],
           ],
-          Expanded(child: _buildBookmarks(theme)),
-          if (_searchBarPosition == 'bottom') ...[
-            _buildSuggestions(theme),
-            _buildSearchBar(theme),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -618,7 +624,12 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: KeyboardField(
+              focusNode: _searchFocusNode,
+              toolbarButtons: KeyboardShortcutBar.forBrowser(_searchController),
+              showArrows: false,
+              child: TextField(
+              focusNode: _searchFocusNode,
               controller: _searchController,
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
@@ -643,6 +654,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               textInputAction: TextInputAction.go,
               keyboardType: TextInputType.url,
               onSubmitted: (_) => _go(),
+              ),
             ),
           ),
           IconButton(

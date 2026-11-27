@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -344,9 +345,10 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      children: [
-        // 拖动条
+    return KeyboardActions(
+      child: Column(
+        children: [
+          // 拖动条
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Container(
@@ -392,7 +394,8 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
           onOpenExternal: _openExternal,
           onUrlSubmitted: _navigateTo,
         ),
-      ],
+        ],
+      ),
     );
   }
 

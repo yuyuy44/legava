@@ -17,6 +17,7 @@ import '../../../helpers/source/source_login_visibility.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -98,8 +99,9 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return KeyboardActions(
+      child: Scaffold(
+        appBar: AppBar(
         // 左上角关闭按钮（对应上游 AppBar leading 的关闭）
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -226,6 +228,7 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         onHistory: _showHistory,
         onCopy: _copyUrl,
         onUrlSubmitted: _navigateTo,
+      ),
       ),
     );
   }

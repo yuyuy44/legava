@@ -10,6 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_all/webview_all.dart';
@@ -453,8 +454,9 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
+    return KeyboardActions(
+      child: Scaffold(
+        appBar: AppBar(
         title: Text(
           _currentTitle ?? widget.title ?? AppI18n.t('browser'),
           maxLines: 1,
@@ -578,6 +580,7 @@ class _BrowserPageState extends State<BrowserPage> {
         onShare: _share,
         onOpenExternal: _openExternal,
         onUrlSubmitted: _navigateTo,
+      ),
       ),
     );
   }

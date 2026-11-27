@@ -23,7 +23,10 @@ library;
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:legava/data/entities/keyboard_assist.dart';
+import 'package:legava/data/repository/keyboard_assists_repository.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:re_highlight/re_highlight.dart' show Mode; // Mode（纯文本降级）
@@ -40,6 +43,7 @@ import 'package:re_highlight/styles/tokyo-night-dark.dart';
 import 'package:re_highlight/styles/vs2015.dart';
 import 'package:re_highlight/styles/xcode.dart';
 
+import '../keyboard/keyboard_shortcut_bar.dart';
 import 'lang_legado.dart';
 import 'legado_completion.dart';
 
@@ -136,6 +140,9 @@ class CodeView extends StatefulWidget {
   /// 运行期对象成员表，那是第二层能力，见 [CodeView] 类注释。
   final bool? autoComplete;
 
+  /// 是否显示原项目同款输入法快捷输入栏
+  final bool enableKeyboardShortcuts;
+
   const CodeView({
     super.key,
     this.text,
@@ -153,6 +160,7 @@ class CodeView extends StatefulWidget {
     this.lineWrap,
     this.fontSize,
     this.autoComplete,
+    this.enableKeyboardShortcuts = true,
   });
 
   @override
@@ -165,6 +173,8 @@ class CodeView extends StatefulWidget {
 /// 私有化会导致只能 as dynamic 调用。
 class CodeViewState extends State<CodeView> {
   late CodeForgeController _controller;
+  final FocusNode _focusNode = FocusNode();
+  List<KeyboardAssist> _keyboardAssists = const [];
   Timer? _updateTimer;
 
   /// 补全触发防抖（打字时不要每个字符都扫全文）
@@ -199,12 +209,36 @@ class CodeViewState extends State<CodeView> {
 
     // 监听文本变化
     _controller.addListener(_onTextChanged);
+    if (widget.enableKeyboardShortcuts && !widget.disableEdit) {
+      unawaited(_loadKeyboardAssists());
+    }
+  }
+
+  Future<void> _loadKeyboardAssists() async {
+    try {
+      final assists = await KeyboardAssistsRepository().all();
+      if (!mounted) return;
+      setState(() => _keyboardAssists = assists);
+    } catch (_) {
+      // 配置读取失败时使用通用快捷项，不影响编辑。
+    }
+  }
+
+  void _insertShortcutText(String value) {
+    final selection = _controller.selection;
+    final start = selection.start < 0
+        ? _controller.text.length
+        : selection.start;
+    final end = selection.end < start ? start : selection.end;
+    _controller.replaceRange(start, end, value);
+    _controller.selection = TextSelection.collapsed(offset: start + value.length);
   }
 
   @override
   void dispose() {
     _completionTimer?.cancel();
     _updateTimer?.cancel();
+    _focusNode.dispose();
     _controller.removeListener(_onTextChanged);
     if (widget.controller == null) {
       _controller.dispose();
@@ -584,8 +618,9 @@ class CodeViewState extends State<CodeView> {
         widget.fontSize ?? AppConfig.instance.editFontScale.toDouble();
     // 超大文本降级为纯文本模式：可正常打开、编辑、保存，只是没有着色
     final tooLargeToHighlight = _controller.text.length > maxHighlightChars;
-    return CodeForge(
+    final editor = CodeForge(
       controller: _controller,
+      focusNode: _focusNode,
       language: tooLargeToHighlight
           ? _plainLanguage
           : langLegado, // Legado 规则 + Dart(JS/JSON) 语法
@@ -645,6 +680,21 @@ class CodeViewState extends State<CodeView> {
         // 否则不是裁掉最后一行就是底下留一条空白。
         height: 1.45,
         color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
+      ),
+    );
+
+    if (!widget.enableKeyboardShortcuts || widget.disableEdit) {
+      return editor;
+    }
+    return KeyboardActions(
+      child: KeyboardField(
+        focusNode: _focusNode,
+        toolbarButtons: KeyboardShortcutBar.forSourceEditor(
+          _keyboardAssists,
+          _insertShortcutText,
+        ),
+        showArrows: false,
+        child: editor,
       ),
     );
   }

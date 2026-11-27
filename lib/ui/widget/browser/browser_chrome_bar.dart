@@ -1,9 +1,11 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../utils/app_i18n.dart';
+import '../keyboard/keyboard_shortcut_bar.dart';
 
 /// 共用浏览器底栏。
 ///
@@ -53,6 +55,7 @@ class BrowserChromeBar extends StatefulWidget {
 
 class _BrowserChromeBarState extends State<BrowserChromeBar> {
   late final TextEditingController _controller;
+  final FocusNode _urlFocusNode = FocusNode();
   bool _focused = false;
 
   @override
@@ -71,6 +74,7 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
 
   @override
   void dispose() {
+    _urlFocusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -127,7 +131,12 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                   onPressed: widget.canGoForward ? widget.onForward : null,
                 ),
                 Expanded(
-                  child: TextField(
+                  child: KeyboardField(
+                    focusNode: _urlFocusNode,
+                    toolbarButtons: KeyboardShortcutBar.forBrowser(_controller),
+                    showArrows: false,
+                    child: TextField(
+                    focusNode: _urlFocusNode,
                     controller: _controller,
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.go,
@@ -161,6 +170,7 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                         borderRadius: BorderRadius.circular(18),
                         borderSide: BorderSide.none,
                       ),
+                    ),
                     ),
                   ),
                 ),

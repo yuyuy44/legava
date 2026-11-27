@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
+import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -234,7 +235,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       readRssViewModelProvider(widget.origin, widget.link).notifier,
     );
 
-    return PopScope(
+    return KeyboardActions(
+      child: PopScope(
       // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -619,6 +621,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           ),
         ),
       ),
+    ),
     );
   }
 
