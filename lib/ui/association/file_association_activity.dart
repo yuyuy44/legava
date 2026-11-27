@@ -1,4 +1,4 @@
-/// 文件关联 Screen - 对应原项目 FileAssociationActivity.kt (220行)
+/// 文件关联 Screen - FileAssociationActivity.kt (220行)
 ///
 /// 功能：
 /// - 文件关联处理
@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -121,7 +122,7 @@ class _FileAssociationActivityState
 
   /// 处理文件关联
   ///
-  /// 对应原项目: FileAssociationActivity.onActivityCreated() L62-129
+  /// : FileAssociationActivity.onActivityCreated() L62-129
   Future<void> _handleFileAssociation() async {
     try {
       // 判断是本地文件还是在线 URL
@@ -155,7 +156,7 @@ class _FileAssociationActivityState
 
   /// 处理本地文件
   ///
-  /// 对应原项目: FileAssociationViewModel.dispatchIntent() L19-43
+  /// : FileAssociationViewModel.dispatchIntent() L19-43
   Future<void> _handleLocalFile(String filePath) async {
     try {
       // 本地路径由本页直接分流；不要再调 dispatchIntent，否则 JSON 会
@@ -197,7 +198,7 @@ class _FileAssociationActivityState
 
   /// 判断是否为书籍文件
   bool _isBookFile(String fileName) {
-    // 支持的书籍文件扩展名（对齐原项目 AppPattern.bookFileRegex）
+    // 支持的书籍文件扩展名（AppPattern.bookFileRegex）
     final bookExtensions = [
       '.epub',
       '.pdf',
@@ -242,18 +243,18 @@ class _FileAssociationActivityState
   /// 导入书籍文件
   Future<void> _importBookFile(String filePath) async {
     try {
-      // 1. 检查是否已设置默认书籍目录（对应原项目 Line 134-145）
+      // 1. 检查是否已设置默认书籍目录（Line 134-145）
       final defaultBookTreeUri = AppConfig.instance.prefs.getString(
         PreferKey.defaultBookTreeUri,
       );
 
       if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
-        // 2. 如果没有默认目录，显示目录选择对话框（对应原项目 localBookTreeSelect）
+        // 2. 如果没有默认目录，显示目录选择对话框（localBookTreeSelect）
         if (!mounted) return;
         final confirmed = await _showDirectorySelectionDialog();
         if (!confirmed) return;
 
-        // 使用系统默认目录（对应原项目 Line 134-145）
+        // 使用系统默认目录（Line 134-145）
         // 跨平台实现：使用 path_provider 获取应用文档目录
         final appDocDir = await getApplicationDocumentsDirectory();
         final defaultDir = appDocDir.path;
@@ -267,7 +268,7 @@ class _FileAssociationActivityState
         );
       }
 
-      // 3. 调用 LocalBookUtils.importFile 导入书籍（对应原项目 Line 153, 177, 195）
+      // 3. 调用 LocalBookUtils.importFile 导入书籍（Line 153, 177, 195）
       final book = await LocalBookUtils.importFile(filePath);
 
       if (!mounted) return;
@@ -276,7 +277,7 @@ class _FileAssociationActivityState
         _isLoading = false;
       });
 
-      // 4. 跳转到书籍详情页（对应原项目 Line 93-94）
+      // 4. 跳转到书籍详情页（Line 93-94）
       // 使用 go_router 导航到书籍详情页
       if (!mounted) return;
 
@@ -330,7 +331,7 @@ class _FileAssociationActivityState
 
   /// 显示导入对话框
   ///
-  /// 对应原项目: FileAssociationActivity.successLive L73-82
+  /// : FileAssociationActivity.successLive L73-82
   void _showImportDialog(String type, String json) {
     Widget dialog;
 
@@ -363,7 +364,7 @@ class _FileAssociationActivityState
         dialog = ImportAutoTaskDialog(source: json);
         break;
       case 'bookshelf':
-        // 上游 ImportDataDialog：书单导入前先确认
+        // ImportDataDialog：书单导入前先确认
         unawaited(
           showImportDataDialog(
             context,
@@ -419,16 +420,16 @@ class _FileAssociationActivityState
 
   /// 显示目录选择对话框
   ///
-  /// 对应原项目: FileAssociationActivity.localBookTreeSelect L41-52
+  /// : FileAssociationActivity.localBookTreeSelect L41-52
   ///
-  /// 原项目逻辑:
+  /// 逻辑:
   /// - 用户选择目录树(treeUri)成功 -> 保存 defaultBookTreeUri, 调用 importBook(treeUri, uri)
   /// - 用户未选择目录树(treeUri == null) -> 读取 storageHelp.md 作为 toastOnUi 提示, 调用 importBook(null, uri)
   ///
   /// Flutter 实现: 由于跨平台目录选择器需要 FilePickerDialog, 此处先显示 storageHelp.md 内容的
   /// 确认对话框, 用户确认后通过 path_provider 获取应用文档目录作为默认存储位置.
   Future<bool> _showDirectorySelectionDialog() async {
-    // 加载 storageHelp.md 内容（对应原项目 Line 47: String(assets.open("storageHelp.md").readBytes())）
+    // 加载 storageHelp.md 内容（Line 47: String(assets.open("storageHelp.md").readBytes())）
     final storageHelp = await _loadStorageHelp();
 
     if (!mounted) return false;
@@ -444,7 +445,7 @@ class _FileAssociationActivityState
             child: MarkdownBody(
               data: storageHelp,
               selectable: true,
-              styleSheet: MarkdownStyleSheet(p: const TextStyle(fontSize: 14)),
+              styleSheet: markdownStyleSheet(Theme.of(context)),
             ),
           ),
         ),
@@ -464,7 +465,7 @@ class _FileAssociationActivityState
     return result ?? false;
   }
 
-  /// 加载 storageHelp.md 内容（对应原项目 assets.open("storageHelp.md").readBytes()）
+  /// 加载 storageHelp.md 内容（assets.open("storageHelp.md").readBytes()）
   ///
   /// 加载失败时返回兜底提示文本
   Future<String> _loadStorageHelp() async {

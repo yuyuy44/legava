@@ -54,6 +54,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 
 import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
@@ -76,20 +77,20 @@ class BookInfoActivity extends ConsumerStatefulWidget {
 }
 
 class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
-  /// 简介 FocusNode（对应原项目 binding.tvIntro）
+  /// 简介 FocusNode（binding.tvIntro）
   /// 用于 dispatchTouchEvent 中清除焦点逻辑
   final FocusNode _introFocusNode = FocusNode();
 
-  /// 简介是否有选中文本（对应原项目 binding.tvIntro.hasSelection()）
+  /// 简介是否有选中文本（binding.tvIntro.hasSelection()）
   bool _introHasSelection = false;
 
-  /// 简介是否展开（对应上游默认展开；仅长简介显示折叠按钮）
+  /// 简介是否展开（对应默认展开；仅长简介显示折叠按钮）
   bool _introExpanded = true;
 
-  /// 简介实际排版后是否溢出（对应上游 updateIntroOverflow）
+  /// 简介实际排版后是否溢出（对应updateIntroOverflow）
   bool _introHasOverflow = false;
 
-  /// 简介是否可折叠（上游按实际排版溢出判断，useweb 不参与）
+  /// 简介是否可折叠（按实际排版溢出判断，useweb 不参与）
   bool get _introCollapsible {
     final currentBook = ref.read(bookInfoViewModelProvider).book;
     final raw = currentBook?.getDisplayIntro() ?? '';
@@ -142,7 +143,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       }
     });
 
-    // 书源脚本请求刷新书籍详情（对应上游 BookInfoActivity 监听 REFRESH_BOOK_INFO）
+    // 书源脚本请求刷新书籍详情（对应BookInfoActivity 监听 REFRESH_BOOK_INFO）
     // 事件携带 sourceKey；为避免别的书源脚本误刷本页面，键不匹配时忽略。
     // 空键（取不到 source key 的旧脚本）按「刷新当前书」处理。
     _refreshBookInfoSubscription = observeEvent(
@@ -236,10 +237,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             url: book.getDisplayCover(),
             sourceOrigin: book.getCoverSourceOrigin(),
           );
-    // 对应原项目 BookInfoActivity.kt:160-162
+    // BookInfoActivity.kt:160-162
     // arcView.setBgColor(backgroundColor); llInfo.setBackgroundColor(backgroundColor)
     //
-    // 必须取**当前主题**的背景色：原项目 ThemeConfig.backgroundColor 会随日夜切换，
+    // 必须取**当前主题**的背景色：ThemeConfig.backgroundColor 会随日夜切换，
     // 直接读 colorBackground 只会拿到日间值 —— 夜间模式下就变成
     // 「浅色信息面板 + 白色文字」，文字与背景融为一体看不见。
     final backgroundColor = Color(AppConfig.instance.curBackgroundColor);
@@ -248,15 +249,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final onAccentColor = ColorUtils.getSecondaryTextColor(
       ColorUtils.isColorLight(accentColor),
     );
-    // 对应原项目: tv_text_summary tint 用于信息行图标色
-    // 原项目在 values/values-night 各定义一份，Flutter 端直接取主题语义色即可，
+    // : tv_text_summary tint 用于信息行图标色
+    // 在 values/values-night 各定义一份，Flutter 端直接取主题语义色即可，
     // 无需再手写 isDark 分支（原先浅色用近黑 0xDE000000、深色用纯白，
     // 绕过 Theme 导致与系统主题不一致）。
     final colorScheme = Theme.of(context).colorScheme;
     final summaryColor = colorScheme.onSurfaceVariant;
-    // 对应原项目: primaryText/secondaryText 用于书名/简介
+    // : primaryText/secondaryText 用于书名/简介
     final primaryTextColor = colorScheme.onSurface;
-    // 对应原项目: tvShelf 文字色 = getPrimaryTextColor(isColorLight(bottomBackground))
+    // : tvShelf 文字色 = getPrimaryTextColor(isColorLight(bottomBackground))
     final shelfTextColor = ColorUtils.getPrimaryTextColor(
       ColorUtils.isColorLight(bottomBackground),
     );
@@ -265,7 +266,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 顶部加载进度提示（对应上游 2026/07/22：网络加载书籍信息或目录时显示）
+          // 顶部加载进度提示（对应2026/07/22：网络加载书籍信息或目录时显示）
           if (state.isLoading || state.isTocLoading)
             const Positioned(
               top: 0,
@@ -276,14 +277,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 backgroundColor: Colors.transparent,
               ),
             ),
-          // 背景模糊图（占满整个屏幕，对应原项目 bg_book + BookCover.loadBlur Line 372）
-          // 原项目 bg_book 为 match_parent x match_parent，固定不随滚动变化
+          // 背景模糊图（占满整个屏幕，bg_book + BookCover.loadBlur Line 372）
+          // bg_book 为 match_parent x match_parent，固定不随滚动变化
           blurWidget,
-          // vw_bg: #50000000 半透明遮罩（占满整个屏幕，对应原项目 LinearLayout android:background="#50000000"）
+          // vw_bg: #50000000 半透明遮罩（占满整个屏幕，LinearLayout android:background="#50000000"）
           Container(color: const Color(0x50000000)),
           // 内容层
           Listener(
-            // 对应原项目 dispatchTouchEvent Line 295-304
+            // dispatchTouchEvent Line 295-304
             // 当用户点击屏幕时，如果简介有焦点且有选中文本，清除焦点
             onPointerDown: (_) {
               if (_introFocusNode.hasFocus && _introHasSelection) {
@@ -294,13 +295,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               onRefresh: () => ref
                   .read(bookInfoViewModelProvider.notifier)
                   .refreshBook(book),
-              // 对应原项目 BookInfoActivity.kt:159
+              // BookInfoActivity.kt:159
               // refreshLayout.setColorSchemeColors(accentColor)
               color: accentColor,
               child: CustomScrollView(
                 slivers: [
-                  // 对应原项目 TitleBar (固定, themeMode=dark, 标题=book_info)
-                  // 原项目 TitleBar 在 vw_bg 内部，背景透明，覆盖在模糊背景+遮罩之上
+                  // TitleBar (固定, themeMode=dark, 标题=book_info)
+                  // TitleBar 在 vw_bg 内部，背景透明，覆盖在模糊背景+遮罩之上
                   SliverAppBar(
                     backgroundColor: Colors.transparent,
                     foregroundColor: Colors.white,
@@ -308,13 +309,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                     pinned: true,
                     title: Text(AppI18n.t('book_info')),
                     actions: [
-                      // 编辑按钮（对应原项目 menu_edit，仅书架内可见）
+                      // 编辑按钮（menu_edit，仅书架内可见）
                       if (state.inBookshelf)
                         IconButton(
                           icon: const Icon(Icons.edit),
                           onPressed: () => _editBookInfo(),
                         ),
-                      // 书源自定义按钮（对应上游 menu_custom_btn，仅 customButton 为 true 时显示）
+                      // 书源自定义按钮（对应menu_custom_btn，仅 customButton 为 true 时显示）
                       if (state.bookSource?.customButton == true)
                         IconButton(
                           icon: const Icon(Icons.extension),
@@ -323,7 +324,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             _handleMenuAction('custom_button', book),
                           ),
                         ),
-                      // 分享按钮（对应原项目 menu_share_it）
+                      // 分享按钮（menu_share_it）
                       IconButton(
                         icon: const Icon(Icons.share),
                         onPressed: () => unawaited(_shareBook(book)),
@@ -335,7 +336,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                         iconColor: Colors.white,
                         onSelected: (value) => _handleMenuAction(value, book),
                         itemBuilder: (context) => [
-                          // 上传到远程（对应原项目 menu_upload，仅本地书籍可见）
+                          // 上传到远程（menu_upload，仅本地书籍可见）
                           if (book.isLocal)
                             PopupMenuItem(
                               value: 'upload',
@@ -385,14 +386,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               checked: book.canUpdate,
                               label: 'allow_update'.getString(context),
                             ),
-                          // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
+                          // 分割长章节（menu_split_long_chapter，仅本地TXT显示）
                           if (book.isLocalTxt)
                             AccentCheckedPopupMenuItem<String>(
                               value: 'split_long_chapter',
                               checked: book.getSplitLongChapter(),
                               label: 'split_long_chapter'.getString(context),
                             ),
-                          // 删除提醒（对应原项目 menu_delete_alert，checkable）
+                          // 删除提醒（menu_delete_alert，checkable）
                           AccentCheckedPopupMenuItem<String>(
                             value: 'delete_alert',
                             checked: LocalConfig.bookInfoDeleteAlert,
@@ -402,7 +403,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                             value: 'clear_cache',
                             child: Text('clear_cache'.getString(context)),
                           ),
-                          // 生成目录更新任务（对应上游 menu_create_book_update_task：
+                          // 生成目录更新任务（对应menu_create_book_update_task：
                           // 仅在书架内、有书源、非本地、可更新时显示）
                           if (state.inBookshelf &&
                               state.bookSource != null &&
@@ -414,7 +415,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 'auto_task_refresh'.getString(context),
                               ),
                             ),
-                          // 日志（对应原项目 menu_log）
+                          // 日志（menu_log）
                           PopupMenuItem(
                             value: 'log',
                             child: Text('log'.getString(context)),
@@ -423,15 +424,15 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       ),
                     ],
                   ),
-                  // ArcView + 居中封面（对应原项目 RelativeLayout）
-                  // 原项目 RelativeLayout 在 ScrollView 内部，随滚动平移（非视差）
+                  // ArcView + 居中封面（RelativeLayout）
+                  // RelativeLayout 在 ScrollView 内部，随滚动平移（非视差）
                   // ArcView: 78dp height, marginTop 90dp, arcDirectionTop=true, arcHeight=36dp
                   // CardView: 居中, 110x160dp, cardCornerRadius=5dp, cardElevation=8dp
                   SliverToBoxAdapter(
                     child: _buildArcHeader(book, backgroundColor),
                   ),
 
-                  // 书籍详细信息（对应原项目 ll_info，背景色 = backgroundColor, padding 8dp bottom）
+                  // 书籍详细信息（ll_info，背景色 = backgroundColor, padding 8dp bottom）
                   SliverToBoxAdapter(
                     child: Container(
                       color: backgroundColor,
@@ -439,7 +440,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 书名（对应原项目 tv_name，居中, 18sp, primaryText）
+                          // 书名（tv_name，居中, 18sp, primaryText）
                           // HorizontalScrollView + center gravity 实现居中可滚动
                           Padding(
                             padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
@@ -475,8 +476,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               ),
                             ),
                           ),
-                          // kind 标签（对应原项目 lb_kind LabelsBar，居中）
-                          // 上游 2026/07/14：书籍详情页标签支持自动换行和逐行居中
+                          // kind 标签（lb_kind LabelsBar，居中）
+                          // 2026/07/14：书籍详情页标签支持自动换行和逐行居中
                           // （LabelsBar 内部即 Wrap，多行时逐行居中；搜索/发现列表仍单行）
                           // 调用 upKinds(book) 获取 kindList（字数+类型，本地书籍含文件大小）
                           if (state.kinds.isNotEmpty)
@@ -485,7 +486,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               child: Center(
                                 child: LabelsBar(
                                   labels: state.kinds,
-                                  // 点击标签搜索；长按只交给书源（上游无默认动作）
+                                  // 点击标签搜索；长按只交给书源（无默认动作）
                                   onLabelTap: (kind) => unawaited(
                                     _searchAfterSource(
                                       SourceCallBack.clickBookLabel,
@@ -503,12 +504,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 ),
                               ),
                             ),
-                          // 信息行列表（对应原项目 LinearLayout padding 8/8/8）
+                          // 信息行列表（LinearLayout padding 8/8/8）
                           Padding(
                             padding: const EdgeInsets.all(8),
                             child: Column(
                               children: [
-                                // 作者行（对应原项目 tv_author，点击/长按触发书源回调或按作者搜索）
+                                // 作者行（tv_author，点击/长按触发书源回调或按作者搜索）
                                 GestureDetector(
                                   onTap: () => unawaited(
                                     _searchAfterSource(
@@ -531,8 +532,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
-                                // 原项目 origin_show = "来源：%s"，图标 ic_web_outline
+                                // 书源名称 + 换源按钮（tvOrigin + tvChangeSource）
+                                // origin_show = "来源：%s"，图标 ic_web_outline
                                 InkWell(
                                   onTap: () =>
                                       _editSource(book, state.bookSource),
@@ -547,14 +548,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                // 最新章节（对应原项目 tvLasted，格式"最新：xxx"，图标 ic_book_last）
+                                // 最新章节（tvLasted，格式"最新：xxx"，图标 ic_book_last）
                                 _buildInfoRow(
                                   I18nFmt.lastedShow(book.latestChapterTitle ?? '',),
                                   Icons.bookmark,
                                   summaryColor,
                                 ),
                                 const SizedBox(height: 3),
-                                // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup，图标 ic_groups）
+                                // 分组 + 换组按钮（tvGroup + tvChangeGroup，图标 ic_groups）
                                 _buildInfoRowWithAction(
                                   I18nFmt.groupS(_getGroupLabel(state),),
                                   'change_group'.getString(context),
@@ -565,16 +566,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                   onAccentColor: onAccentColor,
                                 ),
                                 const SizedBox(height: 3),
-                                // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView，图标 ic_folder_open）
-                                // 原项目 toc_s = "目录：%s"，显示当前阅读章节标题（非总章节数）
+                                // 目录 + 查看目录按钮（tvToc + tvTocView，图标 ic_folder_open）
+                                // toc_s = "目录：%s"，显示当前阅读章节标题（非总章节数）
                                 // llToc?.visible(!book.isWebFile) - webFile 时隐藏目录行
-                                // 对齐原项目 upLoading 三态逻辑:
+                                // upLoading 三态逻辑:
                                 //   isTocLoading -> "加载中..."
                                 //   chapterList 空 -> "目录加载失败"
                                 //   chapterList 非空 -> durChapterTitle (可能为空)
                                 if (!book.isWebFile)
                                   _buildInfoRowWithAction(
-                                    // 上游 2026/07/31：目录信息支持显示阅读进度 (x/y)
+                                    // 2026/07/31：目录信息支持显示阅读进度 (x/y)
                                     I18nFmt.tocS(state.isTocLoading
                                           ? 'loading'.getString(context)
                                           : state.chapterList.isEmpty
@@ -590,11 +591,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                               ],
                             ),
                           ),
-                          // 简介（对应原项目 tv_intro ScrollTextView）
-                          // 原项目: marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
+                          // 简介（tv_intro ScrollTextView）
+                          // : marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
                           // 无"简介"标题，直接显示简介内容
-                          // 上游 2026/07/22：长文本简介支持折叠和展开，默认展开
-                          // 上游 2026/08/01：简介支持 Web/Markdown 渲染
+                          // 2026/07/22：长文本简介支持折叠和展开，默认展开
+                          // 2026/08/01：简介支持 Web/Markdown 渲染
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                             child: Column(
@@ -643,13 +644,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           ),
         ],
       ),
-      // 底部操作栏（对应原项目 fl_action，包含 tvShelf + tvRead）
+      // 底部操作栏（fl_action，包含 tvShelf + tvRead）
       bottomNavigationBar: BottomAppBar(
         padding: EdgeInsets.zero,
         color: bottomBackground,
         child: Row(
           children: [
-            // 加入/移出书架按钮（对应原项目 tvShelf）
+            // 加入/移出书架按钮（tvShelf）
             Expanded(
               child: SizedBox(
                 height: 50,
@@ -662,7 +663,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           : 'nb_file_add_shelf'.getString(context),
                       style: TextStyle(
                         fontSize: 15,
-                        // 对应原项目 BookInfoActivity.kt:164
+                        // BookInfoActivity.kt:164
                         // tvShelf.setTextColor(getPrimaryTextColor(isColorLight(bottomBackground)))
                         color: shelfTextColor,
                       ),
@@ -671,13 +672,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 ),
               ),
             ),
-            // 阅读按钮（对应原项目 tvRead，AccentBgTextView 强调色背景）
+            // 阅读按钮（tvRead，AccentBgTextView 强调色背景）
             Expanded(
               child: Container(
                 height: 50,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  // 对应原项目 AccentBgTextView 背景色 = accentColor（规范铁律）
+                  // AccentBgTextView 背景色 = accentColor（规范铁律）
                   color: accentColor,
                   borderRadius: BorderRadius.zero,
                 ),
@@ -705,9 +706,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 构建 ArcView + 居中封面头部（对应原项目 activity_book_info.xml RelativeLayout）
+  /// 构建 ArcView + 居中封面头部（activity_book_info.xml RelativeLayout）
   ///
-  /// 原项目布局:
+  /// 布局:
   /// - RelativeLayout: marginTop=8dp, wrap_content
   ///   - ArcView: match_parent x 78dp, marginTop=90dp, arcDirectionTop=true,
   ///     arcHeight=36dp, bgColor=background
@@ -717,7 +718,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   ///
   /// RelativeLayout 高度 = max(ArcView 底部 90+78=168, CardView 底部 3+154=157) = 168dp
   Widget _buildArcHeader(Book book, Color backgroundColor) {
-    // 对应原项目 RelativeLayout marginTop=8dp
+    // RelativeLayout marginTop=8dp
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       // SizedBox 高度 = ArcView 底部 = 90 + 78 = 168dp
@@ -726,7 +727,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // ArcView（对应原项目 activity_book_info.xml Line 60-67）
+            // ArcView（activity_book_info.xml Line 60-67）
             // marginTop 90dp, height 78dp, arcHeight 36dp, direction=top
             Positioned(
               left: 0,
@@ -739,11 +740,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 direction: ArcDirection.top,
               ),
             ),
-            // 封面 CardView（对应原项目 activity_book_info.xml Line 69-85）
+            // 封面 CardView（activity_book_info.xml Line 69-85）
             // centerHorizontal, margin=3dp, 110x154dp(CoverImageView onMeasure 强制)
             // cardCornerRadius=5dp, cardElevation=8dp
             //   - CoverImageView ivCover: 110x154dp, scaleType=centerCrop
-            // 原项目 CardView 在 RelativeLayout 中默认顶部对齐, margin=3dp
+            // CardView 在 RelativeLayout 中默认顶部对齐, margin=3dp
             Positioned(
               top: 3,
               left: 0,
@@ -757,7 +758,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   child: GestureDetector(
                     onTap: () => _changeCover(book),
                     onLongPress: () {
-                      // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
+                      // 长按封面查看大图（ivCover.setOnLongClickListener → PhotoDialog）
                       final coverUrl = book.getDisplayCover();
                       if (coverUrl != null && coverUrl.isNotEmpty) {
                         _showCoverPreviewImpl(
@@ -773,7 +774,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(5),
                         boxShadow: [
-                          // 对应原项目 cardElevation=8dp
+                          // cardElevation=8dp
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.3),
                             blurRadius: 8,
@@ -790,7 +791,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                           name: book.name,
                           author: book.author,
                           sourceOrigin: book.getCoverSourceOrigin(),
-                          // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
+                          // 显式指定封面尺寸 110x154（iv_cover 110x160dp +
                           // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
                           width: 110,
                           height: 154,
@@ -808,9 +809,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 构建带内联操作按钮的信息行（对应原项目 AccentBgTextView 样式）
+  /// 构建带内联操作按钮的信息行（AccentBgTextView 样式）
   ///
-  /// 原项目 item 布局:
+  /// item 布局:
   /// - ImageView 18sp x 18sp (tint=tv_text_summary) paddingRight 2dp
   /// - TextView (textSize=13sp, textColor=tv_text_summary, ellipsize=end, singleLine, weight=1)
   /// - AccentBgTextView (textSize=13sp, paddingLeft/Right 5dp, radius=2dp, marginStart 8dp)
@@ -827,12 +828,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          // 前导图标（对应原项目 ic_web_outline/ic_groups/ic_folder_open, 18sp, tint=tv_text_summary）
+          // 前导图标（ic_web_outline/ic_groups/ic_folder_open, 18sp, tint=tv_text_summary）
           if (icon != null) ...[
             Icon(icon, size: 18, color: summaryColor),
             const SizedBox(width: 2),
           ],
-          // 文本（对应原项目 tvOrigin/tvGroup/tvToc, 13sp, tv_text_summary, ellipsize=end, weight=1）
+          // 文本（tvOrigin/tvGroup/tvToc, 13sp, tv_text_summary, ellipsize=end, weight=1）
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -844,7 +845,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               ),
             ),
           ),
-          // 内联操作按钮（对应原项目 AccentBgTextView, 13sp, paddingLeft/Right 5dp, radius=2dp, marginStart 8dp）
+          // 内联操作按钮（AccentBgTextView, 13sp, paddingLeft/Right 5dp, radius=2dp, marginStart 8dp）
           Container(
             margin: const EdgeInsets.only(left: 8),
             child: Material(
@@ -871,9 +872,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 构建信息行（对应原项目 LinearLayout padding 3dp, ImageView 18sp + TextView 13sp）
+  /// 构建信息行（LinearLayout padding 3dp, ImageView 18sp + TextView 13sp）
   ///
-  /// 原项目 item 布局:
+  /// item 布局:
   /// - ImageView 18sp x 18sp (tint=tv_text_summary) paddingRight 2dp
   /// - TextView (textSize=13sp, textColor=tv_text_summary, ellipsize=end, singleLine, weight=1)
   Widget _buildInfoRow(String text, IconData? icon, Color summaryColor) {
@@ -881,12 +882,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          // 前导图标（对应原项目 ic_author/ic_book_last, 18sp, tint=tv_text_summary）
+          // 前导图标（ic_author/ic_book_last, 18sp, tint=tv_text_summary）
           if (icon != null) ...[
             Icon(icon, size: 18, color: summaryColor),
             const SizedBox(width: 2),
           ],
-          // 文本（对应原项目 tvAuthor/tvLasted, 13sp, tv_text_summary, ellipsize=end, weight=1）
+          // 文本（tvAuthor/tvLasted, 13sp, tv_text_summary, ellipsize=end, weight=1）
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(right: 6),
@@ -903,9 +904,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 获取分组按钮标签（对应原项目 BookInfoActivity.upGroup Line 409-421）
+  /// 获取分组按钮标签（BookInfoActivity.upGroup Line 409-421）
   ///
-  /// 原项目逻辑：
+  /// 逻辑：
   /// - 有分组名：显示 group_s 格式 "分组：%s"（Flutter 中 label "分组" 已在 _buildInfoRowWithAction 中显示）
   /// - 无分组名 + 本地书籍：显示 local_no_group "本地未分组"
   /// - 无分组名 + 其他：显示 no_group "未分组"
@@ -923,7 +924,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     return groupName;
   }
 
-  /// 目录行显示文本（对应上游 2026/07/31：目录信息显示阅读进度）
+  /// 目录行显示文本（对应2026/07/31：目录信息显示阅读进度）
   ///
   /// 格式：`当前章节标题 (x/y)`；无标题时仅显示进度。
   String _tocDisplayText(Book book, BookInfoState state) {
@@ -935,9 +936,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     return title.isEmpty ? progress : '$title $progress';
   }
 
-  /// 构建简介内容（对应上游 2026/08/01：简介 Web/Markdown 渲染）
+  /// 构建简介内容（对应2026/08/01：简介 Web/Markdown 渲染）
   ///
-  /// 三种前缀由书源决定渲染方式（对应上游 BookInfoActivity.showBookIntro）：
+  /// 三种前缀由书源决定渲染方式（对应BookInfoActivity.showBookIntro）：
   /// - `<md>` → Markdown 渲染
   /// - `<usehtml>` → HTML 富文本渲染（自建 DOM→Widget）
   /// - `<useweb>` → WebView 渲染（这里用入口卡片打开全屏页，避免内联 WebView
@@ -1016,7 +1017,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       );
     }
 
-    // 非 Markdown 内容，使用可选择文本；段落首行缩进对齐上游 introIndentRanges
+    // 非 Markdown 内容，使用可选择文本；段落首行缩进对齐introIndentRanges
     final indented = rawIntro.replaceAllMapped(
       RegExp(r'^(\S)', multiLine: true),
       (match) => '\u00A0\u00A0${match.group(1)}',
@@ -1025,7 +1026,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       indented,
       focusNode: _introFocusNode,
       maxLines: _introExpanded ? null : 3,
-      // 对应原项目 binding.tvIntro.hasSelection()
+      // binding.tvIntro.hasSelection()
       // 用于 dispatchTouchEvent 中判断是否有选中文本
       onSelectionChanged: (selection, cause) {
         _introHasSelection = !selection.isCollapsed;
@@ -1063,7 +1064,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// `<usehtml>` 里的链接与上游自定义按钮统一分发。
+  /// `<usehtml>` 里的链接与自定义按钮统一分发。
   void _handleIntroLink(String href, Book book) {
     if (href.startsWith('legado-button:')) {
       unawaited(_runIntroButton(href, book));
@@ -1103,7 +1104,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// `<useweb>` 简介：入口卡片 + 打开全屏 WebView
   ///
   /// 内联 WebView 在可滚动页面里无法自适应高度且会抢滚动手势，
-  /// 这里按上游"用网页渲染"的意图提供等价入口。
+  /// 这里按"用网页渲染"的意图提供等价入口。
   Widget _buildWebIntroCard(Book book, String html, BuildContext context) {
     final theme = Theme.of(context);
     return Card(
@@ -1153,41 +1154,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   /// Markdown 渲染（简介统一版式）
   Widget _buildMarkdownIntro(String data, Book book, BuildContext context) {
+    final base = markdownStyleSheet(Theme.of(context));
     return MarkdownBody(
       data: data,
-      styleSheet: MarkdownStyleSheet(
-        p: TextStyle(
-          fontSize: 14,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          height: 1.6,
-        ),
-        h1: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        h2: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        h3: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        code: TextStyle(
-          fontSize: 13,
-          fontFamily: 'monospace',
-          backgroundColor: Theme.of(context)
-              .colorScheme
-              .surfaceContainerHighest,
-        ),
-        blockquote: TextStyle(
-          fontSize: 14,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontStyle: FontStyle.italic,
-        ),
+      styleSheet: base.copyWith(
+        p: base.p?.copyWith(fontSize: 14, height: 1.6),
+        h1: base.h1?.copyWith(fontSize: 20),
+        h2: base.h2?.copyWith(fontSize: 18),
+        h3: base.h3?.copyWith(fontSize: 16),
+        code: base.code?.copyWith(fontSize: 13),
+        blockquote: base.blockquote?.copyWith(fontSize: 14),
       ),
       onTapLink: (text, href, title) {
         if (href != null) _handleIntroLink(href, book);
@@ -1196,9 +1172,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
+  /// 处理菜单操作（onCompatOptionsItemSelected）
   /// 点击作者/书名/标签：书源未接管时按关键字搜索
-  /// （对应上游 SourceCallBack.callBackBtn 的 noCall → SearchActivity.start）
+  /// （对应SourceCallBack.callBackBtn 的 noCall → SearchActivity.start）
   Future<void> _searchAfterSource(
     String event,
     Book book,
@@ -1230,7 +1206,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final notifier = ref.read(bookInfoViewModelProvider.notifier);
     switch (action) {
       case 'upload':
-        // 对应原项目 confirmAndUploadBook：只有远端已存在同名文件才确认覆盖。
+        // confirmAndUploadBook：只有远端已存在同名文件才确认覆盖。
         final webDav = AppWebDav().defaultBookWebDav;
         var remoteExists = false;
         if (webDav != null) {
@@ -1295,7 +1271,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         AppToast.showMessage('toc_url_copied'.getString(context));
         break;
       case 'custom_button':
-        // 上游把该菜单项只用于触发回调，没有默认动作
+        // 把该菜单项只用于触发回调，没有默认动作
         await _handledBySource(SourceCallBack.clickCustomButton, book);
         break;
       case 'can_update':
@@ -1309,7 +1285,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         setState(() {});
         break;
       case 'split_long_chapter':
-        // 对应原项目 menu_split_long_chapter Line 253-260
+        // menu_split_long_chapter Line 253-260
         final newSplit = !book.getSplitLongChapter();
         book.setSplitLongChapter(newSplit);
         unawaited(notifier.loadBookInfo(book, canReName: false));
@@ -1327,24 +1303,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         AppToast.showMessage('cache_cleared'.getString(context));
         break;
       case 'auto_task_refresh':
-        // 生成单书目录更新任务（对应上游 menu_auto_task_refresh）
+        // 生成单书目录更新任务（对应menu_auto_task_refresh）
         await _generateAutoTask(book);
         break;
       case 'delete_alert':
-        // 对应原项目 menu_delete_alert Line 268
+        // menu_delete_alert Line 268
         LocalConfig.bookInfoDeleteAlert = !LocalConfig.bookInfoDeleteAlert;
         setState(() {});
         break;
       case 'log':
-        // 对应原项目 menu_log Line 257
+        // menu_log Line 257
         _showAppLogImpl(context);
         break;
     }
   }
 
-  /// 打开单书目录更新任务（对应上游 BookInfoActivity.openBookUpdateTask）
+  /// 打开单书目录更新任务（对应BookInfoActivity.openBookUpdateTask）
   ///
-  /// 上游：已有任务直接跳 AutoTaskEditActivity；否则弹 ImportAutoTaskDialog
+  /// ：已有任务直接跳 AutoTaskEditActivity；否则弹 ImportAutoTaskDialog
   /// 让用户确认预填任务。本端用 AutoTaskEditPage 同时覆盖两种场景——
   /// 传入预填 task 走新建（用户点保存才入库），已有任务则编辑。
   Future<void> _generateAutoTask(Book book) async {
@@ -1364,7 +1340,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 上传书籍到WebDav（对应原项目 BookInfoActivity.upLoadBook）
+  /// 上传书籍到WebDav（BookInfoActivity.upLoadBook）
   Future<void> _uploadBook(Book book) async {
     // 显示加载对话框
     unawaited(_showUploadingDialogImpl(context));
@@ -1393,13 +1369,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 换封面（对应原项目 ivCover.setOnClickListener Line 423-428 + coverChangeTo Line 735-743）
+  /// 换封面（ivCover.setOnClickListener Line 423-428 + coverChangeTo Line 735-743）
   void _changeCover(Book book) =>
       _showChangeCoverDialogImpl(context: context, book: book, state: this);
 
-  /// 分享书籍（对应原项目 menu_share_it）
+  /// 分享书籍（menu_share_it）
   ///
-  /// 原项目逻辑:
+  /// 逻辑:
   ///   val bookJson = GSON.toJson(it)
   ///   val shareStr = "${it.bookUrl}#$bookJson"
   ///   shareWithQr(shareStr, it.name)
@@ -1408,7 +1384,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final bookJson = jsonEncode(book.toJson());
     final shareStr = '${book.bookUrl}#$bookJson';
     // 书源事件监听：脚本返回真值时由书源接管分享，不再弹默认二维码
-    // （对应上游 BookInfoActivity CLICK_SHARE_BOOK 的 noCall 语义）
+    // （对应BookInfoActivity CLICK_SHARE_BOOK 的 noCall 语义）
     final source = ref.read(bookInfoViewModelProvider).bookSource;
     final outcome = await SourceCallBack.callBackBtn(
       event: SourceCallBack.clickShareBook,
@@ -1420,7 +1396,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     _showShareQrDialog(shareStr, book.name);
   }
 
-  /// 显示分享二维码对话框（对应原项目 ContextExtensions.shareWithQr）
+  /// 显示分享二维码对话框（ContextExtensions.shareWithQr）
   void _showShareQrDialog(String data, String title) => _showShareQrDialogImpl(
     context: context,
     data: data,
@@ -1428,17 +1404,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     state: this,
   );
 
-  /// 设置源变量（对应原项目 menu_set_source_variable）
+  /// 设置源变量（menu_set_source_variable）
   void _setSourceVariable() =>
       _showSourceVariableDialogImpl(context: context, state: this);
 
-  /// 设置书籍变量（对应原项目 menu_set_book_variable）
+  /// 设置书籍变量（menu_set_book_variable）
   void _setBookVariable(Book book) =>
       _setBookVariableDialogImpl(context: context, state: this, book: book);
 
-  /// 加入/移出书架（对应原项目 BookInfoActivity.kt:448-462 tvShelf.setOnClickListener）
+  /// 加入/移出书架（BookInfoActivity.kt:448-462 tvShelf.setOnClickListener）
   ///
-  /// 原项目逻辑：
+  /// 逻辑：
   /// - 在书架时: deleteBook()
   /// - 不在书架 + isWebFile: showWebFileDownloadAlert()（无回调，仅下载导入）
   /// - 不在书架 + 非 WebFile: addToBookshelf { upTvBookshelf() }
@@ -1447,7 +1423,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       // 移出书架
       unawaited(_confirmDelete(book));
     } else if (book.isWebFile) {
-      // WebFile 类型：弹出下载选择弹窗（对应原项目 if (book.isWebFile) { showWebFileDownloadAlert() }）
+      // WebFile 类型：弹出下载选择弹窗（if (book.isWebFile) { showWebFileDownloadAlert() }）
       _showWebFileDownloadAlert();
     } else {
       // 加入书架
@@ -1458,7 +1434,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// WebFile 下载选择弹窗（对应原项目 showWebFileDownloadAlert Line 626-671）
+  /// WebFile 下载选择弹窗（showWebFileDownloadAlert Line 626-671）
   void _showWebFileDownloadAlert({void Function(Book)? onClick}) =>
       _showWebFileDownloadAlertImpl(
         context: context,
@@ -1466,7 +1442,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         onClick: onClick,
       );
 
-  /// 处理 WebFile 选择（对应原项目 showWebFileDownloadAlert 内 if/else if/else 分支）
+  /// 处理 WebFile 选择（showWebFileDownloadAlert 内 if/else if/else 分支）
   ///
   /// 根据 [webFile] 类型分流：受支持直接导入；压缩包解压后选择；其他弹窗提示。
   Future<void> _handleWebFileSelect(
@@ -1474,7 +1450,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     void Function(Book)? onClick,
   }) async {
     if (webFile.isSupported) {
-      // 受支持文件：直接导入（对应原项目 importOrDownloadWebFile<Book>(webFile) { onClick?.invoke(it) }）
+      // 受支持文件：直接导入（importOrDownloadWebFile<Book>(webFile) { onClick?.invoke(it) }）
       await ref
           .read(bookInfoViewModelProvider.notifier)
           .importOrDownloadWebFile<Book>(
@@ -1484,19 +1460,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             },
           );
     } else if (webFile.isSupportDecompress) {
-      // 压缩文件：先下载再解压选择（对应原项目 importOrDownloadWebFile<Uri>(webFile) { ... }）
+      // 压缩文件：先下载再解压选择（importOrDownloadWebFile<Uri>(webFile) { ... }）
       await ref
           .read(bookInfoViewModelProvider.notifier)
           .importOrDownloadWebFile<String>(
             webFile,
             success: (archivePath) async {
-              // 获取压缩包内文件名列表（对应原项目 viewModel.getArchiveFilesName(uri) { fileNames -> ... }）
+              // 获取压缩包内文件名列表（viewModel.getArchiveFilesName(uri) { fileNames -> ... }）
               final fileNames = await ref
                   .read(bookInfoViewModelProvider.notifier)
                   .getArchiveFilesName(archivePath);
               if (!mounted) return;
               if (fileNames.length == 1) {
-                // 仅一个条目：直接导入（对应原项目 viewModel.importArchiveBook(uri, fileNames[0]) { onClick?.invoke(it) }）
+                // 仅一个条目：直接导入（viewModel.importArchiveBook(uri, fileNames[0]) { onClick?.invoke(it) }）
                 await ref
                     .read(bookInfoViewModelProvider.notifier)
                     .importArchiveBook(
@@ -1505,18 +1481,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       success: (book) => onClick?.call(book),
                     );
               } else {
-                // 多个条目：弹出选择对话框（对应原项目 showDecompressFileImportAlert(uri, fileNames, onClick)）
+                // 多个条目：弹出选择对话框（showDecompressFileImportAlert(uri, fileNames, onClick)）
                 _showDecompressFileImportAlert(archivePath, fileNames, onClick);
               }
             },
           );
     } else {
-      // 不支持的文件类型（对应原项目 alert(title=draw, message=file_not_supported) ...）
+      // 不支持的文件类型（alert(title=draw, message=file_not_supported) ...）
       await _showUnsupportedFileDialogImpl(context, webFile, this);
     }
   }
 
-  /// 解压后选择书籍弹窗（对应原项目 showDecompressFileImportAlert Line 673-690）
+  /// 解压后选择书籍弹窗（showDecompressFileImportAlert Line 673-690）
   void _showDecompressFileImportAlert(
     String archiveFilePath,
     List<String> fileNames,
@@ -1529,14 +1505,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     onSuccess: onSuccess,
   );
 
-  /// 分组选择（对应原项目 tvChangeGroup.setOnClickListener）
+  /// 分组选择（tvChangeGroup.setOnClickListener）
   Future<void> _changeGroup(Book book) async {
     final result = await _showGroupSelectDialogImpl(context, book);
 
     if (result != null && mounted) {
       book.group = result;
 
-      // 如果不在书架且 groupId > 0，自动加入书架（对应原项目 BookInfoActivity 分组选择后自动加入书架逻辑）
+      // 如果不在书架且 groupId > 0，自动加入书架（BookInfoActivity 分组选择后自动加入书架逻辑）
       if (!ref.read(bookInfoViewModelProvider).inBookshelf && result > 0) {
         await ref.read(bookInfoViewModelProvider.notifier).addToBookshelf();
         if (!mounted) return;
@@ -1560,14 +1536,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 点击书源名称跳转编辑（对应原项目 tvOrigin.setOnClickListener）
+  /// 点击书源名称跳转编辑（tvOrigin.setOnClickListener）
   void _editSource(Book book, BookSource? bookSource) {
     if (book.isLocal) return;
     if (bookSource == null) {
       AppToast.showMessage('source_not_exists'.getString(context));
       return;
     }
-    // 跳转到书源编辑页（对应原项目 editSourceResult.launch）
+    // 跳转到书源编辑页（editSourceResult.launch）
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) =>
@@ -1582,9 +1558,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   void _changeSource(Book book) =>
       _showChangeSourceDialogImpl(context: context, book: book);
 
-  /// 查看目录（对应原项目 BookInfoActivity.kt:480-496 tvTocView.setOnClickListener）
+  /// 查看目录（BookInfoActivity.kt:480-496 tvTocView.setOnClickListener）
   ///
-  /// 原项目逻辑：
+  /// 逻辑：
   /// 1. 空检查: chapterListData 为空时 toast 提示并 return
   /// 2. 不在书架时: saveBook + saveChapterList 后 openChapterList
   /// 3. 在书架时: 直接 openChapterList
@@ -1594,13 +1570,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final book = state.book;
     if (book == null) return;
 
-    // 1. 空检查（对应原项目 if (viewModel.chapterListData.value.isNullOrEmpty())）
+    // 1. 空检查（if (viewModel.chapterListData.value.isNullOrEmpty())）
     if (state.chapterList.isEmpty) {
       AppToast.showMessage('chapter_list_empty'.getString(context));
       return;
     }
 
-    // 2. 不在书架时先保存（对应原项目 if (!viewModel.inBookshelf) { saveBook + saveChapterList }）
+    // 2. 不在书架时先保存（if (!viewModel.inBookshelf) { saveBook + saveChapterList }）
     if (!state.inBookshelf) {
       await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
       await ref.read(bookInfoViewModelProvider.notifier).saveChapterList();
@@ -1608,27 +1584,27 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (!mounted) return;
 
-    // 3. 打开目录页（对应原项目 openChapterList() -> tocActivityResult.launch(bookUrl) -> TocActivity）
-    // 原项目启动的是 TocActivity（全屏带 tabs：章节列表 + 书签），不是 bottom sheet
+    // 3. 打开目录页（openChapterList() -> tocActivityResult.launch(bookUrl) -> TocActivity）
+    // 启动的是 TocActivity（全屏带 tabs：章节列表 + 书签），不是 bottom sheet
     final result = await Navigator.of(context).push<TocActivityResult>(
       MaterialPageRoute(builder: (context) => TocScreen(bookUrl: book.bookUrl)),
     );
 
     if (!mounted) return;
 
-    // 4. 处理结果（对应原项目 tocActivityResult Line 90-108）
+    // 4. 处理结果（tocActivityResult Line 90-108）
     if (result != null) {
       // 选择章节后跳转阅读
       await _openReaderAtChapter(result.index, result.chapterPos);
     } else if (!ref.read(bookInfoViewModelProvider).inBookshelf) {
-      // 取消选择且不在书架时，删除书籍清理（对应原项目 if (!viewModel.inBookshelf) { viewModel.delBook() }）
+      // 取消选择且不在书架时，删除书籍清理（if (!viewModel.inBookshelf) { viewModel.delBook() }）
       await ref.read(bookInfoViewModelProvider.notifier).deleteBook();
     }
   }
 
-  /// 跳转到指定章节阅读（对应原项目目录选择后跳转阅读）
+  /// 跳转到指定章节阅读（目录选择后跳转阅读）
   ///
-  /// 对齐原项目 BookInfoActivity.tocActivityResult 回调:
+  /// BookInfoActivity.tocActivityResult 回调:
   /// - 选择章节后 update(book) 更新进度, 然后 startReadActivity(book)
   /// - readBookResult 回调中调用 viewModel.upBook(intent) 刷新书籍, 并在 RESULT_OK 时
   ///   设置 inBookshelf = true (阅读后书籍已保存到书架)
@@ -1637,18 +1613,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final book = state.book;
     if (book == null) return;
 
-    // 更新阅读进度（对应原项目 tocActivityResult 中 book.durChapterIndex = it.first）
+    // 更新阅读进度（tocActivityResult 中 book.durChapterIndex = it.first）
     book.durChapterIndex = chapterIndex;
     book.durChapterPos = chapterPos;
     if (chapterIndex < state.chapterList.length) {
       book.durChapterTitle = state.chapterList[chapterIndex].title;
     }
 
-    // 如果在书架，保存进度（对应原项目 appDb.bookDao.update(book)）
+    // 如果在书架，保存进度（appDb.bookDao.update(book)）
     if (state.inBookshelf) {
       await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
     } else {
-      // 不在书架：按「临时书籍」落库（对齐上游 readBook 的
+      // 不在书架：按「临时书籍」落库（对齐readBook 的
       // addType(notShelf) → saveBook → saveChapterList）。
       // 此前这里直接打开阅读器，阅读过程中的保存会把这本书以
       // 「在书架」的形态写进 books 表，于是没加入书架也会出现在书架里。
@@ -1663,7 +1639,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (mounted) {
       await openReadBook(context, book: book, inBookshelf: state.inBookshelf);
-      // 阅读返回后刷新书籍信息（对应原项目 readBookResult 回调中 viewModel.upBook(intent)）
+      // 阅读返回后刷新书籍信息（readBookResult 回调中 viewModel.upBook(intent)）
       // 注意: 从目录进入阅读时, _viewToc 已调用 saveBook 保存书籍到数据库,
       // 阅读返回后需要调用 upBook 刷新 inBookshelf 状态, 否则按钮仍显示"加入书架"
       // 但书籍已在书架中, 导致状态不一致
@@ -1675,9 +1651,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 打开阅读器（对应原项目 BookInfoActivity.kt:437-446 tvRead.setOnClickListener）
+  /// 打开阅读器（BookInfoActivity.kt:437-446 tvRead.setOnClickListener）
   ///
-  /// 原项目逻辑：
+  /// 逻辑：
   /// - book.isWebFile 时调用 showWebFileDownloadAlert { readBook(it) }
   /// - 否则直接 readBook(book)
   /// - readBook 内部: 不在书架时 addType(notShelf) + saveBook + saveChapterList
@@ -1686,7 +1662,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final book = state.book;
     if (book == null) return;
 
-    // WebFile 类型书籍：弹出下载选择弹窗（对应原项目 if (book.isWebFile) { showWebFileDownloadAlert { readBook(it) } }）
+    // WebFile 类型书籍：弹出下载选择弹窗（if (book.isWebFile) { showWebFileDownloadAlert { readBook(it) } }）
     if (book.isWebFile) {
       _showWebFileDownloadAlert(
         onClick: (importedBook) async {
@@ -1697,9 +1673,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       return;
     }
 
-    // 如果不在书架，先保存再跳转（对应原项目 readBook 函数）
+    // 如果不在书架，先保存再跳转（readBook 函数）
     if (!state.inBookshelf) {
-      // 添加 notShelf 标记（对应原项目 Book.addType(BookType.notShelf)）
+      // 添加 notShelf 标记（Book.addType(BookType.notShelf)）
       book.addType([BookType.notShelf]);
       // 保存书籍和章节列表
       await ref.read(bookInfoViewModelProvider.notifier).saveBook(book);
@@ -1712,7 +1688,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (mounted) {
       await openReadBook(context, book: book, inBookshelf: state.inBookshelf);
-      // 阅读返回后刷新书籍信息（对应原项目 readBookResult 回调中 viewModel.upBook(intent)）
+      // 阅读返回后刷新书籍信息（readBookResult 回调中 viewModel.upBook(intent)）
       if (mounted) {
         await ref
             .read(bookInfoViewModelProvider.notifier)
@@ -1721,17 +1697,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 编辑书籍信息（对应原项目 Line 450）
+  /// 编辑书籍信息（Line 450）
   ///
-  /// 原项目逻辑：infoEditResult 注册 registerForActivityResult，
+  /// 逻辑：infoEditResult 注册 registerForActivityResult，
   /// 编辑页面返回 RESULT_OK 后调用 viewModel.upEditBook() 重新从数据库加载书籍数据，
   /// bookData.observe 触发 showBook() → showCover() 刷新封面。
   Future<void> _editBookInfo() async {
     final book = ref.read(bookInfoViewModelProvider).book;
     if (book == null) return;
 
-    // 跳转到编辑页面（对应原项目 Line 451-456）
-    // await 结果：编辑页面返回 true 表示有修改，需重新加载书籍数据（对应原项目 RESULT_OK）
+    // 跳转到编辑页面（Line 451-456）
+    // await 结果：编辑页面返回 true 表示有修改，需重新加载书籍数据（RESULT_OK）
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (context) => BookInfoEditActivity(bookUrl: book.bookUrl),
@@ -1740,12 +1716,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (!mounted) return;
 
-    // 编辑返回后重新从数据库加载书籍数据（对应原项目 viewModel.upEditBook()）
+    // 编辑返回后重新从数据库加载书籍数据（viewModel.upEditBook()）
     // 这会更新 state.book，触发 CoverImageView.didUpdateWidget → 重绘封面文字（本地书籍）
     if (result == true) {
       await ref.read(bookInfoViewModelProvider.notifier).upEditBook();
       // 强制刷新封面图片缓存与模糊大背景（网络图片重新下载，功能增强）
-      // 对应原项目 showCover 回调中同时加载 ivCover 和 bg_book
+      // showCover 回调中同时加载 ivCover 和 bg_book
       if (mounted) {
         await Future.wait([
           _coverKey.currentState?.reload() ?? Future<void>.value(),
@@ -1756,7 +1732,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 }
 
-/// 书源变量设置回调（对应原项目 VariableDialog.Callback）
+/// 书源变量设置回调（VariableDialog.Callback）
 class _SourceVariableCallback implements VariableDialogCallback {
   final WidgetRef ref;
   _SourceVariableCallback(this.ref);
@@ -1768,9 +1744,9 @@ class _SourceVariableCallback implements VariableDialogCallback {
   }
 }
 
-/// 书籍变量设置回调（对应原项目 VariableDialog.Callback + BookInfoActivity.setVariable Line 571-576）
+/// 书籍变量设置回调（VariableDialog.Callback + BookInfoActivity.setVariable Line 571-576）
 ///
-/// 原项目逻辑：
+/// 逻辑：
 /// - book.putCustomVariable(variable) 写入变量
 /// - 若 inBookshelf 则 viewModel.saveBook(book) 落库
 class _BookVariableCallback implements VariableDialogCallback {
@@ -1781,7 +1757,7 @@ class _BookVariableCallback implements VariableDialogCallback {
   @override
   void setVariable(String key, String? variable) {
     book.putCustomVariable(variable);
-    // 对应原项目: if (viewModel.inBookshelf) { viewModel.saveBook(it) }
+    // : if (viewModel.inBookshelf) { viewModel.saveBook(it) }
     if (ref.read(bookInfoViewModelProvider).inBookshelf) {
       unawaited(ref.read(bookInfoViewModelProvider.notifier).saveBook(book));
     }

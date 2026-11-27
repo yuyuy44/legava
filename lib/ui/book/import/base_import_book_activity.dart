@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/file/file_picker_dialog.dart';
@@ -69,23 +70,23 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
   /// 检查并设置书籍存储位置
   /// 返回 true 表示已设置，false 表示用户取消
   ///
-  /// 对应原项目 BaseImportBookActivity.setBookStorage() L52-81:
+  /// BaseImportBookActivity.setBookStorage() L52-81:
   /// - 测试 defaultBookTreeUri 是否已设置
   /// - 若未设置,加载 storageHelp.md 显示在 alert(hint, storageHelp) 中
   /// - okButton 启动目录选择,cancelButton 取消
   Future<bool> checkAndSetBookStorage() async {
-    // 如果已经设置了默认存储位置，直接返回（对应原项目 Line 58-62）
+    // 如果已经设置了默认存储位置，直接返回（Line 58-62）
     final defaultUri = AppConfig().defaultBookTreeUri;
     if (defaultUri != null && defaultUri.isNotEmpty) {
       return true;
     }
 
-    // 加载 storageHelp.md 内容（对应原项目 Line 64: val storageHelp = String(assets.open("storageHelp.md").readBytes())）
+    // 加载 storageHelp.md 内容（Line 64: val storageHelp = String(assets.open("storageHelp.md").readBytes())）
     final storageHelp = await _loadStorageHelp();
 
     if (!mounted) return false;
 
-    // 显示对话框提示用户选择存储位置（对应原项目 Line 66: alert(hint, storageHelp)）
+    // 显示对话框提示用户选择存储位置（Line 66: alert(hint, storageHelp)）
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -97,7 +98,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
             child: MarkdownBody(
               data: storageHelp,
               selectable: true,
-              styleSheet: MarkdownStyleSheet(p: const TextStyle(fontSize: 14)),
+              styleSheet: markdownStyleSheet(Theme.of(context)),
             ),
           ),
         ),
@@ -108,7 +109,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
           ),
           ElevatedButton(
             onPressed: () async {
-              // 显示文件选择器（对应原项目 Line 68-71: localBookTreeSelect.launch）
+              // 显示文件选择器（Line 68-71: localBookTreeSelect.launch）
               final selectedPath = await _selectDirectory();
               if (selectedPath != null && dialogContext.mounted) {
                 AppConfig().defaultBookTreeUri = selectedPath;
@@ -124,7 +125,7 @@ abstract class BaseImportBookActivityState<T extends BaseImportBookActivity>
     return result ?? false;
   }
 
-  /// 加载 storageHelp.md 内容（对应原项目 assets.open("storageHelp.md").readBytes()）
+  /// 加载 storageHelp.md 内容（assets.open("storageHelp.md").readBytes()）
   ///
   /// 加载失败时返回兜底提示文本
   Future<String> _loadStorageHelp() async {

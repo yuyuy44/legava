@@ -1,4 +1,4 @@
-/// 帮助文档页面（对应原项目帮助文档系统）
+/// 帮助文档页面（帮助文档系统）
 ///
 /// D8 帮助文档增强：
 /// - 左侧文档目录 + 右侧 Markdown 内容渲染
@@ -16,6 +16,7 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/helpers/intent_help.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -553,56 +554,17 @@ class _HelpPageState extends ConsumerState<HelpPage> {
     );
   }
 
-  /// Markdown 排版样式
+  /// Markdown 排版样式：在主题样式上定制字号，保留主题文字色
   MarkdownStyleSheet _buildStyleSheet(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return MarkdownStyleSheet(
-      p: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant, height: 1.7),
-      h1: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurface,
-      ),
-      h2: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurface,
-      ),
-      h3: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurface,
-      ),
-      h4: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurfaceVariant,
-      ),
-      h5: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurfaceVariant,
-      ),
-      h6: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.bold,
-        color: scheme.onSurfaceVariant,
-      ),
-      code: TextStyle(
-        fontSize: 13,
-        fontFamily: 'monospace',
-        backgroundColor: scheme.surfaceContainerHighest,
-      ),
-      blockquote: TextStyle(
-        fontSize: 14,
-        color: scheme.onSurfaceVariant,
-        fontStyle: FontStyle.italic,
-      ),
-      listBullet: TextStyle(
-        fontSize: 14,
-        color: scheme.onSurfaceVariant,
-        height: 1.5,
-      ),
+    final base = markdownStyleSheet(Theme.of(context));
+    return base.copyWith(
+      p: base.p?.copyWith(fontSize: 15, height: 1.7),
+      h1: base.h1?.copyWith(fontSize: 22),
+      h2: base.h2?.copyWith(fontSize: 18),
+      h3: base.h3?.copyWith(fontSize: 16),
+      code: base.code?.copyWith(fontSize: 13),
+      blockquote: base.blockquote?.copyWith(fontSize: 14, fontStyle: FontStyle.italic),
+      listBullet: base.listBullet?.copyWith(fontSize: 14, height: 1.5),
     );
   }
 

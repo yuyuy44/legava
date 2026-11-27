@@ -92,7 +92,7 @@ void _showImportSuccessDialogImpl(BuildContext context) {
 }
 
 // ===================== 启动公告弹窗 =====================
-// 【有意偏离上游】原项目此处有「首次帮助」与「更新日志」两个本地资产弹窗；
+// 【】此处有「首次帮助」与「更新日志」两个本地资产弹窗；
 // 本端按产品要求只保留这一个 Markdown 弹窗框架，内容由网络地址下发
 // （见 _MainActivityState._showStartupMessageIfAny）。
 Future<void> _showUpdateLogDialogImpl(BuildContext context, String logText) =>
@@ -196,8 +196,7 @@ Future<bool> _privacyPolicyImpl({
             child: MarkdownBody(
               data: privacyPolicyText,
               selectable: true,
-              styleSheet: markdownStyleSheet(Theme.of(context))
-                  .copyWith(p: const TextStyle(fontFamily: 'monospace')),
+              styleSheet: monospaceMarkdownStyleSheet(Theme.of(context)),
             ),
           ),
         ),
@@ -219,7 +218,7 @@ Future<bool> _privacyPolicyImpl({
     LocalConfig.privacyPolicyOk = true;
     return true;
   } else {
-    // 拒绝隐私协议，退出应用（对应原项目 finish()）
+    // 拒绝隐私协议，退出应用（finish()）
     unawaited(SystemNavigator.pop());
     return false;
   }
@@ -231,7 +230,7 @@ void _notifyAppCrashImpl({
   required BuildContext context,
   required _MainActivityState state,
 }) {
-  // 对齐上游 MainActivity.notifyAppCrash：debug 构建不弹
+  // 对齐MainActivity.notifyAppCrash：debug 构建不弹
   // （`if (!LocalConfig.appCrash || BuildConfig.DEBUG) return`）。
   // 需要看崩溃文件时走「关于 → 崩溃日志」。
   if (!LocalConfig.appCrash || kDebugMode) return;
@@ -250,7 +249,7 @@ void _notifyAppCrashImpl({
         TextButton(
           onPressed: () {
             Navigator.of(context).pop();
-            // 必须打开崩溃**文件**查看器（对应上游 CrashLogsDialog）：
+            // 必须打开崩溃**文件**查看器（对应CrashLogsDialog）：
             // 之前打开的是 AppLogDialog —— 那是内存里的运行日志，
             // 重启后必然是空的，用户会看到「弹窗说有崩溃但日志为空」。
             unawaited(
@@ -265,7 +264,7 @@ void _notifyAppCrashImpl({
 }
 
 // ===================== WebDav 备份恢复确认弹窗 =====================
-// 从 _MainActivityState._backupSync 抽出的恢复确认对话框（对应原项目 restore 提示）。
+// 从 _MainActivityState._backupSync 抽出的恢复确认对话框（restore 提示）。
 // onPressed 通过 state 访问 ref/mainViewModelProvider。
 void _showBackupRestoreDialogImpl(
   BuildContext context,

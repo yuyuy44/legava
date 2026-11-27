@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -486,21 +487,7 @@ class _AboutActivityState extends State<AboutActivity> {
                 child: MarkdownBody(
                   data: content,
                   selectable: true,
-                  styleSheet: MarkdownStyleSheet(
-                    p: const TextStyle(fontSize: 14),
-                    h1: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h2: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    h3: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  styleSheet: _licenseStyleSheet(context),
                 ),
               ),
             ),
@@ -534,6 +521,17 @@ class _AboutActivityState extends State<AboutActivity> {
         );
       }
     }
+  }
+
+  /// 许可文本样式：在主题样式上定制字号，保留主题文字色
+  MarkdownStyleSheet _licenseStyleSheet(BuildContext context) {
+    final base = markdownStyleSheet(Theme.of(context));
+    return base.copyWith(
+      p: base.p?.copyWith(fontSize: 14),
+      h1: base.h1?.copyWith(fontSize: 18),
+      h2: base.h2?.copyWith(fontSize: 16),
+      h3: base.h3?.copyWith(fontSize: 14),
+    );
   }
 
   /// 显示崩溃日志

@@ -1,4 +1,4 @@
-/// 文本对话框 - 对应原项目的 TextDialog.kt (126行)
+/// 文本对话框 - 的 TextDialog.kt (126行)
 ///
 /// 功能：
 /// - 显示纯文本、HTML 或 Markdown 内容
@@ -23,7 +23,7 @@ import '../../association/on_line_import_activity.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
 
-/// 文本模式枚举（对齐原项目 Line 30-32）
+/// 文本模式枚举（Line 30-32）
 enum TextDialogMode {
   /// Markdown 模式
   md,
@@ -81,7 +81,7 @@ class _TextDialogState extends State<TextDialog> {
   final ValueNotifier<int> _remainingTimeNotifier = ValueNotifier<int>(0);
   Timer? _timer;
 
-  // ==================== 页内查找（对应上游 TextDialog 的搜索栏）====================
+  // ==================== 页内查找（对应TextDialog 的搜索栏）====================
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -142,7 +142,7 @@ class _TextDialogState extends State<TextDialog> {
               tooltip: 'search'.getString(context),
               onPressed: _toggleSearch,
             ),
-          // 倒计时 Badge（对齐原项目 Line 104, 109）
+          // 倒计时 Badge（Line 104, 109）
           // ValueListenableBuilder 仅重建 Badge，避免每秒重建 Dialog 内容
           ValueListenableBuilder<int>(
             valueListenable: _remainingTimeNotifier,
@@ -335,24 +335,23 @@ class _TextDialogState extends State<TextDialog> {
 
     switch (widget.mode) {
       case TextDialogMode.md:
-        // Markdown 模式（对应原项目 Line 74-88）
-        // 原项目使用 Markwon + GlideImagesPlugin + HtmlPlugin + TablePlugin
+        // Markdown 模式（Line 74-88）
+        // 使用 Markwon + GlideImagesPlugin + HtmlPlugin + TablePlugin
         // Flutter 使用 flutter_markdown_plus，内置支持图片、HTML、表格
         return MarkdownBody(
           data: content,
           selectable: true,
-          styleSheet: markdownStyleSheet(Theme.of(context))
-              .copyWith(p: const TextStyle(fontFamily: 'monospace')),
+          styleSheet: monospaceMarkdownStyleSheet(Theme.of(context)),
         );
 
       case TextDialogMode.html:
-        // HTML 模式（对应原项目 Line 90）
-        // 原项目使用 binding.textView.setHtml(content)
+        // HTML 模式（Line 90）
+        // 使用 binding.textView.setHtml(content)
         // Flutter 解析 HTML 并转换为 RichText
         return _buildHtmlContent(content);
 
       case TextDialogMode.text:
-        // 纯文本模式（对应原项目 Line 92-98）
+        // 纯文本模式（Line 92-98）
         if (content.length >= 32 * 1024) {
           final truncatedContent =
               '${content.substring(0, 32 * 1024)}\n\n${AppI18n.t('data_too_large_to_show')}';
@@ -369,9 +368,9 @@ class _TextDialogState extends State<TextDialog> {
     }
   }
 
-  /// 构建 HTML 内容 - 对应原项目 setHtml
+  /// 构建 HTML 内容 - setHtml
   ///
-  /// 原项目使用 binding.textView.setHtml(content) 渲染 HTML。
+  /// 使用 binding.textView.setHtml(content) 渲染 HTML。
   /// Flutter 使用 InAppWebView 渲染 HTML，保留 HTML 格式。
   Widget _buildHtmlContent(String htmlContent) {
     // 检查内容是否包含 HTML 标签
