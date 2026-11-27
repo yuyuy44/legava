@@ -173,6 +173,7 @@ class CodeView extends StatefulWidget {
 /// 私有化会导致只能 as dynamic 调用。
 class CodeViewState extends State<CodeView> {
   late CodeForgeController _controller;
+  String _lastText = '';
   final FocusNode _focusNode = FocusNode();
   List<KeyboardAssist> _keyboardAssists = const [];
   Timer? _updateTimer;
@@ -206,6 +207,7 @@ class CodeViewState extends State<CodeView> {
     if (widget.text != null && widget.text!.isNotEmpty) {
       _controller.text = widget.text!;
     }
+    _lastText = _controller.text;
 
     // 监听文本变化
     _controller.addListener(_onTextChanged);
@@ -309,7 +311,12 @@ class CodeViewState extends State<CodeView> {
     // 因此补全不仅跟随输入，也会跟随光标位置重算。
     _scheduleCompletion();
 
-    widget.onChanged?.call(_controller.text);
+    final text = _controller.text;
+    final textChanged = text != _lastText;
+    _lastText = text;
+    if (!textChanged) return;
+
+    widget.onChanged?.call(text);
 
     if (widget.removeErrorsWhenTextChanged) {
       removeAllErrorLines();
@@ -362,6 +369,19 @@ class CodeViewState extends State<CodeView> {
 
     // 移除 code_forge 的行装饰
     _withDecorationGuard(() => _removeLineDecoration(lineNum));
+  }
+
+  /// 把错误行更新为指定行；没有变化时保持装饰不动，避免闪烁。
+  void setErrorLine(int? lineNum, Color color) {
+    final wanted = lineNum == null ? <int>{} : {lineNum};
+    final current = _errorHashSet.keys.toSet();
+    if (current.length == wanted.length &&
+        current.every(wanted.contains) &&
+        (lineNum == null || _errorHashSet[lineNum] == color)) {
+      return;
+    }
+    removeAllErrorLines();
+    if (lineNum != null) addErrorLine(lineNum, color);
   }
 
   /// 移除所有错误行 - 对应原项目 removeAllErrorLines (Line 336-339)

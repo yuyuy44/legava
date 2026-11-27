@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
 
+import '../helpers/js_syntax_compat.dart';
 import '../utils/js_engine/js_engine_manager.dart';
 
 /// 一处语法问题
@@ -64,8 +65,11 @@ class JsSyntaxChecker {
       await _ensure();
       final engine = _engine;
       if (engine == null) return null;
+      // 与运行时一致：先归一化 Rhino 风格 `[a,b]=>`，避免 lint 误报。
+      // 这里只补括号，不改变行数，报错行号仍与原文一致。
+      final normalized = normalizeArrowParams(code);
       // 前缀与代码首行同行，报错行号才与原文一致
-      final result = engine.evaluate('(function(){$code\n})');
+      final result = engine.evaluate('(function(){$normalized\n})');
       if (!result.isError) return null;
       final raw = result.stringResult;
       final m = RegExp(r':(\d+):(\d+)').firstMatch(raw);

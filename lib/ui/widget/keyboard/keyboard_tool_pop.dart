@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'keyboard_assists_config.dart';
@@ -44,7 +45,9 @@ class KeyboardHelpAction {
 /// 键盘帮助浮窗组件
 class KeyboardToolPop extends StatefulWidget {
   /// 目标 TextField（需要监听的输入框）
-  final FocusNode focusNode;
+  ///
+  /// 兼容旧调用；源编辑页的普通输入框很多，统一改为监听全局主焦点。
+  final FocusNode? focusNode;
 
   /// 回调接口
   final KeyboardToolCallback callback;
@@ -54,7 +57,7 @@ class KeyboardToolPop extends StatefulWidget {
 
   const KeyboardToolPop({
     super.key,
-    required this.focusNode,
+    this.focusNode,
     required this.callback,
     this.initialPadding = 0,
   });
@@ -75,19 +78,38 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     _loadData();
 
     // 监听键盘显示/隐藏（对齐原项目 Line 71-91）
-    widget.focusNode.addListener(_onFocusChange);
+    widget.focusNode?.addListener(_onFocusChange);
+    FocusManager.instance.addListener(_onPrimaryFocusChange);
   }
 
   @override
   void dispose() {
-    widget.focusNode.removeListener(_onFocusChange);
+    widget.focusNode?.removeListener(_onFocusChange);
+    FocusManager.instance.removeListener(_onPrimaryFocusChange);
     unawaited(_assistsSubscription?.cancel());
     super.dispose();
   }
 
   void _onFocusChange() {
+    final node = widget.focusNode;
+    if (node == null) return;
     setState(() {
-      _isKeyboardVisible = widget.focusNode.hasFocus;
+      _isKeyboardVisible = node.hasFocus;
+    });
+  }
+
+  /// 源编辑页同时存在普通 TextField 和 CodeView；无法给所有输入框共用
+  /// 一个 FocusNode，因此跟随全局主焦点即可判断是否出现了文本输入焦点。
+  void _onPrimaryFocusChange() {
+    if (widget.focusNode != null) return;
+    final node = FocusManager.instance.primaryFocus;
+    // CodeView 自己挂了 keyboard_actions 快捷栏，旧工具条不再重复显示。
+    final inCodeView =
+        node?.context?.findAncestorWidgetOfExactType<CodeView>() != null;
+    final focused = node != null && node.hasFocus && !inCodeView;
+    if (focused == _isKeyboardVisible) return;
+    setState(() {
+      _isKeyboardVisible = focused;
     });
   }
 
@@ -180,6 +202,14 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
       return const SizedBox.shrink();
     }
 
+    final assists = [..._assists];
+    if (!assists.any((item) => item.key == '@js:')) {
+      assists.insert(
+        0,
+        KeyboardAssist(key: '@js:', value: '@js:', serialNo: -1),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       color: Theme.of(context).cardColor,
@@ -210,7 +240,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
               ),
 
               // 辅助按键列表（对齐原项目 Line 133-160）
-              ..._assists.map(
+              ...assists.map(
                 (assist) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: InkWell(

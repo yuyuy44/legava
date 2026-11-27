@@ -227,6 +227,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                   children: [
                     TextFormField(
                       controller: _nameController,
+                      onTap: () => _activeFieldKey = 'name',
                       decoration: InputDecoration(
                         labelText: 'replace_rule_summary_label'.getString(
                           context,
@@ -242,6 +243,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _groupController,
+                      onTap: () => _activeFieldKey = 'group',
                       decoration: InputDecoration(
                         labelText: 'group'.getString(context),
                       ),
@@ -249,6 +251,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _patternController,
+                      onTap: () => _activeFieldKey = 'pattern',
                       decoration: InputDecoration(
                         labelText: 'replace_rule'.getString(context),
                         suffixIcon: CodeFullscreenButton(
@@ -288,6 +291,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _replacementController,
+                      onTap: () => _activeFieldKey = 'replacement',
                       decoration: InputDecoration(
                         labelText: 'replace_to'.getString(context),
                         suffixIcon: CodeFullscreenButton(
@@ -340,6 +344,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _scopeController,
+                      onTap: () => _activeFieldKey = 'scope',
                       decoration: InputDecoration(
                         labelText: 'replace_scope'.getString(context),
                         suffixIcon: CodeFullscreenButton(
@@ -351,6 +356,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _excludeScopeController,
+                      onTap: () => _activeFieldKey = 'excludeScope',
                       decoration: InputDecoration(
                         labelText: 'replace_exclude_scope'.getString(context),
                         suffixIcon: CodeFullscreenButton(
@@ -362,6 +368,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _timeoutController,
+                      onTap: () => _activeFieldKey = 'timeout',
                       decoration: InputDecoration(
                         labelText: 'timeout_millisecond'.getString(context),
                       ),
@@ -378,7 +385,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                 ),
               ),
               // 软键盘辅助工具（对应原项目 softKeyboardTool）
-              KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
+              KeyboardToolPop(callback: this),
             ],
           ),
         ),

@@ -6,6 +6,8 @@ import 'package:legava/helpers/config/app_config.dart'; // 编辑器字号/行�
 import 'package:legava/helpers/js_syntax_checker.dart'; // 脚本语法检查
 import 'package:legava/ui/widget/code/code_view.dart'; // CodeView
 import 'package:legava/ui/widget/code/code_highlight_controller.dart'; // 行内高亮
+import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
+import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +39,9 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
 
   /// 当前已知的语法问题（字段 key -> 问题）
   final Map<String, JsSyntaxIssue> _syntaxIssues = {};
+
+  /// 语法检查防抖：连续输入时只检查最后一次。
+  final Map<String, Timer> _syntaxTimers = {};
 
   /// 单行字段对应的 TextEditingController（轻量，无需语法高亮）
   final Map<String, TextEditingController> _textControllers = {};
@@ -87,6 +92,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 获取指定多行字段的 CodeForgeController
   CodeForgeController? getController(String key) => _controllers[key];
 
+  /// 获取单行/两行字段的 TextEditingController
+  TextEditingController? getTextController(String key) =>
+      _textControllers[key];
+
   /// 行内 1~2 行规则字段使用轻量正则高亮（对齐上游行内 CodeView）。
   /// 不用 CodeForge：IME、键盘避让与大文本性能都更稳。
   TextEditingController _newInlineController() => CodeHighlightController(
@@ -97,6 +106,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
 
   @override
   void dispose() {
+    for (final timer in _syntaxTimers.values) {
+      timer.cancel();
+    }
+    _syntaxTimers.clear();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -515,6 +528,10 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
                             onChanged: (value) => edited = value,
                           ),
                   ),
+                  if (!useCodeForge)
+                    KeyboardToolPop(
+                      callback: _DialogKeyboardCallback(textController),
+                    ),
                 ],
               ),
             ),
@@ -544,32 +561,36 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   ///
   /// 只检查 `@js:` / `<js>` 形式的字段（jsLib 整段都是 JS）。
   /// 纯选择器 / JSON 规则不检查，避免把正常规则误判成语法错误。
+  void _scheduleSyntaxCheck(String key, String text) {
+    _syntaxTimers[key]?.cancel();
+    _syntaxTimers[key] = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_checkSyntax(key, text));
+    });
+  }
+
   Future<void> _checkSyntax(String key, String text) async {
     final js = JsSyntaxChecker.extractJs(text, forceJs: key == 'jsLib');
     final state = _codeKeys[key]?.currentState;
     if (js == null) {
-      state?.removeAllErrorLines();
+      state?.setErrorLine(null, Theme.of(context).colorScheme.error);
       if (_syntaxIssues.remove(key) != null && mounted) setState(() {});
       return;
     }
     final issue = await JsSyntaxChecker.check(js);
     if (!mounted) return;
-    state?.removeAllErrorLines();
-    if (issue != null) {
-      state?.addErrorLine(issue.line, Theme.of(context).colorScheme.error);
-    }
+    // 同一行反复标记会触发装饰重绘；只有结果变化时才更新。
     final current = _syntaxIssues[key];
     final changed =
         current?.line != issue?.line || current?.message != issue?.message;
-    if (changed) {
-      setState(() {
-        if (issue == null) {
-          _syntaxIssues.remove(key);
-        } else {
-          _syntaxIssues[key] = issue;
-        }
-      });
-    }
+    if (!changed) return;
+    state?.setErrorLine(issue?.line, Theme.of(context).colorScheme.error);
+    setState(() {
+      if (issue == null) {
+        _syntaxIssues.remove(key);
+      } else {
+        _syntaxIssues[key] = issue;
+      }
+    });
   }
 
   /// 构建多行字段（使用 CodeForge，支持语法高亮）
@@ -632,6 +653,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               onChanged: (value) {
                 if (_fillingValues) return;
                 widget.onValueChanged(editEntity.key, value);
+                _scheduleSyntaxCheck(editEntity.key, value);
                 // 注意：此处**不要** setState。
                 // 父级重建会连带重建整个列表项，导致 CodeView 重新创建、
                 // 选区丢失，表现为「选中文字时高亮不停闪烁、无法选中」。
@@ -641,11 +663,9 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               onFocusChanged: () {
                 widget.onFocusChanged?.call(editEntity.key);
                 // 聚焦时顺手复查一次：用户可能刚从别处粘贴进来
-                unawaited(
-                  _checkSyntax(
-                    editEntity.key,
-                    _controllers[editEntity.key]?.text ?? '',
-                  ),
+                _scheduleSyntaxCheck(
+                  editEntity.key,
+                  _controllers[editEntity.key]?.text ?? '',
                 );
               },
             ),
@@ -1031,4 +1051,23 @@ class _CodeViewWithSyntaxHighlightState
       ),
     );
   }
+}
+
+/// 大字段弹窗里的普通输入框快捷栏回调
+class _DialogKeyboardCallback implements KeyboardToolCallback {
+  const _DialogKeyboardCallback(this.controller);
+
+  final TextEditingController controller;
+
+  @override
+  List<KeyboardHelpAction> helpActions() => const [];
+
+  @override
+  void sendText(String text) {
+    if (text.isEmpty) return;
+    KeyboardShortcutBar.insertIntoTextField(controller, text);
+  }
+
+  @override
+  void onHelpActionSelect(String action) {}
 }

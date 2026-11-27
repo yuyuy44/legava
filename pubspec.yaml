@@ -233,6 +233,10 @@ dependency_overrides:
   # webdav_client_plus 2.0.0 亦依赖 ^7.0.1。二者无法共存，故必须 override。
   # 已验证：epub_plus 实际用到的 xml API 在 7.x 全部兼容（全量测试 3118 passed）。
   xml: ^7.1.0
+  # code_forge 11.8.0 的选择菜单硬编码英文 Cut/Copy/Paste/Select All，
+  # 本地分叉仅将其替换为 MaterialLocalizations 文案，其余代码与 11.8.0 一致。
+  code_forge:
+    path: third_party/code_forge
 
 dev_dependencies:
   # ==================== 测试 ====================

@@ -165,6 +165,50 @@ void main() {
     expect(codeView.contains('KeyboardShortcutBar.sourceEditorFooter'), isTrue);
     expect(codeView.contains('showBar: false'), isTrue);
     expect(codeView.contains('KeyboardAssistsRepository().all()'), isTrue);
+
+    // 源编辑普通输入框复用 KeyboardToolPop，焦点跟随全局主焦点。
+    final toolPop = read('lib/ui/widget/keyboard/keyboard_tool_pop.dart');
+    expect(toolPop.contains('FocusManager.instance.addListener'), isTrue);
+    expect(toolPop.contains("item.key == '@js:'"), isTrue);
+    expect(toolPop.contains('findAncestorWidgetOfExactType<CodeView>'), isTrue);
+    for (final path in [
+      'lib/ui/book/source/edit/book_source_edit_activity.dart',
+      'lib/ui/rss/source/edit/rss_source_edit_activity.dart',
+      'lib/ui/replace/edit/replace_edit_activity.dart',
+    ]) {
+      expect(read(path).contains('KeyboardToolPop(callback: this)'), isTrue, reason: path);
+    }
+  });
+
+  test('源编辑器选择菜单已本地化', () {
+    final pubspec = read('pubspec.yaml');
+    expect(pubspec.contains('path: third_party/code_forge'), isTrue);
+    final menu = read(
+      'third_party/code_forge/lib/code_forge/code_area.dart',
+    );
+    expect(menu.contains("'Cut'"), isFalse);
+    expect(menu.contains("'Copy'"), isFalse);
+    expect(menu.contains("'Paste'"), isFalse);
+    expect(menu.contains("'Select All'"), isFalse);
+    expect(menu.contains('MaterialLocalizations.of(context).cutButtonLabel'), isTrue);
+    expect(menu.contains('MaterialLocalizations.of(context).copyButtonLabel'), isTrue);
+    expect(menu.contains('MaterialLocalizations.of(context).pasteButtonLabel'), isTrue);
+    expect(menu.contains('MaterialLocalizations.of(context).selectAllButtonLabel'), isTrue);
+  });
+
+  test('JS lint 复用 Rhino 箭头参数归一化且错误行稳定更新', () {
+    final checker = read('lib/helpers/js_syntax_checker.dart');
+    expect(checker.contains('normalizeArrowParams(code)'), isTrue);
+
+    final codeView = read('lib/ui/widget/code/code_view.dart');
+    expect(codeView.contains('void setErrorLine('), isTrue);
+    expect(codeView.contains('final textChanged = text != _lastText'), isTrue);
+
+    final adapter = read(
+      'lib/ui/book/source/edit/book_source_edit_adapter.dart',
+    );
+    expect(adapter.contains('_scheduleSyntaxCheck('), isTrue);
+    expect(adapter.contains('state?.setErrorLine('), isTrue);
   });
 
   test('所有语言都有新增设置文案', () {

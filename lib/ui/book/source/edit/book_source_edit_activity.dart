@@ -24,6 +24,7 @@ import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
 import 'package:legava/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legava/ui/widget/dialog/variable_dialog.dart';
+import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/text/edit_entity.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -290,7 +291,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
               ),
             ),
             // 键盘工具栏（对应原项目 softKeyboardTool）
-            KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
+            KeyboardToolPop(callback: this),
           ],
         ),
       ),
@@ -830,9 +831,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     for (final adapterKey in _adapterKeys) {
       final adapterState = adapterKey.currentState;
       if (adapterState == null) continue;
-      final controller = adapterState.getController(activeKey);
+      final codeController = adapterState.getController(activeKey);
+      if (codeController != null) {
+        codeController.insertAtCurrentCursor(text);
+        return;
+      }
+      final controller = adapterState.getTextController(activeKey);
       if (controller != null) {
-        controller.insertAtCurrentCursor(text);
+        KeyboardShortcutBar.insertIntoTextField(controller, text);
         return;
       }
     }

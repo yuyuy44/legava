@@ -646,7 +646,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 ),
               ),
               // 软键盘辅助工具（对应原项目 softKeyboardTool）
-              KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
+              KeyboardToolPop(callback: this),
             ],
           ),
         ),
