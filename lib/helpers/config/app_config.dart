@@ -42,6 +42,7 @@ class AppConfig {
     _prefs = FilePreferences.shouldUse
         ? await FilePreferences.create()
         : await SharedPreferences.getInstance();
+    keyboardRowsNotifier.value = keyboardRows;
   }
 
   /// 获取SharedPreferences实例
@@ -2392,6 +2393,19 @@ class AppConfig {
   ///
   /// 触发点：ThemeConfig.applyTheme 末尾递增此值（覆盖 applyDayNight 与 _upTheme 路径）
   final ValueNotifier<int> themeNotifier = ValueNotifier(0);
+
+  /// 辅助按键行数变化通知（对应原项目 postEvent(PreferKey.showBoardLine)）
+  final ValueNotifier<int> keyboardRowsNotifier = ValueNotifier(1);
+
+  /// 辅助按键展示行数（1-5）
+  int get keyboardRows =>
+      (prefs.getInt(PreferKey.showBoardLine) ?? 1).clamp(1, 5);
+
+  set keyboardRows(int value) {
+    final rows = value.clamp(1, 5);
+    unawaited(prefs.setInt(PreferKey.showBoardLine, rows));
+    keyboardRowsNotifier.value = rows;
+  }
 
   /// 从语言设置值获取 Locale
   ///

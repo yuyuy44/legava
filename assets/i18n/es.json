@@ -3409,5 +3409,8 @@
   "video_cache_not_found": "No cache for this video",
   "show_search_history": "Mostrar historial de búsqueda",
   "search_engine_suggestions": "Sugerencias del motor de búsqueda",
-  "search_suggestion_url": "URL de sugerencias (%s = palabra clave)"
+  "search_suggestion_url": "URL de sugerencias (%s = palabra clave)",
+  "hide_keyboard": "Ocultar teclado",
+  "setting_show_line_number": "Número de filas de teclas auxiliares",
+  "show_line_number": "%1$d filas"
 }

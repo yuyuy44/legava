@@ -588,6 +588,9 @@ class PreferKey {
   /// 自定义搜索引擎建议 URL 模板（需含 %s 占位符）
   static const String browserSearchSuggestionUrl = 'browserSearchSuggestionUrl';
 
+  /// 辅助按键展示行数（1-5，对应原项目 showBoardLine）
+  static const String showBoardLine = 'showBoardLine';
+
   /// 浏览器功能区的打开方式（false=应用内 WebView，true=外部浏览器）
   static const String browserUseExternal = 'browserUseExternal';
 

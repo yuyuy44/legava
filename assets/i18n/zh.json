@@ -3409,5 +3409,8 @@
   "video_cache_not_found": "当前视频没有缓存",
   "show_search_history": "显示搜索历史",
   "search_engine_suggestions": "搜索引擎建议",
-  "search_suggestion_url": "建议接口地址（%s 为关键词）"
+  "search_suggestion_url": "建议接口地址（%s 为关键词）",
+  "hide_keyboard": "收起键盘",
+  "setting_show_line_number": "设置辅助按键展示的行数",
+  "show_line_number": "%1 行"
 }

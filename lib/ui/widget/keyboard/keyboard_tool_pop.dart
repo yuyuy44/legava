@@ -16,6 +16,7 @@ import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legava/ui/widget/code/code_view.dart';
+import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'keyboard_assists_config.dart';
@@ -103,6 +104,10 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   void _onPrimaryFocusChange() {
     if (widget.focusNode != null) return;
     final node = FocusManager.instance.primaryFocus;
+    // 点击工具条上的帮助/收起按钮时不要先把自己隐藏，否则 onPressed 可能丢失。
+    final inToolBar =
+        node?.context?.findAncestorWidgetOfExactType<KeyboardToolPop>() != null;
+    if (inToolBar) return;
     // CodeView 自己挂了 keyboard_actions 快捷栏，旧工具条不再重复显示。
     final inCodeView =
         node?.context?.findAncestorWidgetOfExactType<CodeView>() != null;
@@ -155,6 +160,12 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     }
   }
 
+  void _hide() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!mounted) return;
+    setState(() => _isKeyboardVisible = false);
+  }
+
   /// 显示帮助菜单（对齐原项目 Line 116-127）
   void _showHelpMenu() {
     final actions = widget.callback.helpActions();
@@ -202,71 +213,44 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
       return const SizedBox.shrink();
     }
 
-    final assists = [..._assists];
-    if (!assists.any((item) => item.key == '@js:')) {
-      assists.insert(
-        0,
-        KeyboardAssist(key: '@js:', value: '@js:', serialNo: -1),
-      );
-    }
+    final assists = KeyboardShortcutBar.withRequiredSourceAssists(_assists);
+    final buttons = [
+      for (final assist in assists)
+        KeyboardShortcutBar.button(
+          context: context,
+          label: assist.key,
+          onPressed: () => widget.callback.sendText(assist.value),
+        ),
+    ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
       color: Theme.of(context).cardColor,
-      child: MouseDragScroll(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              // 帮助按钮（对齐原项目 Line 95-102）
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: InkWell(
-                  onTap: _showHelpMenu,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor
-                          .withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text('❓', style: TextStyle(fontSize: 16)),
-                  ),
-                ),
-              ),
-
-              // 辅助按键列表（对齐原项目 Line 133-160）
-              ...assists.map(
-                (assist) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: InkWell(
-                    onTap: () => widget.callback.sendText(assist.value),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        assist.key,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'assists_key_config'.getString(context),
+            visualDensity: VisualDensity.compact,
+            onPressed: _showHelpMenu,
           ),
-        ),
+          Expanded(
+            child: MouseDragScroll(
+              child: KeyboardShortcutBar.grid(
+                buttons: buttons,
+                onHide: _hide,
+                showHideButton: false,
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.keyboard_hide),
+            tooltip: 'hide_keyboard'.getString(context),
+            visualDensity: VisualDensity.compact,
+            onPressed: _hide,
+          ),
+        ],
       ),
     );
   }

@@ -13,6 +13,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/data/repository/keyboard_assists_repository.dart';
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/generated/i18n_keys.dart';
+import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/widget/number/number_picker_dialog.dart';
+import 'package:legava/utils/app_i18n.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 /// 辅助按键配置对话框
@@ -172,6 +176,19 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
     await _assistsRepository.update(assistList: _assists);
   }
 
+  /// 设置快捷栏显示行数（对齐原项目 KeyboardAssistsConfig.kt Line 66-80）
+  void _showRowsDialog() {
+    NumberPickerDialog(context)
+        .setTitle(AppI18n.t('setting_show_line_number'))
+        .setMinValue(1)
+        .setMaxValue(5)
+        .setValue(AppConfig.instance.keyboardRows)
+        .show((value) {
+      if (!mounted) return;
+      setState(() => AppConfig.instance.keyboardRows = value);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -193,6 +210,15 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                         color: Theme.of(context).appBarTheme.foregroundColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _showRowsDialog,
+                    child: Text(
+                      I18nFmt.showLineNumber(AppConfig.instance.keyboardRows),
+                      style: TextStyle(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
                       ),
                     ),
                   ),

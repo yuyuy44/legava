@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：506
+// 格式模板数：509
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -921,6 +921,10 @@ class I18nFmt {
   static String introShow(Object? arg0) =>
       AppI18n.tFormat('intro_show', [arg0]);
 
+  /// `JavaScript 语法错误：%s`
+  static String javascriptSyntaxErrorArg(Object? arg0) =>
+      AppI18n.tFormat('javascript_syntax_error_arg', [arg0]);
+
   /// `关注：%s`
   static String joinGroup(Object? arg0) =>
       AppI18n.tFormat('join_group', [arg0]);
@@ -1552,6 +1556,10 @@ class I18nFmt {
   static String searchResultCountArg(Object? arg0) =>
       AppI18n.tFormat('search_result_count_arg', [arg0]);
 
+  /// `建议接口地址（%s 为关键词）`
+  static String searchSuggestionUrl(Object? arg0) =>
+      AppI18n.tFormat('search_suggestion_url', [arg0]);
+
   /// `搜索中 %d/%d 章...`
   static String searchingChaptersArg(Object? arg0, Object? arg1) =>
       AppI18n.tFormat('searching_chapters_arg', [arg0, arg1]);
@@ -1678,6 +1686,10 @@ class I18nFmt {
   /// `有效期 %d 天`
   static String sharePassphraseDaysArg(Object? arg0) =>
       AppI18n.tFormat('share_passphrase_days_arg', [arg0]);
+
+  /// `%1 行`
+  static String showLineNumber(Object? arg0) =>
+      AppI18n.tFormat('show_line_number', [arg0]);
 
   /// `模拟阅读已开始，每%d秒翻页`
   static String simulatedReadingStarted(Object? arg0) =>

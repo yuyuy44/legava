@@ -1,13 +1,15 @@
 /// 输入法上方快捷输入栏。
 ///
-/// 使用 keyboard_actions 的自定义 footer 占满整行，按钮从左到右排列并可
-/// 横向滚动；不放在 toolbarButtons 里，避免默认 Spacer 造成左侧空白和溢出。
-/// 在所有平台显式启用：移动端显示在软键盘上方，Windows 显示在窗口底部。
+/// 对齐原项目 KeyboardToolPop：快捷项横向滚动，并支持 1-5 行配置。
+/// keyboard_actions footer 默认只在移动端显示；Windows 由调用方显式开启。
 library;
+
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/data/entities/keyboard_assist.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 class KeyboardShortcutBar {
@@ -27,6 +29,9 @@ class KeyboardShortcutBar {
     KeyboardAssist(key: ':', value: ':', serialNo: 9),
   ];
 
+  /// 每个快捷项固定高度；行数配置直接决定工具栏高度。
+  static const double itemHeight = 36;
+
   /// 浏览器地址栏快捷栏
   static PreferredSizeWidget browserFooter(
     TextEditingController controller,
@@ -44,15 +49,21 @@ class KeyboardShortcutBar {
     List<KeyboardAssist> assists,
     void Function(String value) insert,
   ) {
+    return _footer(withRequiredSourceAssists(assists), insert);
+  }
+
+  /// 原项目默认数据只有 @css:；@js: / ? 是本端高频写法，固定提供。
+  static List<KeyboardAssist> withRequiredSourceAssists(
+    List<KeyboardAssist> assists,
+  ) {
     final items = [...(assists.isEmpty ? _fallbackSourceAssists : assists)];
-    // 上游默认数据只有 @css:；@js: 是本端规则编辑高频写法，固定提供。
     if (!items.any((item) => item.key == '@js:')) {
-      items.insert(
-        0,
-        KeyboardAssist(key: '@js:', value: '@js:', serialNo: -1),
-      );
+      items.add(KeyboardAssist(key: '@js:', value: '@js:', serialNo: -2));
     }
-    return _footer(items, insert);
+    if (!items.any((item) => item.key == '?')) {
+      items.add(KeyboardAssist(key: '?', value: '?', serialNo: -1));
+    }
+    return items..sort((a, b) => a.serialNo.compareTo(b.serialNo));
   }
 
   static final List<KeyboardAssist> _fallbackSourceAssists = [
@@ -73,6 +84,79 @@ class KeyboardShortcutBar {
   ) {
     final items = [...assists]..sort((a, b) => a.serialNo.compareTo(b.serialNo));
     return _ShortcutBarFooter(items: items, insert: insert);
+  }
+
+  /// 构成横向滚动的多行网格：每列放 [rows] 个按钮，与原项目
+  /// GridLayoutManager(horizontal, spanCount=rows) 行为一致。
+  static Widget grid({
+    required List<Widget> buttons,
+    required void Function() onHide,
+    bool showHideButton = true,
+  }) {
+    return ValueListenableBuilder<int>(
+      valueListenable: AppConfig.instance.keyboardRowsNotifier,
+      builder: (context, rows, _) {
+        final chunked = <List<Widget>>[];
+        for (var i = 0; i < buttons.length; i += rows) {
+          chunked.add(
+            buttons.sublist(i, math.min(i + rows, buttons.length)),
+          );
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: itemHeight * rows,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final column in chunked)
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: column,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (showHideButton)
+              IconButton(
+                tooltip: AppI18n.t('hide_keyboard'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.keyboard_hide),
+                onPressed: onHide,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 快捷项按钮
+  static Widget button({
+    required BuildContext context,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      height: itemHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ),
+    );
   }
 
   /// 在光标处插入文本，选中区会被替换。
@@ -102,49 +186,30 @@ class _ShortcutBarFooter extends StatelessWidget implements PreferredSizeWidget 
   final void Function(String value) insert;
 
   @override
-  Size get preferredSize => const Size.fromHeight(44);
+  Size get preferredSize => Size.fromHeight(
+    KeyboardShortcutBar.itemHeight * AppConfig.instance.keyboardRows,
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final buttons = [
+      for (final assist in items)
+        KeyboardShortcutBar.button(
+          context: context,
+          label: assist.key,
+          onPressed: () => insert(assist.value),
+        ),
+    ];
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       child: SizedBox(
-        height: preferredSize.height,
         width: double.infinity,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final assist in items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: SizedBox(
-                    height: 32,
-                    child: OutlinedButton(
-                      onPressed: () => insert(assist.value),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        assist.key,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                ),
-              IconButton(
-                tooltip: AppI18n.t('ok'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.keyboard_hide),
-                onPressed: () => FocusScope.of(context).unfocus(),
-              ),
-            ],
+          child: KeyboardShortcutBar.grid(
+            buttons: buttons,
+            onHide: () => FocusScope.of(context).unfocus(),
           ),
         ),
       ),

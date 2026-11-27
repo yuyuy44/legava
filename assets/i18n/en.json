@@ -3409,5 +3409,8 @@
   "video_cache_not_found": "No cache for this video",
   "show_search_history": "Show search history",
   "search_engine_suggestions": "Search engine suggestions",
-  "search_suggestion_url": "Suggestion URL (%s = keyword)"
+  "search_suggestion_url": "Suggestion URL (%s = keyword)",
+  "hide_keyboard": "Hide keyboard",
+  "setting_show_line_number": "Number of secondary button rows",
+  "show_line_number": "%1$d rows"
 }
