@@ -27,6 +27,7 @@ import 'package:legava/ui/widget/dialog/variable_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
@@ -118,6 +119,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(_onTabChanged);
     _initControllers();
 
     // 加载现有源（对应原项目 Line 83-85）
@@ -177,8 +179,14 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     _shouldOverrideUrlLoadingController = TextEditingController();
   }
 
+  void _onTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    KeyboardShortcutBar.hideKeyboard(_currentFocusNode);
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _currentFocusNode.dispose();
     // 基础字段

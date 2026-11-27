@@ -70,8 +70,6 @@ class KeyboardToolPop extends StatefulWidget {
 
 class _KeyboardToolPopState extends State<KeyboardToolPop> {
   bool _isKeyboardVisible = false;
-  bool _hiddenByToolbar = false;
-  int _hideGeneration = 0;
   List<KeyboardAssist> _assists = [];
   bool _isLoading = true;
   StreamSubscription<List<KeyboardAssist>>? _assistsSubscription;
@@ -85,7 +83,6 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     widget.focusNode?.addListener(_onFocusChange);
     FocusManager.instance.addListener(_onPrimaryFocusChange);
     AppConfig.instance.keyboardHideNotifier.addListener(_onKeyboardHide);
-    _hideGeneration = AppConfig.instance.keyboardHideNotifier.value;
   }
 
   @override
@@ -114,30 +111,33 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     final inToolBar =
         node?.context?.findAncestorWidgetOfExactType<KeyboardToolPop>() != null;
     if (inToolBar) return;
-    // CodeView 自己挂了 keyboard_actions 快捷栏，旧工具条不再重复显示。
-    final inCodeView =
-        node?.context?.findAncestorWidgetOfExactType<CodeView>() != null;
-    var focused = node != null && node.hasFocus && !inCodeView;
-    // 统一收起后，只有新的文本输入焦点才重新显示，避免 unfocus 的焦点链
-    // 把旧工具条又打开，造成“要点击多次”。
-    if (_hiddenByToolbar) {
-      if (!focused) return;
-      _hiddenByToolbar = false;
-    }
+    // 只有文本输入框/代码编辑器获得焦点才显示；切换 Tab 到按钮后自动关闭。
+    final focused = node != null && node.hasFocus && _isTextInputFocus(node);
     if (focused == _isKeyboardVisible) return;
     setState(() {
       _isKeyboardVisible = focused;
     });
   }
 
-  void _onKeyboardHide() {
-    final generation = AppConfig.instance.keyboardHideNotifier.value;
-    if (generation == _hideGeneration) return;
-    _hideGeneration = generation;
-    _hiddenByToolbar = true;
-    if (_isKeyboardVisible && mounted) {
-      setState(() => _isKeyboardVisible = false);
+  bool _isTextInputFocus(FocusNode node) {
+    final context = node.context;
+    if (context == null) return false;
+    final codeView = context.findAncestorWidgetOfExactType<CodeView>();
+    if (codeView != null &&
+        codeView.enableKeyboardShortcuts &&
+        !codeView.disableEdit) {
+      // 该 CodeView 自己挂了 footer，页面级工具条不再重复显示。
+      return false;
     }
+    return context.findAncestorWidgetOfExactType<EditableText>() != null ||
+        context.findAncestorWidgetOfExactType<TextField>() != null ||
+        context.findAncestorWidgetOfExactType<TextFormField>() != null ||
+        codeView != null;
+  }
+
+  void _onKeyboardHide() {
+    if (!_isKeyboardVisible || !mounted) return;
+    setState(() => _isKeyboardVisible = false);
   }
 
   /// 加载数据（对齐原项目 Line 106-114）
@@ -252,11 +252,16 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
       color: Theme.of(context).cardColor,
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            tooltip: 'assists_key_config'.getString(context),
-            visualDensity: VisualDensity.compact,
-            onPressed: _showHelpMenu,
+          SizedBox(
+            width: 40,
+            height: KeyboardShortcutBar.itemHeight,
+            child: IconButton(
+              icon: const Icon(Icons.help_outline, size: 20),
+              tooltip: 'assists_key_config'.getString(context),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              onPressed: _showHelpMenu,
+            ),
           ),
           Expanded(
             child: MouseDragScroll(
@@ -267,11 +272,16 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.keyboard_hide),
-            tooltip: 'hide_keyboard'.getString(context),
-            visualDensity: VisualDensity.compact,
-            onPressed: _hide,
+          SizedBox(
+            width: 40,
+            height: KeyboardShortcutBar.itemHeight,
+            child: IconButton(
+              icon: const Icon(Icons.keyboard_hide, size: 20),
+              tooltip: 'hide_keyboard'.getString(context),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              onPressed: _hide,
+            ),
           ),
         ],
       ),

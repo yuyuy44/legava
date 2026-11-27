@@ -494,6 +494,9 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
                             controller: codeController ??=
                                 CodeForgeController(),
                             hintText: editEntity.hint,
+                            // CodeForge 分支只用自身 footer；TextField 分支
+                            // 才挂 KeyboardToolPop，保证弹窗内只有一层。
+                            enableKeyboardShortcuts: true,
                             onChanged: (value) => edited = value,
                             scrollbarDecoration: const ScrollbarDecoration(
                               thumbVisibility: false,
@@ -1029,6 +1032,8 @@ class _CodeViewWithSyntaxHighlightState
                   key: widget.codeKey,
                   controller: widget.controller,
                   hintText: widget.hintText,
+                  // 源编辑页已有页面级 KeyboardToolPop，CodeView 不再重复显示。
+                  enableKeyboardShortcuts: false,
                   // 补全只在**聚焦（编辑模式）**下开启。
                   //
                   // code_forge 的候选列表画在编辑器自身 Stack 里（Positioned +

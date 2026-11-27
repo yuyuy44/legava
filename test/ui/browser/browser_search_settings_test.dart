@@ -168,6 +168,12 @@ void main() {
     expect(codeView.contains('showBar: false'), isTrue);
     expect(codeView.contains('KeyboardAssistsRepository().all()'), isTrue);
 
+    // 源编辑列表里的 CodeView 不再重复挂 footer，页面级 KeyboardToolPop 统一负责。
+    final bookAdapter = read(
+      'lib/ui/book/source/edit/book_source_edit_adapter.dart',
+    );
+    expect(bookAdapter.contains('enableKeyboardShortcuts: false'), isTrue);
+
     // 源编辑普通输入框复用 KeyboardToolPop，焦点跟随全局主焦点。
     final toolPop = read('lib/ui/widget/keyboard/keyboard_tool_pop.dart');
     expect(toolPop.contains('FocusManager.instance.addListener'), isTrue);
@@ -205,8 +211,23 @@ void main() {
 
     final toolPop = read('lib/ui/widget/keyboard/keyboard_tool_pop.dart');
     expect(toolPop.contains('keyboardHideNotifier.addListener'), isTrue);
-    expect(toolPop.contains('_hiddenByToolbar'), isTrue);
+    expect(toolPop.contains('_onKeyboardHide'), isTrue);
+    for (final path in [
+      'lib/ui/book/source/edit/book_source_edit_activity.dart',
+      'lib/ui/rss/source/edit/rss_source_edit_activity.dart',
+    ]) {
+      expect(read(path).contains('_onTabChanged'), isTrue, reason: path);
+    }
+    expect(toolPop.contains('enableKeyboardShortcuts'), isTrue);
     expect(toolPop.contains('findAncestorWidgetOfExactType<CodeView>'), isTrue);
+    expect(
+      shortcuts.contains('MouseWheelHorizontalScroll('),
+      isTrue,
+      reason: 'Windows 滚轮横向滚动',
+    );
+    final mouseScroll = read('lib/ui/widget/mouse_drag_scroll.dart');
+    expect(mouseScroll.contains('class MouseWheelHorizontalScroll'), isTrue);
+    expect(mouseScroll.contains('PointerScrollEvent'), isTrue);
 
     final assistsConfig = read(
       'lib/ui/widget/keyboard/keyboard_assists_config.dart',

@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, PointerSignalEvent;
 import 'package:material_ui/material_ui.dart';
 
 /// 横向滚动条带用的 [ScrollBehavior]：放开鼠标拖动
@@ -44,6 +45,57 @@ class MouseDragScroll extends StatelessWidget {
         dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
       ),
       child: child,
+    );
+  }
+}
+
+/// 横向滚动区：支持鼠标拖动，也把普通滚轮的垂直滚动映射为横向滚动。
+///
+/// Windows 上鼠标滚轮默认只产生 dy；[SingleChildScrollView] 横向滚动不会响应，
+/// 这里显式转换为横向 offset。
+class MouseWheelHorizontalScroll extends StatefulWidget {
+  const MouseWheelHorizontalScroll({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<MouseWheelHorizontalScroll> createState() =>
+      _MouseWheelHorizontalScrollState();
+}
+
+class _MouseWheelHorizontalScrollState
+    extends State<MouseWheelHorizontalScroll> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onPointerSignal(PointerSignalEvent signal) {
+    if (signal is! PointerScrollEvent || !_controller.hasClients) return;
+    final delta = signal.scrollDelta.dy;
+    if (delta == 0) return;
+    final position = _controller.position;
+    final target = (_controller.offset + delta).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
+    _controller.jumpTo(target.toDouble());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseDragScroll(
+      child: Listener(
+        onPointerSignal: _onPointerSignal,
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

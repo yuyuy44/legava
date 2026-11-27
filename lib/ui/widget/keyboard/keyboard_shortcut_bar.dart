@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/data/entities/keyboard_assist.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:legava/utils/app_i18n.dart';
 
 class KeyboardShortcutBar {
@@ -98,6 +99,7 @@ class KeyboardShortcutBar {
   static void hideKeyboard(FocusNode focusNode) {
     AppConfig.instance.keyboardHideNotifier.value++;
     focusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   /// 构成横向滚动的多行网格：每列放 [rows] 个按钮，与原项目
@@ -121,8 +123,7 @@ class KeyboardShortcutBar {
             Expanded(
               child: SizedBox(
                 height: itemHeight * rows,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                child: MouseWheelHorizontalScroll(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -137,11 +138,16 @@ class KeyboardShortcutBar {
               ),
             ),
             if (showHideButton)
-              IconButton(
-                tooltip: AppI18n.t('hide_keyboard'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.keyboard_hide),
-                onPressed: onHide,
+              SizedBox(
+                width: 40,
+                height: itemHeight,
+                child: IconButton(
+                  tooltip: AppI18n.t('hide_keyboard'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.keyboard_hide, size: 20),
+                  onPressed: onHide,
+                ),
               ),
           ],
         );

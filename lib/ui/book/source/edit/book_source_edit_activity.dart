@@ -76,6 +76,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabLabels.length, vsync: this);
+    _tabController.addListener(_onTabChanged);
 
     // 初始化数据（对应原项目 onActivityCreated 中的 viewModel.initData）
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -89,8 +90,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     });
   }
 
+  void _onTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    KeyboardShortcutBar.hideKeyboard(_currentFocusNode);
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _currentFocusNode.dispose();
     super.dispose();
