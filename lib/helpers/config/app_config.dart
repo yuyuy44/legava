@@ -2397,6 +2397,9 @@ class AppConfig {
   /// 辅助按键行数变化通知（对应原项目 postEvent(PreferKey.showBoardLine)）
   final ValueNotifier<int> keyboardRowsNotifier = ValueNotifier(1);
 
+  /// 快捷栏“收起键盘”通知：递增即让所有旧式 KeyboardToolPop 立即隐藏。
+  final ValueNotifier<int> keyboardHideNotifier = ValueNotifier(0);
+
   /// 辅助按键展示行数（1-5）
   int get keyboardRows =>
       (prefs.getInt(PreferKey.showBoardLine) ?? 1).clamp(1, 5);

@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/data/app_database.dart'; // appDb
 import 'package:legava/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/ui/widget/code/code_view.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
@@ -69,6 +70,8 @@ class KeyboardToolPop extends StatefulWidget {
 
 class _KeyboardToolPopState extends State<KeyboardToolPop> {
   bool _isKeyboardVisible = false;
+  bool _hiddenByToolbar = false;
+  int _hideGeneration = 0;
   List<KeyboardAssist> _assists = [];
   bool _isLoading = true;
   StreamSubscription<List<KeyboardAssist>>? _assistsSubscription;
@@ -81,12 +84,15 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     // 监听键盘显示/隐藏（对齐原项目 Line 71-91）
     widget.focusNode?.addListener(_onFocusChange);
     FocusManager.instance.addListener(_onPrimaryFocusChange);
+    AppConfig.instance.keyboardHideNotifier.addListener(_onKeyboardHide);
+    _hideGeneration = AppConfig.instance.keyboardHideNotifier.value;
   }
 
   @override
   void dispose() {
     widget.focusNode?.removeListener(_onFocusChange);
     FocusManager.instance.removeListener(_onPrimaryFocusChange);
+    AppConfig.instance.keyboardHideNotifier.removeListener(_onKeyboardHide);
     unawaited(_assistsSubscription?.cancel());
     super.dispose();
   }
@@ -111,11 +117,27 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     // CodeView 自己挂了 keyboard_actions 快捷栏，旧工具条不再重复显示。
     final inCodeView =
         node?.context?.findAncestorWidgetOfExactType<CodeView>() != null;
-    final focused = node != null && node.hasFocus && !inCodeView;
+    var focused = node != null && node.hasFocus && !inCodeView;
+    // 统一收起后，只有新的文本输入焦点才重新显示，避免 unfocus 的焦点链
+    // 把旧工具条又打开，造成“要点击多次”。
+    if (_hiddenByToolbar) {
+      if (!focused) return;
+      _hiddenByToolbar = false;
+    }
     if (focused == _isKeyboardVisible) return;
     setState(() {
       _isKeyboardVisible = focused;
     });
+  }
+
+  void _onKeyboardHide() {
+    final generation = AppConfig.instance.keyboardHideNotifier.value;
+    if (generation == _hideGeneration) return;
+    _hideGeneration = generation;
+    _hiddenByToolbar = true;
+    if (_isKeyboardVisible && mounted) {
+      setState(() => _isKeyboardVisible = false);
+    }
   }
 
   /// 加载数据（对齐原项目 Line 106-114）
@@ -161,6 +183,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   }
 
   void _hide() {
+    AppConfig.instance.keyboardHideNotifier.value++;
     FocusManager.instance.primaryFocus?.unfocus();
     if (!mounted) return;
     setState(() => _isKeyboardVisible = false);

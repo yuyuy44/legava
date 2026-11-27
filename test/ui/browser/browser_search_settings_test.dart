@@ -195,6 +195,18 @@ void main() {
     expect(config.contains('keyboardRowsNotifier'), isTrue);
     expect(config.contains('int get keyboardRows'), isTrue);
     expect(config.contains('.clamp(1, 5)'), isTrue);
+    expect(config.contains('keyboardHideNotifier'), isTrue);
+
+    final shortcuts = read(
+      'lib/ui/widget/keyboard/keyboard_shortcut_bar.dart',
+    );
+    expect(shortcuts.contains('hideKeyboard('), isTrue);
+    expect(shortcuts.contains('keyboardHideNotifier.value++'), isTrue);
+
+    final toolPop = read('lib/ui/widget/keyboard/keyboard_tool_pop.dart');
+    expect(toolPop.contains('keyboardHideNotifier.addListener'), isTrue);
+    expect(toolPop.contains('_hiddenByToolbar'), isTrue);
+    expect(toolPop.contains('findAncestorWidgetOfExactType<CodeView>'), isTrue);
 
     final assistsConfig = read(
       'lib/ui/widget/keyboard/keyboard_assists_config.dart',

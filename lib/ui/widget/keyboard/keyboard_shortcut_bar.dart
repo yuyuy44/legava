@@ -35,10 +35,12 @@ class KeyboardShortcutBar {
   /// 浏览器地址栏快捷栏
   static PreferredSizeWidget browserFooter(
     TextEditingController controller,
+    FocusNode focusNode,
   ) {
     return _footer(
       browserAssists,
       (value) => insertIntoTextField(controller, value),
+      focusNode,
     );
   }
 
@@ -48,8 +50,9 @@ class KeyboardShortcutBar {
   static PreferredSizeWidget sourceEditorFooter(
     List<KeyboardAssist> assists,
     void Function(String value) insert,
+    FocusNode focusNode,
   ) {
-    return _footer(withRequiredSourceAssists(assists), insert);
+    return _footer(withRequiredSourceAssists(assists), insert, focusNode);
   }
 
   /// 原项目默认数据只有 @css:；@js: / ? 是本端高频写法，固定提供。
@@ -81,9 +84,20 @@ class KeyboardShortcutBar {
   static PreferredSizeWidget _footer(
     List<KeyboardAssist> assists,
     void Function(String value) insert,
+    FocusNode focusNode,
   ) {
     final items = [...assists]..sort((a, b) => a.serialNo.compareTo(b.serialNo));
-    return _ShortcutBarFooter(items: items, insert: insert);
+    return _ShortcutBarFooter(
+      items: items,
+      insert: insert,
+      focusNode: focusNode,
+    );
+  }
+
+  /// 统一收起：通知旧式 KeyboardToolPop 立即隐藏，并精确失焦当前输入框。
+  static void hideKeyboard(FocusNode focusNode) {
+    AppConfig.instance.keyboardHideNotifier.value++;
+    focusNode.unfocus();
   }
 
   /// 构成横向滚动的多行网格：每列放 [rows] 个按钮，与原项目
@@ -180,10 +194,15 @@ class KeyboardShortcutBar {
 }
 
 class _ShortcutBarFooter extends StatelessWidget implements PreferredSizeWidget {
-  const _ShortcutBarFooter({required this.items, required this.insert});
+  const _ShortcutBarFooter({
+    required this.items,
+    required this.insert,
+    required this.focusNode,
+  });
 
   final List<KeyboardAssist> items;
   final void Function(String value) insert;
+  final FocusNode focusNode;
 
   @override
   Size get preferredSize => Size.fromHeight(
@@ -209,7 +228,7 @@ class _ShortcutBarFooter extends StatelessWidget implements PreferredSizeWidget 
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: KeyboardShortcutBar.grid(
             buttons: buttons,
-            onHide: () => FocusScope.of(context).unfocus(),
+            onHide: () => KeyboardShortcutBar.hideKeyboard(focusNode),
           ),
         ),
       ),

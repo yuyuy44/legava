@@ -713,6 +713,7 @@ class CodeViewState extends State<CodeView> {
         footer: KeyboardShortcutBar.sourceEditorFooter(
           _keyboardAssists,
           _insertShortcutText,
+          _focusNode,
         ),
         showBar: false,
         child: editor,
