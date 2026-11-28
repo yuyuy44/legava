@@ -299,6 +299,9 @@ void main() {
 
     final manager = read('lib/utils/js_engine/js_engine_manager.dart');
     expect(manager.contains('void disposeSync()'), isTrue);
+
+    expect(service.contains('WorkerJsEvaluator.enabled = false'), isTrue);
+    expect(service.contains('_workerEnabledBeforeCheck'), isTrue);
   });
 
   test('校验书源关键词弹窗对齐上游语义', () {

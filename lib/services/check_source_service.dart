@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:drift/drift.dart' show InsertMode, Value; // Value
 
 import '../utils/md5_utils.dart'; // MD5Utils（内容指纹）
+import '../../utils/js_engine/worker_js_evaluator.dart'; // 批量校验禁用 worker
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
@@ -174,6 +175,9 @@ class CheckSourceService {
   /// 本批校验是否已发过完成回调（正常跑完与手动停止共用，防重复）
   bool _completedNotified = false;
 
+  /// 批量校验前的 worker 开关值，结束时恢复。
+  bool? _workerEnabledBeforeCheck;
+
   /// 进度回调（对应原项目 postEvent(EventBus.CHECK_SOURCE, notificationMsg)）
   ///
   /// 这是 static 字段，生命周期与 App 等长。赋值方务必在页面 dispose 时置 null，
@@ -267,6 +271,12 @@ class CheckSourceService {
       );
     }
 
+    // 批量校验禁用 worker：worker 在校验中没有 UI 渲染收益，却会为每个
+    // 书源 scope 创建/淘汰 native QuickJS runtime，3923 源时风险最高。
+    // 主 isolate 路径已有 runtime 缓存与超时保护。
+    _workerEnabledBeforeCheck = WorkerJsEvaluator.enabled;
+    WorkerJsEvaluator.enabled = false;
+
     // 亮屏生命周期跟随校验任务本身，而不是发起校验的页面：
     // 页面销毁时校验仍在进行，若由页面负责关闭，回调被置空后亮屏将永远无法解除。
     unawaited(WakelockPlus.enable());
@@ -338,6 +348,11 @@ class CheckSourceService {
   void _finishCheckSession() {
     final session = _sessionId;
     _sessionId = null;
+
+    if (_workerEnabledBeforeCheck != null) {
+      WorkerJsEvaluator.enabled = _workerEnabledBeforeCheck!;
+      _workerEnabledBeforeCheck = null;
+    }
 
     // 通知栏：把进度条换成结果并允许划走。
     // 放在会话判空之前——即使会话已被别处收尾，用户也应当看到最终结果。
