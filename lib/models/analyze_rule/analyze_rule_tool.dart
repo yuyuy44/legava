@@ -1427,6 +1427,9 @@ class AnalyzeRule {
       final value = await worker.evaluate(
         normalizeArrowParams(wrappedScript),
         scopeKey: key,
+        // jsLib 顶层可能调用 java.*/source.*；先注入稳定 bindings，
+        // 再在 worker 内求值 jsLib，最后才跑规则脚本。
+        prelude: _buildBindingsScript(null, script: ''),
         setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
@@ -1472,6 +1475,7 @@ class AnalyzeRule {
       await worker.evaluate(
         normalizeArrowParams(script),
         scopeKey: key,
+        prelude: _buildBindingsScript(null, script: ''),
         setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
@@ -1547,6 +1551,7 @@ class AnalyzeRule {
     bool forceAsync = false,
   }) async {
     final profile = beginJsEvalProfile();
+    String? asyncHandlerToClean;
     try {
       _ensureBridgeBound();
 
@@ -1617,6 +1622,7 @@ class AnalyzeRule {
         // 注册一次性结果回调
         final resultHandler =
             '_evalAsyncResult_${DateTime.now().millisecondsSinceEpoch}';
+        asyncHandlerToClean = resultHandler;
         _jsBridge!.register(resultHandler, (args) {
           if (!completer.isCompleted) {
             completer.complete(args);
@@ -1826,6 +1832,9 @@ class AnalyzeRule {
       }
       return null;
     } finally {
+      if (asyncHandlerToClean != null) {
+        _jsBridge?.unregister(asyncHandlerToClean);
+      }
       finishJsEvalProfile(
         profile,
         kind: 'async',

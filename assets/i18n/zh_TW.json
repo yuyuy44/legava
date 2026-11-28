@@ -3412,5 +3412,6 @@
   "search_suggestion_url": "建議介面網址（%s 為關鍵詞）",
   "hide_keyboard": "收起鍵盤",
   "setting_show_line_number": "設定輔助按鍵顯示的行數",
-  "show_line_number": "%1$d 行"
+  "show_line_number": "%1$d 行",
+  "check_keyword_hint": "輸入書名或作者，作為校驗搜索規則的關鍵詞"
 }

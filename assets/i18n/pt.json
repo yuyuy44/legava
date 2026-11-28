@@ -3412,5 +3412,6 @@
   "search_suggestion_url": "URL de sugestão (%s = palavra-chave)",
   "hide_keyboard": "Ocultar teclado",
   "setting_show_line_number": "Número de linhas de teclas auxiliares",
-  "show_line_number": "%1$d linhas"
+  "show_line_number": "%1$d linhas",
+  "check_keyword_hint": "Nome do livro ou autor usado para validar a regra de busca"
 }

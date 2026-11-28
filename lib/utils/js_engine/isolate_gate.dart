@@ -215,6 +215,9 @@ class IsolateGate {
 abstract class RemoteBridgeCollector {
   void registerBridge(String name, dynamic Function(dynamic) callback);
 
+  /// 注销一次性桥（如 evalJSAsync 的临时结果通道）。
+  void unregisterBridge(String name);
+
   /// 异步桥：返回值必须按字符串回传，因为 `kJavaObjectScript` 里对
   /// `connect` / `ajax` 等结果做了 `JSON.parse`，与 `_registerAsync` 的
   /// 现有 JS 包装层约定一致。

@@ -3412,5 +3412,6 @@
   "search_suggestion_url": "URL gợi ý (%s = từ khóa)",
   "hide_keyboard": "Ẩn bàn phím",
   "setting_show_line_number": "Số hàng hiển thị phím phụ",
-  "show_line_number": "%1$d hàng"
+  "show_line_number": "%1$d hàng",
+  "check_keyword_hint": "Nhập tên sách hoặc tác giả để kiểm tra quy tắc tìm kiếm"
 }

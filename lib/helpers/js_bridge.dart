@@ -1249,6 +1249,19 @@ class JsBridge {
     _register(name, callback);
   }
 
+  /// 注销一次性桥回调。
+  ///
+  /// 普通书源桥常驻不调用；evalJSAsync 每次生成的临时结果通道必须在
+  /// 求值结束后注销，避免批量校验时回调表无限增长。
+  void unregister(String name) {
+    if (_engine is JavascriptRuntime) {
+      _syncCallbacks[_engine as Object]?.remove(name);
+      _asyncCallbacks[_engine as Object]?.remove(name);
+    } else if (_engine is RemoteBridgeCollector) {
+      _engine.unregisterBridge(name);
+    }
+  }
+
   /// createSymmetricCrypto 返回的加密器句柄表
   ///
   /// JS 侧拿到的对象无法直接持有 Dart 实例，故用自增句柄做中转。

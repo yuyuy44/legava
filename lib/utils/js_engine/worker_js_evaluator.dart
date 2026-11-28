@@ -71,6 +71,12 @@ class _BridgeCollector implements RemoteBridgeCollector {
   }
 
   @override
+  void unregisterBridge(String name) {
+    bridges.remove(name);
+    asyncBridges.remove(name);
+  }
+
+  @override
   void registerAsyncBridge(
     String name,
     Future<dynamic> Function(dynamic) callback,
@@ -135,7 +141,12 @@ class WorkerJsEvaluator {
   /// 超时（表现为发现页反复长时间转圈）；调用方会回落主 isolate。
   static final Map<String, DateTime> _failedScopes = <String, DateTime>{};
 
-  static const int _maxScopes = 8;
+  /// worker 内最多保留多少个 QuickJS runtime。
+  ///
+  /// 每个 scope 一份 runtime 才能保留书源持久全局状态，但 3923 个书源
+  /// 批量校验时若每源都常驻，原生内存会持续增长直到进程被系统杀掉。
+  /// 超出后按最近使用顺序淘汰，下次切回时重新注入 prelude/jsLib。
+  static const int maxScopes = 8;
 
   /// 调用方等待 worker 就绪的最长时间（本端启动策略）
   ///
@@ -279,7 +290,7 @@ class WorkerJsEvaluator {
         'polyfillScript': kJsPolyfillSource,
         'packagesScript': JsPackages.jsSource,
         'scopeKey': scopeKey,
-        'maxScopes': _maxScopes,
+        'maxScopes': maxScopes,
       },
       errorsAreFatal: false,
     );
@@ -332,6 +343,7 @@ class WorkerJsEvaluator {
   Future<dynamic> evaluate(
     String script, {
     String? scopeKey,
+    String? prelude,
     String? setup,
     Map<String, Function>? bridgeOverrides,
     Map<String, void Function(dynamic)>? channelHandlers,
@@ -339,6 +351,7 @@ class WorkerJsEvaluator {
     final result = await evaluateDetailed(
       script,
       scopeKey: scopeKey,
+      prelude: prelude,
       setup: setup,
       bridgeOverrides: bridgeOverrides,
       channelHandlers: channelHandlers,
@@ -356,6 +369,7 @@ class WorkerJsEvaluator {
   Future<WorkerEvalResult> evaluateDetailed(
     String script, {
     String? scopeKey,
+    String? prelude,
     String? setup,
     Map<String, Function>? bridgeOverrides,
     Map<String, void Function(dynamic)>? channelHandlers,
@@ -378,6 +392,7 @@ class WorkerJsEvaluator {
         'op': 'eval',
         'scopeKey': scope,
         'script': script,
+        'prelude': prelude,
         'setup': setupToSend,
         'postScript': postScript,
         // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
@@ -394,12 +409,26 @@ class WorkerJsEvaluator {
         throw StateError('worker JS 求值超时');
       }
       final data = jsonDecode(reply) as Map;
+      final resetScopes = data['resetScopes'];
+      if (resetScopes is List) {
+        for (final key in resetScopes) {
+          _setupSentScopes.remove(key?.toString());
+        }
+      }
       if (data['isError'] == true) {
         throw StateError(data['error']?.toString() ?? 'JS 求值失败');
       }
       _evalCount++;
       return WorkerEvalResult(data['value'], data['postValue']);
     } finally {
+      // 一次性结果通道只在本次求值有效，清掉避免 3923 次校验后
+      // collector / 引擎回调表无限增长。
+      final channelNames = channelHandlers?.keys ?? const <String>[];
+      for (final name in channelNames) {
+        _collector.bridges.remove(name);
+        _collector.asyncBridges.remove(name);
+      }
+      _channelHandlers = const <String, void Function(dynamic)>{};
       SyncWebView.blockingRenderDepth--;
       _inFlight--;
       if (_inFlight == 0 && _pendingDispose.remove(this)) {
@@ -545,12 +574,16 @@ void _workerMain(Map<String, dynamic> init) {
   final polyfillScript = init['polyfillScript']?.toString();
   final packagesScript = init['packagesScript']?.toString();
   final firstScope = init['scopeKey'] as String? ?? '';
+  final maxScopes = (init['maxScopes'] as int?) ?? 8;
 
   // 一个 isolate 内按 scopeKey 维护多份 QuickJS runtime：各自保留全局
-  // 状态，切换书源不再重新 spawn isolate。
+  // 状态，切换书源不再重新 spawn isolate。最多保留 maxScopes 份，
+  // 超出后淘汰最久未使用的 runtime，避免批量校验时原生内存耗尽。
   final runtimes = <String, JavascriptRuntime>{};
   final installedByScope = <String, Set<String>>{};
   final setupDoneByScope = <String, bool>{};
+  final preludeDoneByScope = <String, bool>{};
+  final usageOrder = <String>[];
   var nextSlot = 0;
 
   /// 安装一个桥：注册 FFI 通道 + 注入 JS 同步包装。
@@ -605,14 +638,40 @@ void _workerMain(Map<String, dynamic> init) {
     }
   }
 
-  JavascriptRuntime ensureRuntime(String scopeKey) {
+  JavascriptRuntime ensureRuntime(
+    String scopeKey, {
+    void Function(String scope)? onEvicted,
+  }) {
     final existing = runtimes[scopeKey];
-    if (existing != null) return existing;
+    if (existing != null) {
+      // Map 的插入顺序不因访问而改变，用 usageOrder 维护 LRU 顺序。
+      usageOrder.remove(scopeKey);
+      usageOrder.add(scopeKey);
+      return existing;
+    }
+
+    final evicted = <String>[];
+    while (runtimes.length >= maxScopes && usageOrder.isNotEmpty) {
+      final oldest = usageOrder.removeAt(0);
+      final oldRuntime = runtimes.remove(oldest);
+      installedByScope.remove(oldest);
+      setupDoneByScope.remove(oldest);
+      preludeDoneByScope.remove(oldest);
+      if (oldRuntime != null) {
+        try {
+          oldRuntime.dispose();
+        } catch (_) {}
+      }
+      evicted.add(oldest);
+      onEvicted?.call(oldest);
+    }
 
     final runtime = createWorkerQuickJsRuntime();
     runtimes[scopeKey] = runtime;
     installedByScope[scopeKey] = <String>{};
     setupDoneByScope[scopeKey] = false;
+    preludeDoneByScope[scopeKey] = false;
+    usageOrder.add(scopeKey);
 
     // 数百个桥包装合并成一次 evaluate：逐个 evaluate 会反复冲刷微任务。
     final wrappers = StringBuffer();
@@ -675,15 +734,21 @@ void _workerMain(Map<String, dynamic> init) {
           runtime.dispose();
         } catch (_) {}
       }
+      runtimes.clear();
+      installedByScope.clear();
+      setupDoneByScope.clear();
+      preludeDoneByScope.clear();
+      usageOrder.clear();
       IsolateGate.signalClosed(readyAddress);
       return;
     }
     if (message['op'] != 'eval') return;
 
     final scopeKey = message['scopeKey']?.toString() ?? '';
+    final resetScopes = <String>[];
     JavascriptRuntime runtime;
     try {
-      runtime = ensureRuntime(scopeKey);
+      runtime = ensureRuntime(scopeKey, onEvicted: resetScopes.add);
     } catch (e) {
       IsolateGate.publishReply(
         replyAddress,
@@ -692,6 +757,7 @@ void _workerMain(Map<String, dynamic> init) {
           'string': '',
           'isError': true,
           'error': e.toString(),
+          'resetScopes': resetScopes,
         }),
       );
       return;
@@ -705,14 +771,28 @@ void _workerMain(Map<String, dynamic> init) {
         installBridge(scopeKey, name.toString());
       }
     }
+    // jsLib 顶层会直接调用 java.* / source.* / Packages.*，必须先注入
+    // 稳定 bindings，再求值 jsLib；否则函数定义在第一行就抛错，规则随后
+    // 调用时得到 TypeError: not a function，并回落到主 isolate 重复跑。
+    if (preludeDoneByScope[scopeKey] != true) {
+      final prelude = message['prelude']?.toString();
+      if (prelude != null && prelude.isNotEmpty) {
+        try {
+          runtime.evaluate(prelude);
+          preludeDoneByScope[scopeKey] = true;
+        } catch (e) {
+          debugPrint('[WorkerJsEvaluator] prelude 求值失败: $e');
+        }
+      }
+    }
     if (setupDoneByScope[scopeKey] != true) {
       final setup = message['setup']?.toString();
       if (setup != null && setup.isNotEmpty) {
         try {
           runtime.evaluate(setup);
           setupDoneByScope[scopeKey] = true;
-        } catch (_) {
-          // jsLib 求值失败不该阻断规则求值，与主 isolate 现有行为一致
+        } catch (e) {
+          debugPrint('[WorkerJsEvaluator] jsLib 求值失败: $e');
         }
       }
     }
@@ -761,6 +841,7 @@ void _workerMain(Map<String, dynamic> init) {
           'string': result.stringResult,
           'isError': result.isError,
           'error': result.isError ? result.rawResult?.toString() : null,
+          'resetScopes': resetScopes,
         }),
       );
     } catch (e) {
@@ -771,6 +852,7 @@ void _workerMain(Map<String, dynamic> init) {
           'string': '',
           'isError': true,
           'error': e.toString(),
+          'resetScopes': resetScopes,
         }),
       );
     }

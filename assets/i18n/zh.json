@@ -3412,5 +3412,6 @@
   "search_suggestion_url": "建议接口地址（%s 为关键词）",
   "hide_keyboard": "收起键盘",
   "setting_show_line_number": "设置辅助按键展示的行数",
-  "show_line_number": "%1 行"
+  "show_line_number": "%1 行",
+  "check_keyword_hint": "输入书名或作者，作为校验搜索规则的关键词"
 }

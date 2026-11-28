@@ -3412,5 +3412,6 @@
   "search_suggestion_url": "候補URL（%s はキーワード）",
   "hide_keyboard": "キーボードを閉じる",
   "setting_show_line_number": "補助キーの表示行数",
-  "show_line_number": "%1$d 行"
+  "show_line_number": "%1$d 行",
+  "check_keyword_hint": "検索ルール検証用の書名または著者を入力"
 }

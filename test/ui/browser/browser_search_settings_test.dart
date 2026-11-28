@@ -244,6 +244,42 @@ void main() {
     }
   });
 
+  test('批量校验不会无限累积 worker runtime 与结果通道', () {
+    final worker = read('lib/utils/js_engine/worker_js_evaluator.dart');
+    expect(worker.contains('static const int maxScopes = 8'), isTrue);
+    expect(worker.contains('usageOrder.removeAt(0)'), isTrue);
+    expect(worker.contains('oldRuntime.dispose()'), isTrue);
+    expect(worker.contains("'resetScopes': resetScopes"), isTrue);
+    expect(worker.contains("'prelude': prelude"), isTrue);
+    expect(worker.contains('preludeDoneByScope'), isTrue);
+    expect(worker.contains('_collector.bridges.remove(name)'), isTrue);
+
+    final bridge = read('lib/helpers/js_bridge.dart');
+    expect(bridge.contains('void unregister(String name)'), isTrue);
+
+    final collector = read('lib/utils/js_engine/isolate_gate.dart');
+    expect(collector.contains('void unregisterBridge(String name)'), isTrue);
+
+    final rule = read('lib/models/analyze_rule/analyze_rule_tool.dart');
+    expect(rule.contains('prelude: _buildBindingsScript(null, script: \'\')'), isTrue);
+    expect(rule.contains('_jsBridge?.unregister(asyncHandlerToClean)'), isTrue);
+  });
+
+  test('校验书源关键词弹窗对齐上游语义', () {
+    final dialog = read(
+      'lib/ui/book/source/manage/book_source_activity_parts.dart',
+    );
+    expect(dialog.contains("'search_book_key'.getString(context)"), isTrue);
+    expect(dialog.contains("'check_keyword_hint'.getString(context)"), isTrue);
+    expect(dialog.contains("'check_book_source'.getString(context)"), isFalse);
+
+    final data = jsonDecode(
+      File('assets/i18n/zh.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect(data['search_book_key'], '搜索书名、作者');
+    expect(data['check_keyword_hint'], contains('校验搜索规则'));
+  });
+
   test('源编辑器选择菜单已本地化', () {
     final pubspec = read('pubspec.yaml');
     expect(pubspec.contains('path: third_party/code_forge'), isTrue);

@@ -181,11 +181,13 @@ Future<String?> _showCheckKeywordDialogImpl({
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text('check_book_source'.getString(context)),
+      title: Text('search_book_key'.getString(context)),
       content: TextField(
         controller: controller,
         decoration: InputDecoration(
-          hintText: 'input_search_keyword'.getString(context),
+          // 上游弹窗标题是「搜索书名、作者」、hint 是 "search word"；
+          // 明确输入的是用于校验搜索规则的关键词，避免误以为是分类。
+          hintText: 'check_keyword_hint'.getString(context),
           border: const OutlineInputBorder(),
         ),
       ),

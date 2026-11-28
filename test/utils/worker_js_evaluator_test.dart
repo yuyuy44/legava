@@ -157,6 +157,34 @@ void main() {
         expect(decoded['clone'], 'function');
       });
 
+      test('作用域超过上限时淘汰最旧 runtime 并重置其状态', () async {
+        const keys = <String>[
+          'lru-scope-1',
+          'lru-scope-2',
+          'lru-scope-3',
+          'lru-scope-4',
+          'lru-scope-5',
+          'lru-scope-6',
+          'lru-scope-7',
+          'lru-scope-8',
+          'lru-scope-9',
+        ];
+        for (final key in keys) {
+          await evaluator.evaluate(
+            'var _lruMark = "$key"; _lruMark;',
+            scopeKey: key,
+            prelude: 'var _preludeMarker = 1;',
+          );
+        }
+        // 第 1 个 scope 已被淘汰：它自己的全局状态不再存在。
+        final evicted = await evaluator.evaluate(
+          'typeof _lruMark + "|" + typeof _preludeMarker',
+          scopeKey: keys.first,
+          prelude: 'var _preludeMarker = 1;',
+        );
+        expect(evicted, 'undefined|number', reason: 'prelude 应在淘汰后重新注入');
+      });
+
       test('求值进行中销毁 worker 会延迟到求值结束（避免原生 UAF）', () async {
         final worker = await WorkerJsEvaluator.create();
         final future = worker.evaluate(
