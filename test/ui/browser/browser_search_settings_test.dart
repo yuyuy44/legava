@@ -284,6 +284,21 @@ void main() {
     ]) {
       expect(read(path).contains('analyzeRule.dispose()'), isTrue, reason: path);
     }
+
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('bool _schedulerActive = false'), isTrue);
+    expect(service.contains('Future<void> _runScheduler() async'), isTrue);
+    expect(
+      !RegExp(r'_processNextTask\(\)\.then').hasMatch(service),
+      isTrue,
+    );
+
+    final analyzeUrl = read('lib/models/analyze_rule/analyze_url.dart');
+    expect(analyzeUrl.contains('analyzeRule.dispose()'), isTrue);
+    expect(analyzeUrl.contains('manager.disposeSync()'), isTrue);
+
+    final manager = read('lib/utils/js_engine/js_engine_manager.dart');
+    expect(manager.contains('void disposeSync()'), isTrue);
   });
 
   test('校验书源关键词弹窗对齐上游语义', () {

@@ -133,6 +133,8 @@ class JsEngineManager {
   /// 这样也消除了原先「若将来 dispose 里加了必须执行完的异步清理该怎么办」
   /// 的隐患：新增的异步清理只能放进 [dispose]，而 [withEngine] 是同步 API，
   /// 编译器会强制它跟着升级为 Future，不会再有被静默跳过的清理。
+  void disposeSync() => _close();
+
   void _close() {
     try {
       _runtime.dispose();

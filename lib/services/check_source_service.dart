@@ -164,6 +164,13 @@ class CheckSourceService {
   /// 当前正在进行的校验任务数
   int _runningCount = 0;
 
+  /// 是否已有调度循环在运行。
+  ///
+  /// 旧实现在并发已满时递归调用 [_processNextTask]，而每个任务完成又
+  /// 启动一条新链；3923 个源会积累数千条只等 100ms 的 Future 链，即使
+  /// 单个源不泄漏也会把内存/事件循环拖垮。现在永远只保留一条调度循环。
+  bool _schedulerActive = false;
+
   /// 本批校验是否已发过完成回调（正常跑完与手动停止共用，防重复）
   bool _completedNotified = false;
 
@@ -274,7 +281,7 @@ class CheckSourceService {
     unawaited(CheckSourceNotification.start(sources.length));
 
     // 开始处理
-    unawaited(_processNextTask());
+    _processNextTask();
   }
 
   /// 本批校验结果明细（供结果对话框展示）
@@ -422,74 +429,72 @@ class CheckSourceService {
 
       if (nextIndex != -1) {
         _currentIndex = nextIndex;
-        unawaited(_processNextTask());
+        _processNextTask();
       }
     }
   }
 
-  /// 处理下一个任务（支持并发）
-  Future<void> _processNextTask() async {
-    // 如果已达到并发上限，等待
-    if (_runningCount >= _concurrentCount) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (_isRunning) {
-        await _processNextTask();
+  /// 请求调度下一批任务。
+  ///
+  /// 同一时刻只允许一条调度循环等待并发槽位；任务结束时只发通知，
+  /// 不再启动新的递归链。
+  void _processNextTask() {
+    if (!_isRunning || _schedulerActive) return;
+    _schedulerActive = true;
+    unawaited(_runScheduler());
+  }
+
+  Future<void> _runScheduler() async {
+    try {
+      while (_isRunning) {
+        if (_runningCount >= _concurrentCount) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          continue;
+        }
+
+        var nextIndex = -1;
+        for (var i = _currentIndex; i < _tasks.length; i++) {
+          if (_tasks[i].status == CheckStatus.waiting ||
+              _tasks[i].status == CheckStatus.skipped) {
+            nextIndex = i;
+            break;
+          }
+        }
+
+        if (nextIndex == -1) {
+          // 没有待处理任务：等待在途任务结束后统一收尾。
+          while (_runningCount > 0 && _isRunning) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          if (!_isRunning) return;
+          _isRunning = false;
+          unawaited(WakelockPlus.disable());
+          _finishCheckSession();
+          AppLog().putDebug('校验完成');
+          return;
+        }
+
+        _currentIndex = nextIndex;
+        final task = _tasks[_currentIndex];
+        task.status = CheckStatus.checking;
+        task.startTime = DateTime.now();
+        _runningCount++;
+
+        unawaited(
+          _executeCheckTask(task)
+              .catchError((Object e) {
+                // 任务级异常已在 _executeCheckTask 内记录，这里只负责吞掉，
+                // 避免产生未捕获的 Future 错误。
+              })
+              .whenComplete(() {
+                _runningCount--;
+                _processNextTask();
+              }),
+        );
       }
-      return;
+    } finally {
+      _schedulerActive = false;
     }
-
-    // 查找下一个待处理的任务
-    int nextIndex = -1;
-    for (int i = _currentIndex; i < _tasks.length; i++) {
-      if (_tasks[i].status == CheckStatus.waiting ||
-          _tasks[i].status == CheckStatus.skipped) {
-        nextIndex = i;
-        break;
-      }
-    }
-
-    // 如果没有待处理的任务，结束
-    if (nextIndex == -1 || !_isRunning) {
-      // 等待所有正在运行的任务完成
-      while (_runningCount > 0 && _isRunning) {
-        await Future.delayed(const Duration(milliseconds: 100));
-      }
-      _isRunning = false;
-      unawaited(WakelockPlus.disable());
-
-      // 对齐上游 finishCheckSession：必须收尾，否则 Debug.isChecking
-      // 永久为 true（MCP 调试被拒、书源列表进度条失真、Debug.log 校验分支常开）
-      _finishCheckSession();
-
-      // 完成回调由 _finishCheckSession 统一发出（那里也覆盖手动停止的路径）
-      AppLog().putDebug('校验完成');
-      return;
-    }
-
-    _currentIndex = nextIndex;
-    final task = _tasks[_currentIndex];
-    task.status = CheckStatus.checking;
-    task.startTime = DateTime.now();
-    _runningCount++;
-
-    // 异步执行校验任务
-    // 用 whenComplete 而不是 then+catchError：
-    // 无论 _executeCheckTask 成功、失败还是抛未捕获异常，都要把
-    // _runningCount 减回来并推进下一个任务，否则整批校验会永久停住
-    //（界面一直停在「开始校验 N 个书源」）。
-    unawaited(
-      _executeCheckTask(task)
-          .catchError((Object e) {
-            // 任务级异常已在 _executeCheckTask 内记录，这里只负责吞掉，
-            // 避免产生未捕获的 Future 错误。
-          })
-          .whenComplete(() {
-            _runningCount--;
-            if (_isRunning) {
-              unawaited(_processNextTask());
-            }
-          }),
-    );
   }
 
   /// 执行单个校验任务

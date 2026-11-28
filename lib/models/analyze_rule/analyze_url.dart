@@ -651,18 +651,22 @@ class AnalyzeUrl {
   /// cache/source/baseUrl/page/key…）并能真正 await `java.ajax`。
   Future<dynamic> _evalJsAsync(String jsStr, [dynamic result]) async {
     final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
-    if (baseUrl.isNotEmpty) analyzeRule.setBaseUrl(baseUrl);
-    final ret = await analyzeRule.evalJSAsync(
-      jsStr,
-      result: result,
-      extraBindings: _jsExtraBindings(),
-    );
-    // 规则里 java.headerMap.put(...) 写下的请求头，上游会直接影响本次
-    // 请求（java.headerMap 就是本对象的 headerMap），这里在求值后合并。
-    if (analyzeRule.jsHeaderOverrides.isNotEmpty) {
-      headerMap.addAll(analyzeRule.jsHeaderOverrides);
+    try {
+      if (baseUrl.isNotEmpty) analyzeRule.setBaseUrl(baseUrl);
+      final ret = await analyzeRule.evalJSAsync(
+        jsStr,
+        result: result,
+        extraBindings: _jsExtraBindings(),
+      );
+      // 规则里 java.headerMap.put(...) 写下的请求头，上游会直接影响本次
+      // 请求（java.headerMap 就是本对象的 headerMap），这里在求值后合并。
+      if (analyzeRule.jsHeaderOverrides.isNotEmpty) {
+        headerMap.addAll(analyzeRule.jsHeaderOverrides);
+      }
+      return ret;
+    } finally {
+      analyzeRule.dispose();
     }
-    return ret;
   }
 
   /// headerMap 序列化成 JSON 字符串注入 JS
@@ -1002,11 +1006,11 @@ class AnalyzeUrl {
   /// 执行 JS
   /// 评估 JS 代码（同步版本）
   dynamic _evalJsSync(String jsStr, [dynamic result]) {
+    // 同步 URL 模板每次调用都可能创建一个 QuickJS 运行时；3923 个书源
+    // 批量校验时若不释放会持续占用原生内存。
+    final manager = JsEngineManager.createSync();
     try {
       // 对应原项目：RhinoScriptEngine.eval(jsStr, scope, coroutineContext)
-
-      // 1. 创建 JS 引擎管理器
-      final manager = JsEngineManager.createSync();
 
       // 2. 取出 jsLib（稍后求值到当前引擎）
       //
@@ -1383,6 +1387,8 @@ class AnalyzeUrl {
     } catch (e) {
       LogUtils.e('JS执行错误', tag: 'AnalyzeUrl', error: e);
       return '';
+    } finally {
+      manager.disposeSync();
     }
   }
 
@@ -2559,15 +2565,19 @@ class AnalyzeUrl {
     try {
       // jsLib 的远程地址由 AnalyzeRule.evalJSAsync 内部先下载缓存
       final analyzeRule = _createAnalyzeRuleForJs();
-      // 异步执行 JS
-      return _toLoginCheckResult(
-        await analyzeRule.evalJSAsync(
-          jsStr,
-          result: result,
-          extraBindings: _jsExtraBindings(),
-          normalizeResponseResult: true,
-        ),
-      );
+      try {
+        // 异步执行 JS
+        return _toLoginCheckResult(
+          await analyzeRule.evalJSAsync(
+            jsStr,
+            result: result,
+            extraBindings: _jsExtraBindings(),
+            normalizeResponseResult: true,
+          ),
+        );
+      } finally {
+        analyzeRule.dispose();
+      }
     } catch (e) {
       LogUtils.e('AnalyzeUrl.evalJSAsync 执行错误', tag: 'AnalyzeUrl', error: e);
       return null;
