@@ -25,6 +25,13 @@ part 'book_source_view_model.g.dart';
 class BookSourceManageState {
   final List<BookSourcePart> sources;
   final List<BookSourcePart> selectedSources;
+
+  /// 选中项 URL 索引。
+  ///
+  /// 书源数上千时，列表项逐个用 `selectedSources.contains(source)` 判断
+  /// 会把拖动选择变成 O(n²)。这里按 URL 建索引，判断降为 O(1)，
+  /// 也避免 DB 流刷新出新的 BookSourcePart 实例后选中态丢失。
+  final Set<String> selectedSourceUrls;
   final bool isLoading;
   final String? error;
   final String searchKey; // 搜索关键字（对应原项目 searchView.query）
@@ -48,6 +55,7 @@ class BookSourceManageState {
   const BookSourceManageState({
     this.sources = const [],
     this.selectedSources = const [],
+    this.selectedSourceUrls = const <String>{},
     this.isLoading = false,
     this.error,
     this.searchKey = '',
@@ -74,9 +82,13 @@ class BookSourceManageState {
     Map<String, int>? bookshelfCounts,
     Map<String, String>? checkStatuses,
   }) {
+    final nextSelected = selectedSources ?? this.selectedSources;
     return BookSourceManageState(
       sources: sources ?? this.sources,
-      selectedSources: selectedSources ?? this.selectedSources,
+      selectedSources: nextSelected,
+      selectedSourceUrls: selectedSources != null
+          ? nextSelected.map((s) => s.bookSourceUrl).toSet()
+          : selectedSourceUrls,
       isLoading: isLoading ?? this.isLoading,
       error: error,
       searchKey: searchKey ?? this.searchKey,
@@ -612,9 +624,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 选择/取消选择书源
   void toggleSourceSelection(BookSourcePart source) {
     final selectedSources = List<BookSourcePart>.from(state.selectedSources);
+    final url = source.bookSourceUrl;
 
-    if (selectedSources.contains(source)) {
-      selectedSources.remove(source);
+    if (state.selectedSourceUrls.contains(url)) {
+      selectedSources.removeWhere((s) => s.bookSourceUrl == url);
     } else {
       selectedSources.add(source);
     }
@@ -631,22 +644,26 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   ///
   /// 对齐 txt_toc_rule_view_model.dart 的 `selectRule(rule, selected)` 实现。
   void setSourceSelection(BookSourcePart source, bool selected) {
+    final url = source.bookSourceUrl;
+    final contains = state.selectedSourceUrls.contains(url);
+    // 拖拽经过已选源时最常见；这里先返回，避免每次都复制 3923 项列表。
+    if (contains == selected) return;
+
     final selectedSources = List<BookSourcePart>.from(state.selectedSources);
-    final contains = selectedSources.contains(source);
     if (selected) {
-      if (!contains) selectedSources.add(source);
+      selectedSources.add(source);
     } else {
-      if (contains) selectedSources.remove(source);
+      selectedSources.removeWhere((s) => s.bookSourceUrl == url);
     }
-    // 仅在实际变化时才更新 state，避免无意义的 setState 重建
-    if (contains != selected || selectedSources.length != state.selectedSources.length) {
-      state = state.copyWith(selectedSources: selectedSources);
-    }
+    state = state.copyWith(selectedSources: selectedSources);
   }
 
   /// 全选/取消全选
   void selectAllSources() {
-    if (state.selectedSources.length == state.sources.length) {
+    final visibleSelected = state.sources
+        .where((s) => state.selectedSourceUrls.contains(s.bookSourceUrl))
+        .length;
+    if (visibleSelected == state.sources.length && visibleSelected > 0) {
       state = state.copyWith(selectedSources: []);
     } else {
       state = state.copyWith(selectedSources: List.from(state.sources));
@@ -841,7 +858,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   void revertSelection() {
     final newSelected = <BookSourcePart>[];
     for (final source in state.sources) {
-      if (!state.selectedSources.contains(source)) {
+      if (!state.selectedSourceUrls.contains(source.bookSourceUrl)) {
         newSelected.add(source);
       }
     }
@@ -857,7 +874,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     int maxIndex = -1;
 
     for (int i = 0; i < state.sources.length; i++) {
-      if (state.selectedSources.contains(state.sources[i])) {
+      if (state.selectedSourceUrls.contains(state.sources[i].bookSourceUrl)) {
         if (i < minIndex) minIndex = i;
         if (i > maxIndex) maxIndex = i;
       }

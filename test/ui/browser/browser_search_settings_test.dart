@@ -444,6 +444,32 @@ void main() {
     expect(codeView.contains('enableLocalSuggestions: false'), isTrue);
   });
 
+  test('书源校验完成后隐藏实时消息并用 URL Set 判断选中', () {
+    final adapter = read(
+      'lib/ui/book/source/manage/book_source_adapter.dart',
+    );
+    expect(adapter.contains('final debugMessage = Debug.isChecking'), isTrue);
+    expect(adapter.contains('? (Debug.debugMessageMap[source.bookSourceUrl]'), isTrue);
+
+    final state = read(
+      'lib/ui/book/source/manage/book_source_view_model.dart',
+    );
+    expect(state.contains('final Set<String> selectedSourceUrls'), isTrue);
+    expect(state.contains('nextSelected.map((s) => s.bookSourceUrl).toSet()'), isTrue);
+    expect(state.contains('if (contains == selected) return;'), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(
+      activity.contains(
+        'state.selectedSourceUrls.contains(source.bookSourceUrl)',
+      ),
+      isTrue,
+    );
+    expect(activity.contains('校验完成后不退出多选'), isTrue);
+  });
+
   test('所有语言都有新增设置文案', () {
     for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
       final data = jsonDecode(

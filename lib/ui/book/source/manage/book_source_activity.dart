@@ -312,6 +312,11 @@ class _BookSourceManageScreenState
         theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
 
     if (state.isMultiSelectMode) {
+      // 只计算一次当前可见列表的选中数，标题与全选图标共用；
+      // 筛选态下 selectedSources 可能包含被过滤掉的源，不能用它的长度。
+      final visibleSelectedCount = state.sources
+          .where((s) => state.selectedSourceUrls.contains(s.bookSourceUrl))
+          .length;
       // 多选模式 AppBar
       return AppBar(
         // 显示已选数量（对齐原项目 BookSourceActivity.upCountView：
@@ -324,11 +329,7 @@ class _BookSourceManageScreenState
         // 过滤掉部分已选源，用 selectedSources.length 会出现
         //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
         title: Text(
-          I18nFmt.selectedCountItems(
-            state.sources
-                .where((s) => state.selectedSources.contains(s))
-                .length,
-          ),
+          I18nFmt.selectedCountItems(visibleSelectedCount),
         ),
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -340,7 +341,8 @@ class _BookSourceManageScreenState
           // 全选/取消全选（对应原项目 selectAll）
           IconButton(
             icon: Icon(
-              state.selectedSources.length == state.sources.length
+              visibleSelectedCount == state.sources.length &&
+                      visibleSelectedCount > 0
                   ? Icons.deselect
                   : Icons.select_all,
             ),
@@ -836,7 +838,7 @@ class _BookSourceManageScreenState
           child: BookSourceItem(
             key: ValueKey(source.bookSourceUrl),
             source: source,
-            isSelected: state.selectedSources.contains(source),
+            isSelected: state.selectedSourceUrls.contains(source.bookSourceUrl),
             showSourceHost: state.showSourceHost,
             isHeader: isHeader,
             isDragEnabled: isManualSort,
@@ -931,7 +933,7 @@ class _BookSourceManageScreenState
   Set<int> _getSelectedIndices(BookSourceManageState state) {
     final indices = <int>{};
     for (var i = 0; i < state.sources.length; i++) {
-      if (state.selectedSources.contains(state.sources[i])) {
+      if (state.selectedSourceUrls.contains(state.sources[i].bookSourceUrl)) {
         indices.add(i);
       }
     }
@@ -1888,13 +1890,9 @@ class _BookSourceManageScreenState
     // 检查分组中是否有"失效"关键字
     for (final group in state.groups) {
       if (group.contains('invalid_label'.getString(context))) {
-        // 对齐原项目：校验完成后**不退出多选**
-        //（BookSourceActivity.checkSource 只启动校验，selection 保持不动）。
-        //
-        // 因此筛选后会出现「已选 3 项、但列表里只看到 2 个勾选」——
-        // 被过滤掉的书源仍在选中集合里，这是原项目的既有行为，不再
-        // 额外退出多选去「修复」它。
-
+        // 对齐上游：校验完成后不退出多选（BookSourceActivity.checkSource
+        // 只启动校验，selection 保持不动）。实时调试消息的隐藏由
+        // BookSourceItem 的 Debug.isChecking 门控负责，不在这里清选择。
         final searchKey = AppI18n.t('invalid_label');
         _searchController.text = searchKey;
         notifier.setSearchKey(searchKey);

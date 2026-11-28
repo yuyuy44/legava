@@ -78,8 +78,12 @@ class BookSourceItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 获取校验状态消息（对应原项目 Line 228-245）
-    final debugMessage = Debug.debugMessageMap[source.bookSourceUrl] ?? '';
+    // 获取校验状态消息（对应原项目 upCheckSourceMessage）：
+    // 实时消息只在校验会话进行中显示；校验完成后由持久化的检验状态接管，
+    // 否则最后一条调试消息会一直挂在源条目里，盖住「校验成功/失败」。
+    final debugMessage = Debug.isChecking
+        ? (Debug.debugMessageMap[source.bookSourceUrl] ?? '')
+        : '';
     final hasFinalMessage = _containsFinalMessage(debugMessage);
     final showDebugMessage = debugMessage.isNotEmpty;
     // 只有**本批里尚未结束**的书源才显示进度条。
