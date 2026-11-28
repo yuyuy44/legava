@@ -85,6 +85,35 @@ JsExtensions _createJsExtensionsWithSource(dynamic source) {
 
 /// 规则解析引擎工具类
 class AnalyzeRule {
+  /// 异步求值结果的固定通道名。
+  ///
+  /// 旧实现每次求值都生成一个唯一 channel；flutter_qjs_next 的原生表不提供
+  /// 真正注销，批量校验 3923 个源会无限累积通道。改为固定通道 + 请求 ID
+  /// 分发后，原生表始终只有一项。
+  static const String _asyncResultChannel = '__legadoAsyncResult';
+  static final Map<String, Completer<dynamic>> _asyncResultWaiters =
+      <String, Completer<dynamic>>{};
+  static int _asyncResultSeq = 0;
+
+  /// 固定结果通道的回调：按请求 ID 把结果送回对应的 completer。
+  static void _completeAsyncResult(dynamic args) {
+    dynamic payload = args;
+    if (payload is String) {
+      try {
+        payload = jsonDecode(payload);
+      } catch (_) {
+        return;
+      }
+    }
+    if (payload is! List || payload.length < 2) return;
+    final id = payload[0]?.toString();
+    if (id == null) return;
+    final waiter = _asyncResultWaiters.remove(id);
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete(payload[1]);
+    }
+  }
+
   /// 规则数据接口
   RuleDataInterface? _ruleData;
 
@@ -154,6 +183,12 @@ class AnalyzeRule {
 
   /// 当前引擎所属的共享作用域 key（null 表示私有引擎）
   String? _jsScopeKeyCache;
+
+  /// 是否由本实例创建并独占 JS runtime。
+  ///
+  /// 只有私有 runtime 能被本实例释放；共享作用域 runtime 由
+  /// [SharedJsScope] 统一管理，误释放会让其它规则实例崩溃。
+  bool _ownsPrivateRuntime = false;
 
   /// 桥接当前绑定的引擎（共享引擎被别的实例借用后需要重新注册）
   JavascriptRuntime? _bridgeBoundRuntime;
@@ -1430,7 +1465,14 @@ class AnalyzeRule {
         // jsLib 顶层可能调用 java.*/source.*；先注入稳定 bindings，
         // 再在 worker 内求值 jsLib，最后才跑规则脚本。
         prelude: _buildBindingsScript(null, script: ''),
-        setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
+        setup: (lib == null || lib.isEmpty)
+            ? null
+            : normalizeArrowParams(
+                normalizeInlineJsLib(
+                  lib,
+                  resolveUrl: SharedJsScope.getCachedJsSync,
+                ),
+              ),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
       );
@@ -1476,7 +1518,14 @@ class AnalyzeRule {
         normalizeArrowParams(script),
         scopeKey: key,
         prelude: _buildBindingsScript(null, script: ''),
-        setup: (lib == null || lib.isEmpty) ? null : normalizeArrowParams(lib),
+        setup: (lib == null || lib.isEmpty)
+            ? null
+            : normalizeArrowParams(
+                normalizeInlineJsLib(
+                  lib,
+                  resolveUrl: SharedJsScope.getCachedJsSync,
+                ),
+              ),
         bridgeOverrides:
             runtime == null ? null : JsBridge.exportCallbacks(runtime),
         channelHandlers: <String, void Function(dynamic)>{
@@ -1551,7 +1600,7 @@ class AnalyzeRule {
     bool forceAsync = false,
   }) async {
     final profile = beginJsEvalProfile();
-    String? asyncHandlerToClean;
+    String? asyncResultId;
     try {
       _ensureBridgeBound();
 
@@ -1619,15 +1668,11 @@ class AnalyzeRule {
         // 异步脚本：使用 Promise + sendMessage 机制获取结果
         final completer = Completer<dynamic>();
 
-        // 注册一次性结果回调
-        final resultHandler =
-            '_evalAsyncResult_${DateTime.now().millisecondsSinceEpoch}';
-        asyncHandlerToClean = resultHandler;
-        _jsBridge!.register(resultHandler, (args) {
-          if (!completer.isCompleted) {
-            completer.complete(args);
-          }
-        });
+        // 注册固定结果通道；请求 ID 由 JS 回传后分发给当前 completer。
+        const resultHandler = _asyncResultChannel;
+        asyncResultId = 'async_${_asyncResultSeq++}';
+        _asyncResultWaiters[asyncResultId] = completer;
+        _jsBridge!.register(resultHandler, _completeAsyncResult);
 
         // 包装异步脚本：执行完成后通过 sendMessage 返回结果
         //
@@ -1693,9 +1738,9 @@ class AnalyzeRule {
                 }
                 __asyncResult = __arr;
               }
-              sendMessage('$resultHandler', JSON.stringify(__asyncResult === undefined ? null : __asyncResult));
+              sendMessage('$resultHandler', JSON.stringify(['$asyncResultId', __asyncResult === undefined ? null : __asyncResult]));
             } catch (e) {
-              sendMessage('$resultHandler', JSON.stringify('$_asyncJsErrorMarker' + String(e)));
+              sendMessage('$resultHandler', JSON.stringify(['$asyncResultId', '$_asyncJsErrorMarker' + String(e)]));
             }
           })();
         ''';
@@ -1715,9 +1760,7 @@ class AnalyzeRule {
           usedWorker = await _tryEvalAsyncInWorker(
             '$bindingsScript$asyncWrappedScript',
             resultHandler: resultHandler,
-            channelHandler: (args) {
-              if (!completer.isCompleted) completer.complete(args);
-            },
+            channelHandler: _completeAsyncResult,
           );
           // worker 跑完却没触发结果通道时回落原路径，避免白等 30s
           if (usedWorker && !completer.isCompleted) usedWorker = false;
@@ -1832,8 +1875,8 @@ class AnalyzeRule {
       }
       return null;
     } finally {
-      if (asyncHandlerToClean != null) {
-        _jsBridge?.unregister(asyncHandlerToClean);
+      if (asyncResultId != null) {
+        _asyncResultWaiters.remove(asyncResultId);
       }
       finishJsEvalProfile(
         profile,
@@ -1842,6 +1885,27 @@ class AnalyzeRule {
         sourceUrl: _debugSourceKey(),
       );
     }
+  }
+
+  /// 释放本实例独占的 JS runtime。
+  ///
+  /// 批量校验会为无 jsLib 的书源创建大量私有 runtime；不释放会持续占用
+  /// 原生内存，最终导致进程被系统杀掉。共享 runtime 不在这里释放。
+  void dispose() {
+    if (_ownsPrivateRuntime) {
+      final runtime = _jsRuntime;
+      _ownsPrivateRuntime = false;
+      _jsRuntime = null;
+      _bridgeBoundRuntime = null;
+      if (runtime != null) {
+        try {
+          runtime.dispose();
+        } catch (_) {}
+      }
+    }
+    _stringRuleCache.clear();
+    _regexCache.clear();
+    _scriptCache.clear();
   }
 
   /// 清除缓存

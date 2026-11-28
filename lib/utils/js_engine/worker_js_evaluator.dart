@@ -42,6 +42,7 @@ import 'package:flutter_qjs_next/flutter_qjs.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/js_packages.dart';
+import '../../helpers/js_source_runtime.dart';
 import '../../helpers/sync_webview.dart';
 import 'isolate_gate.dart';
 import 'js_polyfill.dart';
@@ -254,6 +255,13 @@ class WorkerJsEvaluator {
   /// Dart 异常、也没有崩溃日志的极小概率闪退。
   int _inFlight = 0;
 
+  /// 同一 evaluator 的求值队列。
+  ///
+  /// IsolateGate 只有单个 reply 槽，命令也没有 requestId；并发求值会让
+  /// 任意 waiter 拿到别人的结果，并把一次性通道写进错误的 completer。
+  /// worker 本身也是串行处理命令，这里在入口排队即可。
+  Future<void> _evalQueue = Future.value();
+
   /// 已下发过 setup 的作用域。多个书源共用同一个 isolate，但各有自己的
   /// QuickJS runtime / 全局状态，setup 必须按作用域记，不能全局只发一次。
   final Set<String> _setupSentScopes = <String>{};
@@ -367,6 +375,34 @@ class WorkerJsEvaluator {
   /// `InfoMap.saveNow()`）。这条附加脚本必须在同一个 worker、同一次求值
   /// 之后执行——另起求值会丢掉脚本刚改过的状态。
   Future<WorkerEvalResult> evaluateDetailed(
+    String script, {
+    String? scopeKey,
+    String? prelude,
+    String? setup,
+    Map<String, Function>? bridgeOverrides,
+    Map<String, void Function(dynamic)>? channelHandlers,
+    String? postScript,
+  }) async {
+    final previous = _evalQueue;
+    final done = Completer<void>();
+    _evalQueue = done.future;
+    await previous;
+    try {
+      return await _evaluateDetailedOnce(
+        script,
+        scopeKey: scopeKey,
+        prelude: prelude,
+        setup: setup,
+        bridgeOverrides: bridgeOverrides,
+        channelHandlers: channelHandlers,
+        postScript: postScript,
+      );
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<WorkerEvalResult> _evaluateDetailedOnce(
     String script, {
     String? scopeKey,
     String? prelude,
@@ -778,10 +814,18 @@ void _workerMain(Map<String, dynamic> init) {
       final prelude = message['prelude']?.toString();
       if (prelude != null && prelude.isNotEmpty) {
         try {
-          runtime.evaluate(prelude);
-          preludeDoneByScope[scopeKey] = true;
+          final evaluated = runtime.evaluate(prelude);
+          // QuickJS 的 JS 异常不抛 Dart 异常，而是写在 isError；旧代码
+          // 无条件标记成功，导致 jsLib 再也不会重试，函数定义永久缺失。
+          if (!evaluated.isError) {
+            preludeDoneByScope[scopeKey] = true;
+          } else {
+            debugPrint(
+              '[WorkerJsEvaluator] prelude 求值失败: ${evaluated.stringResult}',
+            );
+          }
         } catch (e) {
-          debugPrint('[WorkerJsEvaluator] prelude 求值失败: $e');
+          debugPrint('[WorkerJsEvaluator] prelude 求值异常: $e');
         }
       }
     }
@@ -789,10 +833,22 @@ void _workerMain(Map<String, dynamic> init) {
       final setup = message['setup']?.toString();
       if (setup != null && setup.isNotEmpty) {
         try {
-          runtime.evaluate(setup);
-          setupDoneByScope[scopeKey] = true;
+          // 与主 isolate 一致地处理 JSON 形式 jsLib 和已缓存远程 JS；
+          // 直接 evaluate 会把 JSON 当脚本，导致函数定义全部丢失。
+          // 这里不再依赖 evaluateInlineJsLib 的 void 返回，逐段检查 isError。
+          final normalized = normalizeInlineJsLib(setup);
+          if (normalized.isNotEmpty) {
+            final evaluated = runtime.evaluate(normalized);
+            if (!evaluated.isError) {
+              setupDoneByScope[scopeKey] = true;
+            } else {
+              debugPrint(
+                '[WorkerJsEvaluator] jsLib 求值失败: ${evaluated.stringResult}',
+              );
+            }
+          }
         } catch (e) {
-          debugPrint('[WorkerJsEvaluator] jsLib 求值失败: $e');
+          debugPrint('[WorkerJsEvaluator] jsLib 求值异常: $e');
         }
       }
     }

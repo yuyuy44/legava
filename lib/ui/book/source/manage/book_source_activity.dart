@@ -1564,7 +1564,7 @@ class _BookSourceManageScreenState
             if (missingReport != null)
               TextButton(
                 onPressed: () {
-                  Navigator.pop(ctx);
+                  // 子弹窗叠加显示，关闭后回到校验结果列表。
                   _showMissingPackagesDialog(context, missingReport);
                 },
                 child: const Text('查看兼容缺口'),

@@ -40,20 +40,24 @@ class BookInfoParser {
 
     // 创建AnalyzeRule实例
     final analyzeRule = AnalyzeRule(ruleData: book, source: source);
-    analyzeRule.setContent(html);
-    analyzeRule.setBaseUrl(baseUrl);
-    analyzeRule.setRedirectUrl(redirectUrl);
+    try {
+      analyzeRule.setContent(html);
+      analyzeRule.setBaseUrl(baseUrl);
+      analyzeRule.setRedirectUrl(redirectUrl);
 
-    // 执行解析
-    await _analyzeBookInfo(
-      book,
-      html,
-      analyzeRule,
-      source,
-      baseUrl,
-      redirectUrl,
-      canReName,
-    );
+      // 执行解析
+      await _analyzeBookInfo(
+        book,
+        html,
+        analyzeRule,
+        source,
+        baseUrl,
+        redirectUrl,
+        canReName,
+      );
+    } finally {
+      analyzeRule.dispose();
+    }
   }
 
   /// 执行书籍信息解析

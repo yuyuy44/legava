@@ -429,34 +429,48 @@ void injectSourceRuntimeGlobals(JavascriptRuntime engine, dynamic source) {
 /// 下无法下载，[resolveUrl] 用于读取**已缓存**的源码（如
 /// SharedJsScope.getCachedJsSync），取不到就跳过——由异步入口
 /// （evalJSAsync / prefetchRemoteJsLib）负责补下载。
-void evaluateInlineJsLib(
-  JavascriptRuntime engine,
+/// 把 jsLib 规范化为可直接求值的 JS 源码。
+///
+/// `{"name": "代码或 URL"}` 形式需要展开；远程 URL 只在同步路径读取已缓存
+/// 源码，取不到则跳过，保留原行为。
+String normalizeInlineJsLib(
   String? jsLib, {
   String? Function(String url)? resolveUrl,
 }) {
-  if (jsLib == null || jsLib.trim().isEmpty) return;
+  if (jsLib == null || jsLib.trim().isEmpty) return '';
   final trimmed = jsLib.trimLeft();
   if (trimmed.startsWith('{')) {
     try {
       final decoded = jsonDecode(jsLib);
       if (decoded is Map) {
+        final parts = <String>[];
         for (final value in decoded.values) {
           if (value is! String || value.trim().isEmpty) continue;
           final uri = Uri.tryParse(value);
           if (uri != null && uri.hasScheme) {
             final cached = resolveUrl?.call(value);
             if (cached != null && cached.trim().isNotEmpty) {
-              engine.evaluate(cached);
+              parts.add(cached);
             }
             continue;
           }
-          engine.evaluate(value);
+          parts.add(value);
         }
-        return;
+        return parts.join('\n');
       }
     } catch (_) {
       // 不是合法 JSON，按普通 JS 处理
     }
   }
-  engine.evaluate(jsLib);
+  return jsLib;
+}
+
+void evaluateInlineJsLib(
+  JavascriptRuntime engine,
+  String? jsLib, {
+  String? Function(String url)? resolveUrl,
+}) {
+  final normalized = normalizeInlineJsLib(jsLib, resolveUrl: resolveUrl);
+  if (normalized.isEmpty) return;
+  engine.evaluate(normalized);
 }

@@ -356,8 +356,9 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                                 unawaited(
                                   prefs.setStringList(_ttsUrlKey, cachedUrls),
                                 );
-                                Navigator.of(dialogContext).pop();
-                                _importOnline();
+                                // 对齐上游 delCallBack：原地刷新历史列表，
+                                // 不重建弹窗，避免丢失已输入的 URL。
+                                setDialogState(() {});
                               },
                             ),
                             onTap: () {

@@ -271,6 +271,7 @@ class BookChapterListParser {
     bool log = false,
   }) async {
     final analyzeRule = AnalyzeRule(ruleData: book, source: bookSource);
+    try {
     analyzeRule.setContent(body);
     analyzeRule.setBaseUrl(baseUrl);
     analyzeRule.setRedirectUrl(redirectUrl);
@@ -385,6 +386,9 @@ class BookChapterListParser {
     }
 
     return (chapterList, nextUrlList);
+    } finally {
+      analyzeRule.dispose();
+    }
   }
 
   /// 受控并发获取分页章节（对应原项目 mapAsync(threadCount) 逻辑）

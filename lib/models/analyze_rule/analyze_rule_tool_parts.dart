@@ -1341,6 +1341,7 @@ $bindingsScript
       //（对齐上游 SharedJsScope）。
       _jsRuntime = shared;
       _jsScopeKeyCache = scopeKey;
+      _ownsPrivateRuntime = false;
       _ensureBridgeBound();
       // 共享运行时是在 bridge 注册**之前**创建的（那时 Packages/java/source
       // 都还不存在），顶层用到它们的 jsLib 会在第一句就失败、后面所有函数
@@ -1374,6 +1375,7 @@ $bindingsScript
     // XMLHttpRequest + fetch 能力。
     _jsRuntime = JsEngineManager.createRuntime();
     _jsScopeKeyCache = null;
+    _ownsPrivateRuntime = true;
 
     // 注意：jsLib 的求值不在这里做 —— 必须等 _ensureBridgeBound() 注册完
     // java / source / Packages 之后才能跑（见 _evalJsLibIntoRuntime 的说明）。

@@ -768,7 +768,7 @@ class _ImportBookSourceDialogState
             actions: [
               TextButton(
                 onPressed: () {
-                  Navigator.pop(ctx);
+                  // 对齐上游：规则选择弹窗叠在替换详情上，选择后回到详情。
                   unawaited(_showRulePicker(item, index));
                 },
                 child: const Text('选择规则'),

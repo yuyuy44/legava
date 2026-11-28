@@ -91,6 +91,7 @@ class BookContentParser {
 
       // 创建AnalyzeRule实例
       final analyzeRule = AnalyzeRule(ruleData: book, source: source);
+      try {
       analyzeRule.setContent(html);
       analyzeRule.setBaseUrl(baseUrl);
       analyzeRule.setRedirectUrl(redirectUrl);
@@ -319,6 +320,9 @@ class BookContentParser {
       }
 
       return contentStr;
+      } finally {
+        analyzeRule.dispose();
+      }
     } catch (e) {
       // 对齐上游：`ContentEmptyException` / `NoStackTraceException` 原样抛出。
       // 上层（校验书源/换源/阅读器）靠它区分「正文为空」「缓存已更新」与其他失败，
@@ -385,6 +389,7 @@ class BookContentParser {
     bool printLog,
   ) async {
     final analyzeRule = AnalyzeRule(ruleData: book, source: bookSource);
+    try {
     analyzeRule.setContent(body);
     analyzeRule.setBaseUrl(baseUrl);
     analyzeRule.setRedirectUrl(redirectUrl);
@@ -438,6 +443,9 @@ class BookContentParser {
     }
 
     return (content, nextUrlList);
+    } finally {
+      analyzeRule.dispose();
+    }
   }
 
   /// 解码HTML实体（对应原项目 StringEscapeUtils.unescapeHtml4）
@@ -868,6 +876,7 @@ class BookContentParser {
     );
 
     final analyzeRule = AnalyzeRule(source: bookSource);
+    try {
     analyzeRule.setChapter(chapters.first);
     analyzeRule.setBatchContext(context);
     analyzeRule.setBaseUrl(
@@ -901,6 +910,9 @@ class BookContentParser {
       msg: '≡批量下载完成,成功${context.savedCount()}章,未回存${missing.length}章',
     );
     return missing;
+    } finally {
+      analyzeRule.dispose();
+    }
   }
 
   /// 判断一段文本是否是 JS（`<js>` 之外的裸脚本：含 java./JSON./function/=> 等）

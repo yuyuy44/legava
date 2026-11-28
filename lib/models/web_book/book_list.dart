@@ -75,6 +75,7 @@ class BookListParser {
 
       // 创建 AnalyzeRule 实例（对应原项目 Line 55-58）
       final analyzeRule = AnalyzeRule(source: source);
+      try {
       analyzeRule.setContent(html);
       if (baseUrl != null) {
         analyzeRule.setBaseUrl(baseUrl);
@@ -219,6 +220,9 @@ class BookListParser {
         msg: '◇书籍总数:${uniqueBooks.length}',
       );
       return uniqueBooks;
+      } finally {
+        analyzeRule.dispose();
+      }
     } catch (e) {
       // 对齐上游 BookList.kt：**不包装异常**，原样抛出。
       // 上游空响应/正文为空/规则错误都是带着自己的文案直接冒泡

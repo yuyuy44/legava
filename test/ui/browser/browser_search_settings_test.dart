@@ -260,9 +260,30 @@ void main() {
     final collector = read('lib/utils/js_engine/isolate_gate.dart');
     expect(collector.contains('void unregisterBridge(String name)'), isTrue);
 
+    expect(worker.contains('Future<void> _evalQueue'), isTrue);
+    expect(worker.contains('bool get isError') || worker.contains('evaluated.isError'), isTrue);
+
     final rule = read('lib/models/analyze_rule/analyze_rule_tool.dart');
     expect(rule.contains('prelude: _buildBindingsScript(null, script: \'\')'), isTrue);
-    expect(rule.contains('_jsBridge?.unregister(asyncHandlerToClean)'), isTrue);
+    expect(rule.contains("static const String _asyncResultChannel"), isTrue);
+    expect(rule.contains('_asyncResultWaiters[asyncResultId] = completer'), isTrue);
+    expect(rule.contains('_completeAsyncResult'), isTrue);
+    expect(rule.contains('void dispose()'), isTrue);
+    expect(rule.contains('runtime.dispose()'), isTrue);
+
+    final jsSource = read('lib/helpers/js_source_runtime.dart');
+    expect(jsSource.contains('String normalizeInlineJsLib('), isTrue);
+  });
+
+  test('批量校验链路释放私有 JS runtime', () {
+    for (final path in [
+      'lib/models/web_book/book_list.dart',
+      'lib/models/web_book/book_info.dart',
+      'lib/models/web_book/book_chapter_list.dart',
+      'lib/models/web_book/book_content.dart',
+    ]) {
+      expect(read(path).contains('analyzeRule.dispose()'), isTrue, reason: path);
+    }
   });
 
   test('校验书源关键词弹窗对齐上游语义', () {
@@ -287,6 +308,44 @@ void main() {
     ) as Map<String, dynamic>;
     expect(data['search_book_key'], '搜索书名、作者');
     expect(data['check_keyword_hint'], contains('校验搜索规则'));
+  });
+
+  test('子弹窗不关闭父弹窗', () {
+    final sourceManage = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(sourceManage.contains('_showMissingPackagesDialog(context, missingReport);'), isTrue);
+    expect(
+      RegExp(
+        r'_showMissingPackagesDialog\(context, missingReport\);',
+      ).hasMatch(sourceManage),
+      isTrue,
+    );
+    expect(
+      !sourceManage.contains('Navigator.pop(ctx);\n                  _showMissingPackagesDialog'),
+      isTrue,
+    );
+
+    final importSource = read(
+      'lib/ui/association/import_book_source_dialog.dart',
+    );
+    expect(
+      !importSource.contains('Navigator.pop(ctx);\n                  unawaited(_showRulePicker'),
+      isTrue,
+    );
+
+    for (final path in [
+      'lib/ui/book/read/config/speak_engine_dialog.dart',
+      'lib/ui/book/read/config/speak_engine_list_dialog.dart',
+    ]) {
+      final text = read(path);
+      expect(text.contains('setDialogState(() {});'), isTrue, reason: path);
+      expect(
+        !text.contains('Navigator.of(dialogContext).pop();\n                                _importOnline();'),
+        isTrue,
+        reason: path,
+      );
+    }
   });
 
   test('源编辑器选择菜单已本地化', () {
