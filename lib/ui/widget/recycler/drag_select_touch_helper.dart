@@ -38,9 +38,20 @@
 library;
 
 import 'dart:async'; // Timer
+import 'dart:ui' as ui show Image;
 
+import 'package:flutter/gestures.dart'
+    show
+        DelayedMultiDragGestureRecognizer,
+        Drag,
+        DragEndDetails,
+        DragUpdateDetails,
+        ImmediateMultiDragGestureRecognizer,
+        MultiDragGestureRecognizer,
+        PointerDownEvent;
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart'; // RenderSliverList
+import 'package:flutter/rendering.dart'; // RenderSliverMultiBoxAdaptor
+import 'package:super_sliver_list/super_sliver_list.dart';
 
 /// 拖拽选择模式枚举（对齐原项目 Line 69-72）
 enum SelectMode {
@@ -67,6 +78,43 @@ enum EdgeType {
 }
 
 /// 拖拽选择回调接口（对齐原项目 Line 783-806 Callback）
+/// 列表项拖拽排序手柄。
+///
+/// 统一使用公共列表的轻量排序手势，不再区分列表大小。
+/// [delayed] 用于整行排序：长按照明后才启动；独立手柄用即时启动。
+class ReorderDragHandle extends StatelessWidget {
+  const ReorderDragHandle({
+    super.key,
+    required this.index,
+    required this.child,
+    this.enabled = true,
+    this.delayed = false,
+  });
+
+  final int index;
+  final Widget child;
+  final bool enabled;
+  final bool delayed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: enabled
+          ? (PointerDownEvent event) {
+              context
+                  .findAncestorStateOfType<DragSelectReorderableListViewState>()
+                  ?.startLightweightReorder(
+                    index,
+                    event,
+                    delayed: delayed,
+                  );
+            }
+          : null,
+      child: child,
+    );
+  }
+}
+
 abstract class DragSelectCallback {
   /// 是否允许多选
   bool isIndexSelectable(int index) => true;
@@ -413,8 +461,8 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   ///
   /// CustomScrollView 多 SliverList 场景下，触摸点可能命中其中任意一个，
   /// 需遍历所有 SliverList 才能正确定位。
-  void _findAllSliverLists(RenderObject parent, List<RenderSliverList> result) {
-    if (parent is RenderSliverList) {
+  void _findAllSliverLists(RenderObject parent, List<RenderSliverMultiBoxAdaptor> result) {
+    if (parent is RenderSliverMultiBoxAdaptor) {
       result.add(parent);
       return;
     }
@@ -679,8 +727,11 @@ class DragSelectReorderableListView extends StatefulWidget {
   /// 子项构造器（对应 ReorderableListView.builder 的 itemBuilder）
   final IndexedWidgetBuilder itemBuilder;
 
-  /// 排序回调（对应 ReorderableListView 的 onReorderItem）
+  /// 排序回调：拖动中调用，只做内存换位，保持跟手。
   final ReorderCallback onReorder;
+
+  /// 排序落库回调：松手后调用一次，对应原项目 onClearView。
+  final VoidCallback? onReorderCommit;
 
   /// 拖拽选择回调
   final DragSelectCallback callback;
@@ -731,6 +782,7 @@ class DragSelectReorderableListView extends StatefulWidget {
     this.controller,
     this.slideSelect = true,
     this.reorderEnabled = true,
+    this.onReorderCommit,
     this.keyBuilder,
     this.useExternalDragHandle = false,
   });
@@ -766,12 +818,20 @@ class DragSelectReorderableListViewState
   int _lastRealEnd = _noPosition;
 
   bool _isDragSelecting = false; // 是否正在拖拽多选
+  int? _reorderIndex; // 轻量排序当前项索引（大列表 SuperSliverList 路径）
+  int? _reorderTargetIndex; // 拖拽悬停的目标索引，用于高亮反馈
+  bool _reorderCommitted = false;
+  OverlayEntry? _reorderOverlay;
+  ui.Image? _reorderImage;
+  Offset _reorderOverlayOffset = Offset.zero;
+  Offset _reorderGrabOffset = Offset.zero;
+  Size _reorderOverlaySize = Size.zero;
   Timer? _autoScrollTimer;
   double _scrollVelocity = 0.0;
 
   // 缓存 RenderSliverList 引用，避免 onPointerMove 每次都递归遍历 render tree
   // 在 _activeDragSelect 时缓存，在 _inactiveSelect 时清空
-  List<RenderSliverList>? _cachedSliverLists;
+  List<RenderSliverMultiBoxAdaptor>? _cachedSliverLists;
 
   // 拖拽多选潜在起始状态（对应原项目按下时记录，移动时激活）
   // 避免在 onPointerDown 立即激活 _activeDragSelect，
@@ -820,10 +880,237 @@ class DragSelectReorderableListViewState
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
+    _reorderOverlay?.remove();
+    _reorderOverlay = null;
+    _reorderImage?.dispose();
+    _reorderImage = null;
     if (_ownsController) {
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  /// 大列表轻量排序入口。
+  ///
+  /// 复用 ImmediateMultiDragGestureRecognizer，只负责把指针位置映射到
+  /// 列表索引并回调 [DragSelectReorderableListView.onReorder]；
+  /// 不创建 SliverReorderableList 的排序 overlay/kept-alive 列表。
+  void startLightweightReorder(
+    int index,
+    PointerDownEvent event, {
+    bool delayed = false,
+  }) {
+    if (!widget.reorderEnabled ||
+        index < 0 ||
+        index >= widget.itemCount ||
+        _reorderIndex != null) {
+      return;
+    }
+    _reorderIndex = index;
+    _reorderTargetIndex = index;
+    _reorderCommitted = false;
+    _createReorderOverlay(index, event.position);
+    if (mounted) setState(() {});
+
+    final MultiDragGestureRecognizer recognizer = delayed
+        ? DelayedMultiDragGestureRecognizer(debugOwner: this)
+        : ImmediateMultiDragGestureRecognizer(debugOwner: this);
+    recognizer
+      ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+      ..onStart = (_) => _LightweightReorderDrag(this);
+    recognizer.addPointer(event);
+  }
+
+  /// 截取当前行生成跟随指针的拖拽浮层（对齐原生 ItemTouchHelper 的 drag shadow）。
+  void _createReorderOverlay(int index, Offset pointerPosition) {
+    final boundary = _findChildBoundaryForIndex(index);
+    if (boundary == null || !boundary.hasSize || !mounted) return;
+    final topLeft = boundary.localToGlobal(Offset.zero);
+    // 即使截图失败，也必须用当前行位置初始化拖动上边界，
+    // 否则位置判定会沿用上一次拖拽的 grabOffset。
+    _reorderGrabOffset = pointerPosition - topLeft;
+    _reorderOverlayOffset = topLeft;
+    try {
+      final image = boundary.toImageSync(
+        pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      );
+      _reorderImage = image;
+      _reorderOverlaySize = boundary.size;
+      _reorderOverlay = OverlayEntry(
+        builder: (_) => Positioned(
+          left: _reorderOverlayOffset.dx,
+          top: _reorderOverlayOffset.dy,
+          child: IgnorePointer(
+            child: Material(
+              color: Colors.transparent,
+              elevation: 8,
+              shadowColor: Colors.black54,
+              child: RawImage(
+                image: image,
+                width: _reorderOverlaySize.width,
+                height: _reorderOverlaySize.height,
+              ),
+            ),
+          ),
+        ),
+      );
+      Overlay.of(context).insert(_reorderOverlay!);
+    } catch (_) {
+      // 截图失败时退化为原位置高亮，不影响排序本身。
+      _reorderImage?.dispose();
+      _reorderImage = null;
+      _reorderOverlay?.remove();
+      _reorderOverlay = null;
+    }
+  }
+
+  RenderRepaintBoundary? _findChildBoundaryForIndex(int index) {
+    final root = context.findRenderObject();
+    if (root == null) return null;
+    final lists = <RenderSliverMultiBoxAdaptor>[];
+    _findAllSliverLists(root, lists);
+    for (final sliverList in lists) {
+      RenderBox? child = sliverList.firstChild;
+      while (child != null) {
+        final parentData = child.parentData;
+        if (parentData is SliverMultiBoxAdaptorParentData &&
+            parentData.index == index) {
+          RenderObject? candidate = child;
+          while (candidate != null) {
+            if (candidate is RenderRepaintBoundary) return candidate;
+            if (candidate is RenderProxyBox) {
+              candidate = candidate.child;
+            } else {
+              return null;
+            }
+          }
+        }
+        child = sliverList.childAfter(child);
+      }
+    }
+    return null;
+  }
+
+  void _moveReorderOverlay(Offset globalPosition) {
+    if (_reorderOverlay == null) return;
+    _reorderOverlayOffset = globalPosition - _reorderGrabOffset;
+    _reorderOverlay!.markNeedsBuild();
+  }
+
+  /// 收集当前可见列表项的全局矩形，按 index 索引。
+  Map<int, Rect> _visibleReorderRects() {
+    final result = <int, Rect>{};
+    final root = context.findRenderObject();
+    if (root == null) return result;
+    final lists = <RenderSliverMultiBoxAdaptor>[];
+    _findAllSliverLists(root, lists);
+    for (final sliverList in lists) {
+      RenderBox? child = sliverList.firstChild;
+      while (child != null) {
+        if (child.hasSize && child.attached) {
+          final parentData = child.parentData;
+          if (parentData is SliverMultiBoxAdaptorParentData) {
+            final index = parentData.index;
+            if (index != null && index >= 0 && index < widget.itemCount) {
+              final topLeft = child.localToGlobal(Offset.zero);
+              result[index] = Rect.fromLTWH(
+                topLeft.dx,
+                topLeft.dy,
+                child.size.width,
+                child.size.height,
+              );
+            }
+          }
+        }
+        child = sliverList.childAfter(child);
+      }
+    }
+    return result;
+  }
+
+  /// 按 Flutter SliverReorderableList 原生规则计算插入位置。
+  ///
+  /// 与 `RenderSliverReorderableList._dragUpdateItems` 一致：
+  /// - 浮层起点进入目标行前半段 → 插到该行之前；
+  /// - 浮层终点进入目标行后半段 → 插到该行之后；
+  /// - 已在目标行下方/上方时继续修正方向。
+  int? _nativeReorderInsertionIndex(double proxyStart, double proxyEnd) {
+    final current = _reorderIndex;
+    if (current == null) return null;
+    final rects = _visibleReorderRects();
+    if (rects.isEmpty) return null;
+
+    var newIndex = current;
+    final indexes = rects.keys.toList()..sort();
+    for (final index in indexes) {
+      final rect = rects[index]!;
+      final itemStart = rect.top;
+      final itemEnd = rect.bottom;
+      final itemMiddle = itemStart + rect.height / 2;
+
+      if (index == current) {
+        // 与原生一致：原拖动项只在浮层终点落回自身后半段时保持原位。
+        if (itemMiddle <= proxyEnd && proxyEnd <= itemEnd) {
+          newIndex = current;
+        }
+        continue;
+      }
+      if (itemStart <= proxyStart && proxyStart <= itemMiddle) {
+        newIndex = index;
+        break;
+      }
+      if (itemMiddle <= proxyEnd && proxyEnd <= itemEnd) {
+        newIndex = index + 1;
+        break;
+      }
+      if (itemEnd < proxyStart && newIndex < index + 1) {
+        newIndex = index + 1;
+      } else if (proxyEnd < itemStart && newIndex > index) {
+        newIndex = index;
+      }
+    }
+    return newIndex;
+  }
+
+  void _updateLightweightReorder(Offset globalPosition) {
+    final current = _reorderIndex;
+    if (current == null) return;
+    _moveReorderOverlay(globalPosition);
+
+    final proxyStart = globalPosition.dy - _reorderGrabOffset.dy;
+    final itemHeight = _reorderOverlaySize.height > 0
+        ? _reorderOverlaySize.height
+        : (_visibleReorderRects()[current]?.height ?? 0);
+    final proxyEnd = proxyStart + itemHeight;
+    final insertion = _nativeReorderInsertionIndex(proxyStart, proxyEnd);
+    if (insertion != null) {
+      // 与 Flutter onReorderItem 一致：目标在移除项之后时索引减一。
+      final adjusted = insertion > current ? insertion - 1 : insertion;
+      final clamped = adjusted.clamp(0, widget.itemCount - 1);
+      if (clamped != current) {
+        widget.onReorder(current, clamped);
+        _reorderCommitted = true;
+        _reorderIndex = clamped;
+        _reorderTargetIndex = clamped;
+        if (mounted) setState(() {});
+      }
+    }
+    _handleAutoScroll(globalPosition);
+  }
+
+  void _finishLightweightReorder() {
+    _reorderIndex = null;
+    _reorderTargetIndex = null;
+    _stopAutoScroll();
+    _reorderOverlay?.remove();
+    _reorderOverlay = null;
+    _reorderImage?.dispose();
+    _reorderImage = null;
+    if (_reorderCommitted) {
+      _reorderCommitted = false;
+      widget.onReorderCommit?.call();
+    }
+    if (mounted) setState(() {});
   }
 
   /// 长按进入多选时由列表项调用：立即激活拖拽选择态，
@@ -966,7 +1253,7 @@ class DragSelectReorderableListViewState
       final scrollableRenderObject = context.findRenderObject();
       if (scrollableRenderObject == null) return null;
 
-      final lists = <RenderSliverList>[];
+      final lists = <RenderSliverMultiBoxAdaptor>[];
       _findAllSliverLists(scrollableRenderObject, lists);
       if (lists.isEmpty) return null;
 
@@ -979,7 +1266,7 @@ class DragSelectReorderableListViewState
 
   /// 在 sliverLists 中查找包含 globalPosition 的 item index
   int? _findIndexInSliverLists(
-    List<RenderSliverList> sliverLists,
+    List<RenderSliverMultiBoxAdaptor> sliverLists,
     Offset globalPosition,
   ) {
     for (final sliverList in sliverLists) {
@@ -1013,8 +1300,8 @@ class DragSelectReorderableListViewState
     return null;
   }
 
-  void _findAllSliverLists(RenderObject parent, List<RenderSliverList> result) {
-    if (parent is RenderSliverList) {
+  void _findAllSliverLists(RenderObject parent, List<RenderSliverMultiBoxAdaptor> result) {
+    if (parent is RenderSliverMultiBoxAdaptor) {
       result.add(parent);
       return;
     }
@@ -1111,6 +1398,8 @@ class DragSelectReorderableListViewState
     // ReorderableDelayedDragStartListener 仍可正常工作（长按触发排序）
     return Listener(
       onPointerDown: (event) {
+        // 正在轻量排序时不进入多选潜在态，避免两个手势互相抢指针。
+        if (_reorderIndex != null) return;
         // 优化：无选中项时跳过所有处理（避免 _getIndexFromPosition 的 render tree 遍历）
         // 对应原项目 DragSelectTouchHelper 在无选中项时不拦截事件
         if (widget.selectedIndices.isEmpty) return;
@@ -1138,6 +1427,8 @@ class DragSelectReorderableListViewState
         }
       },
       onPointerMove: (event) {
+        // 轻量排序由 ReorderDragHandle 的 recognizer 处理，这里避免误入多选。
+        if (_reorderIndex != null) return;
         // 已在拖拽多选中：更新选择范围 + 自动滚动
         if (_isDragSelecting) {
           final index = _getIndexFromPosition(event.position);
@@ -1178,36 +1469,75 @@ class DragSelectReorderableListViewState
       child: CustomScrollView(
         controller: _controller,
         slivers: [
-          SliverReorderableList(
+          // 所有列表统一使用 SuperSliverList：原生 SliverReorderableList
+          // 在数千条目下拖动滚动条会退化；排序改由公共轻量手势完成。
+          SuperSliverList.builder(
+            itemCount: widget.itemCount,
             itemBuilder: (context, index) {
-              final child = widget.itemBuilder(context, index);
-              final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
-              if (widget.useExternalDragHandle) {
-                // 使用外部拖拽手柄：item 自行在 dragHandle 区域嵌入
-                // ReorderableDelayedDragStartListener（传入相同 index）。
-                // 长按 item 主体可触发 onLongPress（进入多选模式），
-                // 长按 dragHandle 区域触发拖拽排序。
-                // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 区域分离设计：
-                //   - 原项目 ItemTouchHelper.isLongPressDragEnabled() 控制是否启用长按拖拽
-                //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
-                //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
-                return KeyedSubtree(key: key, child: child);
+              var child = widget.itemBuilder(context, index);
+              // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
+              if (widget.reorderEnabled && !widget.useExternalDragHandle) {
+                child = ReorderDragHandle(
+                  index: index,
+                  delayed: true,
+                  child: child,
+                );
               }
-              return ReorderableDelayedDragStartListener(
+              final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
+              final isDragged = _reorderIndex == index;
+              final isTarget = !isDragged && _reorderTargetIndex == index;
+              return KeyedSubtree(
                 key: key,
-                index: index,
-                // 通过 reorderEnabled 控制是否启用长按拖拽排序
-                // 对齐原项目 ItemTouchCallback.isCanDrag 字段
-                enabled: widget.reorderEnabled,
-                child: child,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  curve: Curves.easeOut,
+                  margin: EdgeInsets.only(
+                    top: isTarget ? 4 : 0,
+                    bottom: isTarget ? 4 : 0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDragged
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : isTarget
+                        ? Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.08)
+                        : null,
+                    borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
+                  ),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 120),
+                    opacity: isDragged ? 0.65 : 1.0,
+                    child: child,
+                  ),
+                ),
               );
             },
-            itemCount: widget.itemCount,
-            onReorderItem: widget.onReorder,
           ),
         ],
       ),
     );
+  }
+}
+
+class _LightweightReorderDrag extends Drag {
+  _LightweightReorderDrag(this._state);
+
+  final DragSelectReorderableListViewState _state;
+
+  @override
+  void update(DragUpdateDetails details) {
+    _state._updateLightweightReorder(details.globalPosition);
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    _state._finishLightweightReorder();
+  }
+
+  @override
+  void cancel() {
+    _state._finishLightweightReorder();
   }
 }
 

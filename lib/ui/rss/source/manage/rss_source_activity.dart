@@ -460,7 +460,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         onSelectChange: _handleSelectChange,
       ),
       selectedIndices: _getSelectedIndices(),
-      onReorder: _onReorderItem,
+      onReorder: _previewReorder,
+      onReorderCommit: () => unawaited(_persistReorder()),
       keyBuilder: (index) => ValueKey(_sources[index].sourceUrl),
       itemBuilder: (context, index) {
         final source = _sources[index];
@@ -848,20 +849,23 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     });
   }
 
-  /// 拖拽排序处理（对应原项目 ItemTouchCallback）
-  /// 使用 onReorderItem 回调，newIndex 已自动调整（无需手动减 1）
-  Future<void> _onReorderItem(int oldIndex, int newIndex) async {
-    // 双保险：UI 已按 reorderEnabled 禁用，这里再挡一层避免误写 customOrder。
+  /// 拖动中只做内存换位，保证跟手；松手再统一落库。
+  void _previewReorder(int oldIndex, int newIndex) {
     if (_sortType != RssSourceSort.custom) return;
+    if (oldIndex < 0 || oldIndex >= _sources.length) return;
+    if (newIndex < 0 || newIndex >= _sources.length) return;
     final source = _sources.removeAt(oldIndex);
     _sources.insert(newIndex, source);
-
-    // 更新 customOrder 并保存
-    for (var i = 0; i < _sources.length; i++) {
-      _sources[i].customOrder = i;
-    }
-    await ref.read(rssSourceViewModelProvider.notifier).update(_sources);
     setState(() {});
+  }
+
+  Future<void> _persistReorder() async {
+    if (_sortType != RssSourceSort.custom) return;
+    final ordered = List<RssSource>.from(_sources);
+    for (var i = 0; i < ordered.length; i++) {
+      ordered[i].customOrder = i;
+    }
+    await ref.read(rssSourceViewModelProvider.notifier).update(ordered);
   }
 
   /// 列表项更多菜单选择处理（对应原项目 RssSourceAdapter.showMenu）

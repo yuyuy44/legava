@@ -13,6 +13,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 
 class RssSourceItem extends StatelessWidget {
   const RssSourceItem({
@@ -70,7 +71,7 @@ class RssSourceItem extends StatelessWidget {
                 )
               else if (isDragEnabled)
                 // 与书源页一致：手柄按下即拖，加宽到 64dp / 图标 28px
-                ReorderableDragStartListener(
+                ReorderDragHandle(
                   index: index,
                   enabled: isDragEnabled,
                   child: Container(

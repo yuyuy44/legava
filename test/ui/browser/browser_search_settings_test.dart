@@ -470,6 +470,75 @@ void main() {
     expect(activity.contains('校验完成后不退出多选'), isTrue);
   });
 
+  test('大列表使用 SuperSliverList 且恢复标准滚动条', () {
+    final list = read(
+      'lib/ui/widget/recycler/drag_select_touch_helper.dart',
+    );
+    expect(list.contains('SuperSliverList.builder('), isTrue);
+    expect(list.contains('SliverReorderableList('), isFalse);
+    expect(list.contains('maxReorderableItems'), isFalse);
+    expect(list.contains('List<RenderSliverMultiBoxAdaptor>'), isTrue);
+    expect(list.contains('ReorderDragHandle('), isTrue);
+    expect(list.contains('delayed: true'), isTrue);
+    expect(list.contains('class ReorderDragHandle'), isTrue);
+    expect(list.contains('startLightweightReorder('), isTrue);
+    expect(list.contains('_LightweightReorderDrag'), isTrue);
+    expect(list.contains('widget.onReorder(current, adjusted)'), isTrue);
+    expect(list.contains('int? _reorderTargetIndex'), isTrue);
+    expect(list.contains('AnimatedContainer('), isTrue);
+    expect(list.contains('AnimatedOpacity('), isTrue);
+    expect(list.contains('opacity: isDragged ? 0.65 : 1.0'), isTrue);
+    expect(list.contains('OverlayEntry? _reorderOverlay'), isTrue);
+    expect(list.contains('_createReorderOverlay('), isTrue);
+    expect(list.contains('_moveReorderOverlay(globalPosition)'), isTrue);
+    expect(list.contains('toImageSync('), isTrue);
+    expect(list.contains('RawImage('), isTrue);
+    expect(list.contains('_reorderImage?.dispose()'), isTrue);
+    expect(list.contains('final VoidCallback? onReorderCommit'), isTrue);
+    expect(list.contains('widget.onReorderCommit?.call()'), isTrue);
+    expect(list.contains('_nativeReorderInsertionIndex('), isTrue);
+    expect(list.contains('itemMiddle <= proxyEnd'), isTrue);
+    expect(list.contains('itemStart <= proxyStart'), isTrue);
+    expect(
+      list.contains('final clamped = adjusted.clamp(0, widget.itemCount - 1)'),
+      isTrue,
+    );
+
+    final bookSource = read(
+      'lib/ui/book/source/manage/book_source_view_model.dart',
+    );
+    expect(bookSource.contains('void previewOrder('), isTrue);
+    expect(bookSource.contains('Future<void> persistOrder()'), isTrue);
+
+    final rss = read('lib/ui/rss/source/manage/rss_source_activity.dart');
+    expect(rss.contains('void _previewReorder('), isTrue);
+    expect(rss.contains('Future<void> _persistReorder()'), isTrue);
+
+    final bookshelf = read(
+      'lib/ui/book/manage/bookshelf_manage_activity.dart',
+    );
+    expect(bookshelf.contains('void _previewReorder('), isTrue);
+    expect(bookshelf.contains('Future<void> _persistReorder()'), isTrue);
+    expect(
+      !list.contains('findChildIndexCallback: widget.keyBuilder == null'),
+      isTrue,
+    );
+
+    final sourceState = read(
+      'lib/ui/book/source/manage/book_source_view_model.dart',
+    );
+    expect(
+      sourceState.contains(
+        'sortType == BookSourceSort.defaultSort && !showSourceHost',
+      ),
+      isTrue,
+    );
+
+    final app = read('lib/legava_app.dart');
+    expect(app.contains('ThrottledScrollBehavior'), isFalse);
+    expect(app.contains('scrollBehavior:'), isFalse);
+  });
+
   test('所有语言都有新增设置文案', () {
     for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
       final data = jsonDecode(

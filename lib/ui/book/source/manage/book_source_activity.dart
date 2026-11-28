@@ -815,6 +815,9 @@ class _BookSourceManageScreenState
           _handleReorder(oldIndex, newIndex, notifier, state);
         }
       },
+      onReorderCommit: isManualSort
+          ? () => unawaited(notifier.persistOrder())
+          : null,
       keyBuilder: (index) => ValueKey(state.sources[index].bookSourceUrl),
       itemBuilder: (context, index) {
         final source = state.sources[index];
@@ -947,17 +950,14 @@ class _BookSourceManageScreenState
     BookSourceManageNotifier notifier,
     BookSourceManageState state,
   ) {
-    // Flutter SliverReorderableList 约定：当 oldIndex < newIndex 时，newIndex 需减 1
-    // 因为 removeAt(oldIndex) 后，后续索引会前移
-    final adjustedNewIndex = oldIndex < newIndex ? newIndex - 1 : newIndex;
-
-    // 创建新的排序列表
+    // onReorderItem 已按 Flutter 约定调整过 newIndex（向下移动时减一），
+    // 这里不能再减一次，否则轻量排序和原生排序都会错位一格。
     final newSources = List<BookSourcePart>.from(state.sources);
     final item = newSources.removeAt(oldIndex);
-    newSources.insert(adjustedNewIndex, item);
+    newSources.insert(newIndex, item);
 
-    // 更新 customOrder（对应原项目 onClearView）
-    unawaited(notifier.upOrder(newSources));
+    // 拖动中只更新内存顺序，保证跟手；customOrder 在松手时统一落库。
+    notifier.previewOrder(newSources);
   }
 
   /// 获取书源主机名

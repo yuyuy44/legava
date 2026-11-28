@@ -346,9 +346,8 @@ class _BookshelfManageActivityState
                 },
               ),
               selectedIndices: _getSelectedIndices(displayBooks),
-              onReorder: _canDrag
-                  ? (oldIndex, newIndex) => _onReorderItem(oldIndex, newIndex)
-                  : (_, _) {},
+              onReorder: _canDrag ? _previewReorder : (_, _) {},
+              onReorderCommit: _canDrag ? () => unawaited(_persistReorder()) : null,
               keyBuilder: (index) => ValueKey(displayBooks[index].bookUrl),
               itemBuilder: (context, index) =>
                   _buildBookItem(displayBooks[index], index),
@@ -455,10 +454,16 @@ class _BookshelfManageActivityState
     return indices;
   }
 
-  Future<void> _onReorderItem(int oldIndex, int newIndex) async {
-    final books = List<Book>.from(_displayBooks);
-    final item = books.removeAt(oldIndex);
-    books.insert(newIndex, item);
+  void _previewReorder(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _allBooks.length) return;
+    if (newIndex < 0 || newIndex >= _allBooks.length) return;
+    final item = _allBooks.removeAt(oldIndex);
+    _allBooks.insert(newIndex, item);
+    setState(() {});
+  }
+
+  Future<void> _persistReorder() async {
+    final books = List<Book>.from(_allBooks);
     for (var i = 0; i < books.length; i++) {
       books[i] = books[i].copyWith(order: i);
     }

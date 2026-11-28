@@ -796,6 +796,40 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     _subscribeToSources();
   }
 
+  /// 拖动中只做内存换位（对应原项目 adapter.swapItem）。
+  ///
+  /// 不写库、不做 4000 行的批量 UPDATE，保证排序跟手。
+  void previewOrder(List<BookSourcePart> items) {
+    if (items.isEmpty || items.length != state.sources.length) return;
+    var same = true;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].bookSourceUrl != state.sources[i].bookSourceUrl) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return;
+    _isReordering = true;
+    state = state.copyWith(sources: List<BookSourcePart>.from(items));
+  }
+
+  /// 松手后一次写入 customOrder（对应原项目 onClearView）。
+  Future<void> persistOrder() async {
+    if (!_isReordering) return;
+    try {
+      final orderedItems = <BookSourcePart>[];
+      for (var i = 0; i < state.sources.length; i++) {
+        orderedItems.add(state.sources[i].copyWith(customOrder: i));
+      }
+      state = state.copyWith(sources: orderedItems);
+      await _bookSourceDao.upOrder(bookSourcePartsList: orderedItems);
+    } catch (e) {
+      AppLog().put('BookSourceManage: 更新排序失败', error: e);
+    } finally {
+      _isReordering = false;
+    }
+  }
+
   /// 更新拖拽排序后的 customOrder（对应原项目 upOrder Line 61-66）
   ///
   /// [items] 拖拽排序后的完整列表

@@ -4,6 +4,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
 ///
@@ -187,7 +188,7 @@ class BookSourceItem extends StatelessWidget {
                   // 不用 Delayed 版本（长按 ~500ms 才响应，≡ 区域体感迟钝）。
                   // 加宽到 64dp / 图标 28px 扩大触控目标，对齐 Material
                   // 48dp 最小触控目标并留余量。
-                  ReorderableDragStartListener(
+                  ReorderDragHandle(
                     index: index,
                     enabled: isDragEnabled,
                     child: Container(
