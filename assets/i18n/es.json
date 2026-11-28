@@ -3413,5 +3413,6 @@
   "hide_keyboard": "Ocultar teclado",
   "setting_show_line_number": "Número de filas de teclas auxiliares",
   "show_line_number": "%1$d filas",
-  "check_keyword_hint": "Nombre del libro o autor usado para validar la regla de búsqueda"
+  "check_keyword_hint": "Nombre del libro o autor usado para validar la regla de búsqueda",
+  "source_changed_skip_check_result": "La fuente cambió o se eliminó; no se guardó el resultado"
 }

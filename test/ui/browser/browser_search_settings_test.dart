@@ -304,6 +304,35 @@ void main() {
     expect(service.contains('_workerEnabledBeforeCheck'), isTrue);
   });
 
+  test('书源校验对齐上游的调度、写回与失败分类', () {
+    final service = read('lib/services/check_source_service.dart');
+
+    expect(service.contains('Completer<void>? _slotFreed'), isTrue);
+    expect(service.contains('await wake.future'), isTrue);
+    expect(service.contains('int _finishedCount = 0'), isTrue);
+    expect(
+      !service.contains(
+        '.where(\n          (t) =>\n              t.status != CheckStatus.waiting',
+      ),
+      isTrue,
+    );
+
+    expect(service.contains('Future<String?> beginCheck('), isTrue);
+    expect(service.contains('completeCheckAtomically('), isTrue);
+    expect(service.contains('selectedCheckRevision: task.source.checkRevision'), isTrue);
+    expect(service.contains('driftDb.transaction(() async'), isTrue);
+    expect(service.contains('source_changed_skip_check_result'), isTrue);
+
+    expect(service.contains('bool isCheckableSource(BookSource source)'), isTrue);
+    expect(service.contains('if (source.isJsSource) return true;'), isTrue);
+    expect(service.contains('throw NoStackTraceException('), isTrue);
+    expect(service.contains('throw TocEmptyException(AppI18n.t(\'toc_empty\'))'), isTrue);
+    expect(service.contains('static bool _isJsCheckError('), isTrue);
+    expect(service.contains("'JSError'"), isTrue);
+    expect(service.contains("'TypeError'"), isTrue);
+    expect(service.contains('e is! NoStackTraceException'), isTrue);
+  });
+
   test('校验书源关键词弹窗对齐上游语义', () {
     final dialog = read(
       'lib/ui/book/source/manage/book_source_activity_parts.dart',

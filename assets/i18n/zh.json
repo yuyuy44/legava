@@ -3413,5 +3413,6 @@
   "hide_keyboard": "收起键盘",
   "setting_show_line_number": "设置辅助按键展示的行数",
   "show_line_number": "%1 行",
-  "check_keyword_hint": "输入书名或作者，作为校验搜索规则的关键词"
+  "check_keyword_hint": "输入书名或作者，作为校验搜索规则的关键词",
+  "source_changed_skip_check_result": "书源已变更或删除，本次校验结果未写回"
 }

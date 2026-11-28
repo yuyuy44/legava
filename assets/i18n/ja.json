@@ -3413,5 +3413,6 @@
   "hide_keyboard": "キーボードを閉じる",
   "setting_show_line_number": "補助キーの表示行数",
   "show_line_number": "%1$d 行",
-  "check_keyword_hint": "検索ルール検証用の書名または著者を入力"
+  "check_keyword_hint": "検索ルール検証用の書名または著者を入力",
+  "source_changed_skip_check_result": "書源が変更または削除されたため、検証結果を保存しませんでした"
 }

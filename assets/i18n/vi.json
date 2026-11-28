@@ -3413,5 +3413,6 @@
   "hide_keyboard": "Ẩn bàn phím",
   "setting_show_line_number": "Số hàng hiển thị phím phụ",
   "show_line_number": "%1$d hàng",
-  "check_keyword_hint": "Nhập tên sách hoặc tác giả để kiểm tra quy tắc tìm kiếm"
+  "check_keyword_hint": "Nhập tên sách hoặc tác giả để kiểm tra quy tắc tìm kiếm",
+  "source_changed_skip_check_result": "Nguồn đã thay đổi hoặc bị xóa; không ghi kết quả kiểm tra"
 }

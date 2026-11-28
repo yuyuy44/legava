@@ -3413,5 +3413,6 @@
   "hide_keyboard": "Hide keyboard",
   "setting_show_line_number": "Number of secondary button rows",
   "show_line_number": "%1$d rows",
-  "check_keyword_hint": "Book name or author, used to verify the search rule"
+  "check_keyword_hint": "Book name or author, used to verify the search rule",
+  "source_changed_skip_check_result": "Source changed or deleted; validation result was not written back"
 }

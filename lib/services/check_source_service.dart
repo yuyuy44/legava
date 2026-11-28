@@ -19,6 +19,7 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
 import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
+import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import '../../helpers/source/book_source_extensions.dart'; // exploreKinds extension
 import '../../view_models/web_book.dart';
@@ -64,12 +65,13 @@ enum CheckStatus {
   uncheckable,
 }
 
-/// 书源是否具备可校验的网络入口（对应上游"非 http 不可校验"）
+/// 书源是否具备可校验入口（对应上游 `isJsSource() || searchUrl 非空`）
 ///
-/// 只有 http/https 书源才能走搜索校验；`file://`、`js:`、`auto_task:` 等
-/// 一律不可校验。
-bool isCheckableSource(String bookSourceUrl) {
-  final url = bookSourceUrl.trim().toLowerCase();
+/// http/https 源走搜索入口；mainJs 非空的 JS 源即使 URL 不是 http(s)，
+/// 也由 WebBook 的 JS 入口完成校验。`file://`、`auto_task:` 等仍不可校验。
+bool isCheckableSource(BookSource source) {
+  if (source.isJsSource) return true;
+  final url = source.bookSourceUrl.trim().toLowerCase();
   return url.startsWith('http://') || url.startsWith('https://');
 }
 
@@ -164,6 +166,15 @@ class CheckSourceService {
 
   /// 当前正在进行的校验任务数
   int _runningCount = 0;
+
+  /// 已完成（含失败/跳过/不可校验）的任务数。
+  ///
+  /// 对应上游 CheckSourceService.finishCount：每次完成任务加一，
+  /// 不再遍历全部任务统计进度。
+  int _finishedCount = 0;
+
+  /// 是否有任务槽位释放，用于事件驱动唤醒调度循环。
+  Completer<void>? _slotFreed;
 
   /// 是否已有调度循环在运行。
   ///
@@ -262,6 +273,9 @@ class CheckSourceService {
     _tasks = uniqueSources.map((source) => CheckTask(source: source)).toList();
     _currentIndex = 0;
     _runningCount = 0;
+    _finishedCount = 0;
+    _slotFreed?.complete();
+    _slotFreed = null;
     _completedNotified = false;
     _isRunning = true;
     if (kDebugMode) {
@@ -392,6 +406,11 @@ class CheckSourceService {
   /// 停止服务
   void stop() {
     _isRunning = false;
+    final wake = _slotFreed;
+    if (wake != null && !wake.isCompleted) {
+      _slotFreed = null;
+      wake.complete();
+    }
     _checkTimer?.cancel();
     _checkTimer = null;
     unawaited(WakelockPlus.disable());
@@ -463,7 +482,9 @@ class CheckSourceService {
     try {
       while (_isRunning) {
         if (_runningCount >= _concurrentCount) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
+          // 等待任务完成事件唤醒；3923 个源不再每 100ms 空转一次。
+          final wake = _slotFreed ??= Completer<void>();
+          await wake.future;
           continue;
         }
 
@@ -477,9 +498,11 @@ class CheckSourceService {
         }
 
         if (nextIndex == -1) {
-          // 没有待处理任务：等待在途任务结束后统一收尾。
+          // 没有待处理任务：等待在途任务结束事件后统一收尾。
           while (_runningCount > 0 && _isRunning) {
-            await Future<void>.delayed(const Duration(milliseconds: 100));
+            final wake = _slotFreed ??= Completer<void>();
+            await wake.future;
+            _slotFreed = null;
           }
           if (!_isRunning) return;
           _isRunning = false;
@@ -503,6 +526,11 @@ class CheckSourceService {
               })
               .whenComplete(() {
                 _runningCount--;
+                final wake = _slotFreed;
+                if (wake != null && !wake.isCompleted) {
+                  _slotFreed = null;
+                  wake.complete();
+                }
                 _processNextTask();
               }),
         );
@@ -533,7 +561,7 @@ class CheckSourceService {
 
       // 非 HTTP 书源（本地文件/JS 单文件/定时任务书源）没有可请求的搜索入口，
       // 不能按"失败"处理：标记为不可校验并说明原因（对应上游 check 状态扩展）。
-      if (!isCheckableSource(source.bookSourceUrl)) {
+      if (!isCheckableSource(source)) {
         task.status = CheckStatus.uncheckable;
         task.error = AppI18n.t('source_not_checkable');
         task.duration = DateTime.now()
@@ -565,6 +593,23 @@ class CheckSourceService {
         return;
       }
 
+      // 登记本次校验 Revision：写回时用它做乐观锁，避免覆盖校验期间
+      // 的用户编辑（对应上游 beginCheck）。
+      if (source.lastUpdateTime != task.source.lastUpdateTime) {
+        task.status = CheckStatus.skipped;
+        task.error = AppI18n.t('source_changed_skip_check_result');
+        _updateProgressAfterTask();
+        return;
+      }
+      final checkRevision = await beginCheck(source);
+      if (checkRevision == null) {
+        task.status = CheckStatus.skipped;
+        task.error = AppI18n.t('source_changed_skip_check_result');
+        _updateProgressAfterTask();
+        return;
+      }
+      task.source.checkRevision = checkRevision;
+
       // 执行校验（含超时控制）
       await _checkSource(source, task);
 
@@ -584,16 +629,10 @@ class CheckSourceService {
 
   /// 任务完成后更新进度
   void _updateProgressAfterTask() {
-    final completedCount = _tasks
-        .where(
-          (t) =>
-              t.status != CheckStatus.waiting &&
-              t.status != CheckStatus.checking,
-        )
-        .length;
+    _finishedCount++;
     _updateProgress(
       AppI18n.t('check_source_checking'),
-      completedCount,
+      _finishedCount > _tasks.length ? _tasks.length : _finishedCount,
       _tasks.length,
     );
   }
@@ -658,10 +697,9 @@ class CheckSourceService {
       // 错误分类（对应原项目 onFailure）
       if (e is TimeoutException) {
         source.addGroup(AppI18n.t('check_source_timeout_invalid'));
-      } else if (e.toString().contains('Script') ||
-          e.toString().contains('js')) {
+      } else if (_isJsCheckError(e)) {
         source.addGroup(AppI18n.t('check_source_js_invalid'));
-      } else if (e.toString().contains('网站') || e.toString().contains('网络')) {
+      } else if (e is! NoStackTraceException) {
         source.addGroup(AppI18n.t('check_source_website_invalid'));
       }
 
@@ -704,42 +742,47 @@ class CheckSourceService {
       // 只读已存在的 runtime，不会重新加载 jsLib，因此不会阻塞 UI。
       _collectMissingPackages(source);
 
-      // 保存书源（对应原项目 appDb.bookSourceDao.update）
-      //
-      // 加超时：drift 的连接若被别处长事务占用，await 可能迟迟不返回，
-      // 整批校验会卡死在这里（表现为一直停在「开始校验 N 个书源」）。
-      try {
-        await appDb.bookSourceDao
-            .updateBookSource(source)
-            .timeout(const Duration(seconds: 5));
-      } catch (e) {
-        AppLog().put('写回书源失败或超时: $e');
-      }
-
-      // 持久化检验状态（对应上游 BookSourceCheckState/checkDetail，
-      // legava 无对应实体字段，改用 cache 表按书源 URL 存取）
-      //
-      // detail 的构造与原项目一致：
+      // 构造与上游一致的 detail：
       // `if (PASSED) "" else listOf(getInvalidGroupNames(), outcome.message,
       //  // Error: 注释行).filter { it.isNotEmpty() }.distinct().joinToString(" | ")`
-      try {
-        var detail = '';
-        if (task.status != CheckStatus.passed) {
-          final invalidNames = source.getInvalidGroupNames();
-          detail = <String>{
-            if (invalidNames.isNotEmpty) invalidNames,
-            if ((task.error ?? '').isNotEmpty) task.error!,
-            if (CheckSource.wSourceComment) _errorCommentOf(source),
-          }.where((e) => e.isNotEmpty).join(' | ');
+      var detail = '';
+      if (task.status != CheckStatus.passed) {
+        final invalidNames = source.getInvalidGroupNames();
+        detail = <String>{
+          if (invalidNames.isNotEmpty) invalidNames,
+          if ((task.error ?? '').isNotEmpty) task.error!,
+          if (CheckSource.wSourceComment) _errorCommentOf(source),
+        }.where((e) => e.isNotEmpty).join(' | ');
+      }
+
+      // 原子写回：校验期间书源被编辑时放弃本次结果，避免覆盖新配置。
+      final written = await completeCheckAtomically(
+        source,
+        task.status,
+        detail,
+        selectedLastUpdateTime: task.source.lastUpdateTime,
+        selectedCheckRevision: task.source.checkRevision,
+        fullLog: Debug.checkLogOf(source.bookSourceUrl),
+      ).timeout(const Duration(seconds: 5));
+      if (!written) {
+        task.status = CheckStatus.skipped;
+        task.error = AppI18n.t('source_changed_skip_check_result');
+        final session = _sessionId;
+        if (session != null) {
+          Debug.updateFinalMessage(
+            session,
+            source.bookSourceUrl,
+            task.error!,
+          );
+          Debug.recordCheckResult(
+            session,
+            source.bookSourceUrl,
+            CheckSourceResult(
+              CheckSourceStatus.notCompleted,
+              task.error!,
+            ),
+          );
         }
-        await saveCheckStatus(
-          source.bookSourceUrl,
-          passed: task.status == CheckStatus.passed,
-          detail: detail.isEmpty ? null : detail,
-          source: source,
-        ).timeout(const Duration(seconds: 5));
-      } catch (e) {
-        AppLog().put('持久化校验状态失败或超时: $e');
       }
       // 记录命中的失效项：可能不止一个（搜索失效 + 发现失效 …），
       // 详情里逐条展示，不要挤在一条 error 里
@@ -1021,6 +1064,119 @@ class CheckSourceService {
     }
   }
 
+  /// 开始校验单源前登记 Revision（对应上游 beginCheck）。
+  static Future<String?> beginCheck(BookSource source) async {
+    try {
+      return await driftDb.transaction(() async {
+        final current = await appDb.bookSourceDao.getBookSource(
+          source.bookSourceUrl,
+        );
+        if (current == null) return null;
+        final revision =
+            '${DateTime.now().millisecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}';
+        await driftDb.into(driftDb.bookSourceCheckStates).insert(
+          BookSourceCheckStatesCompanion.insert(
+            bookSourceUrl: source.bookSourceUrl,
+            revision: Value(revision),
+            sourceRevision: Value(checkContentOf(source)),
+            status: const Value('NEEDS_CHECK'),
+            checkedAt: const Value(0),
+            detail: const Value(''),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+        return revision;
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 原子写回单源校验结果（对应上游 completeCheck）。
+  ///
+  /// 写回前再次读取书的更新时间：校验期间用户编辑了源就放弃本次结果，
+  /// 避免长时间校验把新配置覆盖掉。书源、状态、时间、指纹、完整日志在
+  /// 同一个事务内落地，避免中途失败留下半套状态。
+  static Future<bool> completeCheckAtomically(
+    BookSource source,
+    CheckStatus status,
+    String detail, {
+    required int selectedLastUpdateTime,
+    required String? selectedCheckRevision,
+    String? fullLog,
+  }) async {
+    try {
+      return await driftDb.transaction(() async {
+        final current = await appDb.bookSourceDao.getBookSource(
+          source.bookSourceUrl,
+        );
+        if (current == null ||
+            current.lastUpdateTime != selectedLastUpdateTime) {
+          return false;
+        }
+        if (selectedCheckRevision != null) {
+          final checkState = await (driftDb.select(
+            driftDb.bookSourceCheckStates,
+          )..where((t) => t.bookSourceUrl.equals(source.bookSourceUrl)))
+              .getSingleOrNull();
+          if (checkState == null ||
+              checkState.revision != selectedCheckRevision ||
+              checkState.sourceRevision != checkContentOf(current)) {
+            return false;
+          }
+        }
+
+        await appDb.bookSourceDao.updateBookSource(source);
+
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final state = status.name.toUpperCase();
+        final caches = <CachesCompanion>[
+          CachesCompanion.insert(
+            key: _checkStatusCacheKey(source.bookSourceUrl),
+            value: Value(detail.isEmpty ? state : '$state|$detail'),
+            deadline: 0,
+          ),
+          CachesCompanion.insert(
+            key: _checkStatusAtCacheKey(source.bookSourceUrl),
+            value: Value('$now'),
+            deadline: 0,
+          ),
+          CachesCompanion.insert(
+            key: _checkSourceRevisionCacheKey(source.bookSourceUrl),
+            value: Value(checkContentOf(source)),
+            deadline: 0,
+          ),
+          if (fullLog != null && fullLog.isNotEmpty)
+            CachesCompanion.insert(
+              key: _checkLogCacheKey(source.bookSourceUrl),
+              value: Value(fullLog),
+              deadline: 0,
+            ),
+        ];
+        for (final cache in caches) {
+          await driftDb
+              .into(driftDb.caches)
+              .insert(cache, mode: InsertMode.insertOrReplace);
+        }
+        await driftDb.into(driftDb.bookSourceCheckStates).insert(
+          BookSourceCheckStatesCompanion.insert(
+            bookSourceUrl: source.bookSourceUrl,
+            revision: Value('$now-${Random.secure().nextInt(1 << 30)}'),
+            sourceRevision: Value(checkContentOf(source)),
+            status: Value(state),
+            checkedAt: Value(now),
+            detail: Value(detail),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+        lastCheckStatus[source.bookSourceUrl] = status.name;
+        return true;
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 保存单个书源的检验状态
   ///
   /// 两种调用方式：
@@ -1171,6 +1327,28 @@ class CheckSourceService {
     }
   }
 
+  /// 判断是否为书源 JS 规则错误。
+  ///
+  /// QuickJS 在 worker/主 isolate 的错误对象没有统一 Dart 类型，统一在这里
+  /// 按错误名识别，避免再靠宽泛的 `contains('js')` 把普通网站错误误分类。
+  static bool _isJsCheckError(Object e) {
+    final text = e.toString();
+    const markers = <String>[
+      'JSError',
+      'ScriptException',
+      'WrappedException',
+      'TypeError',
+      'ReferenceError',
+      'SyntaxError',
+      'InternalError: interrupted',
+      'JS执行失败',
+    ];
+    for (final marker in markers) {
+      if (text.contains(marker)) return true;
+    }
+    return false;
+  }
+
   /// 取异常的「消息本身」（对应原项目 `Throwable.localizedMessage`）
   ///
   /// 原项目用的是 `localizedMessage`，不含类型前缀；Dart 的 `toString()`
@@ -1275,14 +1453,17 @@ class CheckSourceService {
         source.addGroup(AppI18n.t('check_source_domain_invalid'));
         // 原项目抛 NoStackTraceException("源地址不可访问")，
         // 分组名与异常消息不是同一句。
-        throw Exception(AppI18n.t('check_source_domain_unreachable'));
+        throw NoStackTraceException(
+          AppI18n.t('check_source_domain_unreachable'),
+        );
       }
     }
 
     // 校验搜索书籍（对应原项目 159-173行）
     if (CheckSource.checkSearch) {
       final searchWord = source.getCheckKeyword(CheckSource.keyword);
-      if (source.searchUrl != null && source.searchUrl!.isNotEmpty) {
+      if (source.isJsSource ||
+          (source.searchUrl != null && source.searchUrl!.isNotEmpty)) {
         source.removeGroup(AppI18n.t('check_source_search_rule_empty'));
         try {
           final searchBooks = await WebBook.searchBookAwait(source, searchWord);
@@ -1298,6 +1479,10 @@ class CheckSourceService {
         }
       } else {
         source.addGroup(AppI18n.t('check_source_search_rule_empty'));
+        // 对齐上游：搜索规则为空直接失败，不再跑发现/详情等后续检查。
+        throw NoStackTraceException(
+          AppI18n.t('check_source_search_rule_empty'),
+        );
       }
     }
 
@@ -1321,6 +1506,10 @@ class CheckSourceService {
       // 对应原项目: if (url.isNullOrBlank())
       if (url == null || url.trim().isEmpty) {
         source.addGroup(AppI18n.t('check_source_explore_rule_empty'));
+        // 对齐上游：发现规则为空直接失败。
+        throw NoStackTraceException(
+          AppI18n.t('check_source_explore_rule_empty'),
+        );
       } else {
         source.removeGroup(AppI18n.t('check_source_explore_rule_empty'));
         try {
@@ -1345,7 +1534,7 @@ class CheckSourceService {
     // 检查最终校验结果（对应原项目 192-196行）
     final finalCheckMessage = source.getInvalidGroupNames();
     if (finalCheckMessage.isNotEmpty) {
-      throw Exception(finalCheckMessage);
+      throw NoStackTraceException(finalCheckMessage);
     }
 
     // 域名未能检查（不是 http 链接）：交由 _checkSource 降级为 UNCHECKABLE
@@ -1389,6 +1578,11 @@ class CheckSourceService {
           .take(2)
           .toList();
 
+      // 上游 selectCheckSourceChapter 在无可读章节时抛 TocEmptyException，
+      // 本端原来访问 filteredToc.first 会抛 StateError 并被误判为网站失效。
+      if (filteredToc.isEmpty) {
+        throw TocEmptyException(AppI18n.t('toc_empty'));
+      }
       final nextChapterUrl = filteredToc.length > 1
           ? filteredToc[1].url
           : filteredToc.first.url;
