@@ -195,8 +195,8 @@ Future<String?> _showCheckKeywordDialogImpl({
         // 校验配置按钮（对应原项目 neutralButton(R.string.check_source_config) Line 521）
         TextButton(
           onPressed: () {
-            // 打开校验配置对话框（对应原项目 showDialogFragment<CheckSourceConfig>()）
-            Navigator.pop(dialogContext);
+            // 对齐上游：校验配置对话框叠在当前弹窗上，关闭后回到
+            // 关键词输入框；不能先 pop，否则用户丢失已输入的关键词。
             state._showCheckSourceConfigDialog();
           },
           child: Text('check_config'.getString(context)),

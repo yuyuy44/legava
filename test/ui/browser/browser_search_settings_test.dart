@@ -273,6 +273,15 @@ void main() {
     expect(dialog.contains("'check_keyword_hint'.getString(context)"), isTrue);
     expect(dialog.contains("'check_book_source'.getString(context)"), isFalse);
 
+    // 校验配置弹窗叠加显示，关闭后回到关键词弹窗；上游明确避免先 pop。
+    expect(dialog.contains('Navigator.pop(dialogContext);'), isTrue);
+    expect(
+      RegExp(
+        r"onPressed: \(\) \{\s*//[^\n]*\s*//[^\n]*\s*state\._showCheckSourceConfigDialog\(\);",
+      ).hasMatch(dialog),
+      isTrue,
+    );
+
     final data = jsonDecode(
       File('assets/i18n/zh.json').readAsStringSync(),
     ) as Map<String, dynamic>;
