@@ -341,14 +341,22 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     // 与上游一致：标题复选框常显、整行长按排序，编辑/更多走独立按钮。
     return DragSelectReorderableListView(
       config: const DragSelectConfig(slideAreaLeft: 16, slideAreaRight: 50),
+      reorderEnabled: _searchController.text.trim().isEmpty,
       itemCount: state.rules.length,
       callback: _DragSelectCallbackImpl(state: state, notifier: notifier),
       selectedIndices: _getSelectedIndices(state),
       onReorder: (oldIndex, newIndex) {
-        final rule = state.rules.removeAt(oldIndex);
-        state.rules.insert(newIndex, rule);
+        if (_searchController.text.trim().isNotEmpty) return;
+        final reordered = List<TxtTocRule>.from(state.rules);
+        final rule = reordered.removeAt(oldIndex);
+        reordered.insert(newIndex, rule);
+        notifier.previewReorder(reordered);
       },
-      onReorderCommit: () => unawaited(notifier.reorder()),
+      onReorderCommit: () {
+        if (_searchController.text.trim().isEmpty) {
+          unawaited(notifier.persistReorder());
+        }
+      },
       keyBuilder: (index) => ValueKey(state.rules[index].id),
       itemBuilder: (context, index) {
         final rule = state.rules[index];

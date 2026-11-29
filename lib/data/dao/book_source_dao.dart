@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert'; // JSON 序列化/反序列化
+
 import 'package:legava/models/debug.dart'; // Debug
 
 import 'package:drift/drift.dart';
@@ -345,9 +346,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // @Delete
     await transaction(() async {
       // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
-      await SearchBookDao(
-        attachedDatabase,
-      ).deleteByOrigin(bookSource.bookSourceUrl);
+      await SearchBookDao(attachedDatabase)
+          .deleteByOrigin(bookSource.bookSourceUrl);
       // 级联清理校验状态：原项目靠 BookSourceCheckState 的外键 CASCADE，
       // legava 存在通用 cache 表里，必须按前缀手动删，否则重新导入
       // 同一个书源时仍会显示上一次的「校验失败」
@@ -380,9 +380,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
         // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
         await SearchBookDao(attachedDatabase).deleteByOrigin(key);
         // 级联清理校验状态（同 deleteBookSource 的说明）
-        await CacheDao(
-          attachedDatabase,
-        ).deleteByKey('${AppConst.checkStatusCachePrefix}$key');
+        await CacheDao(attachedDatabase)
+            .deleteByKey('${AppConst.checkStatusCachePrefix}$key');
         // 对应原项目 BookSourceDao.kt Line 267-268
         // delete from book_sources where bookSourceUrl = :key
         await (delete(
@@ -889,6 +888,29 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
     return query.watch().map((rows) {
       return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式搜索书源，并匹配检验详情（对应上游 flowSearchWithCheckDetail）。
+  Stream<List<BookSourcePart>> flowSearchWithCheckDetail(String searchKey) {
+    final pattern = '%$searchKey%';
+    final query = customSelect(
+      '${_partSelect}WHERE b.book_source_name LIKE ? '
+      'OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? '
+      'OR b.book_source_comment LIKE ? OR COALESCE(c.detail, '
+      ') LIKE ? '
+      'ORDER BY b.custom_order ASC',
+      variables: [
+        Variable.withString(pattern),
+        Variable.withString(pattern),
+        Variable.withString(pattern),
+        Variable.withString(pattern),
+        Variable.withString(pattern),
+      ],
+      readsFrom: {bookSources},
+    );
+    return query.watch().map((rows) {
+      return rows.map(_partFromRow).toList();
     });
   }
 

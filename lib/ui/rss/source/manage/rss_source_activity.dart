@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -15,11 +18,11 @@ import 'package:legava/data/repository/rss_source_repository.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/helpers/source_share_passphrase.dart';
 import 'package:legava/ui/association/import_rss_source_dialog.dart';
 import 'package:legava/ui/qrcode/qrcode_result.dart';
 import 'package:legava/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legava/ui/rss/source/manage/group_manage_dialog.dart';
-import 'package:legava/ui/rss/source/manage/rss_source_adapter.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_item.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_sort.dart';
 import 'package:legava/ui/rss/source/manage/rss_source_view_model.dart';
@@ -43,8 +46,7 @@ class RssSourceActivity extends ConsumerStatefulWidget {
   ConsumerState<RssSourceActivity> createState() => _RssSourceActivityState();
 }
 
-class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
-    implements RssSourceCallback {
+class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
   final _searchController = TextEditingController();
 
   /// 拖拽多选列表 State：长按进入多选时激活拖拽态，不松手即可继续批量选
@@ -585,11 +587,18 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   void _listenGroupsStream() {
     unawaited(_groupsSubscription?.cancel());
     _groupsSubscription = _repository.watchGroups().listen((groups) {
-      if (mounted) {
-        setState(() {
-          _groups = groups;
-        });
-      }
+      if (!mounted) return;
+      final missingGroup =
+          _searchKey.startsWith('group:') &&
+          !groups.contains(_searchKey.substring(6));
+      setState(() {
+        _groups = groups;
+        if (missingGroup) {
+          _searchController.clear();
+          _searchKey = '';
+          _sources = _applySearchAndSort(_allSources);
+        }
+      });
     });
   }
 
@@ -944,39 +953,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     }
   }
 
-  // ==================== RssSourceCallback 实现 ====================
-
-  @override
-  void onEdit(RssSource source) {
-    unawaited(_navigateToEdit(source.sourceUrl));
-  }
-
-  @override
-  void onDelete(RssSource source) {
-    unawaited(_deleteSource(source));
-  }
-
-  @override
-  void onToggleEnabled(RssSource source) {
-    unawaited(_toggleEnabled(source, !source.enabled));
-  }
-
-  @override
-  void onToTop(RssSource source) {
-    unawaited(
-      ref.read(rssSourceViewModelProvider.notifier).topSource([source]),
-    );
-    _listenSourcesStream();
-  }
-
-  @override
-  void onToBottom(RssSource source) {
-    unawaited(
-      ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]),
-    );
-    _listenSourcesStream();
-  }
-
   // ==================== 辅助方法 ====================
 
   /// 本地导入文件（对应原项目 Line 121-124）
@@ -1040,12 +1016,57 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       if (savedPath != null && mounted) {
         AppToast.showMessage(AppI18n.t('export_success'));
+        await _showRssExportPassphraseDialog(sources);
       }
       if (!mounted) return;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(I18nFmt.exportFailedArg(e))));
+    }
+  }
+
+  /// 导出后在结果弹窗中提供分享口令（对应上游 exportResult + passphraseButton）
+  Future<void> _showRssExportPassphraseDialog(List<RssSource> sources) async {
+    if (!mounted) return;
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(AppI18n.t('export_success')),
+        content: Text('share_passphrase'.getString(dialogContext)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('cancel'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('share_passphrase'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    if (copy != true || !mounted) return;
+
+    final passphrases = <String>[];
+    for (final source in sources) {
+      try {
+        passphrases.add(
+          SourceSharePassphrase.encode(
+            source.sourceUrl,
+            SharePassphraseType.rssSource,
+            0,
+          ),
+        );
+      } catch (_) {}
+    }
+    if (passphrases.isEmpty) {
+      AppToast.showMessage(AppI18n.t('share_passphrase_unsafe'));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: passphrases.join('\n')));
+    if (mounted) {
+      AppToast.showMessage(AppI18n.t('share_passphrase_copied'));
     }
   }
 

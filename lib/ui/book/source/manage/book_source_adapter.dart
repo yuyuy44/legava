@@ -5,6 +5,7 @@ import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/ui/widget/compact_source_switch.dart';
+import 'package:legava/ui/book/source/manage/book_source_view_model.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt / item_book_source.xml
 ///
@@ -75,9 +76,11 @@ class BookSourceItem extends StatelessWidget {
     // 之前 showDebugMessage 分支无差别用 error 色，
     // 于是「校验成功」也被显示成红色。
     final statusColor = switch (checkStatus) {
-      'passed' => Colors.green,
-      // 不可校验不是错误，用次级文字色
-      'uncheckable' => theme.colorScheme.onSurfaceVariant,
+      'passed' || 'PASSED' => Colors.green,
+      // 不可校验和未检验都不是错误，用次级文字色
+      'uncheckable' ||
+      'UNCHECKABLE' ||
+      'NEEDS_CHECK' => theme.colorScheme.onSurfaceVariant,
       _ => theme.colorScheme.error,
     };
 
@@ -96,8 +99,10 @@ class BookSourceItem extends StatelessWidget {
         : checkStatus != null
         ? Text(
             switch (checkStatus) {
-              'passed' => AppI18n.t('source_check_passed'),
-              'uncheckable' => AppI18n.t('source_check_uncheckable'),
+              'passed' || 'PASSED' => AppI18n.t('source_check_passed'),
+              'uncheckable' ||
+              'UNCHECKABLE' => AppI18n.t('source_check_uncheckable'),
+              'NEEDS_CHECK' => AppI18n.t('source_check_needed'),
               _ => AppI18n.t('source_check_failed'),
             },
             maxLines: 1,
@@ -148,8 +153,7 @@ class BookSourceItem extends StatelessWidget {
                   // 标题 + 复选框（对应原项目 cb_book_source）
                   Expanded(
                     child: InkWell(
-                      onTap: () =>
-                          onSelectionChanged?.call(!isSelected),
+                      onTap: () => onSelectionChanged?.call(!isSelected),
                       child: Row(
                         children: [
                           Checkbox(
@@ -261,19 +265,13 @@ class BookSourceItem extends StatelessWidget {
     );
   }
 
-  /// 获取书源主机名
-  String _getSourceHost(String url) {
-    try {
-      final uri = Uri.parse(url);
-      return uri.host;
-    } catch (e) {
-      return url;
-    }
-  }
+  /// 获取书源主机名（与排序共用同一分组键）
+  String _getSourceHost(String url) =>
+      BookSourceManageNotifier.getSourceHostKey(url);
 
   /// 检查是否包含最终消息（对应原项目 Line 41）
   bool _containsFinalMessage(String message) {
-    return message.contains(AppI18n.t('success')) ||
-        message.contains(AppI18n.t('failed_label'));
+    // 上游 Adapter.finalMessageRegex 固定匹配中文调试消息。
+    return message.contains(RegExp(r'成功|失败|无法校验'));
   }
 }

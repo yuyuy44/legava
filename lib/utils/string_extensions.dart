@@ -113,10 +113,11 @@ extension StringExtensions on String? {
   /// [limit] 限制分割次数，语义见 [splitWithLimit]
   List<String> splitNotBlank(String delimiter, {int limit = 0}) {
     if (this == null) return [];
-    return splitWithLimit(this!, delimiter, limit)
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    return splitWithLimit(
+      this!,
+      delimiter,
+      limit,
+    ).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   }
 
   /// 使用正则分割并过滤空白字符串
@@ -128,10 +129,11 @@ extension StringExtensions on String? {
   /// [limit] 限制分割次数，语义见 [splitWithLimit]
   List<String> splitNotBlankRegex(String pattern, {int limit = 0}) {
     if (this == null) return [];
-    return splitWithLimit(this!, RegExp(pattern), limit)
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    return splitWithLimit(
+      this!,
+      RegExp(pattern),
+      limit,
+    ).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   }
 
   /// 使用正则分割并过滤空白字符串（[RegExp] 版本）
@@ -146,10 +148,11 @@ extension StringExtensions on String? {
   /// 写成 `.where((s) => s.trim().isNotEmpty)` 会留下未 trim 的原串。
   List<String> splitNotBlankByRegex(RegExp regex, {int limit = 0}) {
     if (this == null) return [];
-    return splitWithLimit(this!, regex, limit)
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    return splitWithLimit(
+      this!,
+      regex,
+      limit,
+    ).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
   }
 
   /// 中文字符串比较（使用拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
@@ -276,4 +279,27 @@ List<String> splitWithLimit(String s, Pattern pattern, int limit) {
     return result.sublist(0, end);
   }
   return result;
+}
+
+/// 精确重命名分组（对应上游 StringExtensions.renameGroupExact）
+///
+/// - 按 `AppPattern.splitGroupRegex` 拆分并保留插入顺序；
+/// - 只有 [oldGroup] 是完整成员时才修改，否则返回 null；
+/// - [newGroup] 也可一次包含多个分组；
+/// - 原字符串为 null 时不修改。
+String? renameGroupExact(
+  String? current,
+  String oldGroup,
+  String? newGroup,
+  RegExp splitRegex,
+) {
+  if (current == null) return null;
+  final groups = current.splitNotBlankByRegex(splitRegex).toList();
+  if (!groups.remove(oldGroup)) return null;
+  if (newGroup != null && newGroup.isNotEmpty) {
+    for (final group in newGroup.splitNotBlankByRegex(splitRegex)) {
+      if (!groups.contains(group)) groups.add(group);
+    }
+  }
+  return groups.join(',');
 }

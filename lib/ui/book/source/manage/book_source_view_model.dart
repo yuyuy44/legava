@@ -12,8 +12,8 @@ import 'package:legava/constants/event_bus.dart'; // EventBus, observeEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/services/check_source_service.dart'; // CheckSourceService
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
+import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼音排序）
-import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
 
@@ -56,6 +56,14 @@ class BookSourceManageState {
   /// 仅在手动排序且非按域名分组时可用
   bool get isDragEnabled =>
       sortType == BookSourceSort.defaultSort && !showSourceHost;
+
+  /// 当前列表内可见的选中项。
+  ///
+  /// 上游 BookSourceAdapter.selection 就是 `getItems().filter{selected}`，
+  /// 批量操作/导出不能使用跨筛选保留的 selectedSources。
+  List<BookSourcePart> get visibleSelectedSources => sources
+      .where((source) => selectedSourceUrls.contains(source.bookSourceUrl))
+      .toList();
 
   const BookSourceManageState({
     this.sources = const [],
@@ -221,7 +229,17 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     _groupsSubscription = _bookSourceDao.flowGroups().listen(
       (groups) {
         if (!ref.mounted) return;
-        state = state.copyWith(groups: groups);
+        final key = state.searchKey;
+        final missingGroup =
+            key.startsWith(BookSourceSearchKey.groupPrefix) &&
+            !groups.contains(
+              key.substring(BookSourceSearchKey.groupPrefix.length),
+            );
+        state = state.copyWith(
+          groups: groups,
+          searchKey: missingGroup ? '' : key,
+        );
+        if (missingGroup) _subscribeToSources();
       },
       onError: (e) {
         AppLog().put('BookSourceManage: 加载分组失败', error: e);
@@ -239,12 +257,23 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         .map((data) {
           _hostMap.clear(); // 对应原项目 hostMap.clear()
           final filter = state.checkStatusFilter;
+          // UI 使用上游常量（NEEDS_CHECK/PASSED/FAILED/UNCHECKABLE），
+          // 本端 cache 历史上存的是小写 passed/failed/uncheckable。
+          final storedFilter = switch (filter) {
+            'PASSED' => 'passed',
+            'FAILED' => 'failed',
+            'UNCHECKABLE' => 'uncheckable',
+            _ => filter,
+          };
           final filtered = filter.isEmpty
               ? data
               : data.where((source) {
+                  // 上游 BookSourcePart.checkStatus 默认 NEEDS_CHECK，
+                  // 未写入 cache 的新源也应落入「需要检验」。
                   final status =
-                      state.checkStatuses[source.bookSourceUrl] ?? '';
-                  return status == filter;
+                      state.checkStatuses[source.bookSourceUrl] ??
+                      'NEEDS_CHECK';
+                  return status == storedFilter;
                 }).toList();
           return _sortSources(filtered, state.sortType, state.sortAscending);
         })
@@ -332,16 +361,16 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       return _bookSourceDao.flowGroupSearch(key);
     }
 
-    return _bookSourceDao.flowSearch(searchKey);
+    return _bookSourceDao.flowSearchWithCheckDetail(searchKey);
   }
 
   /// 获取书源主机名（对应原项目 BookSourceActivity.getSourceHost Line 692-696）
   /// 使用缓存避免重复解析
-  String _getSourceHost(String url) {
-    return _hostMap.putIfAbsent(url, () {
-      return NetworkUtils.getSubDomainOrNull(url) ?? '#';
-    });
-  }
+  static String getSourceHostKey(String url) =>
+      NetworkUtils.getSubDomainOrNull(url) ?? '#';
+
+  String _getSourceHost(String url) =>
+      _hostMap.putIfAbsent(url, () => getSourceHostKey(url));
 
   /// 排序书源列表（对应原项目 getBookSources Line 210-248）
   List<BookSourcePart> _sortSources(
@@ -440,11 +469,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     _subscribeToSources();
   }
 
-  /// 重新加载书源列表（公共方法，用于外部调用）
-  void reloadSources() {
-    _subscribeToSources();
-  }
-
   /// 置顶书源（对应原项目 topSource）
   Future<void> topSource(List<BookSourcePart> sources) async {
     try {
@@ -530,32 +554,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 启用选中的书源
-  Future<void> enableSelection(List<BookSourcePart> sources) async {
-    await enableSources(true, sources);
-  }
-
-  /// 禁用选中的书源
-  Future<void> disableSelection(List<BookSourcePart> sources) async {
-    await enableSources(false, sources);
-  }
-
-  /// 启用/禁用发现（对应原项目 enableExplore Line 86-90）
-  ///
-  /// 支持单个书源操作：
-  /// - 单个启用：enableExplore(true, source)
-  /// - 单个禁用：enableExplore(false, source)
-  Future<void> enableExplore(bool enable, BookSourcePart source) async {
-    try {
-      await _bookSourceDao.enableExplore(
-        bookSourceUrl: source.bookSourceUrl,
-        enable: enable,
-      );
-    } catch (e) {
-      AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
-    }
-  }
-
   /// 启用/禁用发现（批量，对应原项目 enableExplore Line 86-90）
   ///
   /// [enable] - true 启用，false 禁用
@@ -632,18 +630,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 导出书源到文件（对应原项目 saveToFile）
-  Future<String?> exportToFile(List<BookSource> sources) async {
-    try {
-      final jsonList = sources.map((source) => source.toJson()).toList();
-      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
-      return jsonString;
-    } catch (e) {
-      AppLog().put('BookSourceManage: 导出书源失败', error: e);
-      return null;
-    }
-  }
-
   /// 设置书源选择状态（设置语义，非 toggle）
   ///
   /// 用于 DragSelectReorderableListView 的区间多选回调：
@@ -705,15 +691,22 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 删除分组（对应原项目 viewModel.delGroup Line 276-286）
-  /// 只查询该分组书源（对应原项目 appDb.bookSourceDao.getByGroup(group)）
+  /// 删除分组（对应上游 delGroup）
+  ///
+  /// DAO 的 `getByGroup(group)` 是 LIKE 粗筛，仍须用 renameGroupExact
+  /// 精确校验每个成员，避免误改「科幻小说」等非完整匹配项。
   Future<void> delGroup(String groupName) async {
     try {
-      // 只获取该分组的书源（对应原项目 val sources = appDb.bookSourceDao.getByGroup(group)）
       final groupSources = await _bookSourceDao.getByGroup(groupName);
-
       for (final source in groupSources) {
-        source.removeGroup(groupName);
+        final updated = renameGroupExact(
+          source.bookSourceGroup,
+          groupName,
+          null,
+          AppPattern.splitGroupRegex,
+        );
+        if (updated == source.bookSourceGroup) continue;
+        source.bookSourceGroup = updated;
         await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: source.bookSourceGroup,
@@ -724,44 +717,19 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 重命名分组（对应原项目 viewModel.upGroup Line 261-273）
-  /// 只查询该分组书源（对应原项目 appDb.bookSourceDao.getByGroup(oldGroup)）
-  ///
-  /// 原项目：
-  /// ```kotlin
-  /// source.bookSourceGroup?.splitNotBlank(",")?.toHashSet()?.let {
-  ///     it.remove(oldGroup)
-  ///     if (!newGroup.isNullOrEmpty())
-  ///         it.add(newGroup)
-  ///     source.bookSourceGroup = TextUtils.join(",", it)
-  /// }
-  /// ```
-  /// 四点要对齐：① 分隔符是**单个逗号** `splitNotBlank(",")`，不是实体的
-  /// `AppPattern.splitGroupRegex`（原项目这两处本来就不一致）；
-  /// ② `splitNotBlank` 会 trim（改前的 `where(trim().isNotEmpty)` 只判空不留 trim）；
-  /// ③ 顺序是 `toHashSet()` 的桶序（改前 `.toSet()` 是插入序），会写回字段；
-  /// ④ 整块在 `?.let {}` 内——`bookSourceGroup` 为 null 时**不动**
-  /// （改前 `?? {}` 会把 null 变成新分组名），且 `newGroup` 为空时**仍然移除**
-  /// （改前直接 return，重命名成空串时变成无操作）。
+  /// 重命名分组（对应上游 upGroup / renameGroupExact）
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
     try {
-      // 只获取该分组的书源（对应原项目 val sources = appDb.bookSourceDao.getByGroup(oldGroup)）
       final groupSources = await _bookSourceDao.getByGroup(oldGroupName);
-
       for (final source in groupSources) {
-        final current = source.bookSourceGroup;
-        if (current == null) continue;
-        final parts = current.splitNotBlank(',');
-        // 原项目：splitNotBlank(",").toHashSet() 之后才 remove / add
-        final set = JavaHashSet(javaMapCapacity(parts.length));
-        set.addAll(parts);
-        set.remove(oldGroupName);
-        if (newGroupName != null && newGroupName.isNotEmpty) {
-          set.add(newGroupName);
-        }
-        // TextUtils.join 对空集返回空串，不是 null
-        source.bookSourceGroup = set.toList().join(',');
-
+        final updated = renameGroupExact(
+          source.bookSourceGroup,
+          oldGroupName,
+          newGroupName,
+          AppPattern.splitGroupRegex,
+        );
+        if (updated == null || updated == source.bookSourceGroup) continue;
+        source.bookSourceGroup = updated;
         await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: source.bookSourceGroup,
@@ -931,7 +899,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 返回保存的文件路径，失败返回 null
   Future<String?> saveSelectedToFile() async {
     try {
-      final selectedSources = state.selectedSources;
+      final selectedSources = state.visibleSelectedSources;
       if (selectedSources.isEmpty) return null;
 
       // 计算选中比例（对应原项目 selectedRate）
@@ -1064,19 +1032,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         case BookSourceSort.defaultSort:
           return data.reversed.toList();
       }
-    }
-  }
-
-  /// 导出书源 JSON 字符串（用于分享/导出到文件）
-  Future<String?> exportSelectedAsJson() async {
-    try {
-      final filePath = await saveSelectedToFile();
-      if (filePath == null) return null;
-      final file = File(filePath);
-      return await file.readAsString();
-    } catch (e) {
-      AppLog().put('BookSourceManage: 导出书源JSON失败', error: e);
-      return null;
     }
   }
 }

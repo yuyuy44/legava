@@ -3,7 +3,6 @@ library;
 
 // Manage 子模块
 export 'manage/rss_source_activity.dart';
-export 'manage/rss_source_adapter.dart';
 export 'manage/rss_source_view_model.dart';
 export 'manage/group_manage_dialog.dart';
 

@@ -211,9 +211,11 @@ Future<String?> _showCheckKeywordDialogImpl({
         ),
         TextButton(
           onPressed: () {
-            // 保存关键词配置
-            CheckSource.keyword = controller.text;
-            unawaited(CheckSource.putConfig());
+            // 上游仅在输入非空时写入关键词配置
+            if (controller.text.isNotEmpty) {
+              CheckSource.keyword = controller.text;
+              unawaited(CheckSource.putConfig());
+            }
             Navigator.pop(dialogContext, controller.text);
           },
           child: Text('start_check'.getString(context)),

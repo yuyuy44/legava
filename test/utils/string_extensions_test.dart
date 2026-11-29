@@ -78,7 +78,10 @@ void main() {
     test('isJson - invalid format', () {
       // Note: isJson only checks format (starts/ends with {} or [])
       // It doesn't validate actual JSON syntax
-      expect('{invalid}'.isJson(), isTrue); // Format matches, but not valid JSON
+      expect(
+        '{invalid}'.isJson(),
+        isTrue,
+      ); // Format matches, but not valid JSON
       expect('not json'.isJson(), isFalse);
     });
 
@@ -216,13 +219,10 @@ void main() {
       final re = RegExp(r'[,;，；]');
       expect(' a , b '.splitNotBlankByRegex(re), equals(['a', 'b']));
       expect('玄幻, 奇幻'.splitNotBlankByRegex(re), equals(['玄幻', '奇幻']));
-      expect('a,b;c；d，e'.splitNotBlankByRegex(re), equals([
-        'a',
-        'b',
-        'c',
-        'd',
-        'e',
-      ]));
+      expect(
+        'a,b;c；d，e'.splitNotBlankByRegex(re),
+        equals(['a', 'b', 'c', 'd', 'e']),
+      );
     });
   });
 
@@ -340,7 +340,7 @@ void main() {
   group('String Extensions - Edge Cases', () {
     test('Null safety for all methods', () {
       const nullStr = null as String?;
-      
+
       expect(nullStr.safeTrim(), isNull);
       expect(nullStr.isAbsUrl(), isFalse);
       expect(nullStr.isJson(), isFalse);
@@ -366,6 +366,15 @@ void main() {
     test('Emoji in normalizeFileName', () {
       final normalized = '😀test.txt'.normalizeFileName();
       expect(normalized, equals('😀test.txt')); // Emoji is valid
+    });
+
+    test('renameGroupExact matches full members only', () {
+      const regex = r'[,;，；]';
+      final split = RegExp(regex);
+      expect(renameGroupExact('科幻,奇幻', '科幻', '玄幻', split), '玄幻,奇幻');
+      expect(renameGroupExact('科幻小说,奇幻', '科幻', '玄幻', split), isNull);
+      expect(renameGroupExact('科幻;奇幻，悬疑', '奇幻', '玄幻,仙侠', split), '科幻,玄幻,仙侠,悬疑');
+      expect(renameGroupExact('科幻,奇幻', '科幻', null, split), '奇幻');
     });
   });
 }

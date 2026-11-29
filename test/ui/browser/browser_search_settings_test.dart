@@ -590,11 +590,8 @@ void main() {
     final sourceActivity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    expect(
-      sourceActivity.contains('state.selectedSourceUrls.isNotEmpty'),
-      isTrue,
-    );
-    expect(sourceActivity.contains('clearSourceSelection()'), isTrue);
+    expect(sourceActivity.contains('SelectActionBar('), isTrue);
+    expect(sourceActivity.contains('visibleSelectedSources'), isTrue);
     expect(sourceActivity.contains('isMultiSelectMode'), isFalse);
 
     final sourceMenu = read(
@@ -630,6 +627,23 @@ void main() {
       isTrue,
     );
     expect(sourceState.contains('checkStatusFilter'), isTrue);
+    expect(sourceState.contains('visibleSelectedSources'), isTrue);
+    expect(sourceState.contains('renameGroupExact'), isTrue);
+    expect(sourceState.contains('flowSearchWithCheckDetail'), isTrue);
+    expect(sourceState.contains('getSourceHostKey'), isTrue);
+
+    final rssState = read(
+      'lib/ui/rss/source/manage/rss_source_view_model.dart',
+    );
+    expect(rssState.contains('renameGroupExact'), isTrue);
+
+    final dao = read('lib/data/dao/book_source_dao.dart');
+    expect(dao.contains('flowSearchWithCheckDetail'), isTrue);
+
+    final txtState = read('lib/ui/book/toc/rule/txt_toc_rule_view_model.dart');
+    expect(txtState.contains('previewReorder'), isTrue);
+    expect(txtState.contains('persistReorder'), isTrue);
+    expect(txtState.contains('removedIds'), isTrue);
 
     final app = read('lib/legava_app.dart');
     expect(app.contains('ThrottledScrollBehavior'), isFalse);
