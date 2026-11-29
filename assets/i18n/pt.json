@@ -2672,6 +2672,8 @@
   "block_source_navigation": "Bloquear navegação web da fonte",
   "show_source_check_status": "Mostrar status de verificação",
   "show_source_bookshelf_count": "Show bookshelf counts",
+  "source_check_all": "Todos os estados de verificação",
+  "source_check_needed": "Precisa verificar",
   "source_check_failed": "Verificação falhou",
   "source_check_uncheckable": "Nao verificavel",
   "source_not_checkable": "Fontes nao HTTP nao podem ser verificadas",

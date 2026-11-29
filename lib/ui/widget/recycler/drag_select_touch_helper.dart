@@ -1,40 +1,9 @@
-/// 拖拽选择助手 - 对应原项目的 DragSelectTouchHelper.kt (1001行)
+/// 拖拽选择与排序列表，对齐原项目 DragSelectTouchHelper + ItemTouchHelper 的协作。
 ///
-/// 功能：
-/// - 支持拖拽多选
-/// - 支持滑动多选
-/// - 支持自动滚动
-/// - 支持网格和列表布局
-///
-/// // ============================================================================
-/// // 方案 A 已实施（2026-07-05）：DragSelectReorderableListView 完整对齐
-/// // ============================================================================
-/// // ✅ 方案 B（P3-P6 修复）：
-/// //   - P3: 添加 controller 参数支持外部传入 ScrollController
-/// //   - P4: _getIndexFromPosition 遍历 RenderSliverList 子项链表
-/// //   - P5: 子项 GestureDetector 使用 HitTestBehavior.translucent
-/// //   - P6: _findAllSliverLists 递归遍历所有 RenderSliverList
-/// //
-/// // ✅ 方案 A（DragSelectReorderableListView）：
-/// //   - 使用 Listener 监听原始 PointerEvent（不参与手势竞技场）
-/// //   - 使用 SliverReorderableList + ReorderableDelayedDragStartListener 提供排序
-/// //   - 4 态状态机：normal/slide/dragFromNormal/dragFromSlide（对齐原项目 Line 67-72）
-/// //   - 增量反选算法 notifySelectRangeChange（对齐原项目 Line 326-380）
-/// //   - 自动滚动 + 滑动区域判断
-/// //   - DragSelectConfig.mode 字段（对齐原项目 AdvanceCallback.Mode）
-/// //   - DragSelectCallback.onMultiSelectChange 回调
-/// //
-/// // 协作机制（对齐原项目 Line 96-101 + Line 233-238）：
-/// //   - 默认处于 SelectMode.slide（对应原项目 activeSlideSelect()）
-/// //   - Listener 始终监听原始 PointerEvent（不阻止 ReorderableDelayedDragStartListener）
-/// //   - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
-/// //   - 快速拖动（不等长按延迟）+ 在滑动区域内 + item 已选中 → 触发区间多选
-/// //   - 这是 Flutter 平台下最接近原项目的实现（Flutter 无 OnItemTouchListener
-/// //     协作机制，改用 Listener + ReorderableDragStartListener 共存方案）
-/// //
-/// // 试点集成：txt_toc_rule_activity.dart 已完成（2026-07-05）
-/// // 后续推广：book_source/rss_source/bookshelf_manage/replace_rule/dict_rule
-/// // ============================================================================
+/// - 列表统一使用 SuperSliverList，避免大列表快速滚动退化。
+/// - 标题复选框常显，拖动已选行左侧区域触发区间多选。
+/// - 整行长按启动轻量排序，浮层跟随指针并给出目标位高亮。
+/// - 拖动中只改内存顺序，松手后统一落库。
 library;
 
 import 'dart:async'; // Timer
@@ -46,8 +15,6 @@ import 'package:flutter/gestures.dart'
         Drag,
         DragEndDetails,
         DragUpdateDetails,
-        ImmediateMultiDragGestureRecognizer,
-        MultiDragGestureRecognizer,
         PointerDownEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart'; // RenderSliverMultiBoxAdaptor
@@ -78,38 +45,21 @@ enum EdgeType {
 }
 
 /// 拖拽选择回调接口（对齐原项目 Line 783-806 Callback）
-/// 列表项拖拽排序手柄。
-///
-/// 统一使用公共列表的轻量排序手势，不再区分列表大小。
-/// [delayed] 用于整行排序：长按照明后才启动；独立手柄用即时启动。
-class ReorderDragHandle extends StatelessWidget {
-  const ReorderDragHandle({
-    super.key,
-    required this.index,
-    required this.child,
-    this.enabled = true,
-    this.delayed = false,
-  });
+/// 整行排序手势：长按后才启动拖拽，与上游 ItemTouchHelper 一致。
+class _RowReorderHandle extends StatelessWidget {
+  const _RowReorderHandle({required this.index, required this.child});
 
   final int index;
   final Widget child;
-  final bool enabled;
-  final bool delayed;
 
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: enabled
-          ? (PointerDownEvent event) {
-              context
-                  .findAncestorStateOfType<DragSelectReorderableListViewState>()
-                  ?.startLightweightReorder(
-                    index,
-                    event,
-                    delayed: delayed,
-                  );
-            }
-          : null,
+      onPointerDown: (PointerDownEvent event) {
+        context
+            .findAncestorStateOfType<DragSelectReorderableListViewState>()
+            ?.prepareLightweightReorder(index, event);
+      },
       child: child,
     );
   }
@@ -249,11 +199,6 @@ class DragSelectConfig {
   /// 是否启用自动切换模式
   final bool autoChangeMode;
 
-  /// 是否允许在滑动模式下从已选中项起拖（上游 setAllowDragInSlideState）
-  ///
-  /// 默认 false 对齐上游；书源/订阅源/书架页显式设 true 以保留既有手感。
-  final bool allowDragInSlide;
-
   /// 滑动区域左侧位置
   final double slideAreaLeft;
 
@@ -283,8 +228,6 @@ class DragSelectConfig {
 
   const DragSelectConfig({
     this.autoChangeMode = false,
-    // 对齐原项目 setAllowDragInSlideState(false) 默认值
-    this.allowDragInSlide = false,
     this.slideAreaLeft = 0,
     this.slideAreaRight = 0,
     this.hotspotHeightRatio = 0.2,
@@ -298,14 +241,9 @@ class DragSelectConfig {
   });
 }
 
-/// 拖拽选择列表视图（对齐原项目 Line 55-1001）
+/// 简单拖拽选择列表视图。
 ///
-/// 使用 flutter_multi_select_items 实现多选功能
-/// 支持长按激活、滑动选择、自动滚动等高级功能
-///
-/// **方案 B 状态**：P3-P6 已修复，组件可用于纯浏览场景。
-/// P1（外层 GestureDetector 与 ReorderableListView 冲突）、P2（不支持 onReorder）
-/// 待方案 A 修复（使用 Listener + SliverReorderableList + ReorderableDragStartListener.enabled）。
+/// 支持滑动选择与自动滚动；需要排序时使用 [DragSelectReorderableListView]。
 class DragSelectListView extends StatefulWidget {
   /// 子项列表
   final List<Widget> children;
@@ -461,7 +399,10 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   ///
   /// CustomScrollView 多 SliverList 场景下，触摸点可能命中其中任意一个，
   /// 需遍历所有 SliverList 才能正确定位。
-  void _findAllSliverLists(RenderObject parent, List<RenderSliverMultiBoxAdaptor> result) {
+  void _findAllSliverLists(
+    RenderObject parent,
+    List<RenderSliverMultiBoxAdaptor> result,
+  ) {
     if (parent is RenderSliverMultiBoxAdaptor) {
       result.add(parent);
       return;
@@ -694,17 +635,13 @@ class _DragSelectListViewState extends State<DragSelectListView> {
 //   2. Listener（对应 DragSelectTouchHelper 拖拽多选）
 //   3. 外部 State（对应 DragSelectTouchHelper.mSelectState 状态机）
 //
-// 协作机制（对齐原项目 Line 96-101 + Line 233-238）：
-//   - 默认处于 SelectMode.slide（对应原项目 activeSlideSelect()）
-//   - Listener 始终监听原始 PointerEvent（不参与手势竞技场，不阻止
-//     ReorderableDelayedDragStartListener）
-//   - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
-//   - 快速拖动（不等长按延迟）+ 在滑动区域内 + item 已选中 → 触发区间多选
-//   - 这是 Flutter 平台下最接近原项目的实现（Flutter 无 OnItemTouchListener
-//     协作机制，改用 Listener + ReorderableDragStartListener 共存方案）
+// 协作机制：
+//   - 原始 PointerEvent 只记录潜在拖拽起点，不与点击/长按手势竞争。
+//   - 在滑动区域移动超过阈值 → 区间多选。
+//   - 原地长按阈值 → 公共轻量排序。
 // ============================================================================
 
-/// 拖拽选择 + 可排序列表视图（方案 A 实现）
+/// 拖拽选择 + 可排序列表视图
 ///
 /// 同时支持拖拽多选和拖拽排序，对应原项目 RecyclerView + DragSelectTouchHelper
 /// + ItemTouchHelper 三组件协作。
@@ -761,16 +698,6 @@ class DragSelectReorderableListView extends StatefulWidget {
   /// 子项 Key 提取器（可选，用于 ReorderableListView 的 key）
   final Key Function(int index)? keyBuilder;
 
-  /// 是否使用外部拖拽手柄（对应原项目 ItemTouchHelper 仅在 dragHandle 区域响应）
-  ///
-  /// 默认 false（向后兼容）：
-  /// - false: 用 ReorderableDelayedDragStartListener 包裹整个 item（长按任意位置触发排序）
-  ///   此模式会拦截 onLongPress，导致无法通过长按进入多选模式
-  /// - true: 不包裹 ReorderableDelayedDragStartListener，由 item 自行在 dragHandle 区域
-  ///   嵌入 ReorderableDelayedDragStartListener。这样长按 item 主体可进入多选模式，
-  ///   长按 dragHandle 区域触发拖拽排序，对齐原项目的区域分离设计
-  final bool useExternalDragHandle;
-
   const DragSelectReorderableListView({
     super.key,
     required this.itemCount,
@@ -784,7 +711,6 @@ class DragSelectReorderableListView extends StatefulWidget {
     this.reorderEnabled = true,
     this.onReorderCommit,
     this.keyBuilder,
-    this.useExternalDragHandle = false,
   });
 
   @override
@@ -792,8 +718,6 @@ class DragSelectReorderableListView extends StatefulWidget {
       DragSelectReorderableListViewState();
 }
 
-/// 公开 State，供列表项在长按进入多选时调用 [activateDragSelect]，
-/// 让手指不离开屏幕即可继续拖动批量选择（对齐上游长按即进入拖拽态）。
 class DragSelectReorderableListViewState
     extends State<DragSelectReorderableListView> {
   late ScrollController _controller;
@@ -835,12 +759,7 @@ class DragSelectReorderableListViewState
 
   // 拖拽多选潜在起始状态（对应原项目按下时记录，移动时激活）
   // 避免在 onPointerDown 立即激活 _activeDragSelect，
-  // 否则会与 ReorderableDelayedDragStartListener 的 500ms 长按延迟冲突：
-  //   - 用户按下即激活拖拽多选 → 500ms 后长按也触发排序 → 两者同时运行 → 卡死
-  // 正确行为（对齐原项目）：
-  //   - 用户按下：仅记录潜在起始位置，不激活
-  //   - 用户移动超过阈值：激活拖拽多选（手势竞技场随后拒绝长按）
-  //   - 用户保持不动 500ms：长按触发排序（Listener 不激活拖拽多选）
+  // 正确行为：按下仅记录起点；移动超过阈值进入区间多选；原地长按由排序手势处理。
   bool _isPotentialDragSelect = false; // 是否处于潜在拖拽多选状态
   Offset? _potentialDragStartPosition; // 潜在起始的全局位置
 
@@ -895,11 +814,26 @@ class DragSelectReorderableListViewState
   /// 复用 ImmediateMultiDragGestureRecognizer，只负责把指针位置映射到
   /// 列表索引并回调 [DragSelectReorderableListView.onReorder]；
   /// 不创建 SliverReorderableList 的排序 overlay/kept-alive 列表。
-  void startLightweightReorder(
-    int index,
-    PointerDownEvent event, {
-    bool delayed = false,
-  }) {
+  /// 注册长按手势；只有真正开始拖拽时才进入排序态。
+  ///
+  /// 这样短按标题复选框、开关和按钮不会被拖拽手势抢走。
+  void prepareLightweightReorder(int index, PointerDownEvent event) {
+    if (!widget.reorderEnabled ||
+        index < 0 ||
+        index >= widget.itemCount ||
+        _reorderIndex != null) {
+      return;
+    }
+    final recognizer = DelayedMultiDragGestureRecognizer(debugOwner: this)
+      ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+      ..onStart = (position) {
+        beginLightweightReorder(index, position);
+        return _LightweightReorderDrag(this);
+      };
+    recognizer.addPointer(event);
+  }
+
+  void beginLightweightReorder(int index, Offset pointerPosition) {
     if (!widget.reorderEnabled ||
         index < 0 ||
         index >= widget.itemCount ||
@@ -909,16 +843,8 @@ class DragSelectReorderableListViewState
     _reorderIndex = index;
     _reorderTargetIndex = index;
     _reorderCommitted = false;
-    _createReorderOverlay(index, event.position);
+    _createReorderOverlay(index, pointerPosition);
     if (mounted) setState(() {});
-
-    final MultiDragGestureRecognizer recognizer = delayed
-        ? DelayedMultiDragGestureRecognizer(debugOwner: this)
-        : ImmediateMultiDragGestureRecognizer(debugOwner: this);
-    recognizer
-      ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
-      ..onStart = (_) => _LightweightReorderDrag(this);
-    recognizer.addPointer(event);
   }
 
   /// 截取当前行生成跟随指针的拖拽浮层（对齐原生 ItemTouchHelper 的 drag shadow）。
@@ -1113,16 +1039,6 @@ class DragSelectReorderableListViewState
     if (mounted) setState(() {});
   }
 
-  /// 长按进入多选时由列表项调用：立即激活拖拽选择态，
-  /// 使用户不松手继续拖动即可批量多选。
-  ///
-  /// 对齐上游 activeSelect()：长按选中第一项的同时切到 DRAG_FROM_* 态；
-  /// 本端之前只选中第一项、不激活拖拽态，必须松手后重新按下才能拖。
-  void activateDragSelect(int position) {
-    if (!mounted) return;
-    _activeDragSelect(position);
-  }
-
   /// 激活拖拽选择（对应原项目 Line 254-263 activeDragSelect）
   void _activeDragSelect(int position) {
     if (_selectMode == _SelectMode.dragFromNormal ||
@@ -1300,7 +1216,10 @@ class DragSelectReorderableListViewState
     return null;
   }
 
-  void _findAllSliverLists(RenderObject parent, List<RenderSliverMultiBoxAdaptor> result) {
+  void _findAllSliverLists(
+    RenderObject parent,
+    List<RenderSliverMultiBoxAdaptor> result,
+  ) {
     if (parent is RenderSliverMultiBoxAdaptor) {
       result.add(parent);
       return;
@@ -1315,15 +1234,9 @@ class DragSelectReorderableListViewState
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return false;
     final localPosition = renderBox.globalToLocal(globalPosition);
-    final width = renderBox.size.width;
-    // 对齐原项目 setSlideArea(16, 50)：滑动区域左侧 16dp 到右侧 50%
-    final slideAreaLeft = widget.config.slideAreaLeft;
-    final slideAreaRight = widget.config.slideAreaRight;
-    // 如果 slideAreaRight > 0，使用绝对像素；否则按比例 0.5
-    final startX = slideAreaLeft > 0 ? slideAreaLeft : 0;
-    final endX = slideAreaRight > 0
-        ? slideAreaRight
-        : width * 0.5; // 默认前 50% 为滑动区域
+    // 对齐原项目 setSlideArea(16, 50)：左侧 16dp 到 50dp 的窄条。
+    final startX = widget.config.slideAreaLeft;
+    final endX = widget.config.slideAreaRight;
     return localPosition.dx >= startX && localPosition.dx <= endX;
   }
 
@@ -1394,40 +1307,22 @@ class DragSelectReorderableListViewState
 
   @override
   Widget build(BuildContext context) {
-    // Listener 监听原始 PointerEvent，不参与手势竞技场
-    // ReorderableDelayedDragStartListener 仍可正常工作（长按触发排序）
+    // Listener 只监听原始 PointerEvent，不参与手势竞技场。
     return Listener(
       onPointerDown: (event) {
         // 正在轻量排序时不进入多选潜在态，避免两个手势互相抢指针。
         if (_reorderIndex != null) return;
-        // 优化：无选中项时跳过所有处理（避免 _getIndexFromPosition 的 render tree 遍历）
-        // 对应原项目 DragSelectTouchHelper 在无选中项时不拦截事件
-        if (widget.selectedIndices.isEmpty) return;
-        // 仅在 slide/normal 模式下记录潜在拖拽多选起始
-        if (_selectMode == _SelectMode.normal ||
-            _selectMode == _SelectMode.slide) {
-          // 先检查滑动区域（O(1)），再调用 _getIndexFromPosition（O(N) render tree 遍历）
-          if (!_isInSlideArea(event.position)) return;
-          final index = _getIndexFromPosition(event.position);
-          if (index != null && widget.callback.isIndexSelectable(index)) {
-            final isSelected = widget.selectedIndices.contains(index);
-            if (_selectMode == _SelectMode.slide &&
-                isSelected &&
-                widget.config.allowDragInSlide) {
-              // 在已选中项的滑动区域内按下 → 记录潜在拖拽多选起始
-              // 对齐上游 setAllowDragInSlideState：默认 false 时
-              // slide 态不从已选中项起拖，需页面显式开启。
-              // 不立即激活 _activeDragSelect，避免与 ReorderableDelayedDragStartListener
-              // 的 500ms 长按延迟冲突（按下即激活会导致排序与多选同时运行 → 卡死）
-              // 改为在 onPointerMove 中超过移动阈值时才激活
-              _isPotentialDragSelect = true;
-              _potentialDragStartPosition = event.position;
-            }
-          }
+        // 与上游 activeSlideSelect 一致：在滑动区域按下即可，
+        // 不要求当前项已经选中。
+        if (!_isInSlideArea(event.position)) return;
+        final index = _getIndexFromPosition(event.position);
+        if (index != null && widget.callback.isIndexSelectable(index)) {
+          _isPotentialDragSelect = true;
+          _potentialDragStartPosition = event.position;
         }
       },
       onPointerMove: (event) {
-        // 轻量排序由 ReorderDragHandle 的 recognizer 处理，这里避免误入多选。
+        // 正在排序时不进入多选路径。
         if (_reorderIndex != null) return;
         // 已在拖拽多选中：更新选择范围 + 自动滚动
         if (_isDragSelecting) {
@@ -1444,8 +1339,7 @@ class DragSelectReorderableListViewState
           final distance =
               (event.position - _potentialDragStartPosition!).distance;
           // 移动阈值 8px（对齐原项目 touchSlop）
-          // 超过阈值时激活拖拽多选，此时手势竞技场会拒绝 ReorderableDelayedDragStartListener
-          // 的长按识别，避免两者冲突
+          // 超过阈值时激活拖拽多选，长按排序手势不会启动。
           if (distance > 8) {
             final index = _getIndexFromPosition(event.position);
             if (index != null) {
@@ -1476,12 +1370,8 @@ class DragSelectReorderableListViewState
             itemBuilder: (context, index) {
               var child = widget.itemBuilder(context, index);
               // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
-              if (widget.reorderEnabled && !widget.useExternalDragHandle) {
-                child = ReorderDragHandle(
-                  index: index,
-                  delayed: true,
-                  child: child,
-                );
+              if (widget.reorderEnabled) {
+                child = _RowReorderHandle(index: index, child: child);
               }
               final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
               final isDragged = _reorderIndex == index;
@@ -1499,9 +1389,8 @@ class DragSelectReorderableListViewState
                     color: isDragged
                         ? Theme.of(context).colorScheme.primaryContainer
                         : isTarget
-                        ? Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.08)
+                        ? Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.08)
                         : null,
                     borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
                   ),

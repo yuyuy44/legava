@@ -2672,6 +2672,8 @@
   "block_source_navigation": "Block source web navigation",
   "show_source_check_status": "Show check status",
   "show_source_bookshelf_count": "Show bookshelf counts",
+  "source_check_all": "All check statuses",
+  "source_check_needed": "Needs check",
   "source_check_failed": "Check failed",
   "source_check_uncheckable": "Not checkable",
   "source_not_checkable": "Non-HTTP source cannot be checked",

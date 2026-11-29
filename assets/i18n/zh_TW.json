@@ -2672,6 +2672,8 @@
   "block_source_navigation": "禁止網頁跳轉",
   "show_source_check_status": "顯示檢驗狀態",
   "show_source_bookshelf_count": "顯示書架使用數量",
+  "source_check_all": "全部檢驗狀態",
+  "source_check_needed": "需要檢驗",
   "source_check_failed": "檢驗失敗",
   "source_check_uncheckable": "不可校驗",
   "source_not_checkable": "非 HTTP 書源不支援校驗",

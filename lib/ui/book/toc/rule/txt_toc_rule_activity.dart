@@ -24,6 +24,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
 import 'txt_toc_rule_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 class TxtTocRuleActivity extends ConsumerStatefulWidget {
@@ -41,9 +42,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   ///   内部状态，不改变 item 视觉外观）
   /// - SelectActionBar 始终可见（对齐原项目 XML 中始终存在的 selectActionBar）
   ///   按钮通过 hasSelection 禁用（对齐原项目 setMenuClickable(selectCount > 0)）
-  /// - 用户长按 item 进入多选模式（显示 Checkbox）
-  bool _isSelectionMode = false;
-
   /// TXT 目录规则搜索关键字（对应上游 07/13：按名称/示例搜索）
   final TextEditingController _searchController = TextEditingController();
   String _searchKeyword = '';
@@ -323,9 +321,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             key: ValueKey(rule.id),
             rule: rule,
             isSelected: state.selectedRules.contains(rule),
-            isDragEnabled: false,
-            isSelectionMode: _isSelectionMode,
-            index: -1,
             onEnabledChanged: (value) {
               if (value) {
                 unawaited(notifier.enableSelection([rule]));
@@ -334,64 +329,26 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               }
             },
             onSelectionChanged: (selected) {
-              if (selected && !_isSelectionMode) {
-                setState(() {
-                  _isSelectionMode = true;
-                });
-              }
               notifier.selectRule(rule, selected);
             },
-            onTap: () {
-              if (_isSelectionMode) {
-                notifier.toggleRuleSelection(rule);
-              } else {
-                _showEditDialog(rule, notifier);
-              }
-            },
-            onLongPress: () {
-              if (!_isSelectionMode) {
-                setState(() {
-                  _isSelectionMode = true;
-                });
-              }
-              notifier.toggleRuleSelection(rule);
-            },
-            onMoreActions: () {
-              _showRuleActions(rule, notifier);
-            },
+            onEdit: () => _showEditDialog(rule, notifier),
+            onMenuSelected: (value) => _onRuleMenu(value, rule, notifier),
           );
         },
       );
     }
 
-    // 使用 DragSelectReorderableListView（方案 A 实现）
-    // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作
-    // 页面打开即处于 SLIDE 选择模式（对齐原项目 activeSlideSelect()）
-    //
-    // 区域分离设计（useExternalDragHandle=true）：
-    // - 长按 dragHandle 区域（文字前方矩形，高度撑满 item）→ 触发拖拽排序
-    // - 长按其余区域（规则名 + 右侧控件）→ 进入多选模式
+    // 与上游一致：标题复选框常显、整行长按排序，编辑/更多走独立按钮。
     return DragSelectReorderableListView(
+      config: const DragSelectConfig(slideAreaLeft: 16, slideAreaRight: 50),
       itemCount: state.rules.length,
-      useExternalDragHandle: true,
-      callback: _DragSelectCallbackImpl(
-        state: state,
-        notifier: notifier,
-        onSelectionStart: () {
-          if (!_isSelectionMode) {
-            setState(() {
-              _isSelectionMode = true;
-            });
-          }
-        },
-      ),
+      callback: _DragSelectCallbackImpl(state: state, notifier: notifier),
       selectedIndices: _getSelectedIndices(state),
-      onReorder: (oldIndex, newIndex) async {
-        // 实现拖拽排序（对应原项目 ItemTouchHelper + upOrder）
+      onReorder: (oldIndex, newIndex) {
         final rule = state.rules.removeAt(oldIndex);
         state.rules.insert(newIndex, rule);
-        await notifier.reorder();
       },
+      onReorderCommit: () => unawaited(notifier.reorder()),
       keyBuilder: (index) => ValueKey(state.rules[index].id),
       itemBuilder: (context, index) {
         final rule = state.rules[index];
@@ -400,10 +357,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           key: ValueKey(rule.id),
           rule: rule,
           isSelected: isSelected,
-          // 多选模式下显示 CheckBox（替代 dragHandle），对齐原项目
-          // "长按进入多选模式再显示多选框"的设计
-          isSelectionMode: _isSelectionMode,
-          index: index,
           onEnabledChanged: (value) {
             if (value) {
               unawaited(notifier.enableSelection([rule]));
@@ -412,35 +365,10 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             }
           },
           onSelectionChanged: (selected) {
-            // 点击 CheckBox 切换选中状态（对齐原项目 cbSource 点击）
-            if (selected && !_isSelectionMode) {
-              setState(() {
-                _isSelectionMode = true;
-              });
-            }
             notifier.selectRule(rule, selected);
           },
-          onTap: () {
-            if (_isSelectionMode) {
-              // 选择模式下切换选中状态
-              notifier.toggleRuleSelection(rule);
-            } else {
-              _showEditDialog(rule, notifier);
-            }
-          },
-          onLongPress: () {
-            // 长按其余区域（非 dragHandle）进入选择模式并选中当前项
-            // 对应原项目 DragSelectTouchHelper.activeDragSelect(position)
-            if (!_isSelectionMode) {
-              setState(() {
-                _isSelectionMode = true;
-              });
-            }
-            notifier.toggleRuleSelection(rule);
-          },
-          onMoreActions: () {
-            _showRuleActions(rule, notifier);
-          },
+          onEdit: () => _showEditDialog(rule, notifier),
+          onMenuSelected: (value) => _onRuleMenu(value, rule, notifier),
         );
       },
     );
@@ -531,52 +459,20 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     );
   }
 
-  /// 显示规则操作菜单
-  void _showRuleActions(TxtTocRule rule, TxtTocRuleViewModel notifier) {
-    unawaited(
-      showModalBottomSheet(
-        context: context,
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.edit),
-                title: Text('edit'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  _showEditDialog(rule, notifier);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.arrow_upward),
-                title: Text('to_top'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(notifier.toTop([rule]));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.arrow_downward),
-                title: Text('to_bottom'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(notifier.toBottom([rule]));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete),
-                title: Text('action_del'.getString(context)),
-                onTap: () {
-                  Navigator.pop(context);
-                  _showDeleteConfirmDialog(rule, notifier);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  /// 更多菜单操作（对应原项目 showMenu：top / bottom / delete）
+  void _onRuleMenu(
+    String value,
+    TxtTocRule rule,
+    TxtTocRuleViewModel notifier,
+  ) {
+    switch (value) {
+      case 'top':
+        unawaited(notifier.toTop([rule]));
+      case 'bottom':
+        unawaited(notifier.toBottom([rule]));
+      case 'delete':
+        _showDeleteConfirmDialog(rule, notifier);
+    }
   }
 
   /// 显示删除确认对话框（对应原项目 del Line 143-151）
@@ -772,7 +668,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
       if (!mounted) return;
 
-      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath),);
+      AppToast.showMessage(I18nFmt.exportSuccessPathCopiedArg(savedPath));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -788,13 +684,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 class _DragSelectCallbackImpl extends DragSelectCallback {
   final TxtTocRuleState state;
   final TxtTocRuleViewModel notifier;
-  final VoidCallback onSelectionStart;
-
-  _DragSelectCallbackImpl({
-    required this.state,
-    required this.notifier,
-    required this.onSelectionStart,
-  });
+  _DragSelectCallbackImpl({required this.state, required this.notifier});
 
   @override
   bool isIndexSelectable(int index) => index >= 0 && index < state.rules.length;
@@ -804,11 +694,5 @@ class _DragSelectCallbackImpl extends DragSelectCallback {
     if (index < 0 || index >= state.rules.length) return;
     final rule = state.rules[index];
     notifier.selectRule(rule, selected);
-  }
-
-  @override
-  void onMultiSelectStart([int? start]) {
-    // 拖拽多选开始时，通知 Activity 进入选择模式（显示 SelectActionBar）
-    onSelectionStart();
   }
 }

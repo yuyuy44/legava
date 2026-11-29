@@ -2672,6 +2672,8 @@
   "block_source_navigation": "ソースのウェブ遷移を禁止",
   "show_source_check_status": "検証状態を表示",
   "show_source_bookshelf_count": "Show bookshelf counts",
+  "source_check_all": "すべての検証状態",
+  "source_check_needed": "検証が必要",
   "source_check_failed": "検証失敗",
   "source_check_uncheckable": "検証不可",
   "source_not_checkable": "HTTP 以外の書源は検証できません",

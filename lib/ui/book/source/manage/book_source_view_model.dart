@@ -1,7 +1,9 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async'; // StreamSubscription
 import 'dart:convert'; // JsonEncoder
 import 'dart:io'; // File
+
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/data/entities/book_source_part.dart';
@@ -14,6 +16,7 @@ import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼�
 import 'package:legava/utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
 import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart'; // getTemporaryDirectory
+
 import 'book_source_sort.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -38,7 +41,6 @@ class BookSourceManageState {
   final BookSourceSort sortType; // 排序方式（对应原项目 sort）
   final bool sortAscending; // 排序方向（对应原项目 sortAscending）
   final bool showSourceHost; // 是否显示主机名（对应原项目 showSourceHost）
-  final bool isMultiSelectMode; // 是否处于多选模式
   final List<String> groups; // 动态分组列表（对应原项目 groups）
 
   /// 书架使用数量（url -> 数量，对应上游 bookshelfCounts）
@@ -46,6 +48,9 @@ class BookSourceManageState {
 
   /// 检验状态（url -> 'passed' | 'failed'，对应上游 showSourceCheckStatus）
   final Map<String, String> checkStatuses;
+
+  /// 检验状态筛选（'' / needs / passed / failed / uncheckable）
+  final String checkStatusFilter;
 
   /// 是否可拖拽（对应原项目 itemTouchCallback.isCanDrag）
   /// 仅在手动排序且非按域名分组时可用
@@ -62,10 +67,10 @@ class BookSourceManageState {
     this.sortType = BookSourceSort.defaultSort,
     this.sortAscending = true,
     this.showSourceHost = false,
-    this.isMultiSelectMode = false,
     this.groups = const [],
     this.bookshelfCounts = const {},
     this.checkStatuses = const {},
+    this.checkStatusFilter = '',
   });
 
   BookSourceManageState copyWith({
@@ -77,10 +82,10 @@ class BookSourceManageState {
     BookSourceSort? sortType,
     bool? sortAscending,
     bool? showSourceHost,
-    bool? isMultiSelectMode,
     List<String>? groups,
     Map<String, int>? bookshelfCounts,
     Map<String, String>? checkStatuses,
+    String? checkStatusFilter,
   }) {
     final nextSelected = selectedSources ?? this.selectedSources;
     return BookSourceManageState(
@@ -95,10 +100,10 @@ class BookSourceManageState {
       sortType: sortType ?? this.sortType,
       sortAscending: sortAscending ?? this.sortAscending,
       showSourceHost: showSourceHost ?? this.showSourceHost,
-      isMultiSelectMode: isMultiSelectMode ?? this.isMultiSelectMode,
       groups: groups ?? this.groups,
       bookshelfCounts: bookshelfCounts ?? this.bookshelfCounts,
       checkStatuses: checkStatuses ?? this.checkStatuses,
+      checkStatusFilter: checkStatusFilter ?? this.checkStatusFilter,
     );
   }
 }
@@ -117,7 +122,6 @@ class BookSourceSearchKey {
 /// 书源管理 Notifier（对应原项目 BookSourceViewModel）
 @Riverpod(keepAlive: true)
 class BookSourceManageNotifier extends _$BookSourceManageNotifier {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -136,15 +140,17 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   BookSourceManageState build() {
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(Future.microtask(() {
-      _subscribeToSources();
-      _subscribeToGroups();
-      unawaited(_loadBookshelfCounts());
-      unawaited(_loadCheckStatuses());
-      // 修复历史脏数据：文案补齐前校验把 i18n key 写进了分组名，
-      // 导致「从分组移除」按文案匹配不到。改完由 stream 自动刷新列表。
-      unawaited(CheckSourceService.migrateLegacyCheckGroups());
-    }));
+    unawaited(
+      Future.microtask(() {
+        _subscribeToSources();
+        _subscribeToGroups();
+        unawaited(_loadBookshelfCounts());
+        unawaited(_loadCheckStatuses());
+        // 修复历史脏数据：文案补齐前校验把 i18n key 写进了分组名，
+        // 导致「从分组移除」按文案匹配不到。改完由 stream 自动刷新列表。
+        unawaited(CheckSourceService.migrateLegacyCheckGroups());
+      }),
+    );
 
     ref.onDispose(() {
       unawaited(_sourceSubscription?.cancel());
@@ -152,7 +158,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       _cancelBookshelfCountListener?.call();
     });
     return const BookSourceManageState();
-
   }
 
   /// 书架变化监听取消函数
@@ -210,7 +215,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     await _loadBookshelfCounts();
   }
 
-
   /// 订阅分组变化（对应原项目 initLiveDataGroup Line 395-415）
   void _subscribeToGroups() {
     unawaited(_groupsSubscription?.cancel());
@@ -231,37 +235,50 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
     final stream = _getSearchStream(state.searchKey);
 
-    _sourceSubscription = stream.map((data) {
-      _hostMap.clear(); // 对应原项目 hostMap.clear()
-      return _sortSources(data, state.sortType, state.sortAscending);
-    }).listen(
-      (sortedData) {
-        if (!ref.mounted) return;
-        // 拖拽排序期间跳过 DB 流触发的全量重载，避免 UI 卡死
-        // upOrder 已直接更新 state.sources，无需 DB 流再次刷新
-        if (_isReordering) return;
-        // 跳过与当前 state.sources 顺序一致的冗余更新
-        // upOrder 完成后 DB 流会触发，但 sortedData 与 state.sources 顺序一致，
-        // 此时 state.copyWith 会触发 UI 重建导致拖拽动画中断卡死
-        if (_sourcesEqualByOrder(sortedData, state.sources)) {
-          // 但 loading 必须清掉：首次加载拿到**空列表**时（数据库还没就绪、
-          // 或搜索「失效」后确实没有失效源），两侧都是空数组会命中这个
-          // 分支直接返回，isLoading 就永远停在 true——页面一片空白加转圈。
-          if (state.isLoading) {
-            state = state.copyWith(isLoading: false);
-          }
-          return;
-        }
-        state = state.copyWith(sources: sortedData, isLoading: false);
-        // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
-        unawaited(_loadCheckStatuses());
-      },
-      onError: (e) {
-        if (!ref.mounted) return;
-        state = state.copyWith(isLoading: false, error: I18nFmt.loadBookSourceFailedArg(e));
-        AppLog().put('BookSourceManage: 加载书源失败', error: e);
-      },
-    );
+    _sourceSubscription = stream
+        .map((data) {
+          _hostMap.clear(); // 对应原项目 hostMap.clear()
+          final filter = state.checkStatusFilter;
+          final filtered = filter.isEmpty
+              ? data
+              : data.where((source) {
+                  final status =
+                      state.checkStatuses[source.bookSourceUrl] ?? '';
+                  return status == filter;
+                }).toList();
+          return _sortSources(filtered, state.sortType, state.sortAscending);
+        })
+        .listen(
+          (sortedData) {
+            if (!ref.mounted) return;
+            // 拖拽排序期间跳过 DB 流触发的全量重载，避免 UI 卡死
+            // upOrder 已直接更新 state.sources，无需 DB 流再次刷新
+            if (_isReordering) return;
+            // 跳过与当前 state.sources 顺序一致的冗余更新
+            // upOrder 完成后 DB 流会触发，但 sortedData 与 state.sources 顺序一致，
+            // 此时 state.copyWith 会触发 UI 重建导致拖拽动画中断卡死
+            if (_sourcesEqualByOrder(sortedData, state.sources)) {
+              // 但 loading 必须清掉：首次加载拿到**空列表**时（数据库还没就绪、
+              // 或搜索「失效」后确实没有失效源），两侧都是空数组会命中这个
+              // 分支直接返回，isLoading 就永远停在 true——页面一片空白加转圈。
+              if (state.isLoading) {
+                state = state.copyWith(isLoading: false);
+              }
+              return;
+            }
+            state = state.copyWith(sources: sortedData, isLoading: false);
+            // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
+            unawaited(_loadCheckStatuses());
+          },
+          onError: (e) {
+            if (!ref.mounted) return;
+            state = state.copyWith(
+              isLoading: false,
+              error: I18nFmt.loadBookSourceFailedArg(e),
+            );
+            AppLog().put('BookSourceManage: 加载书源失败', error: e);
+          },
+        );
   }
 
   /// 比较两个 BookSourcePart 列表的顺序是否一致（按 bookSourceUrl 比较）
@@ -364,8 +381,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data
             ..sort((a, b) => b.lastUpdateTime.compareTo(a.lastUpdateTime));
         case BookSourceSort.respond:
-          return data
-            ..sort((a, b) => a.respondTime.compareTo(b.respondTime));
+          return data..sort((a, b) => a.respondTime.compareTo(b.respondTime));
         case BookSourceSort.enable:
           return data..sort((a, b) {
             // enabled 为 true 时排在前面（对应原项目 -o1.enabled.compareTo(o2.enabled)）
@@ -392,8 +408,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data
             ..sort((a, b) => a.lastUpdateTime.compareTo(b.lastUpdateTime));
         case BookSourceSort.respond:
-          return data
-            ..sort((a, b) => b.respondTime.compareTo(a.respondTime));
+          return data..sort((a, b) => b.respondTime.compareTo(a.respondTime));
         case BookSourceSort.enable:
           return data..sort((a, b) {
             // enabled 为 false 时排在前面（对应原项目 o1.enabled.compareTo(o2.enabled)）
@@ -416,6 +431,12 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     // 用户看到的就是「校验完成 → 页面空白转圈几秒 → 才出结果」。
     // 保持旧列表直到新数据到达，视觉上更接近原项目的即时过滤。
     state = state.copyWith(searchKey: key);
+    _subscribeToSources();
+  }
+
+  /// 设置检验状态筛选并重新订阅（对应上游 checkStatusFilter）
+  void setCheckStatusFilter(String value) {
+    state = state.copyWith(checkStatusFilter: value);
     _subscribeToSources();
   }
 
@@ -483,9 +504,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     try {
       // 保存前取旧值：影响抓取的规则改动后，上次的校验结果不再可信
       //（对应上游 BookSourceDao.update 里的 checkContent 比对）
-      final current = await _bookSourceDao.getBookSource(
-        source.bookSourceUrl,
-      );
+      final current = await _bookSourceDao.getBookSource(source.bookSourceUrl);
       await _bookSourceDao.updateBookSource(source);
       if (current != null &&
           !CheckSourceService.isSameCheckContent(current, source)) {
@@ -576,10 +595,12 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       for (final source in sources) {
         final copy = source.copyWith();
         copy.addGroup(groups);
-        bookSources.add(BookSource(
-          bookSourceUrl: copy.bookSourceUrl,
-          bookSourceGroup: copy.bookSourceGroup,
-        ));
+        bookSources.add(
+          BookSource(
+            bookSourceUrl: copy.bookSourceUrl,
+            bookSourceGroup: copy.bookSourceGroup,
+          ),
+        );
       }
       await _bookSourceDao.upGroup(bookSourcesList: bookSources);
     } catch (e) {
@@ -598,10 +619,12 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       for (final source in sources) {
         final copy = source.copyWith();
         copy.removeGroup(groups);
-        bookSources.add(BookSource(
-          bookSourceUrl: copy.bookSourceUrl,
-          bookSourceGroup: copy.bookSourceGroup,
-        ));
+        bookSources.add(
+          BookSource(
+            bookSourceUrl: copy.bookSourceUrl,
+            bookSourceGroup: copy.bookSourceGroup,
+          ),
+        );
       }
       await _bookSourceDao.upGroup(bookSourcesList: bookSources);
     } catch (e) {
@@ -619,20 +642,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       AppLog().put('BookSourceManage: 导出书源失败', error: e);
       return null;
     }
-  }
-
-  /// 选择/取消选择书源
-  void toggleSourceSelection(BookSourcePart source) {
-    final selectedSources = List<BookSourcePart>.from(state.selectedSources);
-    final url = source.bookSourceUrl;
-
-    if (state.selectedSourceUrls.contains(url)) {
-      selectedSources.removeWhere((s) => s.bookSourceUrl == url);
-    } else {
-      selectedSources.add(source);
-    }
-
-    state = state.copyWith(selectedSources: selectedSources);
   }
 
   /// 设置书源选择状态（设置语义，非 toggle）
@@ -670,18 +679,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 进入多选模式（对应原项目 DragSelectTouchHelper.activeSlideSelect）
-  void enterMultiSelectMode(BookSourcePart source) {
-    final selectedSources = [source];
-    state = state.copyWith(
-      selectedSources: selectedSources,
-      isMultiSelectMode: true,
-    );
-  }
-
-  /// 退出多选模式
-  void exitMultiSelectMode() {
-    state = state.copyWith(selectedSources: [], isMultiSelectMode: false);
+  /// 清空选择
+  void clearSourceSelection() {
+    state = state.copyWith(selectedSources: []);
   }
 
   // ==================== 分组管理方法（对应原项目 GroupManageDialog）====================
@@ -770,7 +770,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     } catch (e) {
       AppLog().put('BookSourceManage: 重命名分组失败', error: e);
     }
-
   }
 
   // ==================== 排序方法（对应原项目 BookSourceActivity sort）====================
@@ -936,8 +935,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       if (selectedSources.isEmpty) return null;
 
       // 计算选中比例（对应原项目 selectedRate）
-      final selectedRate =
-          selectedSources.length / state.sources.length;
+      final selectedRate = selectedSources.length / state.sources.length;
 
       List<BookSource> sourcesToExport;
       if (selectedRate == 1.0) {
@@ -947,19 +945,16 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         // 选中较少时，逐个获取完整书源
         sourcesToExport = [];
         for (final part in selectedSources) {
-          final full = await _bookSourceDao.getBookSource(
-            part.bookSourceUrl,
-          );
+          final full = await _bookSourceDao.getBookSource(part.bookSourceUrl);
           if (full != null) sourcesToExport.add(full);
         }
       } else {
         // 选中较多时，从全部书源中过滤
-        final keys = selectedSources
-            .map((s) => s.bookSourceUrl)
-            .toSet();
+        final keys = selectedSources.map((s) => s.bookSourceUrl).toSet();
         final allSources = await _getBookSourcesForExport();
-        sourcesToExport =
-            allSources.where((s) => keys.contains(s.bookSourceUrl)).toList();
+        sourcesToExport = allSources
+            .where((s) => keys.contains(s.bookSourceUrl))
+            .toList();
       }
 
       // 写入临时文件（对应原项目 saveToFile Line 127-138）
@@ -968,10 +963,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       if (await file.exists()) {
         await file.delete();
       }
-      final jsonList =
-          sourcesToExport.map((source) => source.toJson()).toList();
-      final jsonString =
-          const JsonEncoder.withIndent('  ').convert(jsonList);
+      final jsonList = sourcesToExport
+          .map((source) => source.toJson())
+          .toList();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
       await file.writeAsString(jsonString);
 
       return file.path;
@@ -1001,8 +996,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     } else if (searchKey == BookSourceSearchKey.disabledExplore) {
       data = await _bookSourceDao.allDisabledExplore;
     } else if (searchKey.startsWith(BookSourceSearchKey.groupPrefix)) {
-      final key =
-          searchKey.substring(BookSourceSearchKey.groupPrefix.length);
+      final key = searchKey.substring(BookSourceSearchKey.groupPrefix.length);
       data = await _bookSourceDao.groupSearch(key);
     } else {
       data = await _bookSourceDao.search(searchKey);
@@ -1032,8 +1026,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data
             ..sort((a, b) => b.lastUpdateTime.compareTo(a.lastUpdateTime));
         case BookSourceSort.respond:
-          return data
-            ..sort((a, b) => a.respondTime.compareTo(b.respondTime));
+          return data..sort((a, b) => a.respondTime.compareTo(b.respondTime));
         case BookSourceSort.enable:
           return data..sort((a, b) {
             var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
@@ -1059,8 +1052,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           return data
             ..sort((a, b) => a.lastUpdateTime.compareTo(b.lastUpdateTime));
         case BookSourceSort.respond:
-          return data
-            ..sort((a, b) => b.respondTime.compareTo(a.respondTime));
+          return data..sort((a, b) => b.respondTime.compareTo(a.respondTime));
         case BookSourceSort.enable:
           return data..sort((a, b) {
             var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
@@ -1088,5 +1080,3 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 }
-
-

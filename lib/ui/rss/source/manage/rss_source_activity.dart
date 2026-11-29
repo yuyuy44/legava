@@ -48,7 +48,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   final _searchController = TextEditingController();
 
   /// 拖拽多选列表 State：长按进入多选时激活拖拽态，不松手即可继续批量选
-  final _dragSelectKey = GlobalKey<DragSelectReorderableListViewState>();
 
   /// 订阅源仓储（命名为 _repository 以避开已存在的 _sources 列表字段）
   final RssSourceRepository _repository = RssSourceRepository();
@@ -270,7 +269,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                       AccentCheckedPopupMenuItem<String>(
                         value: 'sort_desc',
                         checked: !_sortAscending,
-                        label: 'descending_order'.getString(context),
+                        label: 'sort_desc'.getString(context),
                       ),
                       const PopupMenuDivider(),
                       ...RssSourceSort.values.map(
@@ -441,19 +440,16 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   ///   cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
   ///
   /// 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作：
-  /// - 按下左侧 ≡ 手柄 → ReorderableDragStartListener 立即触发排序
   /// - 在已选中项的滑动区域内拖动 → 触发区间多选
   Widget _buildSelectionListView() {
     return DragSelectReorderableListView(
-      key: _dragSelectKey,
       // 对齐上游书源页 isCanDrag：只有手动排序才允许拖拽写 customOrder，
       // 否则视图排序会把拖拽结果立刻排回去，还污染手动序。
       reorderEnabled: _sortType == RssSourceSort.custom,
       // 与书源页一致的区域分离：长按 item 主体进入多选，只有手柄触发排序。
-      // 之前用默认的整项 ReorderableDelayedDragStartListener，长按会同时
+      // 长按整行排序由公共列表处理，避免与标题复选框/按钮抢夺手势。
       // 命中拖拽与多选两条手势路径，render tree 索引定位错乱导致空指针。
-      useExternalDragHandle: true,
-      config: const DragSelectConfig(slideAreaLeft: 16, allowDragInSlide: true),
+      config: const DragSelectConfig(slideAreaLeft: 16, slideAreaRight: 50),
       itemCount: _sources.length,
       callback: _RssSourceDragSelectCallback(
         sources: _sources,
@@ -466,35 +462,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       itemBuilder: (context, index) {
         final source = _sources[index];
         final isSelected = _selectedSourceUrls.contains(source.sourceUrl);
-        final canDrag = _sortType == RssSourceSort.custom;
-
         return RssSourceItem(
           source: source,
-          index: index,
           isSelected: isSelected,
-          isDragEnabled: canDrag,
-          isMultiSelectMode: _selectedSourceUrls.isNotEmpty,
           onEnabledChanged: (value) {
             unawaited(_toggleEnabled(source, value));
           },
           onSelectionChanged: (selected) {
             _handleSelectChange(index, selected);
-          },
-          onTap: () {
-            // 与书源页一致：多选模式点主体切换选中，否则进编辑页
-            if (_selectedSourceUrls.isNotEmpty) {
-              _toggleSelection(source.sourceUrl);
-            } else {
-              unawaited(_navigateToEdit(source.sourceUrl));
-            }
-          },
-          onLongPress: () {
-            // 长按主体（非 dragHandle）进入多选模式
-            if (_selectedSourceUrls.isEmpty) {
-              _toggleSelection(source.sourceUrl);
-            }
-            // 对齐上游：立即激活拖拽态，不松手继续拖动即可批量多选
-            _dragSelectKey.currentState?.activateDragSelect(index);
           },
           onEdit: () => unawaited(_navigateToEdit(source.sourceUrl)),
           onMenuSelected: (value) {
@@ -889,17 +864,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         if (!confirmed || !mounted) return;
         await _deleteSource(source);
     }
-  }
-
-  /// 切换选中状态
-  void _toggleSelection(String sourceUrl) {
-    setState(() {
-      if (_selectedSourceUrls.contains(sourceUrl)) {
-        _selectedSourceUrls.remove(sourceUrl);
-      } else {
-        _selectedSourceUrls.add(sourceUrl);
-      }
-    });
   }
 
   /// 全选

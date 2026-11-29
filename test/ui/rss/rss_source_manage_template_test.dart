@@ -24,7 +24,7 @@ void main() {
     expect(activity.contains('DragSelectReorderableListView('), isTrue);
     expect(activity.contains('useExternalDragHandle: true'), isTrue);
     expect(activity.contains('DragSelectConfig(slideAreaLeft: 16'), isTrue);
-    expect(activity.contains('allowDragInSlide: true'), isTrue);
+    expect(activity.contains('slideAreaRight: 50'), isTrue);
     expect(activity.contains('RssSourceItem('), isTrue);
     // 不再有旧的整项 ListTile 构建方式
     expect(activity.contains('return ListTile('), isFalse);

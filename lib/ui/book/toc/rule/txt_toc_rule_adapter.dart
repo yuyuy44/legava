@@ -1,106 +1,57 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
-import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:legava/ui/widget/compact_source_switch.dart';
 
 /// TXT 目录规则列表项 - 对应原 Android 项目的 TxtTocRuleAdapter.kt
 ///
-/// 拖拽与多选的区域分离设计（对齐 book_source_adapter.dart）：
-///
-/// 非多选模式：
-/// - dragHandle 区域（文字前方矩形，56dp 宽，高度撑满 item）→ 长按触发拖拽排序
-/// - 其余区域（规则名 + 右侧控件）→ 长按进入多选模式，点击编辑
-///
-/// 多选模式（长按进入后）：
-/// - CheckBox 区域（替代 dragHandle 位置）→ 点击切换选中状态
-/// - 其余区域 → 点击切换选中状态
-///
-/// 关键实现：
-/// - IntrinsicHeight 包裹 Row，给 Sliver 中的 Row 提供明确高度约束，
-///   使 CrossAxisAlignment.stretch 能正常工作（避免 unbounded 高度导致卡死）
-/// - InkWell 只包裹"其余区域"，不覆盖 dragHandle/CheckBox 区域，避免手势冲突
+/// 与上游一致：
+/// - 标题本身就是 ThemeCheckBox，复选框常显，点击标题切换选中；
+/// - 编辑通过独立按钮（对应上游 iv_edit）；
+/// - 长按整行排序由公共列表的拖拽手势处理，不占用独立手柄列。
 class TxtTocRuleAdapter extends StatelessWidget {
   final TxtTocRule rule;
   final bool isSelected;
-  final bool isDragEnabled;
-  // 是否处于多选模式：true 时显示 CheckBox（替代 dragHandle），对齐原项目
-  // "长按进入多选模式再显示多选框"的设计
-  final bool isSelectionMode;
-  // item 在 SliverReorderableList 中的索引，供 dragHandle 区域的
-  // ReorderableDelayedDragStartListener 使用（仅 useExternalDragHandle=true 时使用）
-  final int index;
   final ValueChanged<bool>? onEnabledChanged;
-  final ValueChanged<bool>? onSelectionChanged; // CheckBox 选中变化回调
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-  final VoidCallback? onMoreActions;
+  final ValueChanged<bool>? onSelectionChanged;
+  final VoidCallback? onEdit;
+  final ValueChanged<String>? onMenuSelected;
 
   const TxtTocRuleAdapter({
     super.key,
     required this.rule,
     this.isSelected = false,
-    this.isDragEnabled = true,
-    this.isSelectionMode = false,
-    this.index = -1,
     this.onEnabledChanged,
     this.onSelectionChanged,
-    this.onTap,
-    this.onLongPress,
-    this.onMoreActions,
+    this.onEdit,
+    this.onMenuSelected,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Material 提供整个 item 的背景色（含 dragHandle/CheckBox 区域）
     return Material(
       color: isSelected ? theme.colorScheme.primaryContainer : null,
-      // IntrinsicHeight 给 Row 提供明确的高度约束，
-      // 使 CrossAxisAlignment.stretch 能在 Sliver 中正常工作
-      // （Sliver 的垂直约束是 unbounded 的，stretch 无 IntrinsicHeight 会卡死）
       child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 左侧区域（文字前方的矩形，高度撑满 item）：
-            // - 多选模式：显示 CheckBox（点击切换选中）
-            // - 非多选模式 + 可拖拽：显示 dragHandle（长按触发拖拽排序）
-            if (isSelectionMode)
-              Container(
-                width: 56,
-                alignment: Alignment.center,
-                child: Checkbox(
-                  value: isSelected,
-                  onChanged: (value) =>
-                      onSelectionChanged?.call(value ?? false),
-                ),
-              )
-            else if (isDragEnabled)
-              ReorderDragHandle(
-                index: index,
-                enabled: isDragEnabled,
-                child: Container(
-                  width: 56,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.drag_handle,
-                    size: 24,
-                    color: theme.colorScheme.outline,
-                  ),
-                ),
-              ),
-            // 其余区域：InkWell 只包裹此部分，提供点击/长按水波纹
-            Expanded(
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
-                  ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 标题 + 复选框（对应原项目 cb_source）
+              Expanded(
+                child: InkWell(
+                  onTap: () => onSelectionChanged?.call(!isSelected),
                   child: Row(
                     children: [
-                      // 规则名 + 示例（对应原项目 cb_source 的文字部分）
+                      Checkbox(
+                        value: isSelected,
+                        onChanged: (value) =>
+                            onSelectionChanged?.call(value ?? false),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,19 +72,51 @@ class TxtTocRuleAdapter extends StatelessWidget {
                           ],
                         ),
                       ),
-                      // 启用状态开关（对应原项目 swt_enabled）
-                      Switch(value: rule.enable, onChanged: onEnabledChanged),
-                      // 更多操作（对应原项目 iv_menu_more）
-                      IconButton(
-                        icon: const Icon(Icons.more_vert),
-                        onPressed: onMoreActions,
-                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-          ],
+              CompactSourceSwitch(
+                value: rule.enable,
+                onChanged: onEnabledChanged,
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: IconButton(
+                  icon: const Icon(Icons.edit, size: 20),
+                  onPressed: onEdit,
+                  padding: EdgeInsets.zero,
+                  tooltip: 'edit'.getString(context),
+                ),
+              ),
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'more_options'.getString(context),
+                  onSelected: (value) => onMenuSelected?.call(value),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'top',
+                      child: Text('to_top'.getString(context)),
+                    ),
+                    PopupMenuItem(
+                      value: 'bottom',
+                      child: Text('to_bottom'.getString(context)),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('action_del'.getString(context)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

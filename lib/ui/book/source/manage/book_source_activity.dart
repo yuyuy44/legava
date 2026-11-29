@@ -62,10 +62,6 @@ class _BookSourceManageScreenState
   /// 搜索控制器
   final _searchController = TextEditingController();
 
-  /// 拖拽多选列表 State：长按进入多选时调用 activateDragSelect，
-  /// 让手指不松手即可继续拖动批量选（对齐上游 activeSelect）。
-  final _dragSelectKey = GlobalKey<DragSelectReorderableListViewState>();
-
   /// 是否显示搜索栏
   bool _showSearchBar = false;
 
@@ -74,6 +70,10 @@ class _BookSourceManageScreenState
   /// 这种筛选是**结果视图**，不是用户手动搜索：关键词不该可编辑
   ///（点一下冒出光标会让人以为自己要输入）。点返回或清除即退出。
   bool _isInvalidFilter = false;
+
+  /// 检验状态筛选索引，对应上游 checkStatusFilter：
+  /// 0 全部 / 1 需要检验 / 2 检验成功 / 3 检验失败 / 4 无法校验。
+  int _checkStatusFilter = 0;
 
   @override
   void initState() {
@@ -242,10 +242,49 @@ class _BookSourceManageScreenState
             // 筛选结果视图的常驻标识：否则用户只看到列表变短，
             // 分不清「这是筛选后的结果」还是「书源丢了」
             if (_isInvalidFilter) _buildFilterBanner(context, notifier),
+            if (AppConfig.instance.showSourceCheckStatus)
+              _buildCheckStatusFilter(context),
             Expanded(child: _buildBody(context, state, notifier)),
           ],
         ),
         // 原项目无 FAB，添加书源仅通过菜单项 menu_add_book_source
+      ),
+    );
+  }
+
+  static const List<String> _checkStatusFilterValues = [
+    '',
+    'needs',
+    'passed',
+    'failed',
+    'uncheckable',
+  ];
+
+  Widget _buildCheckStatusFilter(BuildContext context) {
+    final labels = [
+      'source_check_all'.getString(context),
+      'source_check_needed'.getString(context),
+      'source_check_passed'.getString(context),
+      'source_check_failed'.getString(context),
+      'source_check_uncheckable'.getString(context),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      alignment: Alignment.centerLeft,
+      child: DropdownButton<int>(
+        value: _checkStatusFilter,
+        isDense: true,
+        items: [
+          for (var i = 0; i < labels.length; i++)
+            DropdownMenuItem<int>(value: i, child: Text(labels[i])),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          setState(() => _checkStatusFilter = value);
+          ref
+              .read(bookSourceManageProvider.notifier)
+              .setCheckStatusFilter(_checkStatusFilterValues[value]);
+        },
       ),
     );
   }
@@ -311,7 +350,7 @@ class _BookSourceManageScreenState
     final appBarForeground =
         theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
 
-    if (state.isMultiSelectMode) {
+    if (state.selectedSourceUrls.isNotEmpty) {
       // 只计算一次当前可见列表的选中数，标题与全选图标共用；
       // 筛选态下 selectedSources 可能包含被过滤掉的源，不能用它的长度。
       final visibleSelectedCount = state.sources
@@ -328,13 +367,11 @@ class _BookSourceManageScreenState
         // 只统计**当前可见列表**里的选中项：校验后自动筛选「失效」会
         // 过滤掉部分已选源，用 selectedSources.length 会出现
         //「标题 3 项、列表里只看到 2 个勾选」。按可见项统计永远一致。
-        title: Text(
-          I18nFmt.selectedCountItems(visibleSelectedCount),
-        ),
+        title: Text(I18nFmt.selectedCountItems(visibleSelectedCount)),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () {
-            notifier.exitMultiSelectMode();
+            notifier.clearSourceSelection();
           },
         ),
         actions: [
@@ -360,19 +397,19 @@ class _BookSourceManageScreenState
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'enable',
-                child: Text('enable'.getString(context)),
+                child: Text('enable_selection'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'disable',
-                child: Text('disable_label'.getString(context)),
+                child: Text('disable_selection'.getString(context)),
               ),
               PopupMenuItem(
-                value: 'top',
-                child: Text('to_top'.getString(context)),
+                value: 'group',
+                child: Text('add_group'.getString(context)),
               ),
               PopupMenuItem(
-                value: 'bottom',
-                child: Text('to_bottom'.getString(context)),
+                value: 'removeGroup',
+                child: Text('remove_group'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'enableExplore',
@@ -383,32 +420,33 @@ class _BookSourceManageScreenState
                 child: Text('disable_explore'.getString(context)),
               ),
               PopupMenuItem(
-                value: 'group',
-                child: Text('add_to_group_action'.getString(context)),
+                value: 'top',
+                child: Text('selection_to_top'.getString(context)),
               ),
               PopupMenuItem(
-                value: 'removeGroup',
-                child: Text('remove_from_group'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'checkSource',
-                child: Text('check_selected'.getString(context)),
+                value: 'bottom',
+                child: Text('selection_to_bottom'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'exportSelection',
-                child: Text('export_selected'.getString(context)),
+                child: Text('export_selection'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'shareSelection',
-                child: Text('share_selected'.getString(context)),
+                child: Text('share_selected_source'.getString(context)),
               ),
               PopupMenuItem(
-                value: 'exportPassphraseSelection',
-                child: Text('export_passphrase'.getString(context)),
+                value: 'checkSource',
+                child: Text('check_select_source'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'checkInterval',
-                child: Text('range_select'.getString(context)),
+                child: Text('check_selected_interval'.getString(context)),
+              ),
+              // 本端增强：保留口令导出，放在上游项之后。
+              PopupMenuItem(
+                value: 'exportPassphraseSelection',
+                child: Text('export_passphrase'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'revert',
@@ -528,34 +566,28 @@ class _BookSourceManageScreenState
               AccentCheckedPopupMenuItem<String>(
                 value: 'sort_desc',
                 checked: !state.sortAscending,
-                label: 'descending_order'.getString(context),
+                label: 'sort_desc'.getString(context),
               ),
               const PopupMenuDivider(),
-              // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
-              ...BookSourceSort.values.map((sortType) {
-                String label;
-                switch (sortType) {
-                  case BookSourceSort.defaultSort:
-                    label = 'bookshelf_px_3'.getString(context);
-                  case BookSourceSort.weight:
-                    label = 'weight_sort'.getString(context);
-                  case BookSourceSort.name:
-                    label = 'sort_by_name'.getString(context);
-                  case BookSourceSort.url:
-                    label = 'url_sort'.getString(context);
-                  case BookSourceSort.update:
-                    label = 'sort_by_lastUpdateTime'.getString(context);
-                  case BookSourceSort.respond:
-                    label = 'sort_by_respondTime'.getString(context);
-                  case BookSourceSort.enable:
-                    label = 'enabled_status_sort'.getString(context);
-                }
-                return AccentCheckedPopupMenuItem<String>(
-                  value: 'sort_${sortType.name}',
-                  checked: state.sortType == sortType,
-                  label: label,
-                );
-              }),
+              // 顺序与上游 menu_group_sort 一致。
+              ...<({BookSourceSort sort, String labelKey})>[
+                (sort: BookSourceSort.defaultSort, labelKey: 'sort_manual'),
+                (sort: BookSourceSort.weight, labelKey: 'sort_auto'),
+                (sort: BookSourceSort.name, labelKey: 'sort_by_name'),
+                (sort: BookSourceSort.url, labelKey: 'sort_by_url'),
+                (
+                  sort: BookSourceSort.update,
+                  labelKey: 'sort_by_lastUpdateTime',
+                ),
+                (sort: BookSourceSort.respond, labelKey: 'sort_by_respondTime'),
+                (sort: BookSourceSort.enable, labelKey: 'is_enabled'),
+              ].map(
+                (item) => AccentCheckedPopupMenuItem<String>(
+                  value: 'sort_${item.sort.name}',
+                  checked: state.sortType == item.sort,
+                  label: item.labelKey.getString(context),
+                ),
+              ),
             ],
           ),
           // 分组按钮（对应原项目 ic_groups showAsAction="always"）
@@ -588,7 +620,7 @@ class _BookSourceManageScreenState
               ),
               PopupMenuItem(
                 value: 'filter_no_group',
-                child: Text('no_group_label'.getString(context)),
+                child: Text('no_group'.getString(context)),
               ),
               PopupMenuItem(
                 value: 'filter_enabled_explore',
@@ -641,7 +673,7 @@ class _BookSourceManageScreenState
               AccentCheckedPopupMenuItem(
                 value: 'group_by_domain',
                 checked: state.showSourceHost,
-                label: 'group_by_domain'.getString(context),
+                label: 'group_sources_by_domain'.getString(context),
               ),
               // 显示检验状态（对应上游 menu_show_source_check_status，默认关闭）
               AccentCheckedPopupMenuItem(
@@ -780,19 +812,14 @@ class _BookSourceManageScreenState
     // - reorderEnabled 对齐原项目 itemTouchCallback.isCanDrag：
     //   仅在 sort == Default 且 !groupSourcesByDomain 时为 true
     //
-    // 区域分离设计（useExternalDragHandle=true）：
-    // - 长按 dragHandle 区域（文字前方矩形，高度撑满 item）→ 触发拖拽排序
-    // - 长按其余区域（书名 + 右侧控件）→ 进入多选模式
-    // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作
+    // 与上游一致：标题复选框常显、整行长按排序，编辑/更多走独立按钮。
     final isManualSort = state.isDragEnabled && !state.showSourceHost;
     return DragSelectReorderableListView(
-      key: _dragSelectKey,
       itemCount: state.sources.length,
       reorderEnabled: isManualSort,
-      useExternalDragHandle: true,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
       // 默认 0 会导致整个左半屏都成为 slideArea，过大范围容易误触发卡死路径
-      config: const DragSelectConfig(slideAreaLeft: 16, allowDragInSlide: true),
+      config: const DragSelectConfig(slideAreaLeft: 16, slideAreaRight: 50),
       callback: _BookSourceDragSelectCallback(
         sources: state.sources,
         onSelectChange: (index, selected) {
@@ -802,11 +829,7 @@ class _BookSourceManageScreenState
           // _notifySelectRangeChange 增量算法依赖"设置为指定状态"的契约，
           // toggle 语义会导致已选项被错误取消，触发更多 onSelectChange 调用，
           // 加剧 setState 风暴。对齐 txt_toc_rule_activity.dart 的 selectRule 实现。
-          if (selected && !state.isMultiSelectMode) {
-            notifier.enterMultiSelectMode(source);
-          } else {
-            notifier.setSourceSelection(source, selected);
-          }
+          notifier.setSourceSelection(source, selected);
         },
       ),
       selectedIndices: _getSelectedIndices(state),
@@ -844,13 +867,6 @@ class _BookSourceManageScreenState
             isSelected: state.selectedSourceUrls.contains(source.bookSourceUrl),
             showSourceHost: state.showSourceHost,
             isHeader: isHeader,
-            isDragEnabled: isManualSort,
-            // 多选模式下显示 CheckBox（替代 dragHandle），对齐原项目
-            // "长按进入多选模式再显示多选框"的设计
-            isMultiSelectMode: state.isMultiSelectMode,
-            // 传入 item 在 SliverReorderableList 中的索引，
-            // 供 dragHandle 区域的 ReorderableDelayedDragStartListener 使用
-            index: index,
             // 书架使用数量与检验状态（对应上游 bookshelfCounts / showSourceCheckStatus）
             bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
             checkStatus: state.checkStatuses[source.bookSourceUrl],
@@ -891,34 +907,8 @@ class _BookSourceManageScreenState
               unawaited(notifier.enableSources(value, [source]));
             },
             onSelectionChanged: (selected) {
-              // 点击 CheckBox 切换选中状态（对齐原项目 cbBookSource 点击）
-              if (selected && !state.isMultiSelectMode) {
-                notifier.enterMultiSelectMode(source);
-              } else {
-                notifier.setSourceSelection(source, selected);
-              }
-            },
-            onTap: () {
-              if (state.isMultiSelectMode) {
-                // 多选模式下，点击切换选择状态
-                notifier.toggleSourceSelection(source);
-              } else {
-                // 正常模式下，跳转到书源编辑页面
-                // JS 单文件书源进入 JS 编辑页（对应上游点击分流）
-                unawaited(_openSourceEditor(context, source.bookSourceUrl));
-              }
-            },
-            onLongPress: () {
-              // 长按其余区域（非 dragHandle）进入多选模式
-              // useExternalDragHandle=true 时，dragHandle 区域的
-              // ReorderableDragStartListener 独立处理拖拽，
-              // InkWell 只包裹其余区域，两者手势不冲突
-              if (!state.isMultiSelectMode) {
-                notifier.enterMultiSelectMode(source);
-              }
-              // 对齐上游：长按选中第一项后立即进入拖拽选择态，
-              // 手指不松开继续移动即可批量多选
-              _dragSelectKey.currentState?.activateDragSelect(index);
+              // 点击标题复选框切换选中状态（对齐原项目 cbBookSource）
+              notifier.setSourceSelection(source, selected);
             },
             onEdit: () {
               unawaited(_openSourceEditor(context, source.bookSourceUrl));
@@ -1100,6 +1090,10 @@ class _BookSourceManageScreenState
         // 切换显示检验状态（对应上游 menu_show_source_check_status）
         AppConfig.instance.showSourceCheckStatus =
             !AppConfig.instance.showSourceCheckStatus;
+        if (!AppConfig.instance.showSourceCheckStatus) {
+          setState(() => _checkStatusFilter = 0);
+          notifier.setCheckStatusFilter('');
+        }
         unawaited(notifier.loadCheckStatuses());
         break;
       case 'show_bookshelf_count':
@@ -1445,7 +1439,9 @@ class _BookSourceManageScreenState
     final selectedSources = currentState.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
-      AppToast.showMessage('please_select_book_source_to_check'.getString(context),);
+      AppToast.showMessage(
+        'please_select_book_source_to_check'.getString(context),
+      );
       return;
     }
 
@@ -1926,7 +1922,9 @@ class _BookSourceManageScreenState
         // 批量启用
         await notifier.enableSources(true, selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.enabledCountSources(selectedSources.length));
+        AppToast.showMessage(
+          I18nFmt.enabledCountSources(selectedSources.length),
+        );
         break;
       case 'disable':
         if (selectedSources.isEmpty) {
@@ -1937,35 +1935,45 @@ class _BookSourceManageScreenState
         // 批量禁用
         await notifier.enableSources(false, selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.disabledCountSources(selectedSources.length));
+        AppToast.showMessage(
+          I18nFmt.disabledCountSources(selectedSources.length),
+        );
         break;
       case 'top':
         if (selectedSources.isEmpty) return;
         // 批量置顶
         await notifier.topSource(selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.toppedCountSources(selectedSources.length));
+        AppToast.showMessage(
+          I18nFmt.toppedCountSources(selectedSources.length),
+        );
         break;
       case 'bottom':
         if (selectedSources.isEmpty) return;
         // 批量置底
         await notifier.bottomSource(selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.bottomedCountSources(selectedSources.length));
+        AppToast.showMessage(
+          I18nFmt.bottomedCountSources(selectedSources.length),
+        );
         break;
       case 'enableExplore':
         if (selectedSources.isEmpty) return;
         // 批量启用发现
         await notifier.enableExploreSources(true, selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.enabledExploreCountSources(selectedSources.length),);
+        AppToast.showMessage(
+          I18nFmt.enabledExploreCountSources(selectedSources.length),
+        );
         break;
       case 'disableExplore':
         if (selectedSources.isEmpty) return;
         // 批量禁用发现
         await notifier.enableExploreSources(false, selectedSources);
         if (!context.mounted) return;
-        AppToast.showMessage(I18nFmt.disabledExploreCountSources(selectedSources.length),);
+        AppToast.showMessage(
+          I18nFmt.disabledExploreCountSources(selectedSources.length),
+        );
         break;
       case 'group':
         // 添加到分组（对应原项目 menu_add_group Line 467）

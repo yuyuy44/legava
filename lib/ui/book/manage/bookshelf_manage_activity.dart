@@ -333,10 +333,8 @@ class _BookshelfManageActivityState
               itemCount: displayBooks.length,
               reorderEnabled: _canDrag,
               config: const DragSelectConfig(
-                // 对齐原项目 setSlideArea(16, 50)：
-                // slideAreaLeft=16 为绝对像素，slideAreaRight=0 走默认比例 0.5（前 50%）
                 slideAreaLeft: 16,
-                allowDragInSlide: true,
+                slideAreaRight: 50,
               ),
               callback: _BookshelfDragSelectCallback(
                 books: displayBooks,
@@ -347,7 +345,9 @@ class _BookshelfManageActivityState
               ),
               selectedIndices: _getSelectedIndices(displayBooks),
               onReorder: _canDrag ? _previewReorder : (_, _) {},
-              onReorderCommit: _canDrag ? () => unawaited(_persistReorder()) : null,
+              onReorderCommit: _canDrag
+                  ? () => unawaited(_persistReorder())
+                  : null,
               keyBuilder: (index) => ValueKey(displayBooks[index].bookUrl),
               itemBuilder: (context, index) =>
                   _buildBookItem(displayBooks[index], index),
@@ -681,9 +681,11 @@ class _BookshelfManageActivityState
         ? await _vm.restoreSourceCovers(selection)
         : await _vm.restoreNetworkCovers(selection);
     if (!mounted) return;
-    AppToast.showMessage(sourceCovers
-              ? I18nFmt.restoreSourceCoverResult(count)
-              : I18nFmt.restoreNetworkCoverResult(count),);
+    AppToast.showMessage(
+      sourceCovers
+          ? I18nFmt.restoreSourceCoverResult(count)
+          : I18nFmt.restoreNetworkCoverResult(count),
+    );
   }
 
   /// 批量保存选中书籍的网络封面（对应 D12「批量保存网络封面」）
@@ -693,7 +695,9 @@ class _BookshelfManageActivityState
     final result = await _vm.saveBookCovers(selection);
     if (!mounted) return;
     hideWaitDialog(context);
-    AppToast.showMessage(AppI18n.tFormat('save_cover_result', [result.count, result.dir]),);
+    AppToast.showMessage(
+      AppI18n.tFormat('save_cover_result', [result.count, result.dir]),
+    );
   }
 
   Future<void> _selectGroup(int requestCode, int groupId) async {

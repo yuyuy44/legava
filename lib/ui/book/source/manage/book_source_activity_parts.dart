@@ -82,9 +82,8 @@ void _showSourceActionsImpl({
                   context,
                   MaterialPageRoute(
                     builder: (context) => SearchScreen(
-                      searchScope: SearchScope.fromBookSourcePart(
-                        source,
-                      ).toString(),
+                      searchScope: SearchScope.fromBookSourcePart(source)
+                          .toString(),
                     ),
                   ),
                 );
@@ -106,31 +105,16 @@ void _showSourceActionsImpl({
                 );
               },
             ),
-            // 启用/禁用发现（对应原项目 menu_enable_explore）
-            if (source.hasExploreUrl)
-              ListTile(
-                leading: Icon(
-                  source.enabledExplore ? Icons.explore_off : Icons.explore,
-                ),
-                title: Text(
-                  source.enabledExplore
-                      ? 'disable_explore'.getString(context)
-                      : 'enable_explore'.getString(context),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(
-                    notifier.enableExploreSources(!source.enabledExplore, [
-                      source,
-                    ]),
-                  );
-                },
-              ),
             // 删除
             ListTile(
-              leading: const Icon(Icons.delete),
-              // 原先缺少 title，只有图标没有文字（表现为「删除」文本消失）
-              title: Text('action_del'.getString(context)),
+              leading: Icon(
+                Icons.delete,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'action_del'.getString(context),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 // 对应原项目 BookSourceActivity.del Line 709-716
@@ -140,7 +124,7 @@ void _showSourceActionsImpl({
                   builder: (context) => AlertDialog(
                     title: Text('draw'.getString(context)),
                     content: Text(
-                      I18nFmt.confirmDeleteWithName(source.bookSourceName,),
+                      I18nFmt.confirmDeleteWithName(source.bookSourceName),
                     ),
                     actions: [
                       TextButton(
@@ -163,6 +147,26 @@ void _showSourceActionsImpl({
                 }
               },
             ),
+            // 启用/禁用发现（对应原项目 menu_enable_explore）
+            if (source.hasExploreUrl)
+              ListTile(
+                leading: Icon(
+                  source.enabledExplore ? Icons.explore_off : Icons.explore,
+                ),
+                title: Text(
+                  source.enabledExplore
+                      ? 'disable_explore'.getString(context)
+                      : 'enable_explore'.getString(context),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(
+                    notifier.enableExploreSources(!source.enabledExplore, [
+                      source,
+                    ]),
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -248,9 +252,9 @@ Future<void> _confirmBatchDeleteImpl({
   if (confirmed == true && context.mounted) {
     await notifier.deleteSources(selectedSources);
     if (!context.mounted) return;
-    AppToast.showMessage(I18nFmt.deletedCountSources(selectedSources.length),);
+    AppToast.showMessage(I18nFmt.deletedCountSources(selectedSources.length));
     // 退出多选模式
-    notifier.exitMultiSelectMode();
+    notifier.clearSourceSelection();
   }
 }
 

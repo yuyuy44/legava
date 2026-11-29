@@ -223,6 +223,7 @@ dependencies:
 
   # 与 Flutter SDK 配套，禁用 any；升级 SDK 时同步改这里与 lock。
   material_ui: ^1.11.1
+  # flutter_slidable: ^5.2.0 # 暂不启用：列表项操作仍使用固定按钮
   cupertino_ui: ^1.1.7
   webview_flutter: 4.14.1
   webview_flutter_wkwebview: 3.27.2

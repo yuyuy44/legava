@@ -68,7 +68,10 @@ void main() {
     expect(source.contains('class _SuggestionItem'), isTrue);
     expect(source.contains('isSearchAction'), isFalse);
     expect(source.contains('final local = <_SuggestionItem>['), isTrue);
-    expect(source.contains('_suggestions.value = local.take(8).toList();'), isTrue);
+    expect(
+      source.contains('_suggestions.value = local.take(8).toList();'),
+      isTrue,
+    );
     expect(
       source.contains('browserSearchSuggestionsMigrated'),
       isFalse,
@@ -127,9 +130,7 @@ void main() {
     final pubspec = read('pubspec.yaml');
     expect(pubspec.contains('keyboard_actions:'), isTrue);
 
-    final shortcuts = read(
-      'lib/ui/widget/keyboard/keyboard_shortcut_bar.dart',
-    );
+    final shortcuts = read('lib/ui/widget/keyboard/keyboard_shortcut_bar.dart');
     for (final value in [
       'https://',
       'www.',
@@ -189,7 +190,11 @@ void main() {
       'lib/ui/rss/source/edit/rss_source_edit_activity.dart',
       'lib/ui/replace/edit/replace_edit_activity.dart',
     ]) {
-      expect(read(path).contains('KeyboardToolPop(callback: this)'), isTrue, reason: path);
+      expect(
+        read(path).contains('KeyboardToolPop(callback: this)'),
+        isTrue,
+        reason: path,
+      );
     }
   });
 
@@ -203,9 +208,7 @@ void main() {
     expect(config.contains('.clamp(1, 5)'), isTrue);
     expect(config.contains('keyboardHideNotifier'), isTrue);
 
-    final shortcuts = read(
-      'lib/ui/widget/keyboard/keyboard_shortcut_bar.dart',
-    );
+    final shortcuts = read('lib/ui/widget/keyboard/keyboard_shortcut_bar.dart');
     expect(shortcuts.contains('hideKeyboard('), isTrue);
     expect(shortcuts.contains('keyboardHideNotifier.value++'), isTrue);
 
@@ -236,7 +239,11 @@ void main() {
     expect(assistsConfig.contains('setMinValue(1)'), isTrue);
     expect(assistsConfig.contains('setMaxValue(5)'), isTrue);
 
-    for (final key in ['setting_show_line_number', 'show_line_number', 'hide_keyboard']) {
+    for (final key in [
+      'setting_show_line_number',
+      'show_line_number',
+      'hide_keyboard',
+    ]) {
       final data = jsonDecode(
         File('assets/i18n/zh.json').readAsStringSync(),
       ) as Map<String, dynamic>;
@@ -261,12 +268,22 @@ void main() {
     expect(collector.contains('void unregisterBridge(String name)'), isTrue);
 
     expect(worker.contains('Future<void> _evalQueue'), isTrue);
-    expect(worker.contains('bool get isError') || worker.contains('evaluated.isError'), isTrue);
+    expect(
+      worker.contains('bool get isError') ||
+          worker.contains('evaluated.isError'),
+      isTrue,
+    );
 
     final rule = read('lib/models/analyze_rule/analyze_rule_tool.dart');
-    expect(rule.contains('prelude: _buildBindingsScript(null, script: \'\')'), isTrue);
+    expect(
+      rule.contains('prelude: _buildBindingsScript(null, script: \'\')'),
+      isTrue,
+    );
     expect(rule.contains("static const String _asyncResultChannel"), isTrue);
-    expect(rule.contains('_asyncResultWaiters[asyncResultId] = completer'), isTrue);
+    expect(
+      rule.contains('_asyncResultWaiters[asyncResultId] = completer'),
+      isTrue,
+    );
     expect(rule.contains('_completeAsyncResult'), isTrue);
     expect(rule.contains('void dispose()'), isTrue);
     expect(rule.contains('runtime.dispose()'), isTrue);
@@ -282,16 +299,17 @@ void main() {
       'lib/models/web_book/book_chapter_list.dart',
       'lib/models/web_book/book_content.dart',
     ]) {
-      expect(read(path).contains('analyzeRule.dispose()'), isTrue, reason: path);
+      expect(
+        read(path).contains('analyzeRule.dispose()'),
+        isTrue,
+        reason: path,
+      );
     }
 
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains('bool _schedulerActive = false'), isTrue);
     expect(service.contains('Future<void> _runScheduler() async'), isTrue);
-    expect(
-      !RegExp(r'_processNextTask\(\)\.then').hasMatch(service),
-      isTrue,
-    );
+    expect(!RegExp(r'_processNextTask\(\)\.then').hasMatch(service), isTrue);
 
     final analyzeUrl = read('lib/models/analyze_rule/analyze_url.dart');
     expect(analyzeUrl.contains('analyzeRule.dispose()'), isTrue);
@@ -319,14 +337,23 @@ void main() {
 
     expect(service.contains('Future<String?> beginCheck('), isTrue);
     expect(service.contains('completeCheckAtomically('), isTrue);
-    expect(service.contains('selectedCheckRevision: task.source.checkRevision'), isTrue);
+    expect(
+      service.contains('selectedCheckRevision: task.source.checkRevision'),
+      isTrue,
+    );
     expect(service.contains('driftDb.transaction(() async'), isTrue);
     expect(service.contains('source_changed_skip_check_result'), isTrue);
 
-    expect(service.contains('bool isCheckableSource(BookSource source)'), isTrue);
+    expect(
+      service.contains('bool isCheckableSource(BookSource source)'),
+      isTrue,
+    );
     expect(service.contains('if (source.isJsSource) return true;'), isTrue);
     expect(service.contains('throw NoStackTraceException('), isTrue);
-    expect(service.contains('throw TocEmptyException(AppI18n.t(\'toc_empty\'))'), isTrue);
+    expect(
+      service.contains('throw TocEmptyException(AppI18n.t(\'toc_empty\'))'),
+      isTrue,
+    );
     expect(service.contains('static bool _isJsCheckError('), isTrue);
     expect(service.contains("'JSError'"), isTrue);
     expect(service.contains("'TypeError'"), isTrue);
@@ -361,15 +388,21 @@ void main() {
     final sourceManage = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    expect(sourceManage.contains('_showMissingPackagesDialog(context, missingReport);'), isTrue);
     expect(
-      RegExp(
-        r'_showMissingPackagesDialog\(context, missingReport\);',
-      ).hasMatch(sourceManage),
+      sourceManage.contains(
+        '_showMissingPackagesDialog(context, missingReport);',
+      ),
       isTrue,
     );
     expect(
-      !sourceManage.contains('Navigator.pop(ctx);\n                  _showMissingPackagesDialog'),
+      RegExp(r'_showMissingPackagesDialog\(context, missingReport\);')
+          .hasMatch(sourceManage),
+      isTrue,
+    );
+    expect(
+      !sourceManage.contains(
+        'Navigator.pop(ctx);\n                  _showMissingPackagesDialog',
+      ),
       isTrue,
     );
 
@@ -377,7 +410,9 @@ void main() {
       'lib/ui/association/import_book_source_dialog.dart',
     );
     expect(
-      !importSource.contains('Navigator.pop(ctx);\n                  unawaited(_showRulePicker'),
+      !importSource.contains(
+        'Navigator.pop(ctx);\n                  unawaited(_showRulePicker',
+      ),
       isTrue,
     );
 
@@ -388,7 +423,9 @@ void main() {
       final text = read(path);
       expect(text.contains('setDialogState(() {});'), isTrue, reason: path);
       expect(
-        !text.contains('Navigator.of(dialogContext).pop();\n                                _importOnline();'),
+        !text.contains(
+          'Navigator.of(dialogContext).pop();\n                                _importOnline();',
+        ),
         isTrue,
         reason: path,
       );
@@ -398,17 +435,27 @@ void main() {
   test('源编辑器选择菜单已本地化', () {
     final pubspec = read('pubspec.yaml');
     expect(pubspec.contains('path: third_party/code_forge'), isTrue);
-    final menu = read(
-      'third_party/code_forge/lib/code_forge/code_area.dart',
-    );
+    final menu = read('third_party/code_forge/lib/code_forge/code_area.dart');
     expect(menu.contains("'Cut'"), isFalse);
     expect(menu.contains("'Copy'"), isFalse);
     expect(menu.contains("'Paste'"), isFalse);
     expect(menu.contains("'Select All'"), isFalse);
-    expect(menu.contains('MaterialLocalizations.of(context).cutButtonLabel'), isTrue);
-    expect(menu.contains('MaterialLocalizations.of(context).copyButtonLabel'), isTrue);
-    expect(menu.contains('MaterialLocalizations.of(context).pasteButtonLabel'), isTrue);
-    expect(menu.contains('MaterialLocalizations.of(context).selectAllButtonLabel'), isTrue);
+    expect(
+      menu.contains('MaterialLocalizations.of(context).cutButtonLabel'),
+      isTrue,
+    );
+    expect(
+      menu.contains('MaterialLocalizations.of(context).copyButtonLabel'),
+      isTrue,
+    );
+    expect(
+      menu.contains('MaterialLocalizations.of(context).pasteButtonLabel'),
+      isTrue,
+    );
+    expect(
+      menu.contains('MaterialLocalizations.of(context).selectAllButtonLabel'),
+      isTrue,
+    );
   });
 
   test('JS lint 复用 Rhino 箭头参数归一化且错误行稳定更新', () {
@@ -445,17 +492,19 @@ void main() {
   });
 
   test('书源校验完成后隐藏实时消息并用 URL Set 判断选中', () {
-    final adapter = read(
-      'lib/ui/book/source/manage/book_source_adapter.dart',
-    );
+    final adapter = read('lib/ui/book/source/manage/book_source_adapter.dart');
     expect(adapter.contains('final debugMessage = Debug.isChecking'), isTrue);
-    expect(adapter.contains('? (Debug.debugMessageMap[source.bookSourceUrl]'), isTrue);
-
-    final state = read(
-      'lib/ui/book/source/manage/book_source_view_model.dart',
+    expect(
+      adapter.contains('? (Debug.debugMessageMap[source.bookSourceUrl]'),
+      isTrue,
     );
+
+    final state = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(state.contains('final Set<String> selectedSourceUrls'), isTrue);
-    expect(state.contains('nextSelected.map((s) => s.bookSourceUrl).toSet()'), isTrue);
+    expect(
+      state.contains('nextSelected.map((s) => s.bookSourceUrl).toSet()'),
+      isTrue,
+    );
     expect(state.contains('if (contains == selected) return;'), isTrue);
 
     final activity = read(
@@ -471,17 +520,16 @@ void main() {
   });
 
   test('大列表使用 SuperSliverList 且恢复标准滚动条', () {
-    final list = read(
-      'lib/ui/widget/recycler/drag_select_touch_helper.dart',
-    );
+    final list = read('lib/ui/widget/recycler/drag_select_touch_helper.dart');
     expect(list.contains('SuperSliverList.builder('), isTrue);
     expect(list.contains('SliverReorderableList('), isFalse);
     expect(list.contains('maxReorderableItems'), isFalse);
     expect(list.contains('List<RenderSliverMultiBoxAdaptor>'), isTrue);
-    expect(list.contains('ReorderDragHandle('), isTrue);
-    expect(list.contains('delayed: true'), isTrue);
-    expect(list.contains('class ReorderDragHandle'), isTrue);
-    expect(list.contains('startLightweightReorder('), isTrue);
+    expect(list.contains('class _RowReorderHandle'), isTrue);
+    expect(list.contains('DelayedMultiDragGestureRecognizer'), isTrue);
+    expect(list.contains('prepareLightweightReorder('), isTrue);
+    expect(list.contains('beginLightweightReorder('), isTrue);
+    expect(list.contains('useExternalDragHandle'), isFalse);
     expect(list.contains('_LightweightReorderDrag'), isTrue);
     expect(list.contains('widget.onReorder(current, adjusted)'), isTrue);
     expect(list.contains('int? _reorderTargetIndex'), isTrue);
@@ -514,13 +562,61 @@ void main() {
     expect(rss.contains('void _previewReorder('), isTrue);
     expect(rss.contains('Future<void> _persistReorder()'), isTrue);
 
-    final bookshelf = read(
-      'lib/ui/book/manage/bookshelf_manage_activity.dart',
-    );
+    final bookshelf = read('lib/ui/book/manage/bookshelf_manage_activity.dart');
     expect(bookshelf.contains('void _previewReorder('), isTrue);
     expect(bookshelf.contains('Future<void> _persistReorder()'), isTrue);
     expect(
       !list.contains('findChildIndexCallback: widget.keyBuilder == null'),
+      isTrue,
+    );
+    final compactSwitch = read('lib/ui/widget/compact_source_switch.dart');
+    expect(compactSwitch.contains('width: 50'), isTrue);
+    expect(compactSwitch.contains('FittedBox('), isTrue);
+
+    for (final path in [
+      'lib/ui/book/source/manage/book_source_adapter.dart',
+      'lib/ui/rss/source/manage/rss_source_item.dart',
+      'lib/ui/book/toc/rule/txt_toc_rule_adapter.dart',
+    ]) {
+      final item = read(path);
+      expect(item.contains('Checkbox('), isTrue);
+      expect(item.contains('onSelectionChanged?.call'), isTrue);
+      expect(item.contains('onChanged: (_) {}'), isFalse);
+      expect(item.contains('width: 36'), isTrue);
+      expect(item.contains('Icons.drag_handle'), isFalse);
+      expect(item.contains('onLongPress'), isFalse);
+    }
+
+    final sourceActivity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(
+      sourceActivity.contains('state.selectedSourceUrls.isNotEmpty'),
+      isTrue,
+    );
+    expect(sourceActivity.contains('clearSourceSelection()'), isTrue);
+    expect(sourceActivity.contains('isMultiSelectMode'), isFalse);
+
+    final sourceMenu = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(sourceMenu.contains("label: 'sort_desc'"), isTrue);
+    expect(sourceMenu.contains("labelKey: 'sort_manual'"), isTrue);
+    expect(sourceMenu.contains("labelKey: 'sort_auto'"), isTrue);
+    expect(sourceMenu.contains("labelKey: 'sort_by_url'"), isTrue);
+    expect(sourceMenu.contains("labelKey: 'is_enabled'"), isTrue);
+    expect(
+      sourceMenu.contains("child: Text('no_group'.getString(context))"),
+      isTrue,
+    );
+    expect(sourceMenu.contains('_checkStatusFilterValues'), isTrue);
+    expect(sourceMenu.contains('setCheckStatusFilter('), isTrue);
+
+    final sourceParts = read(
+      'lib/ui/book/source/manage/book_source_activity_parts.dart',
+    );
+    expect(
+      sourceParts.indexOf("value: 'delete'") < sourceParts.indexOf('启用/禁用发现'),
       isTrue,
     );
 
@@ -533,6 +629,7 @@ void main() {
       ),
       isTrue,
     );
+    expect(sourceState.contains('checkStatusFilter'), isTrue);
 
     final app = read('lib/legava_app.dart');
     expect(app.contains('ThrottledScrollBehavior'), isFalse);
@@ -540,7 +637,16 @@ void main() {
   });
 
   test('所有语言都有新增设置文案', () {
-    for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
       final data = jsonDecode(
         File('assets/i18n/$locale.json').readAsStringSync(),
       ) as Map<String, dynamic>;

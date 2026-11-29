@@ -4,40 +4,22 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/models/debug.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:legava/ui/widget/recycler/drag_select_touch_helper.dart';
+import 'package:legava/ui/widget/compact_source_switch.dart';
 
-/// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
+/// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt / item_book_source.xml
 ///
-/// 拖拽与多选的区域分离设计（对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作）：
-///
-/// 非多选模式：
-/// - dragHandle 区域（文字前方矩形，56dp 宽，高度撑满 item）→ 长按触发拖拽排序
-/// - 其余区域（书名 + 右侧控件）→ 长按进入多选模式，点击跳转编辑
-///
-/// 多选模式（长按进入后）：
-/// - CheckBox 区域（替代 dragHandle 位置）→ 点击切换选中状态
-/// - 其余区域 → 点击切换选中状态
-///
-/// 关键实现：
-/// - IntrinsicHeight 包裹 Row，给 Sliver 中的 Row 提供明确高度约束，
-///   使 CrossAxisAlignment.stretch 能正常工作（避免 unbounded 高度导致卡死）
-/// - InkWell 只包裹"其余区域"，不覆盖 dragHandle/CheckBox 区域，避免手势冲突
+/// 与上游一致：
+/// - 标题本身就是 ThemeCheckBox，复选框常显，点击标题切换选中；
+/// - 编辑、更多各有独立按钮，点击标题不进入编辑；
+/// - 长按整行排序由公共列表的拖拽手势处理，不占用独立手柄列；
+/// - 启用开关、编辑、更多按钮紧凑排列，发现圆点叠加在更多按钮上。
 class BookSourceItem extends StatelessWidget {
   final BookSourcePart source;
   final bool isSelected;
   final bool showSourceHost;
   final bool isHeader; // 是否为分组头部项（对应原项目 Line 300-305）
-  final bool isDragEnabled; // 是否可拖拽（仅在手动排序模式下）
-  // 是否处于多选模式：true 时显示 CheckBox（替代 dragHandle），对齐原项目
-  // "长按进入多选模式再显示多选框"的设计
-  final bool isMultiSelectMode;
-  // item 在 SliverReorderableList 中的索引，供 dragHandle 区域的
-  // ReorderableDragStartListener 使用（仅 useExternalDragHandle=true 时使用）
-  final int index;
   final ValueChanged<bool>? onEnabledChanged;
   final ValueChanged<bool>? onSelectionChanged; // CheckBox 选中变化回调
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
   final VoidCallback? onEdit;
   final VoidCallback? onMoreActions;
 
@@ -62,13 +44,8 @@ class BookSourceItem extends StatelessWidget {
     this.isSelected = false,
     this.showSourceHost = false,
     this.isHeader = false,
-    this.isDragEnabled = false,
-    this.isMultiSelectMode = false,
-    this.index = -1,
     this.onEnabledChanged,
     this.onSelectionChanged,
-    this.onTap,
-    this.onLongPress,
     this.onEdit,
     this.onMoreActions,
     this.bookshelfCount = 0,
@@ -139,7 +116,6 @@ class BookSourceItem extends StatelessWidget {
             child: rawStatusLine,
           );
 
-    // Material 提供整个 item 的背景色（含 dragHandle/CheckBox 区域）
     return Material(
       color: isSelected
           ? theme.colorScheme.primaryContainer
@@ -153,7 +129,6 @@ class BookSourceItem extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8.0, bottom: 8.0, left: 16.0),
               child: Text(
                 _getSourceHost(source.bookSourceUrl),
-                // 主机名取自书源 URL，长度不可控，窄屏下需截断避免溢出报错
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -162,62 +137,30 @@ class BookSourceItem extends StatelessWidget {
                 ),
               ),
             ),
-          // IntrinsicHeight 给 Row 提供明确的高度约束，
-          // 使 CrossAxisAlignment.stretch 能在 Sliver 中正常工作
-          // （Sliver 的垂直约束是 unbounded 的，stretch 无 IntrinsicHeight 会卡死）
+          // IntrinsicHeight 给 Row 提供明确高度约束，避免 Sliver 下 stretch
+          // 在 unbounded 垂直约束中卡死。
           IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 左侧区域（文字前方的矩形，高度撑满 item）：
-                // - 多选模式：显示 CheckBox（点击切换选中）
-                // - 非多选模式 + 可拖拽：显示 dragHandle（长按触发拖拽排序）
-                // - 非多选模式 + 不可拖拽：不显示
-                if (isMultiSelectMode)
-                  Container(
-                    width: 56,
-                    alignment: Alignment.center,
-                    child: Checkbox(
-                      value: isSelected,
-                      onChanged: (value) =>
-                          onSelectionChanged?.call(value ?? false),
-                    ),
-                  )
-                else if (isDragEnabled)
-                  // 手柄专用 ReorderableDragStartListener：按下即拖，
-                  // 不用 Delayed 版本（长按 ~500ms 才响应，≡ 区域体感迟钝）。
-                  // 加宽到 64dp / 图标 28px 扩大触控目标，对齐 Material
-                  // 48dp 最小触控目标并留余量。
-                  ReorderDragHandle(
-                    index: index,
-                    enabled: isDragEnabled,
-                    child: Container(
-                      width: 64,
-                      alignment: Alignment.center,
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.6),
-                      child: Icon(
-                        Icons.drag_handle,
-                        size: 28,
-                        color: theme.colorScheme.outline,
-                      ),
-                    ),
-                  ),
-                // 其余区域：InkWell 只包裹此部分，提供点击/长按水波纹
-                // 长按此区域 → onLongPress 进入多选模式（非多选模式下）
-                // 点击此区域 → 跳转编辑 / 多选模式下切换选中
-                Expanded(
-                  child: InkWell(
-                    onTap: onTap,
-                    onLongPress: onLongPress,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 8.0,
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // 标题 + 复选框（对应原项目 cb_book_source）
+                  Expanded(
+                    child: InkWell(
+                      onTap: () =>
+                          onSelectionChanged?.call(!isSelected),
                       child: Row(
                         children: [
-                          // 书源名称和分组（对应原项目 cb_book_source）
+                          Checkbox(
+                            value: isSelected,
+                            onChanged: (value) =>
+                                onSelectionChanged?.call(value ?? false),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          const SizedBox(width: 4),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,11 +171,7 @@ class BookSourceItem extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyLarge,
                                 ),
-                                // 调试消息 / 检验状态（对应原项目 iv_debug_text
-                                // 与上游 showSourceCheckStatus；Dart 集合 if 不支持
-                                // else if 链，故先计算再条件插入）
                                 ?statusLine,
-                                // 书架使用数量（对应上游书架使用数量实时显示）
                                 if (bookshelfCount > 0)
                                   Text(
                                     I18nFmt.sourceUseCountArg(bookshelfCount),
@@ -243,101 +182,78 @@ class BookSourceItem extends StatelessWidget {
                               ],
                             ),
                           ),
-                          // ---- 标志区：紧贴开关左侧（对应原项目 tv_js_badge
-                          // 的 constraintRight_toLeftOf="@id/swt_enabled"）----
-
-                          // JS 单文件源徽标（对应原项目 tv_js_badge）
-                          // 原项目：AccentTextView，10sp、bold、paddingHorizontal 4dp、
-                          // marginEnd 8dp；非 JS 源 gone
-                          if (source.hasJs)
-                            Padding(
-                              // marginEnd 8dp
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: Text(
-                                  'JS',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    // AccentTextView 用强调色
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          // 发现规则圆点（对应原项目 iv_explore）
-                          // 原项目：8dp CircleImageView，启用绿 / 禁用红，
-                          // 无发现规则则 invisible
-                          if (source.hasExploreUrl)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: source.enabledExplore
-                                      ? Colors.green.shade600
-                                      : Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          // 启用状态开关（对应原项目 swt_enabled）
-                          //
-                          // 原用默认尺寸（含较大的触控外边距），与后面两个按钮
-                          // 一起把书名区域挤得过窄。这里缩小整体尺寸并收紧
-                          // 触控目标，为文本让出空间。
-                          Transform.scale(
-                            scale: 0.75,
-                            child: Switch(
-                              value: source.enabled,
-                              onChanged: onEnabledChanged,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                          // 编辑按钮（对应原项目 iv_edit）
-                          //
-                          // 原先 padding 与 constraints 都清零，图标紧贴难点击；
-                          // 改为固定 36x36 的点击区域，既保证可点又不浪费宽度。
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: IconButton(
-                              icon: const Icon(Icons.edit, size: 20),
-                              onPressed: onEdit,
-                              padding: EdgeInsets.zero,
-                              tooltip: 'edit'.getString(context),
-                            ),
-                          ),
-                          // 更多操作按钮（对应原项目 iv_menu_more）
-                          // 更多按钮（对应原项目 iv_menu_more）
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: IconButton(
-                              icon: const Icon(Icons.more_vert, size: 20),
-                              onPressed: onMoreActions,
-                              padding: EdgeInsets.zero,
-                              tooltip: 'more_options'.getString(context),
-                            ),
-                          ),
-                          // 进度条（对应原项目 iv_progressBar）
-                          if (showProgressBar)
-                            const SizedBox(
-                              width: 25,
-                              height: 25,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
                         ],
                       ),
                     ),
                   ),
-                ),
-              ],
+                  // JS 徽标（对应原项目 tv_js_badge，marginEnd 8dp）
+                  if (source.hasJs)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          'JS',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  CompactSourceSwitch(
+                    value: source.enabled,
+                    onChanged: onEnabledChanged,
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: IconButton(
+                      icon: const Icon(Icons.edit, size: 20),
+                      onPressed: onEdit,
+                      padding: EdgeInsets.zero,
+                      tooltip: 'edit'.getString(context),
+                    ),
+                  ),
+                  // 更多按钮 + 发现圆点（圆点叠加，不额外占宽度）
+                  Stack(
+                    alignment: Alignment.topRight,
+                    children: [
+                      SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: IconButton(
+                          icon: const Icon(Icons.more_vert, size: 20),
+                          onPressed: onMoreActions,
+                          padding: EdgeInsets.zero,
+                          tooltip: 'more_options'.getString(context),
+                        ),
+                      ),
+                      if (source.hasExploreUrl)
+                        IgnorePointer(
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: source.enabledExplore
+                                  ? Colors.green.shade600
+                                  : Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (showProgressBar)
+                    const SizedBox(
+                      width: 25,
+                      height: 25,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

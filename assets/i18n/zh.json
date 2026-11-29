@@ -2674,6 +2674,8 @@
   "block_source_navigation": "禁止网页跳转",
   "show_source_check_status": "显示检验状态",
   "show_source_bookshelf_count": "显示书籍数量",
+  "source_check_all": "全部检验状态",
+  "source_check_needed": "需要检验",
   "source_check_failed": "校验失败",
   "source_check_uncheckable": "不可校验",
   "source_not_checkable": "非 HTTP 书源不支持校验",

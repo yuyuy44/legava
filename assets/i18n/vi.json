@@ -2672,6 +2672,8 @@
   "block_source_navigation": "Chặn điều hướng web của nguồn",
   "show_source_check_status": "Hiển thị trạng thái kiểm tra",
   "show_source_bookshelf_count": "Show bookshelf counts",
+  "source_check_all": "Tất cả trạng thái kiểm tra",
+  "source_check_needed": "Cần kiểm tra",
   "source_check_failed": "Kiểm tra thất bại",
   "source_check_uncheckable": "Khong the kiem tra",
   "source_not_checkable": "Nguon khong phai HTTP khong the kiem tra",
