@@ -144,28 +144,21 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 拖拽排序后直接更新 state，避免 DB 流触发的全量重建导致 UI 卡死
   bool _isReordering = false;
 
+  /// 首屏列表是否已就绪；用于把非关键初始化延后到列表出现之后。
+  bool _firstListLoaded = false;
+
   @override
   BookSourceManageState build() {
-    // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
-    // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(
-      Future.microtask(() {
-        _subscribeToSources();
-        _subscribeToGroups();
-        unawaited(_loadBookshelfCounts());
-        unawaited(_loadCheckStatuses());
-        // 修复历史脏数据：文案补齐前校验把 i18n key 写进了分组名，
-        // 导致「从分组移除」按文案匹配不到。改完由 stream 自动刷新列表。
-        unawaited(CheckSourceService.migrateLegacyCheckGroups());
-      }),
-    );
+    // 首屏关键路径只订阅书源列表。分组菜单、统计和一次性数据迁移都不阻塞列表出现。
+    // Notifier 在 build() 期间不允许读写 state，因此延迟到 microtask。
+    unawaited(Future.microtask(_subscribeToSources));
 
     ref.onDispose(() {
       unawaited(_sourceSubscription?.cancel());
       unawaited(_groupsSubscription?.cancel());
       _cancelBookshelfCountListener?.call();
     });
-    return const BookSourceManageState();
+    return const BookSourceManageState(isLoading: true);
   }
 
   /// 书架变化监听取消函数
@@ -296,6 +289,17 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
               return;
             }
             state = state.copyWith(sources: sortedData, isLoading: false);
+            if (!_firstListLoaded) {
+              _firstListLoaded = true;
+              // 首帧之后再启动非关键查询，避免与列表首屏抢 IO / CPU。
+              unawaited(Future<void>.delayed(const Duration(milliseconds: 120), () {
+                if (!ref.mounted) return;
+                _subscribeToGroups();
+                unawaited(_loadBookshelfCounts());
+                // 修复历史脏数据：旧版本把 i18n key 写进了分组名。
+                unawaited(CheckSourceService.migrateLegacyCheckGroups());
+              }));
+            }
             // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
             unawaited(_loadCheckStatuses());
           },

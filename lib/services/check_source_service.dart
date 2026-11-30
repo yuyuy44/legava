@@ -1399,12 +1399,10 @@ class CheckSourceService {
     if (_groupMigrated) return;
     _groupMigrated = true;
     try {
-      final all = await appDb.bookSourceDao.all;
-      final updates = <BookSource>[];
-      for (final source in all) {
-        final group = source.bookSourceGroup;
-        if (group == null || group.isEmpty) continue;
-        final parts = group.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+      final rows = await appDb.bookSourceDao.getGroupMigrationRows();
+      final updates = <String, String>{};
+      for (final row in rows) {
+        final parts = row.group.splitNotBlankByRegex(AppPattern.splitGroupRegex);
         var changed = false;
         final fixed = <String>[];
         for (final g in parts) {
@@ -1416,13 +1414,10 @@ class CheckSourceService {
             fixed.add(g);
           }
         }
-        if (!changed) continue;
-        final copy = source.copyWith();
-        copy.bookSourceGroup = fixed.join(',');
-        updates.add(copy);
+        if (changed) updates[row.url] = fixed.join(',');
       }
       if (updates.isEmpty) return;
-      await appDb.bookSourceDao.upGroup(bookSourcesList: updates);
+      await appDb.bookSourceDao.upGroups(updates);
       AppLog().put('修复 ${updates.length} 个书源的历史分组名');
     } catch (e) {
       AppLog().put('修复历史分组名失败: $e');

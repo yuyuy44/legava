@@ -630,6 +630,42 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// 轻量读取迁移所需的 URL + 分组。
+  ///
+  /// 不能走 `all`：那会读取并反序列化 mainJs/jsLib 等大字段，
+  /// 书源多时首次进入书源管理页会卡顿 1-2 秒。
+  Future<List<({String url, String group})>> getGroupMigrationRows() async {
+    final rows = await customSelect(
+      "SELECT book_source_url, book_source_group FROM book_sources "
+      "WHERE book_source_group IS NOT NULL AND TRIM(book_source_group) <> ''",
+      readsFrom: {bookSources},
+    ).get();
+    return rows
+        .map(
+          (row) => (
+            url: row.read<String>('book_source_url'),
+            group: row.read<String>('book_source_group'),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  /// 批量更新分组字段，不读取完整书源实体。
+  Future<void> upGroups(Map<String, String> groups) async {
+    if (groups.isEmpty) return;
+    await transaction(() async {
+      await batch((b) {
+        groups.forEach((url, group) {
+          b.update(
+            bookSources,
+            BookSourcesCompanion(bookSourceGroup: Value(group)),
+            where: (tbl) => tbl.bookSourceUrl.equals(url),
+          );
+        });
+      });
+    });
+  }
+
   // ==================== 属性方法 ====================
 
   /// 获取最小排序值（对应原项目 minOrder）

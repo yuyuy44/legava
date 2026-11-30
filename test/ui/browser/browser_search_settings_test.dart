@@ -476,6 +476,22 @@ void main() {
     expect(activity.contains('final manualStop'), isTrue);
   });
 
+  test('书源管理首屏不与大字段迁移竞争', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains('Future.microtask(_subscribeToSources)'), isTrue);
+    expect(vm.contains('const BookSourceManageState(isLoading: true)'), isTrue);
+    expect(vm.contains('_firstListLoaded'), isTrue);
+
+    final dao = read('lib/data/dao/book_source_dao.dart');
+    expect(dao.contains('getGroupMigrationRows()'), isTrue);
+    expect(dao.contains('SELECT book_source_url, book_source_group'), isTrue);
+    expect(dao.contains('upGroups(Map<String, String> groups)'), isTrue);
+
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('getGroupMigrationRows()'), isTrue);
+    expect(service.contains('bookSourceDao.all'), isFalse);
+  });
+
   test('校验进度文案对齐上游 progress_show', () {
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains("I18nFmt.progressShow('', 0, _tasks.length)"), isTrue);
