@@ -458,6 +458,15 @@ void main() {
     expect(main.contains('WorkerJsEvaluator.prewarm()'), isTrue);
   });
 
+  test('校验进度文案对齐上游 progress_show', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains("I18nFmt.progressShow('', 0, _tasks.length)"), isTrue);
+    expect(
+      service.contains('final message = I18nFmt.progressShow(sourceName, current, total);'),
+      isTrue,
+    );
+  });
+
   test('校验完成事件幂等且调度异常也会收尾', () {
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains('if (_completedNotified) return;'), isTrue);

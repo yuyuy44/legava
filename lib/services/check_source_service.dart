@@ -356,7 +356,11 @@ class CheckSourceService {
     AppLog().putDebug('开始校验 ${_tasks.length} 个书源');
 
     // 调用初始进度回调
-    _emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length);
+    _emitProgress(
+      I18nFmt.progressShow('', 0, _tasks.length),
+      0,
+      _tasks.length,
+    );
 
     // 后台校验：通知栏进度（离开页面后仍可见，对应原项目 CheckSourceService 的通知）
     unawaited(CheckSourceNotification.start(_tasks.length, sessionId: session));
@@ -412,7 +416,7 @@ class CheckSourceService {
     if (!_isRunning) return;
     // 只重播当前进度，不能走 _updateProgressAfterTask（那会把已完成数加一）。
     _updateProgress(
-      AppI18n.t('check_source_checking'),
+      '',
       _finishedCount.clamp(0, _tasks.length),
       _tasks.length,
     );
@@ -511,7 +515,8 @@ class CheckSourceService {
   /// 更新进度（对应原项目 upNotification）
   void _updateProgress(String sourceName, int current, int total) {
     if (!_isRunning) return;
-    final message = '$sourceName ($current/$total)';
+    // 对应上游 progress_show：源名 + 进度 i/N。空源名时就是「进度 0/N」。
+    final message = I18nFmt.progressShow(sourceName, current, total);
 
     // 调用进度回调
     _emitProgress(message, current, total);
