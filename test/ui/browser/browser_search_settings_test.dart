@@ -489,9 +489,18 @@ void main() {
       service.contains('if (task.status != CheckStatus.waiting &&'),
       isTrue,
     );
+    // 手动停止后立即发完成事件清理 Snackbar，并且不再刷新进度。
+    expect(service.contains('bool get stoppedManually'), isTrue);
+    expect(service.contains('_finishCheckSession();'), isTrue);
+    expect(service.contains('if (!_isRunning) return;'), isTrue);
+    expect(service.contains('skipped = 已停止/已取消'), isTrue);
 
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(
+      activity.contains('if (checkSourceService.stoppedManually) return;'),
+      isTrue,
     );
     expect(activity.contains('Icons.pause'), isTrue);
     expect(activity.contains('Icons.play_arrow'), isTrue);

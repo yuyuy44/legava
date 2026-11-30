@@ -198,6 +198,9 @@ class CheckSourceService {
 
   bool get isPaused => _paused;
 
+  /// 本批是否由用户手动停止（用于完成后只清理 Snackbar，不弹「校验完成」）。
+  bool get stoppedManually => _stoppedManually;
+
   /// 每个任务生成唯一 token；超时或停止后旧任务仍可能在后台跑，
   /// 这里用它阻止孤立任务继续发请求/执行 JS/写结果。
   final Map<CheckTask, Object> _taskTokens = <CheckTask, Object>{};
@@ -225,6 +228,8 @@ class CheckSourceService {
   static void removeListener(Object owner) => _listeners.remove(owner);
 
   void _emitProgress(String message, int current, int total) {
+    // 上游取消后不再刷新进度；否则停止后孤立任务会重新弹出 Snackbar。
+    if (!_isRunning) return;
     final session = _sessionId;
     for (final listener in _listeners.values) {
       if (listener.sessionId != null &&
@@ -237,6 +242,8 @@ class CheckSourceService {
   }
 
   void _emitComplete() {
+    // 手动停止由 stop() 立即发一次完成事件；这里仅负责正常完成路径。
+    if (!_completedNotified) return;
     final session = _sessionId ?? _lastCompletedSessionId;
     for (final listener in _listeners.values.toList(growable: false)) {
       if (listener.sessionId != null &&
@@ -479,7 +486,12 @@ class CheckSourceService {
       }
     }
 
-    // 等待所有正在运行的任务完成
+    // 上游 stop 后会立即 post CHECK_SOURCE_DONE，页面据此 dismiss Snackbar。
+    // 这里不能等所有在途任务结束：同步 JS 任务可能还要跑很久，
+    // 期间页面会一直挂着进度 Snackbar。
+    _finishCheckSession();
+
+    // 在途任务仍要等它们越过 await 边界；只做清理，不再发完成事件。
     unawaited(_waitForRunningTasks());
   }
 
@@ -488,12 +500,12 @@ class CheckSourceService {
     while (_runningCount > 0) {
       await Future.delayed(const Duration(milliseconds: 100));
     }
-    // 停止服务时同样要收尾校验态（对齐上游 finishChecking）
-    _finishCheckSession();
+    // 完成事件已在 stop() 里立即发出；这里只等待孤立任务真正退出。
   }
 
   /// 更新进度（对应原项目 upNotification）
   void _updateProgress(String sourceName, int current, int total) {
+    if (!_isRunning) return;
     final message = '$sourceName ($current/$total)';
 
     // 调用进度回调
@@ -545,22 +557,25 @@ class CheckSourceService {
         // 显式让出事件循环：Windows 上 JS 在主 isolate 同步求值，
         // 任务之间给用户手势/暂停按钮一个派发机会。
         await Future.delayed(Duration.zero);
+        if (!_isRunning) return;
         if (_paused) {
           final waiter = _resumeWaiter ??= Completer<void>();
           await waiter.future;
+          if (!_isRunning) return;
           continue;
         }
         if (_runningCount >= _concurrentCount) {
           // 等待任务完成事件唤醒；3923 个源不再每 100ms 空转一次。
           final wake = _slotFreed ??= Completer<void>();
           await wake.future;
+          if (!_isRunning) return;
           continue;
         }
 
         var nextIndex = -1;
         for (var i = _currentIndex; i < _tasks.length; i++) {
-          if (_tasks[i].status == CheckStatus.waiting ||
-              _tasks[i].status == CheckStatus.skipped) {
+          // skipped = 已停止/已取消，不能被调度器重新领取。
+          if (_tasks[i].status == CheckStatus.waiting) {
             nextIndex = i;
             break;
           }
@@ -572,6 +587,7 @@ class CheckSourceService {
             final wake = _slotFreed ??= Completer<void>();
             await wake.future;
             _slotFreed = null;
+            if (!_isRunning) return;
           }
           if (!_isRunning) return;
           _isRunning = false;

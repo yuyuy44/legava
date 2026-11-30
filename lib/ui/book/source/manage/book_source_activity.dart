@@ -197,6 +197,8 @@ class _BookSourceManageScreenState
         // 若因页面销毁走到下面的 return，这条常驻提示会一直挂在底部
         _clearCheckSnackBars();
         if (!mounted) return;
+        // 上游 CHECK_SOURCE_DONE 只 dismiss Snackbar；手动停止不弹完成提示。
+        if (checkSourceService.stoppedManually) return;
         // 本端增强：本批检查期间收集到的 Packages 兼容缺口。
         // 不自动弹窗打扰，只在完成提示里给一个「查看」入口。
         final report = CheckSourceService.missingPackagesReport();
