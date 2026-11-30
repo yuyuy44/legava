@@ -136,8 +136,8 @@ class _BookSourceManageScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _bindCheckCallbacks();
+      // resume() 内部已重播当前进度，避免连弹两条。
       checkSourceService.resume();
-      checkSourceService.notifyCurrentProgress();
     });
   }
 
@@ -149,41 +149,21 @@ class _BookSourceManageScreenState
       this,
       onProgress: (message, current, total) {
         if (!mounted) return;
-        // 批次已经结束：迟到的进度回调不能再弹提示。
-        // 否则它会顶掉刚显示出来的「校验完成」，并且因为时长很长而一直挂着
-        //（书源很多时，尾部任务的进度回调可能晚于批次收尾）。
+        // 上游用同一个 SnackBar.setText 复用；Flutter 只能关闭旧的再显示新的。
+        // hideCurrent + show 会立即替换，不会排队。
         if (!checkSourceService.isRunning) return;
-        // `0/N` 是启动提示，交给带「停止」按钮的那条 SnackBar 展示。
-        // 这里若也弹一条，会把带按钮的那条顶掉（按钮一闪而过）。
-        if (current == 0) return;
-        // 必须替换而不是排队：showSnackBar 是先进先出队列，
-        // 每条都要依次播完，进度一多就会积压，
-        // 「校验完成」要等前面全部消失才轮到——看起来像卡住。
-        //
-        // duration 给足：进度条应当**常驻**，直到下一条进度把它替换、
-        // 或全部完成后由 onComplete 用 clearSnackBars() 顶掉。
-        // 给 1 秒会导致校验慢时进度条反复消失，界面看着像没在跑。
-        //
-        // 用 maybeOf 兜底：页面正在销毁/重建的瞬间找不到 ScaffoldMessenger，
-        // 用 of() 会抛异常把 build 带崩。
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger == null) return;
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(
-          // 必须限制内容行数：书源名 + URL 很长时，Text 会横向撑满，
-          // 把右侧的 action（关闭按钮）挤出屏幕——看起来就是「没有关闭按钮」。
           SnackBar(
             content: Text(
               message,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            // 1 分钟 + 关闭按钮：
-            // - 正常续期靠下一条进度替换（书源间隔通常远小于 1 分钟）
-            // - 单源最长 60s（CheckSource.timeout 默认 180s，但常见失败很快），
-            //   无新进度期间也会被下一条顶掉
-            // - 关闭按钮兜住「onComplete 没能清理」的情况，用户随时能自己收掉
-            duration: const Duration(minutes: 1),
+            // 常驻直到完成事件 dismiss；期间由后续进度替换。
+            duration: const Duration(minutes: 5),
             action: SnackBarAction(
               label: 'cancel'.getString(context),
               onPressed: () => checkSourceService.stop(),
@@ -193,56 +173,11 @@ class _BookSourceManageScreenState
       },
       onComplete: () {
         if (mounted) setState(() {});
-        // 先无条件清一次：onProgress 的进度条时长为 5 分钟，
-        // 若因页面销毁走到下面的 return，这条常驻提示会一直挂在底部
+        // 对齐上游 CHECK_SOURCE_DONE：只 dismiss，不创建新的完成提示。
         _clearCheckSnackBars();
         if (!mounted) return;
-        // 上游 CHECK_SOURCE_DONE 只 dismiss Snackbar；手动停止不弹完成提示。
-        if (checkSourceService.stoppedManually) return;
-        // 本端增强：本批检查期间收集到的 Packages 兼容缺口。
-        // 不自动弹窗打扰，只在完成提示里给一个「查看」入口。
-        final report = CheckSourceService.missingPackagesReport();
-        final hasMissing = report != '（无）';
-
-        // 先切换筛选、再弹提示：提示里要说明「为什么页面变成了筛选结果」，
-        // 否则用户会以为校验把自己带到了另一个页面。
-        final filtered = _autoFilterInvalidSources(context, ref);
-
-        // 清空队列：完成提示必须立刻可见，不能被之前的进度条挡住
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        if (messenger != null) {
-          // 带统计：只给一句「校验完成」信息量太少，用户看不出好坏比例
-          final buffer = StringBuffer()
-            ..write('check_complete'.getString(context))
-            ..write(' · ${AppI18n.t('source_check_passed')} ')
-            ..write(checkSourceService.passedCount)
-            ..write(' / ${AppI18n.t('source_check_failed')} ')
-            ..write(checkSourceService.failedCount);
-          if (filtered) {
-            buffer
-              ..write('，')
-              ..write('found_invalid_book_source_filtered'.getString(context));
-          }
-          if (hasMissing) {
-            buffer.write('（有兼容缺口）');
-          }
-          messenger.clearSnackBars();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(buffer.toString()),
-              // 结果明细比缺口更重要（能看出哪个源失败、为什么），
-              // 缺口入口挪到明细对话框里
-              duration: Duration(seconds: filtered || hasMissing ? 8 : 5),
-              action: SnackBarAction(
-                label: 'view_details'.getString(context),
-                onPressed: () => _showCheckResultDialog(
-                  context,
-                  missingReport: hasMissing ? report : null,
-                ),
-              ),
-            ),
-          );
-        }
+        // 自动筛选失效源保留；它不再弹任何 Snackbar。
+        _autoFilterInvalidSources(context, ref);
       },
     );
   }
@@ -467,6 +402,15 @@ class _BookSourceManageScreenState
       return AppBar(
         title: Text('book_source_manage'.getString(context)),
         actions: [
+          // 校验完成后仍可从这里查看逐源结果；不再用完成 Snackbar 承载入口。
+          if (!checkSourceService.isRunning &&
+              checkSourceService.tasks.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.fact_check_outlined),
+              tooltip: 'check_result'.getString(context),
+              onPressed: () =>
+                  _showCheckResultDialog(context, missingReport: null),
+            ),
           // 校验期间常驻控制：不依赖 Snackbar，避免进度刷新把按钮顶掉。
           if (checkSourceService.isRunning) ...[
             IconButton(
@@ -1496,15 +1440,6 @@ class _BookSourceManageScreenState
       }
 
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(I18nFmt.checkStartCountSources(selectedSources.length)),
-          action: SnackBarAction(
-            label: 'stop'.getString(context),
-            onPressed: () => checkSourceService.stop(),
-          ),
-        ),
-      );
     } finally {
       controller.dispose();
     }

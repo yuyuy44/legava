@@ -614,7 +614,9 @@ extension BookSourceExtensions on BookSource {
       final scope = await _getExploreScope();
       // 必须包成 IIFE：QuickJS 对多语句脚本的 completion value 会丢失，
       // 末尾直接写 JSON.stringify(...) 时 worker 返回值可能为 null。
-      final combined = StringBuffer('(function(){\nvar __legadoViewNames = [];\n');
+      final combined = StringBuffer(
+        '(function(){\nvar __legadoViewNames = [];\n',
+      );
       for (final js in scripts) {
         final expr = normalizeArrowParams(js);
         combined.writeln(
@@ -650,7 +652,10 @@ extension BookSourceExtensions on BookSource {
       }
 
       final text = raw?.toString().trim();
-      if (text == null || text.isEmpty || text == 'undefined' || text == 'null') {
+      if (text == null ||
+          text.isEmpty ||
+          text == 'undefined' ||
+          text == 'null') {
         return List<String?>.filled(scripts.length, null);
       }
       final decoded = jsonDecode(text);
@@ -837,13 +842,18 @@ extension BookSourceExtensions on BookSource {
                 );
                 ruleStr = value?.toString().trim() ?? '';
               } catch (e) {
-                // worker 启动失败 / 超时不该变成「分类加载失败」或长时间
-                // 转圈：直接在同一个持久作用域里用主 isolate 求值。
-                final engine = scope.engine;
-                await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
-                final fallback = engine.evaluate(normalizeArrowParams(jsStr));
-                ruleStr = fallback.stringResult.trim();
-                ok = !fallback.isError;
+                if (WorkerJsEvaluator.avoidMainIsolateFallback) {
+                  // 校验期间不能回到主 isolate 同步求值；让当前源快速失败。
+                  ruleStr = '内部错误: worker JS 求值失败，已跳过主 isolate 回落: $e';
+                  ok = false;
+                } else {
+                  // 普通交互场景保留回落，避免 worker 不可用时功能完全失效。
+                  final engine = scope.engine;
+                  await WebViewPrerender.run(jsStr, tag: bookSourceUrl);
+                  final fallback = engine.evaluate(normalizeArrowParams(jsStr));
+                  ruleStr = fallback.stringResult.trim();
+                  ok = !fallback.isError;
+                }
               }
             } else {
               final engine = scope.engine;
@@ -986,7 +996,6 @@ extension BookSourceExtensions on BookSource {
     final trimmed = str.trim();
     return trimmed.startsWith('[') && trimmed.endsWith(']');
   }
-
 }
 
 /// BookSourcePart 扩展方法 - 对应原项目 BookSourceExtensions.kt 中的 BookSourcePart 扩展
@@ -1046,8 +1055,6 @@ extension BookSourcePartExtensions on BookSourcePart {
     if (source == null) return List<String?>.filled(scripts.length, null);
     return source.evalExploreUiJsBatch(scripts);
   }
-
-
 
   /// 清除发现页分类缓存
   ///

@@ -537,6 +537,7 @@ class McpToolServer {
         final status = switch (task.status) {
           CheckStatus.passed => '通过',
           CheckStatus.failed => '失败',
+          CheckStatus.uncheckable => '无法校验',
           CheckStatus.skipped => '跳过',
           _ => '未完成',
         };

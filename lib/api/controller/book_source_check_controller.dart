@@ -59,6 +59,7 @@ class BookSourceCheckController {
   ) async {
     final checkedAt = await CheckSourceService.getCheckStatusAt(bookSourceUrl);
     final detail = await CheckSourceService.getCheckDetail(bookSourceUrl);
+    final revision = await CheckSourceService.getCheckRevision(bookSourceUrl);
     final sourceRevision = await CheckSourceService.getCheckSourceRevision(
       bookSourceUrl,
     );
@@ -70,7 +71,7 @@ class BookSourceCheckController {
       'detail': detail ?? '',
       // 上游 BookSourceCheckState 的完整字段；本端 revision 与 sourceRevision
       // 分别对应校验批次快照与规则内容指纹。
-      'revision': sourceRevision ?? '',
+      'revision': revision ?? '',
       'sourceRevision': sourceRevision ?? '',
     };
   }
@@ -216,7 +217,12 @@ class BookSourceCheckController {
       CheckSource.keyword = keyword;
     }
 
-    CheckSourceService().start(parts, sessionId: session);
+    final started = CheckSourceService().start(parts, sessionId: session);
+    if (!started) {
+      // start 失败不能泄漏会话，否则后续所有校验/调试都报通道占用。
+      Debug.finishChecking(session);
+      return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
+    }
 
     return returnData.setData({
       'sessionToken': '$_processToken:$session',

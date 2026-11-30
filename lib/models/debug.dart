@@ -423,7 +423,7 @@ class Debug {
   /// 标记某个书源开始校验（对应上游 `startChecking(sessionId, source)`）
   static void startChecking(int sessionId, String sourceUrl) {
     if (!isChecking || _activeCheckSessionId != sessionId) return;
-    if (callback != null) return;
+    // 校验与调试互斥，回调存在不应导致 respondTime 回退到 timeout。
     debugTimeMap[sourceUrl] = DateTime.now().millisecondsSinceEpoch;
     debugMessageMap[sourceUrl] = '${_formatTime(0)} 开始校验';
   }

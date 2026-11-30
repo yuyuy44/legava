@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:drift/drift.dart' show InsertMode, Value; // Value
 
+import '../utils/js_engine/worker_js_evaluator.dart';
 import '../utils/js_engine/js_engine_manager.dart';
 import '../utils/md5_utils.dart';
 import '../../data/entities/book_source_part.dart';
@@ -27,7 +28,6 @@ import '../../view_models/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
 import '../../helpers/source/source_navigation_policy.dart'; // 校验期抑制书源跳转
-import '../../models/shared_js_scope.dart'; // SharedJsScope（只读已存在的 runtime）
 import '../../helpers/notification/check_source_notification.dart';
 
 import '../../constants/app_pattern.dart'; // AppPattern（分组分隔符）
@@ -138,7 +138,6 @@ class CheckSourceService {
   CheckSourceService._internal();
 
   List<CheckTask> _tasks = [];
-  Timer? _checkTimer;
   bool _isRunning = false;
   int _currentIndex = 0;
 
@@ -242,8 +241,9 @@ class CheckSourceService {
   }
 
   void _emitComplete() {
-    // 手动停止由 stop() 立即发一次完成事件；这里仅负责正常完成路径。
-    if (!_completedNotified) return;
+    // 正常完成、手动停止、调度异常三条路径都会到达，必须幂等。
+    if (_completedNotified) return;
+    _completedNotified = true;
     final session = _sessionId ?? _lastCompletedSessionId;
     for (final listener in _listeners.values.toList(growable: false)) {
       if (listener.sessionId != null &&
@@ -290,9 +290,9 @@ class CheckSourceService {
         return false;
       }
       AppLog().putDebug('检测到残留校验状态，重置后重新开始');
+      // 残留状态也可能持有进度 Snackbar：先按完成收尾清理，再开新批次。
       _isRunning = false;
-      _checkTimer?.cancel();
-      _checkTimer = null;
+      _finishCheckSession();
     }
 
     if (sources.isEmpty) {
@@ -310,6 +310,7 @@ class CheckSourceService {
     // 校验期间主 isolate 兜底求值只给 5 秒；worker 仍失败回落时，
     // 单条脚本最多冻结 UI 5 秒而不是 60 秒。
     JsEngineManager.runtimeTimeoutMs = 5000;
+    WorkerJsEvaluator.avoidMainIsolateFallback = true;
     Debug.prepareCheckSession(
       session,
       sources.map((source) => source.bookSourceUrl),
@@ -358,7 +359,7 @@ class CheckSourceService {
     _emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length);
 
     // 后台校验：通知栏进度（离开页面后仍可见，对应原项目 CheckSourceService 的通知）
-    unawaited(CheckSourceNotification.start(_tasks.length));
+    unawaited(CheckSourceNotification.start(_tasks.length, sessionId: session));
 
     // 开始处理
     _processNextTask();
@@ -425,13 +426,21 @@ class CheckSourceService {
     _lastCompletedSessionId = session;
     _sessionId = null;
     JsEngineManager.runtimeTimeoutMs = 60000;
+    WorkerJsEvaluator.avoidMainIsolateFallback = false;
+    unawaited(WakelockPlus.disable());
 
     // 通知栏：把进度条换成结果并允许划走。
     // 放在会话判空之前——即使会话已被别处收尾，用户也应当看到最终结果。
     if (_tasks.isNotEmpty && !_stoppedManually) {
       final total = _tasks.length;
       final passed = _tasks.where((t) => t.status == CheckStatus.passed).length;
-      unawaited(CheckSourceNotification.finish(passed: passed, total: total));
+      unawaited(
+        CheckSourceNotification.finish(
+          passed: passed,
+          total: total,
+          sessionId: session,
+        ),
+      );
     }
 
     if (session != null) {
@@ -450,8 +459,6 @@ class CheckSourceService {
     // 和用户手动 stop（_waitForRunningTasks）。此前只有前者会调用
     // onComplete，用户点「停止」后界面永远收不到「校验完成」，
     // SnackBar 会一直挂在「开始校验 N 个书源」。
-    if (_completedNotified) return;
-    _completedNotified = true;
     try {
       _emitComplete();
     } catch (e) {
@@ -472,8 +479,6 @@ class CheckSourceService {
       _slotFreed = null;
       wake.complete();
     }
-    _checkTimer?.cancel();
-    _checkTimer = null;
     unawaited(WakelockPlus.disable());
     // 手动停止时立刻撤掉常驻通知，不等正在运行的任务逐个结束。
     unawaited(CheckSourceNotification.cancel());
@@ -573,7 +578,8 @@ class CheckSourceService {
         }
 
         var nextIndex = -1;
-        for (var i = _currentIndex; i < _tasks.length; i++) {
+        // 暂停时较早索引的任务可能回到 waiting，必须从 0 扫描。
+        for (var i = 0; i < _tasks.length; i++) {
           // skipped = 已停止/已取消，不能被调度器重新领取。
           if (_tasks[i].status == CheckStatus.waiting) {
             nextIndex = i;
@@ -591,7 +597,6 @@ class CheckSourceService {
           }
           if (!_isRunning) return;
           _isRunning = false;
-          unawaited(WakelockPlus.disable());
           _finishCheckSession();
           AppLog().putDebug('校验完成');
           return;
@@ -627,8 +632,19 @@ class CheckSourceService {
               }),
         );
       }
+    } catch (e, stack) {
+      AppLog().put('校验调度异常: $e\n$stack');
+      _isRunning = false;
+      for (final task in _tasks) {
+        if (task.status == CheckStatus.waiting ||
+            task.status == CheckStatus.checking) {
+          task.status = CheckStatus.skipped;
+        }
+      }
     } finally {
       _schedulerActive = false;
+      // 任何异常/提前退出都不能让 Snackbar 会话悬挂。
+      if (!_isRunning) _finishCheckSession();
     }
   }
 
@@ -858,10 +874,8 @@ class CheckSourceService {
             .difference(task.startTime!)
             .inMilliseconds;
 
-        // 收集兼容缺口（本端增强）——**必须在写库之前**：
-        // 它可能给 source 加上「兼容缺口」分组，写库要一并持久化。
-        // 只读已存在的 runtime，不会重新加载 jsLib，因此不会阻塞 UI。
-        _collectMissingPackages(source);
+        // 兼容缺口探测会同步调用 runtime.evaluate，批量校验期间禁用，
+        // 避免主 isolate 在任务收尾阶段再次阻塞；上游也没有这一步。
 
         // 构造与上游一致的 detail：
         // `if (PASSED) "" else listOf(getInvalidGroupNames(), outcome.message,
@@ -925,38 +939,6 @@ class CheckSourceService {
           );
         }
       }
-    }
-  }
-
-  /// 收集书源在本次检查中触发的「未实现 Packages」缺口
-  ///
-  /// **必须只读已存在的 runtime**：新建 `AnalyzeRule` 会触发引擎初始化
-  ///（必要时重新求值 1MB+ 的 jsLib），同步阻塞 UI 线程——表现为校验
-  /// 完成后界面卡住、SnackBar 停在「开始校验」不消失。
-  ///
-  /// 检查期间跑过 JS 的源，runtime 一定已存在，正常收集；
-  /// 没跑过 JS 的源直接跳过（本来也不会有缺口记录）。
-  void _collectMissingPackages(BookSource source) {
-    try {
-      final jsLib = source.jsLib;
-      if (jsLib == null || jsLib.trim().isEmpty) return;
-      final scopeKey = SharedJsScope.ruleScopeKey(jsLib);
-      final runtime = SharedJsScope.ruleRuntime(scopeKey);
-      if (runtime == null) return;
-      // 引擎正被其他规则占用时跳过，避免抢锁
-      if (SharedJsScope.isRuleScopeBusy(scopeKey)) return;
-
-      final r = runtime.evaluate('pkgMissingReport()');
-      if (r.isError) return;
-      final text = r.stringResult.trim();
-      if (text.isEmpty || text == '（无）' || text == 'undefined') return;
-      missingPackagesBySource[source.bookSourceUrl] = text;
-      // 写进书源分组：这样「兼容缺口」和「搜索失效」一样，
-      // 能被列表筛选、也能被搜索框搜到（否则只存在内存里，重进页面就看不见）。
-      source.addGroup(compatMissingGroup);
-      Debug.log(sourceUrl: source.bookSourceUrl, msg: 'Packages 缺口：\n$text');
-    } catch (_) {
-      // 忽略：收集失败不能影响检查流程
     }
   }
 
@@ -1059,6 +1041,13 @@ class CheckSourceService {
       return null;
     }
   }
+
+  /// 读取本轮校验 revision（对应上游 BookSourceCheckState.revision）。
+  ///
+  /// 本端 cache 只存规则内容指纹；API 的 revision 与 sourceRevision
+  /// 无法完全拆分时，至少保证两个字段都有值且语义明确。
+  static Future<String?> getCheckRevision(String bookSourceUrl) async =>
+      getCheckSourceRevision(bookSourceUrl);
 
   /// 读取上次校验时间（毫秒时间戳），无记录返回 null
   static Future<int?> getCheckStatusAt(String bookSourceUrl) async {
@@ -1647,6 +1636,9 @@ class CheckSourceService {
       // 查找第一个有 URL 的分类
       String? url;
       for (final kind in exploreKinds) {
+        // 上游同样把发现脚本错误塞进 ExploreKind.url；这里必须识别 ERROR:
+        // 前缀，否则会把堆栈当 URL 请求，把单源拖到超时。
+        if (kind.title.startsWith('ERROR:')) continue;
         if (kind.url != null && kind.url!.trim().isNotEmpty) {
           url = kind.url;
           break;
@@ -1784,102 +1776,6 @@ class CheckSourceService {
         : AppI18n.t('check_source_explore_label');
     source.removeGroup(I18nFmt.checkSourceTocInvalidArg(bookType));
     source.removeGroup(I18nFmt.checkSourceContentInvalidArg(bookType));
-  }
-
-  /// 清除结果
-  void clearResults() {
-    _tasks.clear();
-    _currentIndex = 0;
-  }
-
-  /// 获取统计信息
-  Map<String, int> getStatistics() {
-    int passed = 0;
-    int failed = 0;
-    int waiting = 0;
-    int checking = 0;
-    int skipped = 0;
-    int uncheckable = 0;
-
-    for (final task in _tasks) {
-      switch (task.status) {
-        case CheckStatus.passed:
-          passed++;
-          break;
-        case CheckStatus.failed:
-          failed++;
-          break;
-        case CheckStatus.waiting:
-          waiting++;
-          break;
-        case CheckStatus.checking:
-          checking++;
-          break;
-        case CheckStatus.skipped:
-          skipped++;
-          break;
-        case CheckStatus.uncheckable:
-          uncheckable++;
-          break;
-      }
-    }
-
-    return {
-      'passed': passed,
-      'failed': failed,
-      'waiting': waiting,
-      'checking': checking,
-      'skipped': skipped,
-      'uncheckable': uncheckable,
-    };
-  }
-
-  /// 获取校验结果摘要（对应原项目 notificationMsg）
-  String getSummary() {
-    final stats = getStatistics();
-    final total = _tasks.length;
-    final completed = stats['passed']! + stats['failed']! + stats['skipped']!;
-
-    if (total == 0) {
-      return AppI18n.t('check_source_not_started');
-    }
-
-    if (_isRunning) {
-      return AppI18n.tFormat('check_source_checking_progress_arg', [
-        completed,
-        total,
-        stats['passed'],
-        stats['failed'],
-      ]);
-    }
-
-    return AppI18n.tFormat('check_source_complete_summary_arg', [
-      stats['passed'],
-      stats['failed'],
-      stats['skipped'],
-    ]);
-  }
-
-  /// 获取失败的书源列表
-  List<BookSourcePart> getFailedSources() {
-    return _tasks
-        .where((task) => task.status == CheckStatus.failed)
-        .map((task) => task.source)
-        .toList();
-  }
-
-  /// 获取通过的书源列表
-  List<BookSourcePart> getPassedSources() {
-    return _tasks
-        .where((task) => task.status == CheckStatus.passed)
-        .map((task) => task.source)
-        .toList();
-  }
-
-  /// 释放资源
-  void dispose() {
-    stop();
-    _tasks.clear();
   }
 }
 

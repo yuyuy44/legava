@@ -592,6 +592,7 @@
   "check_add_to_bookshelf": "是否将《%s》加入书架？",
   "check_book_source": "Verificar fuentes del libro",
   "check_category": "Verificar categorías",
+  "check_result": "Resultados de verificación",
   "check_complete": "Check complete",
   "check_config": "Check config",
   "check_content": "Verificar contenido",

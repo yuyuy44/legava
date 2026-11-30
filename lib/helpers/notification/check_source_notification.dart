@@ -29,6 +29,7 @@ class CheckSourceNotification {
   /// flutter_local_notifications 在 Windows 上初始化/展示容易触发原生异常，
   /// 因此桌面端完全禁用本地通知，只保留页面内 Snackbar 进度。
   static bool get _supported => Platform.isAndroid || Platform.isIOS;
+  static int? _sessionId;
   static const String _categoryId = 'check_source';
   static const String _cancelActionId = 'check_source_cancel';
 
@@ -37,7 +38,10 @@ class CheckSourceNotification {
 
   static void _onResponse(NotificationResponse response) {
     if (response.actionId == _cancelActionId) {
-      CheckSourceService().stop();
+      final service = CheckSourceService();
+      // 旧通知的取消按钮不能停掉新会话。
+      if (_sessionId != null && service.sessionId != _sessionId) return;
+      service.stop();
       return;
     }
     onOpenPage?.call();
@@ -47,7 +51,6 @@ class CheckSourceNotification {
   static Future<void> _ensureReady() async {
     if (!_supported) return;
     if (_initialized) return;
-    _initialized = true;
     try {
       await _plugin.initialize(
         settings: InitializationSettings(
@@ -72,6 +75,7 @@ class CheckSourceNotification {
         ),
         onDidReceiveNotificationResponse: _onResponse,
       );
+      _initialized = true;
     } catch (_) {
       // 通知不可用（平台不支持 / 无权限）：后续 show 也会失败并静默
       return;
@@ -129,8 +133,9 @@ class CheckSourceNotification {
   }
 
   /// 开始校验：显示 0/total
-  static Future<void> start(int total) async {
+  static Future<void> start(int total, {int? sessionId}) async {
     if (!_supported) return;
+    _sessionId = sessionId;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -165,8 +170,13 @@ class CheckSourceNotification {
   }
 
   /// 结束校验：更新为结果，允许划走
-  static Future<void> finish({required int passed, required int total}) async {
+  static Future<void> finish({
+    required int passed,
+    required int total,
+    int? sessionId,
+  }) async {
     if (!_supported) return;
+    if (sessionId != null && _sessionId != sessionId) return;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -184,6 +194,7 @@ class CheckSourceNotification {
   /// 取消通知（手动停止校验，或会话被放弃）
   static Future<void> cancel() async {
     if (!_supported) return;
+    _sessionId = null;
     try {
       await _plugin.cancel(id: NotificationId.checkSourceService);
     } catch (_) {

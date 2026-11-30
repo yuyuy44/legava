@@ -592,6 +592,7 @@
   "check_add_to_bookshelf": "是否将《%s》加入书架？",
   "check_book_source": "校驗書源",
   "check_category": "檢測分類",
+  "check_result": "校驗結果",
   "check_complete": "校驗完成",
   "check_config": "校驗配置",
   "check_content": "檢測內容",

@@ -121,6 +121,10 @@ class WorkerJsEvaluator {
   /// 置 false 可即时回落到主 isolate 求值（无需重启），用于对比排查。
   static bool exploreEnabled = true;
 
+  /// 批量校验期间禁止失败回落主 isolate：同步 QuickJS 会冻结 UI，
+  /// 宁可让当前书源快速失败，也不能拖住整批校验和页面响应。
+  static bool avoidMainIsolateFallback = false;
+
   /// 所有作用域共用**一个** isolate。
   ///
   /// 实测慢机器上 Isolate.spawn + QuickJS 引擎创建要 16~17s，而桥包装/

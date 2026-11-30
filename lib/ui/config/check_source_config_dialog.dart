@@ -9,8 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/models/check_source.dart';
-import 'package:legava/constants/prefer_key.dart';
-import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/app_toast.dart';
 
 /// 书源检测配置对话框
@@ -233,14 +231,6 @@ class _CheckSourceConfigDialogState
 
     // 3. 调用 putConfig() 保存配置到缓存（对应原项目 Line 98）
     unawaited(CheckSource.putConfig());
-
-    // 4. 保存到 SharedPreferences（对应原项目 Line 99）
-    unawaited(
-      AppConfig.instance.prefs.setString(
-        PreferKey.checkSource,
-        CheckSource.summary,
-      ),
-    );
 
     Navigator.pop(context);
   }

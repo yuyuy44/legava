@@ -458,6 +458,20 @@ void main() {
     expect(main.contains('WorkerJsEvaluator.prewarm()'), isTrue);
   });
 
+  test('校验完成事件幂等且调度异常也会收尾', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('if (_completedNotified) return;'), isTrue);
+    expect(service.contains('_completedNotified = true;'), isTrue);
+    expect(service.contains('校验调度异常'), isTrue);
+    expect(service.contains('if (!_isRunning) _finishCheckSession();'), isTrue);
+    expect(service.contains('for (var i = 0; i < _tasks.length; i++)'), isTrue);
+    expect(service.contains("kind.title.startsWith('ERROR:')"), isTrue);
+    expect(
+      service.contains('WorkerJsEvaluator.avoidMainIsolateFallback = true'),
+      isTrue,
+    );
+  });
+
   test('JS worker 门闩使用墙钟超时并防止释放竞态', () {
     final gate = read('lib/utils/js_engine/isolate_gate.dart');
     expect(
@@ -498,10 +512,15 @@ void main() {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
+    // 上游 CHECK_SOURCE_DONE 只 dismiss，不弹新的完成提示。
+    expect(activity.contains('只 dismiss，不创建新的完成提示'), isTrue);
     expect(
-      activity.contains('if (checkSourceService.stoppedManually) return;'),
-      isTrue,
+      activity.contains(
+        "SnackBar(\n              content: Text(buffer.toString())",
+      ),
+      isFalse,
     );
+    expect(activity.contains('Icons.fact_check_outlined'), isTrue);
     expect(activity.contains('Icons.pause'), isTrue);
     expect(activity.contains('Icons.play_arrow'), isTrue);
     expect(activity.contains('Icons.stop_circle_outlined'), isTrue);
