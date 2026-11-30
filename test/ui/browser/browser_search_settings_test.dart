@@ -530,6 +530,14 @@ void main() {
       isFalse,
     );
     expect(activity.contains('Icons.fact_check_outlined'), isTrue);
+    // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
+    expect(
+      RegExp(r'actions: _buildCheckControlActions\(context\)').hasMatch(
+        activity,
+      ),
+      isTrue,
+    );
+    expect(activity.contains('..._buildCheckControlActions(context)'), isTrue);
     expect(activity.contains('Icons.pause'), isTrue);
     expect(activity.contains('Icons.play_arrow'), isTrue);
     expect(activity.contains('Icons.stop_circle_outlined'), isTrue);

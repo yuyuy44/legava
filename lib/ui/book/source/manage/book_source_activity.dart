@@ -306,6 +306,50 @@ class _BookSourceManageScreenState
   }
 
   /// 构建 AppBar（支持多选模式和搜索模式）
+  /// 校验控制按钮：筛选态与普通态共用。
+  ///
+  /// 上游没有结果按钮，这是本端替代「校验完成 Snackbar」的增强；
+  /// 但不应因为进入搜索/筛选态就消失。
+  List<Widget> _buildCheckControlActions(BuildContext context) {
+    final actions = <Widget>[];
+    if (!checkSourceService.isRunning &&
+        checkSourceService.tasks.isNotEmpty) {
+      actions.add(
+        IconButton(
+          icon: const Icon(Icons.fact_check_outlined),
+          tooltip: 'check_result'.getString(context),
+          onPressed: () => _showCheckResultDialog(context, missingReport: null),
+        ),
+      );
+    }
+    if (checkSourceService.isRunning) {
+      actions.addAll([
+        IconButton(
+          icon: Icon(
+            checkSourceService.isPaused ? Icons.play_arrow : Icons.pause,
+          ),
+          tooltip: (checkSourceService.isPaused ? 'resume' : 'pause')
+              .getString(context),
+          onPressed: () {
+            setState(() {
+              if (checkSourceService.isPaused) {
+                checkSourceService.resume();
+              } else {
+                checkSourceService.pause();
+              }
+            });
+          },
+        ),
+        IconButton(
+          icon: const Icon(Icons.stop_circle_outlined),
+          tooltip: 'stop'.getString(context),
+          onPressed: () => setState(() => checkSourceService.stop()),
+        ),
+      ]);
+    }
+    return actions;
+  }
+
   PreferredSizeWidget _buildAppBar(
     BuildContext context,
     BookSourceManageState state,
@@ -392,51 +436,15 @@ class _BookSourceManageScreenState
           },
         ),
         // 不给右侧清除按钮：左侧返回已能退出搜索/筛选，
-        // 而「只清关键词」在筛选中没有实际意义（列表会变成全量，
-        // 但 AppBar 仍是搜索态，反而更混乱）。原项目的 SearchView
-        // 也是靠返回收起、靠输入框本身清空。
-        actions: const [],
+        // 清除按钮放在 TextField 内部。校验控制按钮在搜索/筛选态也要可用。
+        actions: _buildCheckControlActions(context),
       );
     } else {
       // 正常模式 AppBar
       return AppBar(
         title: Text('book_source_manage'.getString(context)),
         actions: [
-          // 校验完成后仍可从这里查看逐源结果；不再用完成 Snackbar 承载入口。
-          if (!checkSourceService.isRunning &&
-              checkSourceService.tasks.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.fact_check_outlined),
-              tooltip: 'check_result'.getString(context),
-              onPressed: () =>
-                  _showCheckResultDialog(context, missingReport: null),
-            ),
-          // 校验期间常驻控制：不依赖 Snackbar，避免进度刷新把按钮顶掉。
-          if (checkSourceService.isRunning) ...[
-            IconButton(
-              icon: Icon(
-                checkSourceService.isPaused ? Icons.play_arrow : Icons.pause,
-              ),
-              tooltip: (checkSourceService.isPaused ? 'resume' : 'pause')
-                  .getString(context),
-              onPressed: () {
-                setState(() {
-                  if (checkSourceService.isPaused) {
-                    checkSourceService.resume();
-                  } else {
-                    checkSourceService.pause();
-                  }
-                });
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.stop_circle_outlined),
-              tooltip: 'stop'.getString(context),
-              onPressed: () {
-                setState(() => checkSourceService.stop());
-              },
-            ),
-          ],
+          ..._buildCheckControlActions(context),
           // 搜索按钮
           IconButton(
             icon: const Icon(Icons.search),
