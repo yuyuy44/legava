@@ -610,6 +610,7 @@
   "check_selected": "Check selected",
   "check_selected_interval": "Select zones",
   "check_source_busy": "A source check is already running. Please try again later.",
+  "check_source_paused": "Check paused",
   "check_source_checking": "Checking",
   "check_source_checking_progress_arg": "Checking: %s",
   "check_source_complete_summary_arg": "Check complete: %s",

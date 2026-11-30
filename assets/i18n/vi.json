@@ -610,6 +610,7 @@
   "check_selected": "Check selected",
   "check_selected_interval": "Chọn khoảng đã chọn",
   "check_source_busy": "Đang kiểm tra nguồn. Vui lòng thử lại sau.",
+  "check_source_paused": "Đã tạm dừng kiểm tra",
   "check_source_checking": "Checking",
   "check_source_checking_progress_arg": "Checking: %s",
   "check_source_complete_summary_arg": "Check complete: %s",

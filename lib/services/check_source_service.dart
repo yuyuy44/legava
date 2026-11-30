@@ -199,6 +199,13 @@ class CheckSourceService {
 
   bool _stoppedManually = false;
 
+  /// 用户暂停：调度器在下一个任务边界停止取新任务，
+  /// 已开始的单个书源会在校验阶段边界停下。
+  bool _paused = false;
+  Completer<void>? _resumeWaiter;
+
+  bool get isPaused => _paused;
+
   /// 每个任务生成唯一 token；超时或停止后旧任务仍可能在后台跑，
   /// 这里用它阻止孤立任务继续发请求/执行 JS/写结果。
   final Map<CheckTask, Object> _taskTokens = <CheckTask, Object>{};
@@ -334,6 +341,9 @@ class CheckSourceService {
     _completedNotified = false;
     _isRunning = true;
     _stoppedManually = false;
+    _paused = false;
+    _resumeWaiter?.complete();
+    _resumeWaiter = null;
     if (kDebugMode) {
       debugPrint(
         '[check] batch start tasks=${_tasks.length} '
@@ -465,6 +475,9 @@ class CheckSourceService {
   void stop() {
     _isRunning = false;
     _stoppedManually = true;
+    _paused = false;
+    _resumeWaiter?.complete();
+    _resumeWaiter = null;
     _taskTokens.clear();
     final wake = _slotFreed;
     if (wake != null && !wake.isCompleted) {
@@ -512,10 +525,27 @@ class CheckSourceService {
     // 真正需要看的失败信息反而被冲掉。
   }
 
-  /// 恢复校验
+  /// 暂停调度：不杀在途任务，只阻止继续领取新任务。
+  void pause() {
+    if (!_isRunning || _paused) return;
+    _paused = true;
+    _emitProgress(
+      AppI18n.t('check_source_paused'),
+      _finishedCount,
+      _tasks.length,
+    );
+  }
+
+  /// 恢复调度，并兼容原「页面重建时重播进度」语义。
   void resume() {
-    // 上游 resume 只重发通知，不重启已停止/跳过的任务。
-    if (_isRunning) notifyCurrentProgress();
+    if (!_isRunning) return;
+    if (_paused) {
+      _paused = false;
+      _resumeWaiter?.complete();
+      _resumeWaiter = null;
+      _processNextTask();
+    }
+    notifyCurrentProgress();
   }
 
   /// 请求调度下一批任务。
@@ -531,6 +561,14 @@ class CheckSourceService {
   Future<void> _runScheduler() async {
     try {
       while (_isRunning) {
+        // 显式让出事件循环：Windows 上 JS 在主 isolate 同步求值，
+        // 任务之间给用户手势/暂停按钮一个派发机会。
+        await Future.delayed(Duration.zero);
+        if (_paused) {
+          final waiter = _resumeWaiter ??= Completer<void>();
+          await waiter.future;
+          continue;
+        }
         if (_runningCount >= _concurrentCount) {
           // 等待任务完成事件唤醒；3923 个源不再每 100ms 空转一次。
           final wake = _slotFreed ??= Completer<void>();
@@ -584,7 +622,11 @@ class CheckSourceService {
                   _slotFreed = null;
                   wake.complete();
                 }
-                _processNextTask();
+                unawaited(
+                  Future.delayed(Duration.zero).then((_) {
+                    if (_isRunning) _processNextTask();
+                  }),
+                );
               }),
         );
       }
@@ -663,8 +705,12 @@ class CheckSourceService {
       // 执行校验（含超时控制）
       await _checkSource(source, task, _taskTokens[task]);
 
-      // 更新进度
-      _updateProgressAfterTask(task.source.bookSourceName);
+      // 暂停会把任务放回 waiting；停止会给它标 skipped，
+      // 这两种情况都不能计入完成进度。
+      if (task.status != CheckStatus.waiting &&
+          task.status != CheckStatus.skipped) {
+        _updateProgressAfterTask(task.source.bookSourceName);
+      }
     } catch (e) {
       task.status = CheckStatus.failed;
       task.error = _errorText(e);
@@ -751,6 +797,13 @@ class CheckSourceService {
         );
       }
     } catch (e) {
+      if (e is _CheckPausedException) {
+        // 暂停时把任务放回等待队列，不写成失败结果。
+        shouldPersist = false;
+        task.status = CheckStatus.waiting;
+        task.error = null;
+        return;
+      }
       if (!_isRunning) {
         shouldPersist = false;
         return;
@@ -1504,6 +1557,7 @@ class CheckSourceService {
       if (!_isRunning || token == null || _taskTokens[task] != token) {
         throw const NoStackTraceException('校验已停止');
       }
+      if (_paused) throw const _CheckPausedException();
     }
 
     ensureActive();
@@ -1531,6 +1585,7 @@ class CheckSourceService {
     // 部分站点对非常规 TCP 探测敏感，误判代价高于收益。
     ensureActive();
     if (CheckSource.checkDomain) {
+      await Future.delayed(Duration.zero);
       final endpoint = _parseEndpoint(source.bookSourceUrl);
       if (endpoint == null) {
         // 解析不出 host/port → 只标记「未检查」，不判失效
@@ -1551,6 +1606,7 @@ class CheckSourceService {
     // 校验搜索书籍（对应原项目 159-173行）
     ensureActive();
     if (CheckSource.checkSearch) {
+      await Future.delayed(Duration.zero);
       final searchWord = source.getCheckKeyword(CheckSource.keyword);
       if (source.isJsSource ||
           (source.searchUrl != null && source.searchUrl!.isNotEmpty)) {
@@ -1583,6 +1639,7 @@ class CheckSourceService {
     // 校验发现书籍（对应原项目 CheckSourceService.kt 175-191行）
     // 对应原项目: if (CheckSource.checkDiscovery && !source.exploreUrl.isNullOrBlank())
     ensureActive();
+    await Future.delayed(Duration.zero);
     if (CheckSource.checkDiscovery &&
         source.exploreUrl != null &&
         source.exploreUrl!.trim().isNotEmpty) {
@@ -1653,6 +1710,7 @@ class CheckSourceService {
     try {
       ensureActive();
       // 校验详情（对应原项目 203-209行）
+      await Future.delayed(Duration.zero);
       if (!CheckSource.checkInfo) {
         return;
       }
@@ -1662,7 +1720,9 @@ class CheckSourceService {
       }
       ensureActive();
 
+      // 校验目录
       // 校验目录（对应原项目 210-218行）
+      await Future.delayed(Duration.zero);
       if (!CheckSource.checkCategory ||
           source.bookSourceType == BookSourceType.file) {
         return;
@@ -1671,7 +1731,9 @@ class CheckSourceService {
       final toc = await WebBook.getChapterListAwait(source, book);
       ensureActive();
 
+      // 过滤卷章节
       // 过滤卷章节并取前2个
+      await Future.delayed(Duration.zero);
       final filteredToc = toc
           .where(
             (chapter) =>
@@ -1833,4 +1895,8 @@ class _CheckSourceListeners {
   final void Function(String message, int current, int total)? onProgress;
   final void Function()? onComplete;
   final int? sessionId;
+}
+
+class _CheckPausedException implements Exception {
+  const _CheckPausedException();
 }

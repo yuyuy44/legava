@@ -77,9 +77,24 @@ class _BookSourceManageScreenState
   /// 0 全部 / 1 需要检验 / 2 检验成功 / 3 检验失败 / 4 无法校验。
   int _checkStatusFilter = 0;
 
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !checkSourceService.isRunning) {
+      return false;
+    }
+    if (checkSourceService.isPaused) {
+      checkSourceService.stop();
+    } else {
+      checkSourceService.pause();
+    }
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     // 当前已经在书源管理页时，通知点击无需额外跳转；
     // 离开页面时 helper 会跳过跳转，避免反向依赖 UI。
     CheckSourceNotification.onOpenPage = () {};
@@ -98,6 +113,7 @@ class _BookSourceManageScreenState
     // CheckSourceService 是 App 级单例，而 onProgress/onComplete 是 static 字段。
     // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
     // 造成整棵页面子树无法被 GC。校验任务本身由服务继续持有，不受解绑影响。
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     CheckSourceService.removeListener(this);
     if (CheckSourceNotification.onOpenPage != null) {
       CheckSourceNotification.onOpenPage = null;
@@ -176,6 +192,7 @@ class _BookSourceManageScreenState
         );
       },
       onComplete: () {
+        if (mounted) setState(() {});
         // 先无条件清一次：onProgress 的进度条时长为 5 分钟，
         // 若因页面销毁走到下面的 return，这条常驻提示会一直挂在底部
         _clearCheckSnackBars();
@@ -448,6 +465,32 @@ class _BookSourceManageScreenState
       return AppBar(
         title: Text('book_source_manage'.getString(context)),
         actions: [
+          // 校验期间常驻控制：不依赖 Snackbar，避免进度刷新把按钮顶掉。
+          if (checkSourceService.isRunning) ...[
+            IconButton(
+              icon: Icon(
+                checkSourceService.isPaused ? Icons.play_arrow : Icons.pause,
+              ),
+              tooltip: (checkSourceService.isPaused ? 'resume' : 'pause')
+                  .getString(context),
+              onPressed: () {
+                setState(() {
+                  if (checkSourceService.isPaused) {
+                    checkSourceService.resume();
+                  } else {
+                    checkSourceService.pause();
+                  }
+                });
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.stop_circle_outlined),
+              tooltip: 'stop'.getString(context),
+              onPressed: () {
+                setState(() => checkSourceService.stop());
+              },
+            ),
+          ],
           // 搜索按钮
           IconButton(
             icon: const Icon(Icons.search),
@@ -1442,6 +1485,7 @@ class _BookSourceManageScreenState
 
       // 5. 启动校验服务（对应原项目 Line 514）
       final started = checkSourceService.start(selectedSources);
+      if (mounted) setState(() {});
       if (!started) {
         if (context.mounted) {
           AppToast.showMessage('check_source_busy'.getString(context));

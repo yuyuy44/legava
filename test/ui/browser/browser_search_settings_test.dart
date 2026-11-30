@@ -453,6 +453,47 @@ void main() {
     expect(main.contains('if (!Platform.isWindows)'), isTrue);
   });
 
+  test('Windows 校验可暂停/继续/停止且调度会定期让出', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('bool _paused = false'), isTrue);
+    expect(service.contains('Completer<void>? _resumeWaiter'), isTrue);
+    expect(service.contains('void pause()'), isTrue);
+    expect(
+      service.contains('if (_paused) throw const _CheckPausedException();'),
+      isTrue,
+    );
+    expect(service.contains('await Future.delayed(Duration.zero);'), isTrue);
+    expect(
+      service.contains('if (task.status != CheckStatus.waiting &&'),
+      isTrue,
+    );
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('Icons.pause'), isTrue);
+    expect(activity.contains('Icons.play_arrow'), isTrue);
+    expect(activity.contains('Icons.stop_circle_outlined'), isTrue);
+    expect(activity.contains('HardwareKeyboard.instance.addHandler'), isTrue);
+    expect(activity.contains('LogicalKeyboardKey.escape'), isTrue);
+
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
+      final data = jsonDecode(
+        File('assets/i18n/$locale.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(data['check_source_paused'], isA<String>(), reason: locale);
+    }
+  });
+
   test('校验书源关键词弹窗对齐上游语义', () {
     final dialog = read(
       'lib/ui/book/source/manage/book_source_activity_parts.dart',

@@ -610,6 +610,7 @@
   "check_selected": "Check selected",
   "check_selected_interval": "选中所选区间",
   "check_source_busy": "Ya hay una verificación de fuentes en curso. Inténtalo de nuevo más tarde.",
+  "check_source_paused": "Verificación en pausa",
   "check_source_checking": "Checking",
   "check_source_checking_progress_arg": "Checking: %s",
   "check_source_complete_summary_arg": "Check complete: %s",
