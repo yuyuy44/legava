@@ -128,4 +128,12 @@ void main() {
     expect(v['key'], 'https://example.com');
     expect(v['putVariable'], false);
   });
+
+  test('source 脚本字段中的 Rhino 解构参数会归一化', () {
+    final raw = sourceFieldsLiteral({
+      'bookSourceUrl': 'https://example.com',
+      'bookSourceComment': r'list.map([title, url] => title + url)',
+    });
+    expect(raw.contains(r'([title, url]) =>'), isTrue);
+  });
 }

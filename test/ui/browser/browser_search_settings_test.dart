@@ -318,8 +318,23 @@ void main() {
     final manager = read('lib/utils/js_engine/js_engine_manager.dart');
     expect(manager.contains('void disposeSync()'), isTrue);
 
-    expect(service.contains('WorkerJsEvaluator.enabled = false'), isTrue);
-    expect(service.contains('_workerEnabledBeforeCheck'), isTrue);
+    // 批量校验不能全局禁用 worker：iOS 上同步 JS 会阻塞主 isolate。
+    expect(service.contains('WorkerJsEvaluator.enabled = false'), isFalse);
+    expect(service.contains('_taskTokens'), isTrue);
+    expect(service.contains('shouldPersist'), isTrue);
+  });
+
+  test('校验错误展示与注释保持单行', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('NoStackTraceException|Exception'), isTrue);
+    expect(service.contains('source.addErrorComment(_errorText(e))'), isTrue);
+    final source = read('lib/data/entities/book_source.dart');
+    expect(source.contains("replaceAll(RegExp(r'\\s+'), ' ')"), isTrue);
+    final notification = read(
+      'lib/helpers/notification/check_source_notification.dart',
+    );
+    expect(notification.contains('presentAlert: false'), isTrue);
+    expect(notification.contains('requestPermissions(alert: true'), isFalse);
   });
 
   test('书源校验对齐上游的调度、写回与失败分类', () {

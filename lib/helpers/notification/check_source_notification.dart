@@ -39,23 +39,6 @@ class CheckSourceNotification {
       // 通知不可用（平台不支持 / 无权限）：后续 show 也会失败并静默
       return;
     }
-
-    // 首次使用时申请权限：Android 13+ 需要 POST_NOTIFICATIONS，
-    // iOS 需要 alert 授权。用户拒绝时 show 会静默失败，不影响校验本身。
-    try {
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin
-          >()
-          ?.requestPermissions(alert: true, badge: false, sound: false);
-    } catch (_) {
-      // 忽略：权限申请失败也不阻断校验
-    }
   }
 
   static NotificationDetails _details({
@@ -81,8 +64,10 @@ class CheckSourceNotification {
         maxProgress: max ?? 100,
         indeterminate: progress == null,
       ),
+      // iOS 只更新常驻通知，不弹 banner：页面内 Snackbar 已同步显示进度，
+      // 校验 3830 个源时逐条 presentAlert 会被用户感知为重复通知轰炸。
       iOS: const DarwinNotificationDetails(
-        presentAlert: true,
+        presentAlert: false,
         presentBadge: false,
         presentSound: false,
       ),
@@ -96,7 +81,7 @@ class CheckSourceNotification {
       await _plugin.show(
         id: NotificationId.checkSourceService,
         title: AppI18n.t('check_book_source'),
-        body: I18nFmt.checkSourceCheckingProgressArg('0/$total',),
+        body: I18nFmt.checkSourceCheckingProgressArg('0/$total'),
         notificationDetails: _details(ongoing: true, progress: 0, max: total),
       );
     } catch (_) {
@@ -111,7 +96,7 @@ class CheckSourceNotification {
       await _plugin.show(
         id: NotificationId.checkSourceService,
         title: AppI18n.t('check_book_source'),
-        body: I18nFmt.checkSourceCheckingProgressArg('$completed/$total',),
+        body: I18nFmt.checkSourceCheckingProgressArg('$completed/$total'),
         notificationDetails: _details(
           ongoing: true,
           progress: completed,

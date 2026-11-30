@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
+
 import 'dart:convert';
+
 import '../../constants/constants.dart'; // AppPattern
 import '../../utils/json_utils.dart'; // JsonUtils
 import '../../utils/java_hash_set.dart'; // javaHashSetOrder（对齐 toHashSet 顺序）
@@ -466,10 +468,12 @@ class BookSource with JsExtensions, BaseSource {
       final remaining = javaHashSetOrder(
         current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
       );
-      final removeGroups =
-          groups.splitNotBlankByRegex(AppPattern.splitGroupRegex).toSet();
-      bookSourceGroup =
-          remaining.where((g) => !removeGroups.contains(g)).join(',');
+      final removeGroups = groups
+          .splitNotBlankByRegex(AppPattern.splitGroupRegex)
+          .toSet();
+      bookSourceGroup = remaining
+          .where((g) => !removeGroups.contains(g))
+          .join(',');
     }
   }
 
@@ -504,8 +508,13 @@ class BookSource with JsExtensions, BaseSource {
   }
 
   /// 添加错误注释（对应原项目 addErrorComment）
+  ///
+  /// 上游写的是 `localizedMessage`（单行）；本端 e.toString() 常含
+  /// 堆栈换行，若原样写入，书源脚本 `eval(String(source.bookSourceComment))`
+  /// 会把第二行当成代码并报 `SyntaxError: expecting ';'`。
   void addErrorComment(String error) {
-    final errorComment = '// Error: $error';
+    final oneLine = error.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final errorComment = '// Error: $oneLine';
 
     if (bookSourceComment == null || bookSourceComment!.isEmpty) {
       bookSourceComment = errorComment;
@@ -532,11 +541,12 @@ class BookSource with JsExtensions, BaseSource {
     final current = bookSourceGroup;
     if (current == null) return '';
 
-    final invalidGroups = javaHashSetOrder(
-      current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
-    ).where((group) {
-      return group.contains('失效') || group == '校验超时';
-    });
+    final invalidGroups =
+        javaHashSetOrder(
+          current.splitNotBlankByRegex(AppPattern.splitGroupRegex),
+        ).where((group) {
+          return group.contains('失效') || group == '校验超时';
+        });
 
     return invalidGroups.join(', ');
   }

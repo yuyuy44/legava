@@ -12,6 +12,7 @@ library;
 import 'dart:convert';
 
 import '../utils/json_utils.dart';
+import 'js_syntax_compat.dart';
 
 /// 把书源序列化为 camelCase 的 JS 对象字面量
 ///
@@ -31,6 +32,29 @@ String sourceFieldsLiteral(dynamic source) {
   json.remove('mainJs');
   json.remove('source');
   json.remove('jsLib');
+
+  // 上游 Rhino 允许无括号解构箭头参数，QuickJS 不允许。书源常把
+  // 这类脚本放在注释/规则字段里再用 eval(String(...)) 执行；外层脚本
+  // 已归一化，内层字段也必须归一化，否则报错行会指向 eval 调用处。
+  const scriptFields = <String>{
+    'bookSourceComment',
+    'variableComment',
+    'ruleSearch',
+    'ruleExplore',
+    'ruleToc',
+    'ruleContent',
+    'ruleReview',
+    'ruleImage',
+    'ruleVideo',
+    'ruleAudio',
+    'loginUi',
+  };
+  for (final key in scriptFields) {
+    final value = json[key];
+    if (value is String && needsArrowParamFix(value)) {
+      json[key] = normalizeArrowParams(value);
+    }
+  }
   try {
     return jsonEncode(json);
   } catch (_) {

@@ -160,6 +160,15 @@ void main() {
       expect(source.bookSourceComment, contains('existing comment'));
     });
 
+    test('addErrorComment keeps the error line single-line', () {
+      final source = BookSource();
+      source.addErrorComment('first line\nsecond line\n  third');
+      expect(
+        source.bookSourceComment,
+        '// Error: first line second line third',
+      );
+    });
+
     test('removeErrorComment removes error comments', () {
       final source = BookSource(
         bookSourceComment: '// Error: test error\n\nnormal comment',
