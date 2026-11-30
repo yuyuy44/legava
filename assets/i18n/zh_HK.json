@@ -609,6 +609,7 @@
   "check_select_source": "校驗所選",
   "check_selected": "校驗選中",
   "check_selected_interval": "选中所选区间",
+  "check_source_busy": "已有書源在校驗，請稍後再試",
   "check_source_checking": "正在校验",
   "check_source_checking_progress_arg": "正在校验：%s",
   "check_source_complete_summary_arg": "校验完成：%s",

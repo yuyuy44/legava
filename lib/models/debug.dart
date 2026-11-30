@@ -8,7 +8,9 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../data/entities/book_source.dart'; // BookSource
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_chapter.dart'; // BookChapter
@@ -22,6 +24,7 @@ import '../data/entities/rss_article.dart'; // RssArticle
 import '../view_models/rss.dart'; // Rss
 import '../helpers/source/rss_source_extensions.dart'; // RssSourceExtensions
 import '../utils/app_i18n.dart'; // AppI18n
+import './check_source.dart'; // CheckSource.timeout
 
 /// 调试模块
 class Debug {
@@ -276,15 +279,19 @@ class Debug {
   /// `now - 耗时` ≈ 1.7e12 并持久化进 `respondTime`，排序彻底失效。
   static int getRespondTime(String sourceUrl, {bool succeeded = true}) {
     final start = debugTimeMap[sourceUrl];
-    if (start == null) return 180000; // CheckSource.timeout
+    if (start == null) return CheckSource.timeout;
     final spendingTime = DateTime.now().millisecondsSinceEpoch - start;
-    return succeeded ? spendingTime : 180000 + spendingTime;
+    return succeeded ? spendingTime : CheckSource.timeout + spendingTime;
   }
 
   /// 更新某书源的最终消息（对应上游 `updateFinalMessage(sessionId, url, msg)`）
   ///
   /// 只写消息，不动 [debugTimeMap]（那是开始时间戳，响应时间要用）。
-  static void updateFinalMessage(int sessionId, String sourceUrl, String state) {
+  static void updateFinalMessage(
+    int sessionId,
+    String sourceUrl,
+    String state,
+  ) {
     if (!isCheckingSession(sessionId)) return;
     final start = debugTimeMap[sourceUrl];
     if (start == null) return;
@@ -375,8 +382,10 @@ class Debug {
             Map<String, CheckSourceResult>.of(_activeCheckResults),
           )
         : _finishedCheckSnapshots[sessionId] ??
-            const CheckSourceSnapshot(<String, String>{},
-                <String, CheckSourceResult>{});
+              const CheckSourceSnapshot(
+                <String, String>{},
+                <String, CheckSourceResult>{},
+              );
 
     return CheckSourceSnapshot(
       <String, String>{
@@ -430,7 +439,8 @@ class Debug {
         },
         <String, CheckSourceResult>{
           for (final url in _activeCheckSourceUrls)
-            if (_activeCheckResults[url] != null) url: _activeCheckResults[url]!,
+            if (_activeCheckResults[url] != null)
+              url: _activeCheckResults[url]!,
         },
       );
     }
@@ -457,7 +467,7 @@ class Debug {
     String sourceUrl, {
     bool succeeded = true,
   }) {
-    if (_activeCheckSessionId != sessionId) return 180000;
+    if (_activeCheckSessionId != sessionId) return CheckSource.timeout;
     return getRespondTime(sourceUrl, succeeded: succeeded);
   }
 
@@ -641,8 +651,7 @@ class Debug {
     final hasRuleArticles =
         rssSource.ruleArticles != null && rssSource.ruleArticles!.isNotEmpty;
     final hasNoRuleDescription =
-        rssSource.ruleDescription == null ||
-        rssSource.ruleDescription!.isEmpty;
+        rssSource.ruleDescription == null || rssSource.ruleDescription!.isEmpty;
 
     if (hasRuleArticles && hasNoRuleDescription) {
       log(sourceUrl: debugSource, msg: '︽列表页解析完成', showTime: false);
@@ -661,12 +670,7 @@ class Debug {
       }
     } else {
       log(sourceUrl: debugSource, msg: '⇒存在描述规则，不解析内容页', showTime: false);
-      log(
-        sourceUrl: debugSource,
-        msg: '︽解析完成',
-        showTime: false,
-        state: 1000,
-      );
+      log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
     }
   }
 
@@ -856,7 +860,10 @@ class Debug {
   static Future<void> _jsInfoDebug(BookSource bookSource, Book book) async {
     logSimple('︾开始解析详情页');
     try {
-      final json = await JsSourceEngine(bookSource, book: book).getBookInfo(book);
+      final json = await JsSourceEngine(
+        bookSource,
+        book: book,
+      ).getBookInfo(book);
       _logJsResult('getBookInfo', json);
       _ensureActive();
       await _infoDebug(bookSource, book);
@@ -873,7 +880,10 @@ class Debug {
   static Future<void> _jsTocDebug(BookSource bookSource, Book book) async {
     logSimple('︾开始解析目录页');
     try {
-      final json = await JsSourceEngine(bookSource, book: book).getChapters(book);
+      final json = await JsSourceEngine(
+        bookSource,
+        book: book,
+      ).getChapters(book);
       _logJsResult('getChapters', json);
       _ensureActive();
       await _tocDebug(bookSource, book);
@@ -1145,11 +1155,11 @@ enum CheckSourceStatus {
 
   /// 上游用大写枚举名写入数据库（PASSED/FAILED/...）；这里提供同样形态
   String get upperName => switch (this) {
-        CheckSourceStatus.passed => 'PASSED',
-        CheckSourceStatus.failed => 'FAILED',
-        CheckSourceStatus.uncheckable => 'UNCHECKABLE',
-        CheckSourceStatus.notCompleted => 'NOT_COMPLETED',
-      };
+    CheckSourceStatus.passed => 'PASSED',
+    CheckSourceStatus.failed => 'FAILED',
+    CheckSourceStatus.uncheckable => 'UNCHECKABLE',
+    CheckSourceStatus.notCompleted => 'NOT_COMPLETED',
+  };
 }
 
 /// 单个书源的校验结果（对应上游 CheckSourceResult）

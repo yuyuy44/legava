@@ -146,6 +146,7 @@ class CheckSourceService {
   /// 一次「校验书源」= 一个 Debug 会话：进度消息、结果快照都按会话隔离，
   /// 这样 API 侧可以用 sessionToken 查询本次校验的进度与结果。
   int? _sessionId;
+  int? _lastCompletedSessionId;
 
   /// 当前校验会话 id（供 API/界面读取）
   int? get sessionId => _sessionId;
@@ -193,16 +194,51 @@ class CheckSourceService {
   /// 这里用它阻止孤立任务继续发请求/执行 JS/写结果。
   final Map<CheckTask, Object> _taskTokens = <CheckTask, Object>{};
 
-  /// 进度回调（对应原项目 postEvent(EventBus.CHECK_SOURCE, notificationMsg)）
+  /// 校验事件监听器。
   ///
-  /// 这是 static 字段，生命周期与 App 等长。赋值方务必在页面 dispose 时置 null，
-  /// 否则会长期持有已卸载页面的 BuildContext / State / WidgetRef。
-  static Function(String message, int current, int total)? onProgress;
+  /// 上游用带 sessionId 的 EventBus；本端改为监听器表，避免页面与 MCP
+  /// 争抢单个 static 回调，同时按当前会话过滤迟到事件。
+  static final Map<Object, _CheckSourceListeners> _listeners =
+      <Object, _CheckSourceListeners>{};
 
-  /// 完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
-  ///
-  /// 同 [onProgress]，赋值方需在 dispose 时置 null。
-  static Function()? onComplete;
+  static void addListener(
+    Object owner, {
+    void Function(String message, int current, int total)? onProgress,
+    void Function()? onComplete,
+    int? sessionId,
+  }) {
+    _listeners[owner] = _CheckSourceListeners(
+      onProgress: onProgress,
+      onComplete: onComplete,
+      sessionId: sessionId,
+    );
+  }
+
+  static void removeListener(Object owner) => _listeners.remove(owner);
+
+  void _emitProgress(String message, int current, int total) {
+    final session = _sessionId;
+    for (final listener in _listeners.values) {
+      if (listener.sessionId != null &&
+          session != null &&
+          listener.sessionId != session) {
+        continue;
+      }
+      listener.onProgress?.call(message, current, total);
+    }
+  }
+
+  void _emitComplete() {
+    final session = _sessionId ?? _lastCompletedSessionId;
+    for (final listener in _listeners.values.toList(growable: false)) {
+      if (listener.sessionId != null &&
+          session != null &&
+          listener.sessionId != session) {
+        continue;
+      }
+      listener.onComplete?.call();
+    }
+  }
 
   /// 所有任务
   List<CheckTask> get tasks => List.unmodifiable(_tasks);
@@ -226,7 +262,7 @@ class CheckSourceService {
   ///
   /// [sessionId] 由 API 侧预申请的校验会话（对应上游 CheckSource.start 传入的
   /// sessionId）；为空时自行申请一个。
-  void start(List<BookSourcePart> sources, {int? sessionId}) {
+  bool start(List<BookSourcePart> sources, {int? sessionId}) {
     if (_isRunning) {
       // 残留状态自愈：上一次流程若因异常中断没复位 _isRunning，
       // 之后所有校验都会被吞掉（界面一直停在「开始校验 N 个书源」）。
@@ -236,7 +272,7 @@ class CheckSourceService {
           !_tasks.any((t) => t.status == CheckStatus.checking);
       if (!stuck) {
         AppLog().putDebug('已有书源在校验，等完成后再试');
-        return;
+        return false;
       }
       AppLog().putDebug('检测到残留校验状态，重置后重新开始');
       _isRunning = false;
@@ -246,14 +282,14 @@ class CheckSourceService {
 
     if (sources.isEmpty) {
       AppLog().putDebug('没有要校验的书源');
-      return;
+      return false;
     }
 
     // 开启校验会话（对应上游 CheckSource.start → Debug.tryStartCheckSession）
     final session = sessionId ?? Debug.tryStartCheckSession();
     if (session == null) {
       AppLog().putDebug('书源调试通道占用中，无法开始校验');
-      return;
+      return false;
     }
     _sessionId = session;
     Debug.prepareCheckSession(
@@ -298,13 +334,14 @@ class CheckSourceService {
     AppLog().putDebug('开始校验 ${_tasks.length} 个书源');
 
     // 调用初始进度回调
-    onProgress?.call(AppI18n.t('check_source_start'), 0, sources.length);
+    _emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length);
 
     // 后台校验：通知栏进度（离开页面后仍可见，对应原项目 CheckSourceService 的通知）
-    unawaited(CheckSourceNotification.start(sources.length));
+    unawaited(CheckSourceNotification.start(_tasks.length));
 
     // 开始处理
     _processNextTask();
+    return true;
   }
 
   /// 本批校验结果明细（供结果对话框展示）
@@ -351,7 +388,12 @@ class CheckSourceService {
   /// 重新显示出来，否则用户回到书源页会以为校验没在跑。
   void notifyCurrentProgress() {
     if (!_isRunning) return;
-    _updateProgressAfterTask();
+    // 只重播当前进度，不能走 _updateProgressAfterTask（那会把已完成数加一）。
+    _updateProgress(
+      AppI18n.t('check_source_checking'),
+      _finishedCount.clamp(0, _tasks.length),
+      _tasks.length,
+    );
   }
 
   /// 结束当前校验会话（对应上游 finishCheckSession）
@@ -359,6 +401,7 @@ class CheckSourceService {
   /// 只结束自己持有的会话，避免把别人的调试/校验通道关掉。
   void _finishCheckSession() {
     final session = _sessionId;
+    _lastCompletedSessionId = session;
     _sessionId = null;
 
     // 通知栏：把进度条换成结果并允许划走。
@@ -388,7 +431,7 @@ class CheckSourceService {
     if (_completedNotified) return;
     _completedNotified = true;
     try {
-      onComplete?.call();
+      _emitComplete();
     } catch (e) {
       AppLog().put('校验完成回调异常: $e');
     }
@@ -436,7 +479,7 @@ class CheckSourceService {
     final message = '$sourceName ($current/$total)';
 
     // 调用进度回调
-    onProgress?.call(message, current, total);
+    _emitProgress(message, current, total);
 
     // 通知栏进度（用户可能已经离开书源页）
     unawaited(CheckSourceNotification.update(current, total));
@@ -447,20 +490,8 @@ class CheckSourceService {
 
   /// 恢复校验
   void resume() {
-    if (!_isRunning && _tasks.isNotEmpty) {
-      _isRunning = true;
-
-      // 找到第一个未完成的任务
-      final nextIndex = _tasks.indexWhere(
-        (t) =>
-            t.status == CheckStatus.waiting || t.status == CheckStatus.skipped,
-      );
-
-      if (nextIndex != -1) {
-        _currentIndex = nextIndex;
-        _processNextTask();
-      }
-    }
+    // 上游 resume 只重发通知，不重启已停止/跳过的任务。
+    if (_isRunning) notifyCurrentProgress();
   }
 
   /// 请求调度下一批任务。
@@ -553,7 +584,7 @@ class CheckSourceService {
             .inMilliseconds;
 
         // 更新进度
-        _updateProgressAfterTask();
+        _updateProgressAfterTask(task.source.bookSourceName);
         return;
       }
 
@@ -584,7 +615,7 @@ class CheckSourceService {
             CheckSourceResult(CheckSourceStatus.uncheckable, task.error ?? ''),
           );
         }
-        _updateProgressAfterTask();
+        _updateProgressAfterTask(task.source.bookSourceName);
         return;
       }
 
@@ -593,14 +624,14 @@ class CheckSourceService {
       if (source.lastUpdateTime != task.source.lastUpdateTime) {
         task.status = CheckStatus.skipped;
         task.error = AppI18n.t('source_changed_skip_check_result');
-        _updateProgressAfterTask();
+        _updateProgressAfterTask(task.source.bookSourceName);
         return;
       }
       final checkRevision = await beginCheck(source);
       if (checkRevision == null) {
         task.status = CheckStatus.skipped;
         task.error = AppI18n.t('source_changed_skip_check_result');
-        _updateProgressAfterTask();
+        _updateProgressAfterTask(task.source.bookSourceName);
         return;
       }
       task.source.checkRevision = checkRevision;
@@ -609,24 +640,24 @@ class CheckSourceService {
       await _checkSource(source, task, _taskTokens[task]);
 
       // 更新进度
-      _updateProgressAfterTask();
+      _updateProgressAfterTask(task.source.bookSourceName);
     } catch (e) {
       task.status = CheckStatus.failed;
       task.error = _errorText(e);
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
 
       // 更新进度
-      _updateProgressAfterTask();
+      _updateProgressAfterTask(task.source.bookSourceName);
 
       rethrow;
     }
   }
 
   /// 任务完成后更新进度
-  void _updateProgressAfterTask() {
+  void _updateProgressAfterTask([String? sourceName]) {
     _finishedCount++;
     _updateProgress(
-      AppI18n.t('check_source_checking'),
+      sourceName ?? AppI18n.t('check_source_checking'),
       _finishedCount > _tasks.length ? _tasks.length : _finishedCount,
       _tasks.length,
     );
@@ -1341,6 +1372,7 @@ class CheckSourceService {
       await appDb.cacheDao.deleteByKey(
         _checkSourceRevisionCacheKey(bookSourceUrl),
       );
+      await appDb.cacheDao.deleteByKey(_checkLogCacheKey(bookSourceUrl));
     } catch (_) {
       // 清理失败不影响删除流程
     }
@@ -1513,12 +1545,11 @@ class CheckSourceService {
             );
           }
         } catch (e) {
-          source.addGroup(AppI18n.t('check_source_search_invalid'));
+          // 上游请求异常直接冒泡，统一归类为网站失效。
           rethrow;
         }
       } else {
-        source.addGroup(AppI18n.t('check_source_search_rule_empty'));
-        // 对齐上游：搜索规则为空直接失败，不再跑发现/详情等后续检查。
+        // 对齐上游：规则为空只抛异常，不写入分组。
         throw NoStackTraceException(
           AppI18n.t('check_source_search_rule_empty'),
         );
@@ -1546,8 +1577,7 @@ class CheckSourceService {
 
       // 对应原项目: if (url.isNullOrBlank())
       if (url == null || url.trim().isEmpty) {
-        source.addGroup(AppI18n.t('check_source_explore_rule_empty'));
-        // 对齐上游：发现规则为空直接失败。
+        // 对齐上游：规则为空只抛异常，不写入分组。
         throw NoStackTraceException(
           AppI18n.t('check_source_explore_rule_empty'),
         );
@@ -1568,7 +1598,7 @@ class CheckSourceService {
             );
           }
         } catch (e) {
-          source.addGroup(AppI18n.t('check_source_explore_invalid'));
+          // 上游请求异常直接冒泡，统一归类为网站失效。
           rethrow;
         }
       }
@@ -1650,20 +1680,22 @@ class CheckSourceService {
         needSave: false,
       );
     } catch (e) {
-      // 错误分类（对应原项目 230-241行: when (it) { is ContentEmptyException -> ...; is TocEmptyException -> ...; else -> throw it }）
+      // 上游 runCatching.onSuccess 才移除失效分组；这里 catch 后必须 return，
+      // 否则刚加入的「目录/正文失效」会立刻被下面的成功逻辑清掉。
       final bookType = isSearchBook
           ? AppI18n.t('check_source_search_label')
           : AppI18n.t('check_source_explore_label');
       if (e is ContentEmptyException) {
         source.addGroup(I18nFmt.checkSourceContentInvalidArg(bookType));
+        return;
       } else if (e is TocEmptyException) {
         source.addGroup(I18nFmt.checkSourceTocInvalidArg(bookType));
+        return;
       } else {
         rethrow;
       }
     }
 
-    // 成功则移除错误分组
     final bookType = isSearchBook
         ? AppI18n.t('check_source_search_label')
         : AppI18n.t('check_source_explore_label');
@@ -1770,3 +1802,11 @@ class CheckSourceService {
 
 /// 全局书源校验服务实例
 final checkSourceService = CheckSourceService();
+
+class _CheckSourceListeners {
+  _CheckSourceListeners({this.onProgress, this.onComplete, this.sessionId});
+
+  final void Function(String message, int current, int total)? onProgress;
+  final void Function()? onComplete;
+  final int? sessionId;
+}

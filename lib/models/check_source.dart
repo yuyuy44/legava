@@ -10,6 +10,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import '../data/entities/cache.dart';
 import '../data/app_database.dart'; // appDb
 import '../utils/app_i18n.dart'; // AppI18n
@@ -132,9 +133,9 @@ class CheckSource {
           key: 'wSourceComment',
           value: wSourceComment.toString(),
         ).toCompanion(),
-        ],
-        );
-        }
+      ],
+    );
+  }
 
   /// 获取配置摘要
   static String get summary {
@@ -170,9 +171,8 @@ class CheckSource {
       checkItem = '$checkItem ${AppI18n.t('main_body')}';
     }
 
-    final timeoutSeconds = (timeout / 1000).toString();
+    final timeoutSeconds = (timeout ~/ 1000).toString();
 
-    return I18nFmt.checkSourceConfigSummary(timeoutSeconds,
-      checkItem,);
+    return I18nFmt.checkSourceConfigSummary(timeoutSeconds, checkItem);
   }
 }

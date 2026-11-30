@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,7 @@ class _CheckSourceConfigDialogState
   bool _checkInfo = CheckSource.checkInfo;
   bool _checkCategory = CheckSource.checkCategory;
   bool _checkContent = CheckSource.checkContent;
+  bool _infoSectionDisabled = false;
 
   @override
   void dispose() {
@@ -48,6 +50,15 @@ class _CheckSourceConfigDialogState
     super.initState();
     // 对应原项目 Line 63: binding.checkSourceTimeout.setText((timeout / 1000).toString())
     _timeoutController.text = (CheckSource.timeout ~/ 1000).toString();
+    // 上游 CheckSourceConfig 初始化：
+    // checkCategory.isEnabled = checkInfo; checkContent.isEnabled = checkCategory。
+    // 若旧配置中搜索/发现全关，详情区整体禁用。
+    _infoSectionDisabled = !_checkSearch && !_checkDiscovery;
+    if (_infoSectionDisabled) {
+      _checkInfo = false;
+      _checkCategory = false;
+      _checkContent = false;
+    }
   }
 
   @override
@@ -78,6 +89,9 @@ class _CheckSourceConfigDialogState
               onChanged: (value) {
                 setState(() {
                   _checkDomain = value ?? false;
+                  if (!_checkSearch && !_checkDiscovery && !_checkDomain) {
+                    _checkSearch = true;
+                  }
                 });
               },
             ),
@@ -87,9 +101,11 @@ class _CheckSourceConfigDialogState
               onChanged: (value) {
                 setState(() {
                   _checkSearch = value ?? false;
-                  // 至少选择一个
                   if (!_checkSearch && !_checkDiscovery) {
-                    _checkDiscovery = true;
+                    _disableInfoSection();
+                    if (!_checkDomain) _checkDiscovery = true;
+                  } else {
+                    _infoSectionDisabled = false;
                   }
                 });
               },
@@ -100,9 +116,11 @@ class _CheckSourceConfigDialogState
               onChanged: (value) {
                 setState(() {
                   _checkDiscovery = value ?? false;
-                  // 至少选择一个
                   if (!_checkSearch && !_checkDiscovery) {
-                    _checkSearch = true;
+                    _disableInfoSection();
+                    if (!_checkDomain) _checkSearch = true;
+                  } else {
+                    _infoSectionDisabled = false;
                   }
                 });
               },
@@ -110,21 +128,24 @@ class _CheckSourceConfigDialogState
             CheckboxListTile(
               title: Text('check_info'.getString(context)),
               value: _checkInfo,
-              onChanged: (value) {
-                setState(() {
-                  _checkInfo = value ?? false;
-                  if (!_checkInfo) {
-                    _checkCategory = false;
-                    _checkContent = false;
-                  }
-                });
-              },
+              enabled: !_infoSectionDisabled,
+              onChanged: !_infoSectionDisabled
+                  ? (value) {
+                      setState(() {
+                        _checkInfo = value ?? false;
+                        if (!_checkInfo) {
+                          _checkCategory = false;
+                          _checkContent = false;
+                        }
+                      });
+                    }
+                  : null,
             ),
             CheckboxListTile(
               title: Text('check_category'.getString(context)),
               value: _checkCategory,
-              enabled: _checkInfo,
-              onChanged: _checkInfo
+              enabled: !_infoSectionDisabled && _checkInfo,
+              onChanged: !_infoSectionDisabled && _checkInfo
                   ? (value) {
                       setState(() {
                         _checkCategory = value ?? false;
@@ -138,8 +159,8 @@ class _CheckSourceConfigDialogState
             CheckboxListTile(
               title: Text('check_content'.getString(context)),
               value: _checkContent,
-              enabled: _checkCategory,
-              onChanged: _checkCategory
+              enabled: !_infoSectionDisabled && _checkInfo && _checkCategory,
+              onChanged: !_infoSectionDisabled && _checkInfo && _checkCategory
                   ? (value) {
                       setState(() {
                         _checkContent = value ?? false;
@@ -175,6 +196,13 @@ class _CheckSourceConfigDialogState
     );
   }
 
+  void _disableInfoSection() {
+    _checkInfo = false;
+    _checkCategory = false;
+    _checkContent = false;
+    _infoSectionDisabled = true;
+  }
+
   /// 保存配置
   void _saveConfig() {
     final text = _timeoutController.text.trim();
@@ -187,7 +215,7 @@ class _CheckSourceConfigDialogState
 
     final timeout = int.tryParse(text);
     if (timeout == null || timeout <= minTimeout) {
-      AppToast.showMessage(I18nFmt.timeoutMustGreaterThanArg(minTimeout),);
+      AppToast.showMessage(I18nFmt.timeoutMustGreaterThanArg(minTimeout));
       return;
     }
 

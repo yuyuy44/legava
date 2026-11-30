@@ -1,9 +1,17 @@
+import 'dart:io';
+
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../services/check_source_service.dart';
 
 import '../../constants/app_const.dart';
 import '../../constants/notification_id.dart';
 import '../../utils/app_i18n.dart';
+import '../../utils/app_navigator_key.dart';
+import '../../ui/book/source/manage/book_source_activity.dart';
 
 /// 书源校验通知（对应原项目 CheckSourceService 的通知栏进度）
 ///
@@ -18,6 +26,20 @@ class CheckSourceNotification {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+  static const String _categoryId = 'check_source';
+  static const String _cancelActionId = 'check_source_cancel';
+
+  static void _onResponse(NotificationResponse response) {
+    if (response.actionId == _cancelActionId) {
+      CheckSourceService().stop();
+      return;
+    }
+    final context = appNavigatorKey.currentContext;
+    if (context == null) return;
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const BookSourceManageScreen()));
+  }
 
   /// 惰性初始化：只在真正要发通知时才初始化插件
   static Future<void> _ensureReady() async {
@@ -25,20 +47,38 @@ class CheckSourceNotification {
     _initialized = true;
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        settings: InitializationSettings(
+          android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
           iOS: DarwinInitializationSettings(
             // 不在校验时弹权限框，等用户主动开启通知即可
             requestAlertPermission: false,
             requestBadgePermission: false,
             requestSoundPermission: false,
+            notificationCategories: [
+              DarwinNotificationCategory(
+                _categoryId,
+                actions: [
+                  DarwinNotificationAction.plain(
+                    _cancelActionId,
+                    AppI18n.t('cancel'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
+        onDidReceiveNotificationResponse: _onResponse,
       );
     } catch (_) {
       // 通知不可用（平台不支持 / 无权限）：后续 show 也会失败并静默
       return;
     }
+
+    // 上游 BaseService 启动前台服务时会申请 POST_NOTIFICATIONS；
+    // 这里只申请 Android 权限，iOS 仍不在校验期间主动弹权限框。
+    try {
+      if (Platform.isAndroid) await Permission.notification.request();
+    } catch (_) {}
   }
 
   static NotificationDetails _details({
@@ -63,6 +103,16 @@ class CheckSourceNotification {
         progress: progress ?? 0,
         maxProgress: max ?? 100,
         indeterminate: progress == null,
+        visibility: NotificationVisibility.public,
+        actions: ongoing
+            ? [
+                AndroidNotificationAction(
+                  _cancelActionId,
+                  AppI18n.t('cancel'),
+                  cancelNotification: false,
+                ),
+              ]
+            : null,
       ),
       // iOS 只更新常驻通知，不弹 banner：页面内 Snackbar 已同步显示进度，
       // 校验 3830 个源时逐条 presentAlert 会被用户感知为重复通知轰炸。
@@ -70,6 +120,7 @@ class CheckSourceNotification {
         presentAlert: false,
         presentBadge: false,
         presentSound: false,
+        categoryIdentifier: _categoryId,
       ),
     );
   }

@@ -514,17 +514,21 @@ class McpToolServer {
       throw const NoStackTraceException('调试通道占用中，请稍后重试');
     }
     final completer = Completer<void>();
-    // 临时回调（对应上游进度/完成回调）
-    CheckSourceService.onComplete = () {
-      if (!completer.isCompleted) completer.complete();
-    };
-    // 进度上报（对应上游 sendCheckProgress）
-    CheckSourceService.onProgress = (message, current, total) {
-      progress?.report(current, total, message);
-    };
+    final owner = Object();
+    CheckSourceService.addListener(
+      owner,
+      onComplete: () {
+        if (!completer.isCompleted) completer.complete();
+      },
+      onProgress: (message, current, total) {
+        progress?.report(current, total, message);
+      },
+    );
     try {
-      service.start(parts);
-      await completer.future;
+      if (!service.start(parts)) {
+        throw const NoStackTraceException('书源校验已在运行或通道被占用');
+      }
+      await completer.future.timeout(const Duration(minutes: 10));
       // 汇总（对应上游 renderCheckSummary）
       final buffer = StringBuffer();
       var passed = 0;
@@ -546,8 +550,7 @@ class McpToolServer {
       buffer.write('合计：通过 $passed / 失败 $failed / 共 ${parts.length}');
       return truncate(buffer.toString());
     } finally {
-      CheckSourceService.onComplete = null;
-      CheckSourceService.onProgress = null;
+      CheckSourceService.removeListener(owner);
     }
   }
 

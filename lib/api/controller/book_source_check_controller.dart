@@ -59,14 +59,18 @@ class BookSourceCheckController {
   ) async {
     final checkedAt = await CheckSourceService.getCheckStatusAt(bookSourceUrl);
     final detail = await CheckSourceService.getCheckDetail(bookSourceUrl);
-    final sourceRevision =
-        await CheckSourceService.getCheckSourceRevision(bookSourceUrl);
+    final sourceRevision = await CheckSourceService.getCheckSourceRevision(
+      bookSourceUrl,
+    );
     return {
       'bookSourceUrl': bookSourceUrl,
       'status': status.toUpperCase(),
       'respondTime': respondTime,
       'checkedAt': checkedAt ?? 0,
       'detail': detail ?? '',
+      // 上游 BookSourceCheckState 的完整字段；本端 revision 与 sourceRevision
+      // 分别对应校验批次快照与规则内容指纹。
+      'revision': sourceRevision ?? '',
       'sourceRevision': sourceRevision ?? '',
     };
   }
@@ -93,7 +97,9 @@ class BookSourceCheckController {
   /// 取书源与其校验状态（对应上游 `sources(parameters)`）
   ///
   /// [parameters] 里的 `urls` 是 JSON 字符串数组；不传则返回全部书源。
-  static Future<ReturnData> sources(Map<String, List<String>> parameters) async {
+  static Future<ReturnData> sources(
+    Map<String, List<String>> parameters,
+  ) async {
     final returnData = ReturnData();
     final rawUrls = parameters['urls']?.firstOrNull;
     List<String>? urls;
@@ -110,21 +116,19 @@ class BookSourceCheckController {
       }
     }
 
-    final List<BookSource> sourceList;
-    if (urls == null) {
-      sourceList = await appDb.bookSourceDao.all;
-    } else {
-      // 一次 IN 查询（此前逐条 getBookSource，N 次往返）；
-      // 已删除的书源天然不会出现在结果里。
-      sourceList = await appDb.bookSourceDao.getBookSources(
-        urls.toSet().toList(),
+    // 上游 sources() 在同一事务中读取 sources 与 states，避免并发编辑时
+    // 两者来自不同快照。
+    final snapshot = await appDb.runInTransaction(() async {
+      final sourceList = urls == null
+          ? await appDb.bookSourceDao.all
+          : await appDb.bookSourceDao.getBookSources(urls.toSet().toList());
+      final statusMap = await CheckSourceService.getCheckStatuses(
+        sourceList.map((s) => s.bookSourceUrl).toList(),
       );
-    }
-
-    // 一次批量读校验状态（此前逐条 getCheckStatus，也是 N 次查询）
-    final statusMap = await CheckSourceService.getCheckStatuses(
-      sourceList.map((s) => s.bookSourceUrl).toList(),
-    );
+      return (sources: sourceList, statuses: statusMap);
+    });
+    final sourceList = snapshot.sources;
+    final statusMap = snapshot.statuses;
     final states = <Map<String, dynamic>>[];
     for (final source in sourceList) {
       final status = statusMap[source.bookSourceUrl];
@@ -173,9 +177,10 @@ class BookSourceCheckController {
 
     // 两次批量查询代替逐个 2N 次（书源多时这一步本身就要几秒）
     final urls = submitted.keys.toList();
-    final currentUrls = (await appDb.bookSourceDao.getBookSources(urls))
-        .map((s) => s.bookSourceUrl)
-        .toSet();
+    final currentSources = {
+      for (final source in await appDb.bookSourceDao.getBookSources(urls))
+        source.bookSourceUrl: source,
+    };
     final partMap = {
       for (final p in await appDb.bookSourceDao.getBookSourceParts(urls))
         p.bookSourceUrl: p,
@@ -185,7 +190,13 @@ class BookSourceCheckController {
     var changed = false;
     for (final url in urls) {
       final part = partMap[url];
-      if (!currentUrls.contains(url) || part == null) {
+      final current = currentSources[url];
+      final submittedSource = submitted[url];
+      if (current == null ||
+          part == null ||
+          submittedSource == null ||
+          CheckSourceService.checkContentOf(current) !=
+              CheckSourceService.checkContentOf(submittedSource)) {
         changed = true;
       } else {
         parts.add(part);
@@ -214,7 +225,7 @@ class BookSourceCheckController {
       'sourceRevisions': {
         for (final part in parts)
           part.bookSourceUrl: CheckSourceService.checkContentOf(
-            submitted[part.bookSourceUrl]!,
+            currentSources[part.bookSourceUrl]!,
           ),
       },
     });

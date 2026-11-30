@@ -375,6 +375,67 @@ void main() {
     expect(service.contains('e is! NoStackTraceException'), isTrue);
   });
 
+  test('校验对齐：会话监听器、配置联动与通知动作', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('static void addListener('), isTrue);
+    expect(service.contains('static void removeListener('), isTrue);
+    expect(service.contains('void _emitProgress('), isTrue);
+    expect(service.contains('void _emitComplete('), isTrue);
+    expect(service.contains('static Function(String message'), isFalse);
+    expect(service.contains('_stoppedManually = true'), isTrue);
+    expect(
+      service.contains('if (_isRunning) notifyCurrentProgress();'),
+      isTrue,
+    );
+    expect(service.contains('bool start(List<BookSourcePart> sources'), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('removeListener(this)'), isTrue);
+    expect(activity.contains('addListener('), isTrue);
+    expect(activity.contains("label: 'cancel'.getString(context)"), isTrue);
+    expect(activity.contains('check_source_busy'), isTrue);
+    expect(
+      activity.contains('if (!checkSourceService.isRunning) return;'),
+      isTrue,
+    );
+
+    final mcp = read('lib/web/mcp/mcp_tool_server.dart');
+    expect(mcp.contains('CheckSourceService.addListener('), isTrue);
+    expect(mcp.contains('completer.future.timeout('), isTrue);
+    expect(mcp.contains('CheckSourceService.onProgress ='), isFalse);
+
+    final config = read('lib/ui/config/check_source_config_dialog.dart');
+    expect(config.contains('_disableInfoSection()'), isTrue);
+    expect(config.contains('_infoSectionDisabled'), isTrue);
+    expect(
+      config.contains('if (!_checkDomain) _checkDiscovery = true;'),
+      isTrue,
+    );
+    expect(config.contains('if (!_checkDomain) _checkSearch = true;'), isTrue);
+
+    final summary = read('lib/models/check_source.dart');
+    expect(summary.contains('(timeout ~/ 1000).toString()'), isTrue);
+
+    final debug = read('lib/models/debug.dart');
+    expect(debug.contains('CheckSource.timeout + spendingTime'), isTrue);
+
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    expect(api.contains("'revision': sourceRevision"), isTrue);
+    expect(api.contains('runInTransaction'), isTrue);
+    expect(api.contains('CheckSourceService.checkContentOf(current)'), isTrue);
+
+    final notification = read(
+      'lib/helpers/notification/check_source_notification.dart',
+    );
+    expect(notification.contains('onDidReceiveNotificationResponse'), isTrue);
+    expect(notification.contains('AndroidNotificationAction('), isTrue);
+    expect(notification.contains('NotificationVisibility.public'), isTrue);
+    expect(notification.contains('DarwinNotificationCategory('), isTrue);
+    expect(notification.contains('Permission.notification.request()'), isTrue);
+  });
+
   test('校验书源关键词弹窗对齐上游语义', () {
     final dialog = read(
       'lib/ui/book/source/manage/book_source_activity_parts.dart',
