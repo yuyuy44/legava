@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:legava/data/app_database.dart';
@@ -343,7 +344,8 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       AppLog().put('换源搜索出错\n${e.toString()}', error: e);
     } finally {
       // 任务结束：若有挂起的字数刷新则补跑（对应上游 finishTask → startRefreshList）
-      final followUp = _operationState.finishTask(operation) ??
+      final followUp =
+          _operationState.finishTask(operation) ??
           _operationState.finishPreparation(operation);
       if (followUp != null) {
         unawaited(
@@ -379,7 +381,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         final resultBooks = await WebBook.searchBookAwait(
           source,
           bookName,
-          filter: (fName, fAuthor) {
+          filter: (fName, fAuthor, fKind) {
             return fName == bookName &&
                 (!checkAuthor || fAuthor.contains(bookAuthor));
           },
@@ -554,9 +556,7 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       final len = content.length;
       return Pair(
         len,
-        I18nFmt.wordCountChapterArg(chapterIndex + 1,
-          title,
-          len,),
+        I18nFmt.wordCountChapterArg(chapterIndex + 1, title, len),
       );
     } catch (e) {
       return Pair(
@@ -661,12 +661,8 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
       if (chapter == null) return;
       final content = await BookHelp.getContent(book, chapter);
       if (content == null) return;
-      final bookContent = await ContentProcessor.get(book).getContent(
-        book,
-        chapter,
-        content,
-        includeTitle: false,
-      );
+      final bookContent = await ContentProcessor.get(book)
+          .getContent(book, chapter, content, includeTitle: false);
       final processed = bookContent.toString();
       if (processed.isNotEmpty) {
         _cachedReferenceWordCount = processed.length;
@@ -1122,7 +1118,8 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
         );
       }
     } finally {
-      final followUp = _operationState.finishTask(operation) ??
+      final followUp =
+          _operationState.finishTask(operation) ??
           _operationState.finishPreparation(operation);
       if (followUp != null) {
         unawaited(
@@ -1187,14 +1184,11 @@ class ChangeSourceViewModel extends _$ChangeSourceViewModel {
     if (_canUpdateState && _operationState.isCurrent(op)) {
       state = state.copyWith(isLoading: false, searchResults: finalSorted);
     }
-    final followUp = _operationState.finishTask(op) ??
-        _operationState.finishPreparation(op);
+    final followUp =
+        _operationState.finishTask(op) ?? _operationState.finishPreparation(op);
     if (followUp != null) {
       unawaited(
-        startRefreshList(
-          onlyRefreshNoWordCountBook: true,
-          operation: followUp,
-        ),
+        startRefreshList(onlyRefreshNoWordCountBook: true, operation: followUp),
       );
     }
   }

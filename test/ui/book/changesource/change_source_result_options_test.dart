@@ -21,11 +21,13 @@ void main() {
 
   /// 已测字数 + 已测响应时间（过滤只对「测过」的书生效，与上游
   /// hasMeasurement 的 both>=0 口径一致）
-  SearchBook measured(String url, {required int wordCount, int respondTime = 0}) =>
-      book(url, wordCount: wordCount, respondTime: respondTime);
+  SearchBook measured(
+    String url, {
+    required int wordCount,
+    int respondTime = 0,
+  }) => book(url, wordCount: wordCount, respondTime: respondTime);
 
-  int byUrl(SearchBook a, SearchBook b) =>
-      a.bookUrl.compareTo(b.bookUrl);
+  int byUrl(SearchBook a, SearchBook b) => a.bookUrl.compareTo(b.bookUrl);
 
   test('固定首项在最前，且不参与过滤与排序', () {
     final books = [
@@ -112,7 +114,10 @@ void main() {
   });
 
   test('过滤关闭时只看排序', () {
-    final books = [measured('b', wordCount: 10), measured('a', wordCount: 9999)];
+    final books = [
+      measured('b', wordCount: 10),
+      measured('a', wordCount: 9999),
+    ];
     final result = applyChangeSourceResultOptions(
       books: books,
       filterMode: ChangeSourceFilterMode.off,
@@ -125,36 +130,40 @@ void main() {
   });
 
   group('responseTimeComparator', () {
-    test('已测响应的排在未测之前', () {
-      final books = [book('a'), book('b', respondTime: 300)];
-      final sorted = [...books]..sort(
-        responseTimeComparator(byUrl),
-      );
+    test('双测量完成的排在未测之前', () {
+      final books = [
+        book('a', respondTime: 300),
+        measured('b', wordCount: 100, respondTime: 300),
+      ];
+      final sorted = [...books]..sort(responseTimeComparator(byUrl));
       expect(sorted.first.name, 'b');
     });
 
     test('都已测响应按耗时升序', () {
       final books = [
-        book('slow', respondTime: 900),
-        book('fast', respondTime: 100),
+        measured('slow', wordCount: 100, respondTime: 900),
+        measured('fast', wordCount: 100, respondTime: 100),
       ];
       final sorted = [...books]..sort(responseTimeComparator(byUrl));
       expect(sorted.map((b) => b.name), ['fast', 'slow']);
     });
 
     test('响应时间相同走 fallback', () {
-      final books = [book('b', respondTime: 100), book('a', respondTime: 100)];
+      final books = [
+        measured('b', wordCount: 100, respondTime: 100),
+        measured('a', wordCount: 100, respondTime: 100),
+      ];
       final sorted = [...books]..sort(responseTimeComparator(byUrl));
       expect(sorted.map((b) => b.name), ['a', 'b']);
     });
   });
 
   group('measuredFirstComparator', () {
-    test('已测字数的在前，其余走 fallback', () {
+    test('双测量完成的在前，其余走 fallback', () {
       final books = [
-        book('x', wordCount: -1),
-        book('y', wordCount: 10),
-        book('z', wordCount: 20),
+        book('x', wordCount: 10),
+        measured('y', wordCount: 10, respondTime: 0),
+        measured('z', wordCount: 20, respondTime: 0),
       ];
       final sorted = [...books]..sort(measuredFirstComparator(byUrl));
       expect(sorted.map((b) => b.name), ['y', 'z', 'x']);

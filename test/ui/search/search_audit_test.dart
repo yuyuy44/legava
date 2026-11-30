@@ -45,7 +45,9 @@ void main() {
     expect(dialog.contains('_sourceSearchText.trim().isEmpty'), isTrue);
 
     final activity = read('lib/ui/book/search/book_search_activity.dart');
-    final start = activity.indexOf('List<PopupMenuEntry<String>> _buildGroupMenuItems()');
+    final start = activity.indexOf(
+      'List<PopupMenuEntry<String>> _buildGroupMenuItems()',
+    );
     final body = activity.substring(start, start + 700);
     expect(body.contains("_searchScope.update('')"), isTrue);
     expect(body.contains('_groups.contains(name)'), isTrue);
@@ -53,10 +55,16 @@ void main() {
 
   test('已读标识按 displayBookName + displayAuthor 集合匹配', () {
     final activity = read('lib/ui/book/search/book_search_activity.dart');
-    expect(activity.contains('Map<String, Set<String>> _readRecordIndex'), isTrue);
+    expect(
+      activity.contains('Map<String, Set<String>> _readRecordIndex'),
+      isTrue,
+    );
     expect(activity.contains('record.displayBookName.trim()'), isTrue);
     expect(activity.contains('record.displayAuthor.trim()'), isTrue);
-    expect(activity.contains('authors.any((it) => it.isEmpty || it == author)'), isTrue);
+    expect(
+      activity.contains('authors.any((it) => it.isEmpty || it == author)'),
+      isTrue,
+    );
     expect(activity.contains('unawaited(_loadReadRecordIndex())'), isTrue);
   });
 
@@ -118,11 +126,23 @@ void main() {
       (success + 700).clamp(0, body.length),
     );
     expect(after.contains('await notifier.deleteSource('), isTrue);
-    expect(after.indexOf('navigator.pop(true)') > after.indexOf('deleteSource('), isTrue);
+    expect(
+      after.indexOf('navigator.pop(true)') > after.indexOf('deleteSource('),
+      isTrue,
+    );
   });
 
   test('2 个目录搜索文案在 8 语言齐备', () {
-    for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
       final data = jsonDecode(
         File('assets/i18n/$locale.json').readAsStringSync(),
       ) as Map<String, dynamic>;
@@ -130,5 +150,50 @@ void main() {
         expect(data[key], isA<String>(), reason: '$locale/$key');
       }
     }
+  });
+  test('操作后排序对齐上游：搜索四层、换源双测量、分段换源选项', () {
+    final searchModel = read('lib/view_models/search_model.dart');
+    expect(searchModel.contains('final tagsData = <SearchBook>[]'), isTrue);
+    expect(searchModel.contains("book.kind?.contains(searchKey)"), isTrue);
+    expect(searchModel.contains('stableByOriginCount(tagsData)'), isTrue);
+
+    final filter = read('lib/view_models/web_book.dart');
+    expect(
+      filter.contains(
+        'bool Function(String name, String author, String? kind)? filter',
+      ),
+      isTrue,
+    );
+    final bookList = read('lib/models/web_book/book_list.dart');
+    expect(
+      bookList.contains(
+        'filter(searchBook.name, searchBook.author, searchBook.kind)',
+      ),
+      isTrue,
+    );
+
+    final options = read(
+      'lib/ui/book/changesource/change_source_result_options.dart',
+    );
+    expect(
+      RegExp(r'firstMeasured = first\.hasMeasurement').hasMatch(options),
+      isTrue,
+    );
+
+    final chapter = read(
+      'lib/ui/book/changesource/change_chapter_source_view_model.dart',
+    );
+    expect(chapter.contains('applyChangeSourceResultOptions('), isTrue);
+    expect(
+      chapter.contains('responseTimeComparator(_defaultComparator)'),
+      isTrue,
+    );
+    expect(chapter.contains('pinnedBookUrl: state.book?.bookUrl'), isTrue);
+
+    final chapterDialog = read(
+      'lib/ui/book/changesource/change_chapter_source_dialog.dart',
+    );
+    expect(chapterDialog.contains("value: 'sort_respond_time'"), isTrue);
+    expect(chapterDialog.contains("value: 'word_count_filter'"), isTrue);
   });
 }

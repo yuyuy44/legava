@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,8 @@ import 'package:legava/utils/color_utils.dart';
 import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';
 import 'change_source_view_model.dart';
+import 'word_count_filter_dialog.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 换源对话框 - 对应原 Android 项目的 ChangeBookSourceDialog
@@ -160,9 +163,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               context: context,
               builder: (context) => AlertDialog(
                 title: Text('search_result_empty'.getString(context)),
-                content: Text(
-                  I18nFmt.searchEmptySwitchAllGroup(searchGroup,),
-                ),
+                content: Text(I18nFmt.searchEmptySwitchAllGroup(searchGroup)),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -278,7 +279,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       } else {
         // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
         AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
-        AppToast.showMessage(I18nFmt.changeSourceFailedArg(result.error),);
+        AppToast.showMessage(I18nFmt.changeSourceFailedArg(result.error));
       }
     } catch (e) {
       if (_changeSourceCancelled) return;
@@ -525,7 +526,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     child: Text(
                       state.progressText.isNotEmpty
                           ? state.progressText
-                          : I18nFmt.foundResultCountArg(state.searchResults.length,),
+                          : I18nFmt.foundResultCountArg(
+                              state.searchResults.length,
+                            ),
                       style: Theme.of(context).textTheme.bodySmall,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -552,7 +555,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     _scrollToCurrentSource();
                   },
                   child: Text(
-                    I18nFmt.currentArg(widget.currentBook.originName,),
+                    I18nFmt.currentArg(widget.currentBook.originName),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: ColorUtils.getPrimaryTextColor(
                         Theme.of(context).brightness == Brightness.light,
@@ -715,115 +718,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     }
   }
 
-  /// 字数过滤设置（对应上游字数过滤模式 + 上下限）
-  ///
-  /// 三种模式：关闭 / 绝对区间 / 相对当前书百分比区间。
+  /// 字数过滤设置（对应上游 showChangeSourceWordCountFilter）
   Future<void> _showWordCountFilterDialog() async {
-    final config = AppConfig.instance;
-    var mode = config.changeSourceWordCountFilterMode;
-    final lowerController = TextEditingController(
-      text: config.changeSourceWordCountFilterMin.toString(),
-    );
-    final upperController = TextEditingController(
-      text: config.changeSourceWordCountFilterMax.toString(),
-    );
-
-    final result = await showDialog<bool>(
+    await showChangeSourceWordCountFilter(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('word_count_filter'.getString(ctx)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RadioGroup<int>(
-                groupValue: mode,
-                onChanged: (value) {
-                  if (value == null) return;
-                  setDialogState(() => mode = value);
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    RadioListTile<int>(
-                      value: 0,
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('filter_off'.getString(ctx)),
-                    ),
-                    RadioListTile<int>(
-                      value: 1,
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('filter_absolute'.getString(ctx)),
-                    ),
-                    RadioListTile<int>(
-                      value: 2,
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('filter_relative'.getString(ctx)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: lowerController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: 'word_count_min'.getString(ctx),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: upperController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: 'word_count_max'.getString(ctx),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('cancel'.getString(ctx)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('confirm'.getString(ctx)),
-            ),
-          ],
-        ),
-      ),
+      onChanged: () {
+        if (!mounted) return;
+        setState(
+          () => _loadWordCount = AppConfig.instance.changeSourceLoadWordCount,
+        );
+        unawaited(_startSearch());
+      },
     );
-
-    if (result != true || !mounted) {
-      lowerController.dispose();
-      upperController.dispose();
-      return;
-    }
-    config.changeSourceWordCountFilterMode = mode;
-    config.changeSourceWordCountFilterMin =
-        int.tryParse(lowerController.text.trim()) ?? 0;
-    config.changeSourceWordCountFilterMax =
-        int.tryParse(upperController.text.trim()) ?? 0;
-    // 过滤要生效必须加载字数（对应上游 filterMode 依赖 changeSourceLoadWordCount）
-    if (mode != 0 && !config.changeSourceLoadWordCount) {
-      config.changeSourceLoadWordCount = true;
-      setState(() => _loadWordCount = true);
-    }
-    unawaited(_startSearch());
   }
 
   /// 显示分组筛选菜单（对应原项目 upGroupMenu）
@@ -975,7 +881,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     builder: (context) => AlertDialog(
                       title: Text('tip'.getString(context)),
                       content: Text(
-                        I18nFmt.confirmDeleteArg(searchBook.originName,),
+                        I18nFmt.confirmDeleteArg(searchBook.originName),
                       ),
                       actions: [
                         TextButton(

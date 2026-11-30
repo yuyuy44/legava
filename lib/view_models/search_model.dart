@@ -4,7 +4,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
+
 import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/data/app_database.dart'; // appDb
@@ -310,10 +312,11 @@ class SearchModelNotifier extends _$SearchModelNotifier {
             bookSource,
             keyword,
             page: state.page,
-            filter: (name, author) {
+            filter: (name, author, kind) {
               return !precision ||
                   name.contains(keyword) ||
-                  author.contains(keyword);
+                  author.contains(keyword) ||
+                  (kind?.contains(keyword) ?? false);
             },
             shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
           ).timeout(
@@ -366,103 +369,76 @@ class SearchModelNotifier extends _$SearchModelNotifier {
     }
   }
 
-  /// 合并搜索结果（对应原项目 Line 116-181）
+  /// 合并搜索结果（对应原项目 SearchModel.mergeItems）
+  ///
+  /// 四层顺序：完全匹配 → 分类/标签命中 → 名称/作者包含 → 其他。
+  /// Dart 的 List.sort 不稳定，显式用原索引做并列键，保持 Kotlin 稳定排序语义。
   Future<void> _mergeItems(List<SearchBook> newData, bool precision) async {
     if (newData.isEmpty) return;
 
     final searchKey = state.keyword;
-    final copyData = List<SearchBook>.from(state.results);
+    final equalData = <SearchBook>[];
+    final tagsData = <SearchBook>[];
+    final containsData = <SearchBook>[];
+    final otherData = <SearchBook>[];
 
-    // 分类现有数据（对应原项目 Line 119-131）
-    final equalData = <SearchBook>[]; // 完全匹配
-    final containsData = <SearchBook>[]; // 部分匹配
-    final otherData = <SearchBook>[]; // 其他
-
-    for (final book in copyData) {
-      // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
-      if (_isCancelled) return;
-      if (book.name == searchKey || book.author == searchKey) {
-        equalData.add(book);
-      } else if (book.name.contains(searchKey) ||
-          book.author.contains(searchKey)) {
-        containsData.add(book);
-      } else {
-        otherData.add(book);
+    int layerOf(SearchBook book) {
+      if (book.name == searchKey || book.author == searchKey) return 0;
+      if (book.kind?.contains(searchKey) ?? false) return 1;
+      if (book.name.contains(searchKey) || book.author.contains(searchKey)) {
+        return 2;
       }
+      return 3;
     }
 
-    // 处理新数据（对应原项目 Line 132-171）
+    List<SearchBook> bucketOf(int layer) => switch (layer) {
+      0 => equalData,
+      1 => tagsData,
+      2 => containsData,
+      _ => otherData,
+    };
+
+    for (final book in state.results) {
+      if (_isCancelled) return;
+      bucketOf(layerOf(book)).add(book);
+    }
+
     for (final nBook in newData) {
-      // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
       if (_isCancelled) return;
-      if (nBook.name == searchKey || nBook.author == searchKey) {
-        // 完全匹配（对应原项目 Line 134-145）
-        var hasSame = false;
-        for (final pBook in equalData) {
-          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
-          if (_isCancelled) return;
-          if (pBook.name == nBook.name && pBook.author == nBook.author) {
-            // 添加来源（对应原项目 Line 139）
-            pBook.addOrigin(nBook.origin);
-            hasSame = true;
-          }
-        }
-        if (!hasSame) {
-          equalData.add(nBook);
-        }
-      } else if (nBook.name.contains(searchKey) ||
-          nBook.author.contains(searchKey)) {
-        // 部分匹配（对应原项目 Line 146-157）
-        var hasSame = false;
-        for (final pBook in containsData) {
-          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
-          if (_isCancelled) return;
-          if (pBook.name == nBook.name && pBook.author == nBook.author) {
-            // 添加来源（对应原项目 Line 151）
-            pBook.addOrigin(nBook.origin);
-            hasSame = true;
-          }
-        }
-        if (!hasSame) {
-          containsData.add(nBook);
-        }
-      } else if (!precision) {
-        // 非精确模式下的其他匹配（对应原项目 Line 158-170）
-        var hasSame = false;
-        for (final pBook in otherData) {
-          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
-          if (_isCancelled) return;
-          if (pBook.name == nBook.name && pBook.author == nBook.author) {
-            // 添加来源（对应原项目 Line 163）
-            pBook.addOrigin(nBook.origin);
-            hasSame = true;
-          }
-        }
-        if (!hasSame) {
-          otherData.add(nBook);
+      final layer = layerOf(nBook);
+      // 上游非精确模式下 other 层也保留，精确模式下直接丢弃。
+      if (layer == 3 && precision) continue;
+      final bucket = bucketOf(layer);
+      var hasSame = false;
+      for (final pBook in bucket) {
+        if (_isCancelled) return;
+        if (pBook.name == nBook.name && pBook.author == nBook.author) {
+          pBook.addOrigin(nBook.origin);
+          hasSame = true;
         }
       }
+      if (!hasSame) bucket.add(nBook);
     }
 
-    // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
     if (_isCancelled) return;
 
-    // 排序和合并（对应原项目 Line 173-179）
-    // 按来源数量降序排序
-    equalData.sort((a, b) => b.origins.length.compareTo(a.origins.length));
-    containsData.sort((a, b) => b.origins.length.compareTo(a.origins.length));
-
-    // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
-    if (_isCancelled) return;
-
-    // 合并结果（对应原项目 Line 174-177）
-    final mergedResults = <SearchBook>[...equalData];
-    mergedResults.addAll(containsData); // containsData 已排序
-    if (!precision) {
-      mergedResults.addAll(otherData);
+    List<SearchBook> stableByOriginCount(List<SearchBook> books) {
+      final indexed = books.asMap().entries.toList();
+      indexed.sort((a, b) {
+        final count = b.value.origins.length.compareTo(a.value.origins.length);
+        return count != 0 ? count : a.key.compareTo(b.key);
+      });
+      return indexed.map((e) => e.value).toList(growable: false);
     }
 
-    // 更新状态（对应原项目 Line 179）
+    final mergedResults = <SearchBook>[
+      ...stableByOriginCount(equalData),
+      ...stableByOriginCount(tagsData),
+      ...stableByOriginCount(containsData),
+      // 上游 otherData 不排序，按加入顺序追加。
+      if (!precision) ...otherData,
+    ];
+
     state = state.copyWith(results: mergedResults);
   }
 

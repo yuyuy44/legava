@@ -53,25 +53,26 @@ List<SearchBook> applyChangeSourceResultOptions({
       ? null
       : books.where((b) => b.bookUrl == pinnedBookUrl).firstOrNull;
 
-  final results = books
-      .where((book) => pinned == null || book.bookUrl != pinned.bookUrl)
-      .where((book) {
-        if (!book.hasMeasurement) return true;
-        switch (filterMode) {
-          case ChangeSourceFilterMode.absolute:
-            return book.chapterWordCount >= lower &&
-                book.chapterWordCount <= upper;
-          case ChangeSourceFilterMode.relative:
-            final reference = referenceWordCount;
-            if (reference == null || reference <= 0) return true;
-            final count = book.chapterWordCount * 100;
-            return count >= reference * lower && count <= reference * upper;
-          case ChangeSourceFilterMode.off:
-            return true;
-        }
-      })
-      .toList()
-    ..sort(comparator);
+  final results =
+      books
+          .where((book) => pinned == null || book.bookUrl != pinned.bookUrl)
+          .where((book) {
+            if (!book.hasMeasurement) return true;
+            switch (filterMode) {
+              case ChangeSourceFilterMode.absolute:
+                return book.chapterWordCount >= lower &&
+                    book.chapterWordCount <= upper;
+              case ChangeSourceFilterMode.relative:
+                final reference = referenceWordCount;
+                if (reference == null || reference <= 0) return true;
+                final count = book.chapterWordCount * 100;
+                return count >= reference * lower && count <= reference * upper;
+              case ChangeSourceFilterMode.off:
+                return true;
+            }
+          })
+          .toList()
+        ..sort(comparator);
 
   return pinned == null ? results : <SearchBook>[pinned, ...results];
 }
@@ -84,8 +85,8 @@ int Function(SearchBook a, SearchBook b) responseTimeComparator(
   int Function(SearchBook a, SearchBook b) fallback,
 ) {
   int compare(SearchBook first, SearchBook second) {
-    final firstMeasured = first.hasRespondTime;
-    final secondMeasured = second.hasRespondTime;
+    final firstMeasured = first.hasMeasurement;
+    final secondMeasured = second.hasMeasurement;
     if (firstMeasured != secondMeasured) return firstMeasured ? -1 : 1;
     if (firstMeasured) {
       final byTime = first.respondTime.compareTo(second.respondTime);
@@ -102,8 +103,8 @@ int Function(SearchBook a, SearchBook b) measuredFirstComparator(
   int Function(SearchBook a, SearchBook b) fallback,
 ) {
   int compare(SearchBook first, SearchBook second) {
-    final firstMeasured = first.hasWordCount;
-    final secondMeasured = second.hasWordCount;
+    final firstMeasured = first.hasMeasurement;
+    final secondMeasured = second.hasMeasurement;
     if (firstMeasured == secondMeasured) return fallback(first, second);
     return firstMeasured ? -1 : 1;
   }

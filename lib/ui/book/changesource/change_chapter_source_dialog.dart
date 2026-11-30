@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/search_book.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/ui/book/changesource/word_count_filter_dialog.dart';
 import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/widget/popup_action.dart';
@@ -19,6 +21,7 @@ import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_chapter_toc_adapter.dart';
 import 'change_source_adapter.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 章节换源对话框 - 对应原 Android 项目的 ChangeChapterSourceDialog
@@ -98,9 +101,7 @@ class _ChangeChapterSourceDialogState
                 context: context,
                 builder: (context) => AlertDialog(
                   title: Text('search_result_empty'.getString(context)),
-                  content: Text(
-                    I18nFmt.searchEmptySwitchAllGroup(searchGroup,),
-                  ),
+                  content: Text(I18nFmt.searchEmptySwitchAllGroup(searchGroup)),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -269,8 +270,7 @@ class _ChangeChapterSourceDialogState
                           onTap: state.selectedTocIndexes.isEmpty
                               ? () => _onTocChapterClick(chapter, state)
                               : () => notifier.toggleTocSelection(index),
-                          onLongPress: () =>
-                              notifier.toggleTocSelection(index),
+                          onLongPress: () => notifier.toggleTocSelection(index),
                         );
                       },
                     ),
@@ -439,6 +439,17 @@ class _ChangeChapterSourceDialogState
                 value: 'load_toc',
                 checked: AppConfig().changeSourceLoadToc,
                 label: 'load_toc'.getString(context),
+              ),
+              // 响应时间排序（对应原项目 menu_sort_respond_time）
+              AccentCheckedPopupMenuItem<String>(
+                value: 'sort_respond_time',
+                checked: AppConfig().changeSourceSortRespondTime,
+                label: 'sort_respond_time'.getString(context),
+              ),
+              // 字数过滤（对应原项目 menu_word_count_filter）
+              PopupMenuItem<String>(
+                value: 'word_count_filter',
+                child: Text('word_count_filter'.getString(context)),
               ),
               const PopupMenuDivider(),
               // 书源管理（对应原项目 menu_source_manage）
@@ -617,6 +628,24 @@ class _ChangeChapterSourceDialogState
         break;
       case 'load_toc':
         AppConfig().changeSourceLoadToc = !AppConfig().changeSourceLoadToc;
+        break;
+      case 'sort_respond_time':
+        AppConfig().changeSourceSortRespondTime =
+            !AppConfig().changeSourceSortRespondTime;
+        setState(() {});
+        unawaited(notifier.refresh());
+        break;
+      case 'word_count_filter':
+        unawaited(
+          showChangeSourceWordCountFilter(
+            context: context,
+            onChanged: () {
+              if (!mounted) return;
+              setState(() {});
+              unawaited(notifier.refresh());
+            },
+          ),
+        );
         break;
       case 'source_manage':
         Navigator.of(context).pushNamed('/book/source/manage');
@@ -804,7 +833,9 @@ class _ChangeChapterSourceDialogState
                       if (!mounted) return;
                       navigator.pop(true);
                     } else {
-                      AppToast.showMessage(AppI18n.t('no_same_type_source_available'),);
+                      AppToast.showMessage(
+                        AppI18n.t('no_same_type_source_available'),
+                      );
                     }
                   }
                 },

@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:legava/data/app_database.dart';
@@ -14,6 +15,7 @@ import 'package:legava/helpers/config/source_config.dart';
 import 'package:legava/helpers/source/source_help.dart';
 import 'package:legava/view_models/web_book.dart';
 import 'package:legava/ui/book/changesource/chapter_source_automation.dart';
+import 'package:legava/ui/book/changesource/change_source_result_options.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -308,7 +310,9 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         state = state.copyWith(
           isLoading: false,
           searchResults: sorted,
-          progressText: I18nFmt.searchCompleteFoundCountArg(_searchBooks.length,),
+          progressText: I18nFmt.searchCompleteFoundCountArg(
+            _searchBooks.length,
+          ),
         );
 
         // 搜索完成回调（对应原项目 searchFinishCallback）
@@ -346,7 +350,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         final resultBooks = await WebBook.searchBookAwait(
           source,
           bookName,
-          filter: (fName, fAuthor) {
+          filter: (fName, fAuthor, fKind) {
             return fName == bookName &&
                 (!checkAuthor || fAuthor.contains(bookAuthor));
           },
@@ -520,9 +524,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final len = content.length;
       return _IntStringPair(
         len,
-        I18nFmt.wordCountChapterArg(chapterIndex + 1,
-          title,
-          len,),
+        I18nFmt.wordCountChapterArg(chapterIndex + 1, title, len),
       );
     } catch (e) {
       return _IntStringPair(
@@ -538,20 +540,57 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
   // ==================== 排序逻辑（继承自 ChangeBookSourceViewModel）====================
 
-  /// 排序搜索结果
+  /// 排序搜索结果（对应上游 ChangeChapterSourceViewModel 继承 currentResults）
+  ///
+  /// 分段换源固定当前源首项，并复用全书换源的响应时间排序、字数过滤逻辑。
   List<SearchBook> _sortSearchResults(List<SearchBook> books) {
     try {
-      final sorted = List<SearchBook>.from(books);
-      if (AppConfig.instance.changeSourceLoadWordCount) {
-        sorted.sort(_wordCountComparator);
-      } else {
-        sorted.sort(_defaultComparator);
+      final config = AppConfig.instance;
+      final filterMode = config.changeSourceLoadWordCount
+          ? ChangeSourceFilterMode.fromValue(
+              config.changeSourceWordCountFilterMode,
+            )
+          : ChangeSourceFilterMode.off;
+      final comparator = config.changeSourceSortRespondTime
+          ? responseTimeComparator(_defaultComparator)
+          : filterMode != ChangeSourceFilterMode.off
+          ? measuredFirstComparator(_wordCountComparator)
+          : config.changeSourceLoadWordCount
+          ? _wordCountComparator
+          : _defaultComparator;
+      if (filterMode == ChangeSourceFilterMode.relative &&
+          !_relativeFilterWarningShown &&
+          _referenceWordCount(books) == null) {
+        _relativeFilterWarningShown = true;
+        AppLog().put(
+          AppI18n.t('change_source_relative_word_count_unavailable'),
+          toast: true,
+        );
       }
-      return sorted;
+      return applyChangeSourceResultOptions(
+        books: books,
+        filterMode: filterMode,
+        minimum: config.changeSourceWordCountFilterMin,
+        maximum: config.changeSourceWordCountFilterMax,
+        referenceWordCount: _referenceWordCount(books),
+        comparator: comparator,
+        // 上游 ChangeChapterSourceViewModel.pinCurrentSource = true
+        pinnedBookUrl: state.book?.bookUrl,
+      );
     } catch (e) {
       AppLog().put('换源排序出错\n${e.toString()}', error: e);
       return books;
     }
+  }
+
+  bool _relativeFilterWarningShown = false;
+
+  int? _referenceWordCount(List<SearchBook> books) {
+    final pinnedUrl = state.book?.bookUrl;
+    if (pinnedUrl == null) return null;
+    final pinned = books.where((b) => b.bookUrl == pinnedUrl).firstOrNull;
+    if (pinned == null || pinned.chapterWordCount <= 0) return null;
+    return pinned.chapterWordCount;
   }
 
   /// 基础比较器（对应原项目 comparatorBase）
@@ -701,8 +740,9 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       searchBook.originOrder = newOrder;
       await searchBookDao.updateSearchBook(searchBook: searchBook);
 
-      final results = List<SearchBook>.from(state.searchResults);
-      _sortSearchResults(results);
+      final results = _sortSearchResults(
+        List<SearchBook>.from(state.searchResults),
+      );
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeChapterSource: 置顶失败', error: e);
@@ -723,8 +763,9 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       searchBook.originOrder = newOrder;
       await searchBookDao.updateSearchBook(searchBook: searchBook);
 
-      final results = List<SearchBook>.from(state.searchResults);
-      _sortSearchResults(results);
+      final results = _sortSearchResults(
+        List<SearchBook>.from(state.searchResults),
+      );
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeChapterSource: 置底失败', error: e);
@@ -959,9 +1000,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
       state = state.copyWith(isLoading: false);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.replaceContentFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.replaceContentFailedArg(e));
       AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
   }

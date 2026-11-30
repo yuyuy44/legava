@@ -11,6 +11,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async'; // Completer
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -231,7 +232,7 @@ class WebBook {
     BookSource bookSource,
     String key, {
     int page = 1,
-    bool Function(String name, String author)? filter,
+    bool Function(String name, String author, String? kind)? filter,
     bool Function(int size)? shouldBreak,
   }) async {
     // JS 单文件书源：走引擎 search 函数（对应上游 JsSource 接入）
@@ -871,7 +872,7 @@ class WebBook {
     final results = await searchBookAwait(
       bookSource,
       name,
-      filter: (fName, fAuthor) => fName == name && fAuthor == author,
+      filter: (fName, fAuthor, _) => fName == name && fAuthor == author,
       shouldBreak: (size) => size > 0, // 找到第一个匹配项就停止
     );
 
