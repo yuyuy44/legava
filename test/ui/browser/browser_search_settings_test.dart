@@ -458,6 +458,24 @@ void main() {
     expect(main.contains('WorkerJsEvaluator.prewarm()'), isTrue);
   });
 
+  test('校验完成短暂保留最终进度且防止跨批次清理', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('int? get lastCompletedSessionId'), isTrue);
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
+    expect(
+      activity.contains('checkSourceService.lastCompletedSessionId'),
+      isTrue,
+    );
+    expect(
+      activity.contains('if (!mounted || checkSourceService.isRunning) return;'),
+      isTrue,
+    );
+    expect(activity.contains('final manualStop'), isTrue);
+  });
+
   test('校验进度文案对齐上游 progress_show', () {
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains("I18nFmt.progressShow('', 0, _tasks.length)"), isTrue);

@@ -151,6 +151,11 @@ class CheckSourceService {
   /// 当前校验会话 id（供 API/界面读取）
   int? get sessionId => _sessionId;
 
+  /// 最近完成的校验会话 id。
+  ///
+  /// 完成回调发出时当前会话已清空，UI 需要用它判断延迟清理是否仍属于同一批。
+  int? get lastCompletedSessionId => _lastCompletedSessionId;
+
   /// 并发数（对应原项目 threadCount，读取 AppConfig 配置）
   ///
   /// 必须有下限 1：`threadCount` 若被设成 0，`_runningCount >= 0` 恒成立，

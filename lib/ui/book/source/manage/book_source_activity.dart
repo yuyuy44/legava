@@ -172,10 +172,30 @@ class _BookSourceManageScreenState
         );
       },
       onComplete: () {
-        if (mounted) setState(() {});
-        // 对齐上游 CHECK_SOURCE_DONE：只 dismiss，不创建新的完成提示。
-        _clearCheckSnackBars();
         if (!mounted) return;
+        setState(() {});
+
+        final completedSession = checkSourceService.lastCompletedSessionId;
+        final manualStop = checkSourceService.stoppedManually;
+
+        if (manualStop) {
+          // 手动停止：上游语义，立即 dismiss。
+          _clearCheckSnackBars();
+        } else {
+          // 本端增强：短暂保留「源名 进度 N/N」，尤其单源校验时
+          // 否则 0/1 会立刻被 dismiss，用户看不到最终源名和结果进度。
+          unawaited(
+            Future<void>.delayed(const Duration(milliseconds: 1200), () {
+              if (!mounted || checkSourceService.isRunning) return;
+              if (checkSourceService.lastCompletedSessionId !=
+                  completedSession) {
+                return;
+              }
+              _clearCheckSnackBars();
+            }),
+          );
+        }
+
         // 自动筛选失效源保留；它不再弹任何 Snackbar。
         _autoFilterInvalidSources(context, ref);
       },
