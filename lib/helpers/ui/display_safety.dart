@@ -47,6 +47,16 @@ class DisplaySafety {
     return insets.top >= 24 || insets.left > 0 || insets.right > 0;
   }
 
+  /// 底部手势区原始高度（键盘不影响，异形屏稳健值）
+  static double bottomInsetOf(BuildContext context) => insetsOf(context).bottom;
+
+  /// 底部栏内容下移量：只让出安全区的一部分。
+  ///
+  /// 背景铺满整个安全区，内容仅下移 40%，既避免底部出现整条空白，
+  /// 又留 60% 给手势条不误触。主页底栏与阅读菜单已按此比例验证。
+  static double bottomContentInsetOf(BuildContext context) =>
+      bottomInsetOf(context) * 0.4;
+
   /// 阅读页顶部占位高度（状态栏 / 剪裁区）
   ///
   /// **排版与绘制必须共用这一个值**，否则会出现

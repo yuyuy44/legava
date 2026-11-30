@@ -1,4 +1,4 @@
-/// 主界面 - 对应原 Android 项目的 MainActivity.kt
+/// 主界面 - 的 MainActivity.kt
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/utils/markdown_theme_bridge.dart';
+import 'package:legava/helpers/ui/display_safety.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/services.dart';
@@ -84,22 +85,22 @@ class MainActivity extends ConsumerStatefulWidget {
 
 class _MainActivityState extends ConsumerState<MainActivity>
     with WidgetsBindingObserver {
-  /// 当前选中的 Tab 索引（对应原项目 pagePosition）
+  /// 当前选中的 Tab 索引（pagePosition）
   int _currentIndex = 0;
 
-  /// 双击退出计时（对应原项目 exitTime）
+  /// 双击退出计时（exitTime）
   DateTime? _lastBackTime;
 
-  /// 双击退出间隔（对应原项目 EXIT_INTERVAL = 2000L）
+  /// 双击退出间隔（EXIT_INTERVAL = 2000L）
   static const Duration _exitInterval = Duration(seconds: 2);
 
-  /// 书架 Tab 重选计时（对应原项目 bookshelfReselected）
+  /// 书架 Tab 重选计时（bookshelfReselected）
   DateTime? _bookshelfReselected;
 
-  /// 发现 Tab 重选计时（对应原项目 exploreReselected）
+  /// 发现 Tab 重选计时（exploreReselected）
   DateTime? _exploreReselected;
 
-  /// Tab 重选间隔（对应原项目 300ms）
+  /// Tab 重选间隔（300ms）
   static const Duration _reselectInterval = Duration(milliseconds: 300);
 
   /// EventBus 取消订阅函数列表
@@ -127,20 +128,20 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 剪贴板变化事件订阅（Android/Windows 用事件，iOS 走计数轮询）
   StreamSubscription<dynamic>? _clipboardSubscription;
 
-  /// PageView 控制器（对应原项目 ViewPager）
+  /// PageView 控制器（ViewPager）
   /// 使用 NeverScrollableScrollPhysics 禁用滑动切换，仅通过控制器切换
-  /// 对应原项目: ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
+  /// : ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
   late PageController _pageController;
 
   /// BookshelfPageWidget 的 GlobalKey，用于调用 back() 方法
-  /// 对应原项目: (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.let { it.back() }
+  /// : (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.let { it.back() }
   final GlobalKey<BookshelfPageWidgetState> _bookshelfKey =
       GlobalKey<BookshelfPageWidgetState>();
 
   @override
   void initState() {
     super.initState();
-    // 初始化 PageController（对应原项目 ViewPager，默认从第 0 页开始）
+    // 初始化 PageController（ViewPager，默认从第 0 页开始）
     // _upHomePage 可能会在 onPostCreate 中通过 jumpToPage 切换到配置的首页
     _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addObserver(this);
@@ -157,7 +158,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           if (mounted) setState(() {});
         }),
       );
-      // 对应原项目 onPostCreate
+      // onPostCreate
       unawaited(_onPostCreate());
     });
   }
@@ -173,17 +174,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
       unsubscribe();
     }
     _eventUnsubscribes.clear();
-    // 对应原项目 onDestroy: 清除无效缓存
+    // onDestroy: 清除无效缓存
     unawaited(BookHelp.clearInvalidCache());
-    // 对应原项目 onDestroy: 自动备份（非 DEBUG 模式）
-    // 原项目方法名为 autoBack（对应原项目 Backup.kt Line 104）
+    // onDestroy: 自动备份（非 DEBUG 模式）
+    // 方法名为 autoBack（Backup.kt Line 104）
     unawaited(Backup.autoBack());
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // 对应原项目 moveTaskToBack / finish 的 Flutter 实现
+    // moveTaskToBack / finish 的 Flutter 实现
     // 当 app 进入后台时，Flutter 通过 AppLifecycleState 感知
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
@@ -251,7 +252,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 检查剪贴板是否包含可导入的链接（Flutter 新增功能，原项目无此功能）
+  /// 检查剪贴板是否包含可导入的链接（Flutter 新增功能，无此功能）
   ///
   /// 流程：
   /// 1. 检测剪贴板中是否包含 .json URL
@@ -546,7 +547,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 构建动态 Tab 列表（对应原项目 upBottomMenu）
+  /// 构建动态 Tab 列表（upBottomMenu）
   ///
   /// 根据 AppConfig.showDiscovery 和 AppConfig.showRSS 动态构建
   List<MainTab> get _visibleTabs {
@@ -563,7 +564,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 获取当前可见 Tab 对应的页面列表
   ///
-  /// 书架页面根据 AppConfig.bookGroupStyle 选择样式（对应原项目 getFragmentId）
+  /// 书架页面根据 AppConfig.bookGroupStyle 选择样式（getFragmentId）
   /// bookGroupStyle == 1 使用 style2，否则使用 style1
   /// BookshelfPageWidget 内部已根据 bookGroupStyle 处理样式切换
   ///
@@ -584,13 +585,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
     return pages;
   }
 
-  /// 更新底部菜单（对应原项目 upBottomMenu）
+  /// 更新底部菜单（upBottomMenu）
   void _upBottomMenu() {
     // 重建时 _visibleTabs 会自动根据配置变化
     setState(() {});
   }
 
-  /// 设置默认首页（对应原项目 upHomePage）
+  /// 设置默认首页（upHomePage）
   void _upHomePage() {
     final defaultHomePage = AppConfig.instance.defaultHomePage;
     final tabs = _visibleTabs;
@@ -614,8 +615,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
         if (targetIndex < 0) targetIndex = 0;
     }
 
-    // 对应原项目 viewPagerMain.setCurrentItem(index, false)
-    // jumpToPage 无动画切换，与原项目 setCurrentItem(index, false) 一致
+    // viewPagerMain.setCurrentItem(index, false)
+    // jumpToPage 无动画切换，与setCurrentItem(index, false) 一致
     if (_pageController.hasClients) {
       _pageController.jumpToPage(targetIndex);
     }
@@ -624,28 +625,28 @@ class _MainActivityState extends ConsumerState<MainActivity>
     });
   }
 
-  /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
+  /// 注册 EventBus 事件监听（observeLiveBus）
   void _registerEventListeners() {
-    // 监听 RECREATE 事件（对应原项目 observeEvent(EventBus.RECREATE)）
+    // 监听 RECREATE 事件（observeEvent(EventBus.RECREATE)）
     _eventUnsubscribes.add(
       observeEvent(EventBus.recreate, (_) {
         if (!mounted) return;
-        // 对应原项目 recreate()：在 super.recreate() 前调用书架 upSort()
+        // recreate()：在 super.recreate() 前调用书架 upSort()
         // 避免重启太快 fragment 不重建导致排序未刷新
         _bookshelfKey.currentState?.upSort();
-        // 对应原项目 super.recreate()：重建界面
+        // super.recreate()：重建界面
         setState(() {});
       }),
     );
 
-    // 底栏图集导入 / 切换 / 删除后刷新（对应上游 EventBus.BOTTOM_BAR_SKIN）
+    // 底栏图集导入 / 切换 / 删除后刷新（对应EventBus.BOTTOM_BAR_SKIN）
     _eventUnsubscribes.add(
       observeEvent(EventBus.bottomBarSkin, (_) {
         if (mounted) setState(() {});
       }),
     );
 
-    // 监听 NOTIFY_MAIN 事件（对应原项目 observeEvent(EventBus.NOTIFY_MAIN)）
+    // 监听 NOTIFY_MAIN 事件（observeEvent(EventBus.NOTIFY_MAIN)）
     _eventUnsubscribes.add(
       observeEvent(EventBus.notifyMain, (data) {
         if (!mounted) return;
@@ -653,11 +654,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
         setState(() {
           _upBottomMenu();
           if (rebuild) {
-            // 对应原项目 viewPagerMain.setCurrentItem(bottomMenuCount - 1, false)
+            // viewPagerMain.setCurrentItem(bottomMenuCount - 1, false)
             _currentIndex = _visibleTabs.length - 1;
           }
         });
-        // 同步 PageController（对应原项目 viewPagerMain.setCurrentItem）
+        // 同步 PageController（viewPagerMain.setCurrentItem）
         if (rebuild && _pageController.hasClients) {
           _pageController.jumpToPage(_currentIndex);
         }
@@ -673,7 +674,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       }),
     );
 
-    // 监听 threadCount 变化（对应原项目 observeEvent<String>(PreferKey.threadCount) { viewModel.upPool() }）
+    // 监听 threadCount 变化（observeEvent<String>(PreferKey.threadCount) { viewModel.upPool() }）
     _eventUnsubscribes.add(
       observeEvent(PreferKey.threadCount, (_) {
         ref.read(mainViewModelProvider.notifier).upPool();
@@ -681,27 +682,27 @@ class _MainActivityState extends ConsumerState<MainActivity>
     );
   }
 
-  /// 启动后初始化（对应原项目 onPostCreate）
+  /// 启动后初始化（onPostCreate）
   Future<void> _onPostCreate() async {
     if (_hasPostCreated) return;
     _hasPostCreated = true;
 
-    // 隐私协议（对应原项目 privacyPolicy）
+    // 隐私协议（privacyPolicy）
     if (!await _privacyPolicy()) return;
 
-    // 版本更新日志（对应原项目 upVersion）
+    // 版本更新日志（upVersion）
     await _upVersion();
 
-    // 设置本地密码（对应原项目 setLocalPassword）
+    // 设置本地密码（setLocalPassword）
     await _setLocalPassword();
 
-    // 崩溃日志提示（对应原项目 notifyAppCrash）
+    // 崩溃日志提示（notifyAppCrash）
     _notifyAppCrash();
 
-    // WebDav 备份同步检查（对应原项目 backupSync）
+    // WebDav 备份同步检查（backupSync）
     unawaited(_backupSync());
 
-    // 自动更新书籍（对应原项目 autoRefreshBook）
+    // 自动更新书籍（autoRefreshBook）
     if (AppConfig.instance.autoRefreshBook) {
       Future.delayed(const Duration(seconds: 1), () {
         if (!mounted) return;
@@ -709,7 +710,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       });
     }
 
-    // 延迟3秒执行后台任务（对应原项目 viewModel.postLoad()）
+    // 延迟3秒执行后台任务（viewModel.postLoad()）
     Future.delayed(const Duration(seconds: 3), () {
       if (!mounted) return;
       unawaited(_postLoad());
@@ -722,7 +723,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _startClipboardWatcher();
   }
 
-  /// 版本更新日志（对应原项目 upVersion Line 221-244）
+  /// 版本更新日志（upVersion Line 221-244）
   ///
   /// 版本变化时：
   /// - 首次打开显示帮助
@@ -733,21 +734,21 @@ class _MainActivityState extends ConsumerState<MainActivity>
   Future<void> _upVersion() async {
     final currentVersionCode = await AppConst.versionCode;
     if (LocalConfig.versionCode == currentVersionCode) {
-      // 版本未变化：上游正是在这个分支里做「自动检查软件更新」
+      // 版本未变化：正是在这个分支里做「自动检查软件更新」
       //（MainActivity.upVersion 中 versionCode 相等时才 check）
       await _checkAppUpdateIfNeeded();
       return;
     }
 
-    // 先确保默认数据导入完成（对应原项目 App.onCreate 中先调用 DefaultData.upVersion()）
+    // 先确保默认数据导入完成（App.onCreate 中先调用 DefaultData.upVersion()）
     await DefaultData.upVersion();
 
-    // 再更新版本号（对应原项目 MainActivity.upVersion() 写入 versionCode）
+    // 再更新版本号（MainActivity.upVersion() 写入 versionCode）
     LocalConfig.versionCode = currentVersionCode;
 
     if (!mounted) return;
 
-    // 【有意偏离上游】原项目在首次进入弹 appHelp.md、升级后弹 updateLog.md。
+    // 【有意偏离】在首次进入弹 appHelp.md、升级后弹 updateLog.md。
     // 本端按产品要求：保留进入应用的弹窗框架，但内容改为从网络地址读取；
     // 不再读本地资产、不再区分首次/升级、不再分 DEBUG 与否。
     // TODO: 配置实际的「启动公告」网络地址（Markdown 文本），目前留空，
@@ -757,7 +758,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 启动公告：从网络读取内容，由内容本身决定是否弹窗
   ///
-  /// 【有意偏离上游】上游是首次弹 appHelp.md、升级弹 updateLog.md 的
+  /// 【有意偏离】是首次弹 appHelp.md、升级弹 updateLog.md 的
   /// 本地资产方案；本地读取能力保留在「关于」页手动查看，启动时不再主动弹。
   ///
   /// TODO: 填入实际的启动公告地址。返回内容支持两种格式：
@@ -791,9 +792,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 自动检查软件更新（对应原项目 MainActivity.upVersion 里的 AppUpdate 检查）
+  /// 自动检查软件更新（MainActivity.upVersion 里的 AppUpdate 检查）
   ///
-  /// 上游行为：
+  /// 行为：
   /// - 仅当本地 versionCode 与当前一致（即本次启动没有版本变化）时检查
   /// - 受 AppConfig.autoUpdateVariant 控制，默认开启
   /// - 每 24 小时最多检查一次（LocalConfig.lastCheckUpdate）
@@ -827,11 +828,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 设置本地密码（对应原项目 setLocalPassword Line 249-271）
+  /// 设置本地密码（setLocalPassword Line 249-271）
   Future<void> _setLocalPassword() =>
       _setLocalPasswordImpl(context: context, state: this);
 
-  /// 后台加载任务（对应原项目 MainViewModel.postLoad Line 227-235）
+  /// 后台加载任务（MainViewModel.postLoad Line 227-235）
   ///
   /// 检查默认数据并补充缺失项
   Future<void> _postLoad() async {
@@ -845,14 +846,14 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 隐私协议对话框（对应原项目 privacyPolicy Line 200-216）
+  /// 隐私协议对话框（privacyPolicy Line 200-216）
   Future<bool> _privacyPolicy() =>
       _privacyPolicyImpl(context: context, state: this);
 
-  /// 崩溃日志提示（对应原项目 notifyAppCrash）
+  /// 崩溃日志提示（notifyAppCrash）
   void _notifyAppCrash() => _notifyAppCrashImpl(context: context, state: this);
 
-  /// WebDav 备份同步检查（对应原项目 backupSync）
+  /// WebDav 备份同步检查（backupSync）
   Future<void> _backupSync() async {
     if (!AppConfig.instance.autoCheckNewBackup) return;
 
@@ -872,7 +873,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     }
   }
 
-  /// 检查 TTS 是否暂停中（对应原项目 BaseReadAloudService.pause）
+  /// 检查 TTS 是否暂停中（BaseReadAloudService.pause）
   bool get _isTtsPaused {
     final ttsStatus = TtsReadAloudService().ttsStatus;
     final httpStatus = HttpReadAloudService().status;
@@ -890,9 +891,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
         httpStatus == ReadAloudStatus.paused;
   }
 
-  /// 处理返回键（对应原项目 onBackPressedDispatcher.addCallback）
+  /// 处理返回键（onBackPressedDispatcher.addCallback）
   ///
-  /// 原项目逻辑：
+  /// 逻辑：
   /// 1. 非书架页先回到书架
   /// 2. 书架页 BookshelfFragment2.back() 回退子分组
   /// 3. 书架页第一次按返回显示 Toast "再按一次退出"
@@ -902,7 +903,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     final tabs = _visibleTabs;
     final bookshelfIndex = tabs.indexOf(MainTab.bookshelf);
 
-    // 非书架页先回到书架（对应原项目 pagePosition != 0）
+    // 非书架页先回到书架（pagePosition != 0）
     if (_currentIndex != bookshelfIndex) {
       if (_pageController.hasClients) {
         _pageController.jumpToPage(bookshelfIndex);
@@ -913,7 +914,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       return false;
     }
 
-    // 书架页：先尝试回退子分组（对应原项目 (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.back()）
+    // 书架页：先尝试回退子分组（(fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.back()）
     if (_bookshelfKey.currentState?.back() == true) {
       return false;
     }
@@ -928,7 +929,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            // 对齐原项目 R.string.double_click_exit = "再按一次退出程序"
+            // R.string.double_click_exit = "再按一次退出程序"
             content: Text('double_click_exit'.getString(context)),
             duration: const Duration(seconds: 2),
           ),
@@ -939,10 +940,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
     // 2秒内再按返回
     if (_isTtsPaused) {
-      // TTS 暂停中则 finish()（对应原项目 finish()）
+      // TTS 暂停中则 finish()（finish()）
       unawaited(SystemNavigator.pop());
     } else if (_isTtsRunning) {
-      // TTS 运行中则 moveTaskToBack（对应原项目 moveTaskToBack(true)）
+      // TTS 运行中则 moveTaskToBack（moveTaskToBack(true)）
       // Flutter 中使用 moveToBackground，需要通过 platform channel 实现
       // 退到后台
       unawaited(SystemChannels.platform.invokeMethod('SystemNavigator.pop'));
@@ -953,15 +954,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
     return true;
   }
 
-  /// 处理 Tab 点击（对应原项目 onNavigationItemSelected + onNavigationItemReselected）
+  /// 处理 Tab 点击（onNavigationItemSelected + onNavigationItemReselected）
   void _onTabSelected(int index) {
     final tabs = _visibleTabs;
     if (index == _currentIndex) {
-      // Tab 重选行为（对应原项目 onNavigationItemReselected）
+      // Tab 重选行为（onNavigationItemReselected）
       _onTabReselected(tabs[index]);
       return;
     }
-    // 对应原项目 ViewPager.setCurrentItem（通过控制器切换页面）
+    // ViewPager.setCurrentItem（通过控制器切换页面）
     if (_pageController.hasClients) {
       _pageController.jumpToPage(index);
     }
@@ -970,12 +971,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
     });
   }
 
-  /// Tab 重选行为（对应原项目 onNavigationItemReselected）
+  /// Tab 重选行为（onNavigationItemReselected）
   void _onTabReselected(MainTab tab) {
     final now = DateTime.now();
     switch (tab) {
       case MainTab.bookshelf:
-        // 双击书架 Tab 回到顶部（对应原项目 300ms 间隔双击 gotoTop）
+        // 双击书架 Tab 回到顶部（300ms 间隔双击 gotoTop）
         if (_bookshelfReselected == null ||
             now.difference(_bookshelfReselected!) > _reselectInterval) {
           _bookshelfReselected = now;
@@ -984,7 +985,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           postEvent(EventBus.bookshelfGotoTop);
         }
       case MainTab.explore:
-        // 双击发现 Tab 折叠分组（对应原项目 300ms 间隔双击 compressExplore）
+        // 双击发现 Tab 折叠分组（300ms 间隔双击 compressExplore）
         if (_exploreReselected == null ||
             now.difference(_exploreReselected!) > _reselectInterval) {
           _exploreReselected = now;
@@ -1021,14 +1022,14 @@ class _MainActivityState extends ConsumerState<MainActivity>
       },
       child: Scaffold(
         // 键盘弹出时不压缩整体布局：底部导航固定贴底，不再被输入法顶起，
-        // 也不会在键盘上方留出空白条（对应上游 MainActivity insets 修复）。
+        // 也不会在键盘上方留出空白条（对应MainActivity insets 修复）。
         // 各子页面自带 Scaffold，输入框的避让由各自页面处理。
         resizeToAvoidBottomInset: false,
         // 让 body 延伸到 bottomNavigationBar 底部：否则 iOS 上
         // Home Indicator 那块是 body 的空白，不是导航栏背景，
         // 看起来就是「底栏下方一条空白」。栏背景由自身画到屏幕底。
         extendBody: true,
-        // 对应原项目 ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
+        // ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
         // + offscreenPageLimit = 3（4 个 Tab 全部保活）
         // 使用 PageView 实现懒加载（首次仅构建当前页），配合 _KeepAliveWrapper 保活已访问页面
         // NeverScrollableScrollPhysics 禁用滑动手势，仅通过 _pageController.jumpToPage 切换
@@ -1039,24 +1040,24 @@ class _MainActivityState extends ConsumerState<MainActivity>
               .map((page) => _KeepAliveWrapper(child: page))
               .toList(),
         ),
-        // 对应原项目 ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
-        // 原项目特性：
+        // ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
+        // 特性：
         //   - itemIconTintList: 默认=secondaryTextColor(bg), 选中=accentColor
         //   - itemActiveIndicatorStyle = transparent（无圆角矩形指示器）
         //   - labelVisibilityMode = unlabeled（隐藏标签）
         //   - itemBackground: 默认矩形 ripple 覆盖整个 item 区域（非圆角矩形）
         // Flutter 适配: 自定义实现（不使用 NavigationBar/M3）
         //   - InkWell 确保覆盖整个 item 区域（矩形，非圆角矩形）
-        //   - hoverColor/splashColor 对应原项目 selector_image.xml
+        //   - hoverColor/splashColor selector_image.xml
         //   - 选中图标=accentColor, 默认图标=secondaryTextColor
         bottomNavigationBar: _buildBottomNav(tabs, upBooksCount),
       ),
     );
   }
 
-  /// 构建底部导航栏（对应原项目 ThemeBottomNavigationVIew）
+  /// 构建底部导航栏（ThemeBottomNavigationVIew）
   ///
-  /// 原项目使用 BottomNavigationView (Material 2)：
+  /// 使用 BottomNavigationView (Material 2)：
   /// - itemIconTintList: 默认=secondaryTextColor(bg), 选中=accentColor
   /// - itemActiveIndicatorStyle = transparent（无圆角矩形指示器）
   /// - labelVisibilityMode = unlabeled（隐藏标签）
@@ -1082,11 +1083,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
       isBottomBgLight,
     );
 
-    // EInk 模式：白色背景 + 顶部边框（对应原项目 bg_eink_border_top）
+    // EInk 模式：白色背景 + 顶部边框（bg_eink_border_top）
     final bgColor = AppConfig.instance.isEInkMode ? Colors.white : bottomBg;
     final showTopBorder = AppConfig.instance.isEInkMode;
 
-    // 对应原项目 ThemeBottomNavigationVIew.init: elevation = context.elevation。
+    // ThemeBottomNavigationVIew.init: elevation = context.elevation。
     // 主页面底部栏是自定义 Material + Row，不走 BottomNavigationBarTheme，
     // 主题里配 elevation 对它无效，必须自己画。
     // Flutter 的 Material 阴影朝下（底部栏会画到屏幕外），所以用向上的
@@ -1107,7 +1108,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           border: showTopBorder
               ? const Border(top: BorderSide(color: Color(0x66666666)))
               : null,
-          // 对应原项目 ThemeBottomNavigationVIew 的 elevation：
+          // ThemeBottomNavigationVIew 的 elevation：
           // Android 是四周柔和的 ambient 阴影，不是一条黑边。
           boxShadow: barElevation > 0
               ? [
@@ -1126,7 +1127,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
           // 下移图标填充空白，同时留 60% 给手势条，不会误触。
           // 背景由外层 DecoratedBox 画满整个 barHeight（含安全区）。
           child: Padding(
-            padding: EdgeInsets.only(bottom: bottomSafeArea * 0.4),
+            padding: EdgeInsets.only(
+              bottom: DisplaySafety.bottomContentInsetOf(context),
+            ),
             // 图标区定高：否则 Row 会被拉伸到 barHeight - padding
             // （= 49 + 34 - 13.6 ≈ 69pt），自动模式下显得过高。
             // 剩余高度留给底部背景，不参与布局。
@@ -1141,7 +1144,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                       : secondaryTextColor;
 
                   // 图集模式：用自定义图片替换内置图标。
-                  // 上游 getStateDrawable 在图片模式下不套 tint，这里同样
+                  // getStateDrawable 在图片模式下不套 tint，这里同样
                   // 不给图片染色；未选图缺失时用选中图 + 40% 透明度。
                   final skinIcon = BottomBarSkinManager.instance
                       .resolveIconSync(
@@ -1163,7 +1166,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                   } else {
                     iconWidget = Icon(tab.icon, color: iconColor);
                   }
-                  // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
+                  // 书架 Tab 显示更新数量角标（BadgeView）
                   if (tab == MainTab.bookshelf && upBooksCount > 0) {
                     iconWidget = Badge(
                       label: Text('$upBooksCount'),
@@ -1174,7 +1177,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                   return Expanded(
                     child: InkWell(
                       onTap: () => _onTabSelected(index),
-                      // 对应原项目 selector_image.xml:
+                      // selector_image.xml:
                       //   pressed=#63ACACAC, focused=#63858585
                       // 覆盖整个 item 区域（矩形，非圆角矩形）
                       hoverColor: const Color(0x63858585),
@@ -1193,9 +1196,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
   }
 }
 
-/// 保活包装器（对应原项目 ViewPager.offscreenPageLimit = 3）
+/// 保活包装器（ViewPager.offscreenPageLimit = 3）
 ///
-/// PageView 默认仅保活当前页及少量相邻页。原项目使用 offscreenPageLimit = 3
+/// PageView 默认仅保活当前页及少量相邻页。使用 offscreenPageLimit = 3
 /// 保活全部 4 个 Tab。此包装器通过 AutomaticKeepAliveClientMixin 实现：
 /// - 首次访问时构建页面（懒加载，对应 FragmentStatePagerAdapter 行为）
 /// - 访问后保活在内存中，切换 Tab 不重建（对应 offscreenPageLimit = 3）

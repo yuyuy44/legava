@@ -1,4 +1,4 @@
-/// 选择操作栏 - 对应原项目的 SelectActionBar.kt (128行)
+/// 选择操作栏 - 的 SelectActionBar.kt (128行)
 ///
 /// 功能：
 /// - 批量选择操作栏（FrameLayout + bottomBackground + elevation）
@@ -15,7 +15,7 @@ import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/color_utils.dart';
 
-/// 选择操作栏回调（对齐原项目 Line 120-127）
+/// 选择操作栏回调（Line 120-127）
 class SelectActionBarCallback {
   /// 全选/取消全选
   final ValueChanged<bool> onSelectAll;
@@ -33,7 +33,7 @@ class SelectActionBarCallback {
   });
 }
 
-/// 选择操作栏（对齐原项目 Line 26-128）
+/// 选择操作栏（Line 26-128）
 class SelectActionBar extends StatelessWidget {
   /// 选中数量
   final int selectCount;
@@ -41,7 +41,7 @@ class SelectActionBar extends StatelessWidget {
   /// 总数量
   final int allCount;
 
-  /// 主操作文本（对齐原项目 setMainActionText）
+  /// 主操作文本（setMainActionText）
   final String mainActionText;
 
   /// 菜单项列表
@@ -65,7 +65,7 @@ class SelectActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 对齐原项目 Line 31-33:
+    // Line 31-33:
     //   bgIsLight = isColorLight(context.bottomBackground)
     //   primaryTextColor = getPrimaryTextColor(bgIsLight)
     //   disabledColor = getSecondaryDisabledTextColor(bgIsLight)
@@ -75,7 +75,7 @@ class SelectActionBar extends StatelessWidget {
     final disabledColor = ColorUtils.getSecondaryDisabledTextColor(bgIsLight);
     final accentColor = Color(ThemeConfig.getAccentColor());
 
-    // 对齐原项目 Line 82-104: upCountView
+    // Line 82-104: upCountView
     //
     // 原先取 AppStrings 里硬编码的英文串再手工按 %1$d 替换，
     // 不走 i18n 所以永远显示英文。改为使用 i18n 资源并复用
@@ -86,19 +86,18 @@ class SelectActionBar extends StatelessWidget {
       [selectCount, allCount],
     );
 
-    // 对齐原项目 Line 103: setMenuClickable(selectCount > 0)
+    // Line 103: setMenuClickable(selectCount > 0)
     final isClickable = selectCount > 0;
 
-    // 对齐原项目 Line 53: applyNavigationBarPadding
-    final mediaQuery = MediaQuery.of(context);
-    // 对齐原项目 Line 43: elevation = context.elevation（默认 4dp）。
-    // 之前 blurRadius 写死 4，改设置对这里无效。
+    // 本栏位于 Scaffold.body 的 Column 末尾，Scaffold 默认已避让底部安全区；
+    // 再加 padding.bottom 会重复留白，在手势条上方形成一整条空背景带。
+    // 只有 extendBody=true 或 Overlay 里的栏才需自己处理安全区（见 DisplaySafety）。
     final elevation = AppConfig.instance.elevation.toDouble();
 
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + mediaQuery.padding.bottom),
-      // 对齐原项目 Line 42: setBackgroundColor(context.bottomBackground)
-      // 对齐原项目 Line 43: elevation = context.elevation (默认 4dp)
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      // Line 42: setBackgroundColor(context.bottomBackground)
+      // Line 43: elevation = context.elevation (默认 4dp)
       decoration: BoxDecoration(
         color: bottomBg,
         boxShadow: elevation > 0
@@ -113,7 +112,7 @@ class SelectActionBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // 全选复选框（对齐原项目 Line 44-49, 82-102）
+          // 全选复选框（Line 44-49, 82-102）
           //   cbSelectedAll.setTextColor(primaryTextColor)
           //   TintHelper.setTint(cbSelectedAll, accentColor, !bgIsLight)
           // 使用 Row + Checkbox + Text 而非 CheckboxListTile
@@ -133,7 +132,7 @@ class SelectActionBar extends StatelessWidget {
             ),
           ),
 
-          // 反选按钮（对齐原项目 Line 50, 106-110）
+          // 反选按钮（Line 50, 106-110）
           //   btnRevertSelection.isEnabled = isClickable
           IconButton(
             icon: Icon(
@@ -143,7 +142,7 @@ class SelectActionBar extends StatelessWidget {
             onPressed: isClickable ? callback.onRevertSelection : null,
           ),
 
-          // 主操作按钮（对齐原项目 Line 51, 106-110）
+          // 主操作按钮（Line 51, 106-110）
           //   btnSelectActionMain.isEnabled = isClickable
           ElevatedButton(
             onPressed: isClickable ? callback.onClickSelectBarMainAction : null,
@@ -162,7 +161,7 @@ class SelectActionBar extends StatelessWidget {
             child: Text(mainActionText),
           ),
 
-          // 更多菜单（对齐原项目 Line 46, 52, 112-117）
+          // 更多菜单（Line 46, 52, 112-117）
           //   ivMenuMore.setColorFilter(isClickable ? primaryTextColor : disabledColor)
           if (actions != null)
             PopupMenuButton<String>(
