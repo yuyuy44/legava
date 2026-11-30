@@ -434,6 +434,23 @@ void main() {
     expect(notification.contains('NotificationVisibility.public'), isTrue);
     expect(notification.contains('DarwinNotificationCategory('), isTrue);
     expect(notification.contains('Permission.notification.request()'), isTrue);
+    expect(notification.contains('_supported'), isTrue);
+    expect(
+      notification.contains('Platform.isAndroid || Platform.isIOS'),
+      isTrue,
+    );
+    expect(notification.contains('book_source_activity.dart'), isFalse);
+
+    final service2 = read('lib/services/check_source_service.dart');
+    expect(service2.contains('if (Platform.isWindows)'), isTrue);
+    expect(service2.contains('WorkerJsEvaluator.enabled = false'), isTrue);
+    expect(
+      service2.contains('WorkerJsEvaluator.exploreEnabled = false'),
+      isTrue,
+    );
+
+    final main = read('lib/main.dart');
+    expect(main.contains('if (!Platform.isWindows)'), isTrue);
   });
 
   test('校验书源关键词弹窗对齐上游语义', () {

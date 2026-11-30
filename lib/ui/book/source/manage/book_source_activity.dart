@@ -31,7 +31,8 @@ import 'package:legava/models/js_source/js_source_upsert.dart'; // JsSourceUpser
 import 'group_manage_dialog.dart'; // 分组管理对话框
 
 import 'package:legava/models/check_source.dart'; // CheckSource
-import 'package:legava/services/check_source_service.dart'; // checkSourceService
+import 'package:legava/services/check_source_service.dart';
+import 'package:legava/helpers/notification/check_source_notification.dart'; // checkSourceService
 
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'book_source_adapter.dart'; // BookSourceItem
@@ -79,6 +80,9 @@ class _BookSourceManageScreenState
   @override
   void initState() {
     super.initState();
+    // 当前已经在书源管理页时，通知点击无需额外跳转；
+    // 离开页面时 helper 会跳过跳转，避免反向依赖 UI。
+    CheckSourceNotification.onOpenPage = () {};
     // 恢复校验（对应原项目 resumeCheckSource Line 530-537）
     _resumeCheckSource();
     // 【有意偏离上游】原项目 Line 154-156 首次进入会弹 SourceMBookHelp；
@@ -95,6 +99,9 @@ class _BookSourceManageScreenState
     // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
     // 造成整棵页面子树无法被 GC。校验任务本身由服务继续持有，不受解绑影响。
     CheckSourceService.removeListener(this);
+    if (CheckSourceNotification.onOpenPage != null) {
+      CheckSourceNotification.onOpenPage = null;
+    }
     _searchController.dispose();
     super.dispose();
   }

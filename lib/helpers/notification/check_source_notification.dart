@@ -1,17 +1,15 @@
 import 'dart:io';
 
 import 'package:legava/generated/i18n_keys.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../services/check_source_service.dart';
 
 import '../../constants/app_const.dart';
 import '../../constants/notification_id.dart';
 import '../../utils/app_i18n.dart';
-import '../../utils/app_navigator_key.dart';
-import '../../ui/book/source/manage/book_source_activity.dart';
 
 /// 书源校验通知（对应原项目 CheckSourceService 的通知栏进度）
 ///
@@ -26,23 +24,28 @@ class CheckSourceNotification {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+
+  /// 上游校验通知是 Android 前台服务；Windows 没有对应机制。
+  /// flutter_local_notifications 在 Windows 上初始化/展示容易触发原生异常，
+  /// 因此桌面端完全禁用本地通知，只保留页面内 Snackbar 进度。
+  static bool get _supported => Platform.isAndroid || Platform.isIOS;
   static const String _categoryId = 'check_source';
   static const String _cancelActionId = 'check_source_cancel';
+
+  /// 页面在 initState 注册点击通知后的跳转，避免 helper 反向依赖 UI。
+  static VoidCallback? onOpenPage;
 
   static void _onResponse(NotificationResponse response) {
     if (response.actionId == _cancelActionId) {
       CheckSourceService().stop();
       return;
     }
-    final context = appNavigatorKey.currentContext;
-    if (context == null) return;
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const BookSourceManageScreen()));
+    onOpenPage?.call();
   }
 
   /// 惰性初始化：只在真正要发通知时才初始化插件
   static Future<void> _ensureReady() async {
+    if (!_supported) return;
     if (_initialized) return;
     _initialized = true;
     try {
@@ -127,6 +130,7 @@ class CheckSourceNotification {
 
   /// 开始校验：显示 0/total
   static Future<void> start(int total) async {
+    if (!_supported) return;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -142,6 +146,7 @@ class CheckSourceNotification {
 
   /// 更新进度
   static Future<void> update(int completed, int total) async {
+    if (!_supported) return;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -161,6 +166,7 @@ class CheckSourceNotification {
 
   /// 结束校验：更新为结果，允许划走
   static Future<void> finish({required int passed, required int total}) async {
+    if (!_supported) return;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -177,6 +183,7 @@ class CheckSourceNotification {
 
   /// 取消通知（手动停止校验，或会话被放弃）
   static Future<void> cancel() async {
+    if (!_supported) return;
     try {
       await _plugin.cancel(id: NotificationId.checkSourceService);
     } catch (_) {
