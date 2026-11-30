@@ -441,16 +441,38 @@ void main() {
     );
     expect(notification.contains('book_source_activity.dart'), isFalse);
 
+    // Windows 也必须走 worker；禁用 worker 会把同步 JS 放回主 isolate。
     final service2 = read('lib/services/check_source_service.dart');
-    expect(service2.contains('if (Platform.isWindows)'), isTrue);
-    expect(service2.contains('WorkerJsEvaluator.enabled = false'), isTrue);
+    expect(service2.contains('WorkerJsEvaluator.enabled = false'), isFalse);
     expect(
       service2.contains('WorkerJsEvaluator.exploreEnabled = false'),
+      isFalse,
+    );
+    expect(
+      service2.contains('JsEngineManager.runtimeTimeoutMs = 5000'),
       isTrue,
     );
 
     final main = read('lib/main.dart');
-    expect(main.contains('if (!Platform.isWindows)'), isTrue);
+    expect(main.contains('if (!Platform.isWindows)'), isFalse);
+    expect(main.contains('WorkerJsEvaluator.prewarm()'), isTrue);
+  });
+
+  test('JS worker 门闩使用墙钟超时并防止释放竞态', () {
+    final gate = read('lib/utils/js_engine/isolate_gate.dart');
+    expect(
+      gate.contains('DateTime.now().add(Duration(milliseconds: timeoutMs))'),
+      isTrue,
+    );
+    expect(gate.contains('slot.value = -1'), isTrue);
+    final worker = read('lib/utils/js_engine/worker_js_evaluator.dart');
+    expect(worker.contains('int _activeBridges = 0'), isTrue);
+    expect(worker.contains('bool _gateReleased = false'), isTrue);
+    expect(worker.contains('if (!_gateReleased)'), isTrue);
+    expect(
+      worker.contains('Future<dynamic>.sync(() => callback(args))'),
+      isTrue,
+    );
   });
 
   test('Windows 校验可暂停/继续/停止且调度会定期让出', () {

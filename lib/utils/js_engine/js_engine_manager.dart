@@ -16,7 +16,9 @@
 library;
 
 import 'dart:async';
+
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime, JsWebApis
+
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import 'js_polyfill.dart'; // kJsPolyfillSource
@@ -56,9 +58,13 @@ class JsEngineManager {
   /// `InternalError: interrupted`，主 isolate 不再被永久阻塞
   ///（实测 1.5s 精确中断，且引擎可继续复用）。60 秒对正常书源足够宽裕
   ///（首次加载 1MB+ jsLib 通常也就几秒）。
+  /// 批量书源校验期间收紧主 isolate 兜底超时，避免 worker 失败回落后
+  /// 单条脚本冻结 UI 60 秒。普通阅读/发现仍用 60 秒。
+  static int runtimeTimeoutMs = 60000;
+
   static JavascriptRuntime createRuntime() {
     return getJavascriptRuntime(
-      timeout: 60000,
+      timeout: runtimeTimeoutMs,
       // 放宽默认限制：包的默认栈 1MiB / 堆 64MiB 偏紧，
       // CryptoJS 之类的大库（AES/SHA 递归 + 大 Buffer）会触发 InternalError。
       stackSize: 4 * 1024 * 1024,

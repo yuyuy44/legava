@@ -88,10 +88,11 @@ class IsolateGate {
   /// 同步等待 worker 就绪。用于让 `createRuntime()` 保持同步签名，
   /// 从而不必改动任何引擎创建调用点。
   bool waitReady({int timeoutMs = 15000}) {
-    var waited = 0;
-    while (_ready.value == 0 && waited < timeoutMs) {
+    // 用墙钟而不是循环次数：Windows 的 sleep(1ms) 实际可能接近 15ms，
+    // 迭代计时会把 15s 放大成几分钟，表现为假死。
+    final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    while (_ready.value == 0 && DateTime.now().isBefore(deadline)) {
       sleep(_poll);
-      waited++;
     }
     return _ready.value != 0;
   }
@@ -102,15 +103,14 @@ class IsolateGate {
     required void Function(int index) onBridgeRequest,
     int timeoutMs = _defaultTimeoutMs,
   }) {
-    var waited = 0;
-    while (waited < timeoutMs) {
+    final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    while (DateTime.now().isBefore(deadline)) {
       for (var i = 0; i < slotCount; i++) {
         if ((_requests + i).value != 0) onBridgeRequest(i);
       }
       final reply = takeReply();
       if (reply != null) return reply;
       sleep(_poll);
-      waited++;
     }
     return null;
   }
@@ -121,8 +121,8 @@ class IsolateGate {
     required Future<void> Function(int index) onBridgeRequest,
     int timeoutMs = _defaultTimeoutMs,
   }) async {
-    var waited = 0;
-    while (waited < timeoutMs) {
+    final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    while (DateTime.now().isBefore(deadline)) {
       var handled = 0;
       for (var i = 0; i < slotCount; i++) {
         if ((_requests + i).value != 0) {
@@ -135,10 +135,7 @@ class IsolateGate {
       // 密集 Packages.* 书源（签名算法）一次求值会触发几百次桥调用。
       // 刚处理过桥请求就立刻再轮询一轮，避免每次都白等 1ms；空闲时才
       // 用常规间隔，不在长时间 WebView 渲染期间空转 CPU。
-      await Future<void>.delayed(
-        handled > 0 ? Duration.zero : _poll,
-      );
-      waited++;
+      await Future<void>.delayed(handled > 0 ? Duration.zero : _poll);
     }
     return null;
   }
@@ -163,10 +160,7 @@ class IsolateGate {
     int requestsAddress,
     int index,
     String json,
-  ) => _publish(
-    Pointer<IntPtr>.fromAddress(requestsAddress) + index,
-    json,
-  );
+  ) => _publish(Pointer<IntPtr>.fromAddress(requestsAddress) + index, json);
 
   /// worker 阻塞等某个桥调用的结果。
   static String? waitBridgeResult(
@@ -175,10 +169,13 @@ class IsolateGate {
     int timeoutMs = _defaultTimeoutMs,
   }) {
     final slot = Pointer<IntPtr>.fromAddress(resultsAddress) + index;
-    var waited = 0;
-    while (slot.value == 0 && waited < timeoutMs) {
+    final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
+    while (slot.value == 0 && DateTime.now().isBefore(deadline)) {
       sleep(_poll);
-      waited++;
+    }
+    if (!DateTime.now().isBefore(deadline)) {
+      // 负值是「本次桥调用失败」标记，避免超时后迟到结果污染下轮同槽。
+      slot.value = -1;
     }
     return _take(slot);
   }

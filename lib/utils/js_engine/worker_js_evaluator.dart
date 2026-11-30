@@ -135,8 +135,7 @@ class WorkerJsEvaluator {
       <String, Future<WorkerJsEvaluator>>{};
 
   /// 已被 LRU 淘汰、但仍在进行求值，等空闲后再销毁的实例。
-  static final Set<WorkerJsEvaluator> _pendingDispose =
-      <WorkerJsEvaluator>{};
+  static final Set<WorkerJsEvaluator> _pendingDispose = <WorkerJsEvaluator>{};
 
   /// 启动失败的作用域。短时间内不再重试，避免每次求值都白等一轮启动
   /// 超时（表现为发现页反复长时间转圈）；调用方会回落主 isolate。
@@ -255,6 +254,13 @@ class WorkerJsEvaluator {
   /// Dart 异常、也没有崩溃日志的极小概率闪退。
   int _inFlight = 0;
 
+  /// 正在主 isolate 执行的桥回调数。worker 侧桥等待超时后可能先结束求值，
+  /// 此时慢桥回调仍持有门闩槽地址；必须等它结束才能释放共享内存。
+  int _activeBridges = 0;
+
+  /// 共享内存是否已释放；迟到的桥回调不得再写入。
+  bool _gateReleased = false;
+
   /// 同一 evaluator 的求值队列。
   ///
   /// IsolateGate 只有单个 reply 槽，命令也没有 requestId；并发求值会让
@@ -290,18 +296,14 @@ class WorkerJsEvaluator {
     final addresses = gate.addresses;
     final evaluator = WorkerJsEvaluator._(gate, collector);
     final spawnStartedAt = DateTime.now();
-    final isolate = await Isolate.spawn(
-      _workerMain,
-      <String, dynamic>{
-        'gate': addresses,
-        'bridges': collector.bridges.keys.toList(growable: false),
-        'polyfillScript': kJsPolyfillSource,
-        'packagesScript': JsPackages.jsSource,
-        'scopeKey': scopeKey,
-        'maxScopes': maxScopes,
-      },
-      errorsAreFatal: false,
-    );
+    final isolate = await Isolate.spawn(_workerMain, <String, dynamic>{
+      'gate': addresses,
+      'bridges': collector.bridges.keys.toList(growable: false),
+      'polyfillScript': kJsPolyfillSource,
+      'packagesScript': JsPackages.jsSource,
+      'scopeKey': scopeKey,
+      'maxScopes': maxScopes,
+    }, errorsAreFatal: false);
     evaluator._isolate = isolate;
 
     // worker 创建 QuickJS 引擎后写 ready 槽。用**真实墙钟**计时：主
@@ -424,23 +426,23 @@ class WorkerJsEvaluator {
       if (!sentSetup && setup != null && setup.isNotEmpty) {
         _setupSentScopes.add(scope);
       }
-      _gate.sendCommand(jsonEncode(<String, dynamic>{
-        'op': 'eval',
-        'scopeKey': scope,
-        'script': script,
-        'prelude': prelude,
-        'setup': setupToSend,
-        'postScript': postScript,
-        // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
-        // 到主 isolate 引擎的，worker 需要按名字补装 JS 包装。
-        'bridges': <String>{
-          ...?bridgeOverrides?.keys,
-          ...?channelHandlers?.keys,
-        }.toList(growable: false),
-      }));
-      final reply = await _gate.waitReplyAsync(
-        onBridgeRequest: _handleBridge,
+      _gate.sendCommand(
+        jsonEncode(<String, dynamic>{
+          'op': 'eval',
+          'scopeKey': scope,
+          'script': script,
+          'prelude': prelude,
+          'setup': setupToSend,
+          'postScript': postScript,
+          // 实例级桥（javaGetElements 等）与一次性结果通道都是运行时才注册
+          // 到主 isolate 引擎的，worker 需要按名字补装 JS 包装。
+          'bridges': <String>{
+            ...?bridgeOverrides?.keys,
+            ...?channelHandlers?.keys,
+          }.toList(growable: false),
+        }),
       );
+      final reply = await _gate.waitReplyAsync(onBridgeRequest: _handleBridge);
       if (reply == null || reply.isEmpty) {
         throw StateError('worker JS 求值超时');
       }
@@ -467,9 +469,7 @@ class WorkerJsEvaluator {
       _channelHandlers = const <String, void Function(dynamic)>{};
       SyncWebView.blockingRenderDepth--;
       _inFlight--;
-      if (_inFlight == 0 && _pendingDispose.remove(this)) {
-        unawaited(_shutdown());
-      }
+      _scheduleShutdownIfIdle();
     }
   }
 
@@ -488,37 +488,47 @@ class WorkerJsEvaluator {
     }
     final name = request['name']?.toString() ?? '';
     final args = request['args'];
-    // 一次性结果通道：只把参数交回主 isolate（例如 async IIFE 的
-    // completer），不需要桥回调计算返回值。
-    final channel = _channelHandlers[name];
-    if (channel != null) {
-      try {
-        channel(args);
-      } catch (_) {}
-      _gate.publishBridgeResult(
-        index,
-        jsonEncode(<String, dynamic>{
-          'script': '_bridgeResult_$name = null;',
-        }),
-      );
-      return;
-    }
-    String script;
+    _activeBridges++;
+    var script = '_bridgeResult_$name = null;';
     try {
-      final callback = _collector.bridges[name];
-      if (callback == null) throw StateError('未注册的 JS 桥: $name');
-      final result = await callback(args);
-      script = '_bridgeResult_$name = ${_toJsLiteral(
-        result,
-        forceString: _collector.asyncBridges.contains(name),
-      )};';
-    } catch (e) {
-      script = '_bridgeResult_$name = ${_jsLiteral('ERROR: $e')};';
+      // 一次性结果通道：只把参数交回主 isolate，不需要桥回调计算返回值。
+      final channel = _channelHandlers[name];
+      if (channel != null) {
+        try {
+          channel(args);
+        } catch (_) {}
+        script = '_bridgeResult_$name = null;';
+      } else {
+        try {
+          final callback = _collector.bridges[name];
+          if (callback == null) throw StateError('未注册的 JS 桥: $name');
+          // 桥既有同步实现也有 async 实现，Future.sync 统一包装后再加墙钟超时。
+          final result = await Future<dynamic>.sync(() => callback(args))
+              .timeout(const Duration(seconds: 60));
+          script =
+              '_bridgeResult_$name = ${_toJsLiteral(result, forceString: _collector.asyncBridges.contains(name))};';
+        } catch (e) {
+          script = '_bridgeResult_$name = ${_jsLiteral('ERROR: $e')};';
+        }
+      }
+    } finally {
+      // 即使回调抛异常，也必须给 worker 一个确定的失败结果，否则
+      // worker 会在 FFI 忙等里耗到墙钟超时，放大 Windows 卡顿。
+      if (!_gateReleased) {
+        _gate.publishBridgeResult(
+          index,
+          jsonEncode(<String, dynamic>{'script': script}),
+        );
+      }
+      _activeBridges--;
+      _scheduleShutdownIfIdle();
     }
-    _gate.publishBridgeResult(
-      index,
-      jsonEncode(<String, dynamic>{'script': script}),
-    );
+  }
+
+  void _scheduleShutdownIfIdle() {
+    if (_inFlight == 0 && _activeBridges == 0 && _pendingDispose.remove(this)) {
+      unawaited(_shutdown());
+    }
   }
 
   /// 与 `JsBridge._register` / `_registerAsync` 的序列化规则保持一致：
@@ -543,7 +553,7 @@ class WorkerJsEvaluator {
     _closed = true;
     // 求值还在飞：此刻 kill / free 会让 worker 的 native 栈访问已释放的
     // 槽。等 evaluateDetailed 的 finally 把在途计数归零后再真正销毁。
-    if (_inFlight > 0) {
+    if (_inFlight > 0 || _activeBridges > 0) {
       _pendingDispose.add(this);
       return;
     }
@@ -552,20 +562,21 @@ class WorkerJsEvaluator {
 
   /// 真正销毁：先让 worker 自己退出并确认，再释放共享内存。
   Future<void> _shutdown() async {
+    if (_gateReleased) return;
     _gate.sendCommand(jsonEncode(<String, dynamic>{'op': 'close'}));
-    var waited = 0;
-    while (!_gate.isClosed && waited < 5000) {
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while ((!_gate.isClosed || _activeBridges > 0) &&
+        DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
-      waited++;
     }
-    if (!_gate.isClosed) {
-      // worker 没确认退出（可能仍卡在 QuickJS 求值或 FFI 桥回调里）。
-      // 只杀 isolate、**不释放共享内存**：泄漏几百字节远好于让 native 栈
-      // 访问已 free 的槽，那会造成没有 Dart 异常的进程闪退。
+    if (!_gate.isClosed || _activeBridges > 0) {
+      // worker 没确认退出，或主 isolate 还有桥回调持有槽地址。
+      // 只杀 isolate、**不释放共享内存**：泄漏几百字节远好于 native UAF。
       _isolate?.kill(priority: Isolate.immediate);
       return;
     }
     _isolate?.kill(priority: Isolate.immediate);
+    _gateReleased = true;
     _gate.dispose();
   }
 }
@@ -574,7 +585,8 @@ class WorkerJsEvaluator {
 ///
 /// 结构与 `JsBridge._register` 一致，超时放大到 60s：跨 isolate 的桥调用
 /// 可能真的在等一次 WebView 渲染或网络请求。
-String _bridgeWrapper(String name) => '''
+String _bridgeWrapper(String name) =>
+    '''
 var _bridgeResult_$name;
 var $name = function() {
   var args = Array.prototype.slice.call(arguments);
@@ -636,7 +648,10 @@ void _workerMain(Map<String, dynamic> init) {
           'args': _serializable(args),
         });
       } catch (_) {
-        request = jsonEncode(<String, dynamic>{'name': name, 'args': <dynamic>[]});
+        request = jsonEncode(<String, dynamic>{
+          'name': name,
+          'args': <dynamic>[],
+        });
       }
       IsolateGate.publishBridgeRequest(requestsAddress, index, request);
       final response = IsolateGate.waitBridgeResult(
@@ -646,8 +661,8 @@ void _workerMain(Map<String, dynamic> init) {
       var script = '_bridgeResult_$name = null;';
       if (response != null && response.isNotEmpty) {
         try {
-          script = (jsonDecode(response) as Map)['script']?.toString() ??
-              script;
+          script =
+              (jsonDecode(response) as Map)['script']?.toString() ?? script;
         } catch (_) {
           // 保持 null 兜底
         }

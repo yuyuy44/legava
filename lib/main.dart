@@ -466,12 +466,8 @@ void _initAsyncTasks() {
         // 慢机器上 spawn + QuickJS 引擎创建实测 16~17s；放到启动时
         // 后台做，用户走到发现页/点标签时通常已经就绪。各书源共用
         // 这个 isolate，后续切源只在内部新建 runtime，不再 spawn。
-        // Windows 上 QuickJS worker + 跨 isolate 桥门闩会在批量校验时触发
-        // native 闪退；桌面端不预热、不走 worker，使用主 isolate 求值。
-        if (!Platform.isWindows) {
-          WorkerJsEvaluator.preloadNativeLibrary();
-          WorkerJsEvaluator.prewarm();
-        }
+        WorkerJsEvaluator.preloadNativeLibrary();
+        WorkerJsEvaluator.prewarm();
 
         // 异步初始化任务（对应原项目 App.kt Line 81-120）
         // 注意：以下任务为非阻塞后台任务，不影响应用启动

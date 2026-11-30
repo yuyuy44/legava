@@ -8,14 +8,14 @@ import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:convert' show jsonEncode; // 书源内容指纹
 import 'dart:math' show Random;
-import 'dart:io' show Platform, Socket; // 域名可达性探测
+import 'dart:io' show Socket; // 域名可达性探测
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:drift/drift.dart' show InsertMode, Value; // Value
 
+import '../utils/js_engine/js_engine_manager.dart';
 import '../utils/md5_utils.dart';
-import '../utils/js_engine/worker_js_evaluator.dart'; // MD5Utils（内容指纹）
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
@@ -189,14 +189,6 @@ class CheckSourceService {
   /// 本批校验是否已发过完成回调（正常跑完与手动停止共用，防重复）
   bool _completedNotified = false;
 
-  /// 校验前的 worker 开关值，结束时恢复。
-  ///
-  /// iOS/Android 继续走 worker，避免同步 JS 阻塞主 isolate；
-  /// Windows 的 QuickJS worker + 跨 isolate 桥门闩容易导致 native 闪退，
-  /// 批量校验时回退主 isolate（上游也是独立线程，不是 UI isolate）。
-  bool? _workerEnabledBeforeCheck;
-  bool? _exploreWorkerEnabledBeforeCheck;
-
   bool _stoppedManually = false;
 
   /// 用户暂停：调度器在下一个任务边界停止取新任务，
@@ -308,12 +300,9 @@ class CheckSourceService {
       return false;
     }
     _sessionId = session;
-    if (Platform.isWindows) {
-      _workerEnabledBeforeCheck = WorkerJsEvaluator.enabled;
-      _exploreWorkerEnabledBeforeCheck = WorkerJsEvaluator.exploreEnabled;
-      WorkerJsEvaluator.enabled = false;
-      WorkerJsEvaluator.exploreEnabled = false;
-    }
+    // 校验期间主 isolate 兜底求值只给 5 秒；worker 仍失败回落时，
+    // 单条脚本最多冻结 UI 5 秒而不是 60 秒。
+    JsEngineManager.runtimeTimeoutMs = 5000;
     Debug.prepareCheckSession(
       session,
       sources.map((source) => source.bookSourceUrl),
@@ -428,15 +417,7 @@ class CheckSourceService {
     final session = _sessionId;
     _lastCompletedSessionId = session;
     _sessionId = null;
-
-    if (_workerEnabledBeforeCheck != null) {
-      WorkerJsEvaluator.enabled = _workerEnabledBeforeCheck!;
-      _workerEnabledBeforeCheck = null;
-    }
-    if (_exploreWorkerEnabledBeforeCheck != null) {
-      WorkerJsEvaluator.exploreEnabled = _exploreWorkerEnabledBeforeCheck!;
-      _exploreWorkerEnabledBeforeCheck = null;
-    }
+    JsEngineManager.runtimeTimeoutMs = 60000;
 
     // 通知栏：把进度条换成结果并允许划走。
     // 放在会话判空之前——即使会话已被别处收尾，用户也应当看到最终结果。
