@@ -40,6 +40,7 @@ import 'models/analyze_rule/rss_js_actions.dart'; // RssJsActions
 import 'utils/app_navigator.dart'; // AppNavigator
 import 'utils/app_paths.dart'; // AppPaths
 import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
+import 'ui/book/source/manage/book_source_view_model.dart'; // 书源管理 Provider 预热
 import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'receivers/shared_receiver_activity.dart'; // SharedReceiverActivity
@@ -468,6 +469,11 @@ void _initAsyncTasks() {
         // 这个 isolate，后续切源只在内部新建 runtime，不再 spawn。
         WorkerJsEvaluator.preloadNativeLibrary();
         WorkerJsEvaluator.prewarm();
+
+        // 书源管理页 keepAlive Provider 预热：把 flowAll 的首次 statement 编译、
+        // 全表映射和排序前移到启动空闲期，避免首次进入时比后续慢近 1 秒。
+        // _initAsyncTasks 的微任务在 initAppContainer() 之后执行，容器已就绪。
+        appContainer.read(bookSourceManageProvider);
 
         // 异步初始化任务（对应原项目 App.kt Line 81-120）
         // 注意：以下任务为非阻塞后台任务，不影响应用启动

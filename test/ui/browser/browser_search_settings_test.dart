@@ -480,6 +480,8 @@ void main() {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('Future.microtask(_subscribeToSources)'), isTrue);
     expect(vm.contains('const BookSourceManageState(isLoading: true)'), isTrue);
+    final main = read('lib/main.dart');
+    expect(main.contains('appContainer.read(bookSourceManageProvider)'), isTrue);
     expect(vm.contains('_firstListLoaded'), isTrue);
 
     final dao = read('lib/data/dao/book_source_dao.dart');
