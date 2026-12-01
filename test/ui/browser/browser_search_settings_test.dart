@@ -416,6 +416,34 @@ void main() {
     expect(dialog.contains('Icons.help_outline'), isTrue);
   });
 
+  test('检验状态支持本端未兼容筛选', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains("'NOT_COMPATIBLE'"), isTrue);
+    expect(activity.contains("'source_check_not_compatible'.getString(context)"), isTrue);
+
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains("normalizedFilter == 'NOT_COMPATIBLE'"), isTrue);
+    expect(vm.contains('CheckSourceService.compatMissingGroup'), isTrue);
+
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
+      final data = jsonDecode(
+        File('assets/i18n/$locale.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(data['source_check_not_compatible'], isA<String>(), reason: locale);
+    }
+  });
+
   test('最近 4 次校验快照可查看', () {
     final debug = read('lib/models/debug.dart');
     expect(debug.contains('maxFinishedCheckSessions = 4'), isTrue);

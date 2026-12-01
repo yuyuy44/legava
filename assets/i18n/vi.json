@@ -2681,6 +2681,7 @@
   "source_check_needed": "Cần kiểm tra",
   "source_check_failed": "Kiểm tra thất bại",
   "source_check_uncheckable": "Khong the kiem tra",
+  "source_check_not_compatible": "Không tương thích",
   "source_not_checkable": "Nguon khong phai HTTP khong the kiem tra",
   "source_check_passed": "Kiểm tra đạt",
   "source_use_count_arg": "Dùng bởi %d sách",

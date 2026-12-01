@@ -2681,6 +2681,7 @@
   "source_check_needed": "Necesita verificación",
   "source_check_failed": "Verificación fallida",
   "source_check_uncheckable": "No verificable",
+  "source_check_not_compatible": "Incompatible",
   "source_not_checkable": "Las fuentes no HTTP no se pueden verificar",
   "source_check_passed": "Verificación aprobada",
   "source_use_count_arg": "Usado por %d libros",

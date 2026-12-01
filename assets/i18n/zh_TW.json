@@ -2681,6 +2681,7 @@
   "source_check_needed": "需要檢驗",
   "source_check_failed": "檢驗失敗",
   "source_check_uncheckable": "不可校驗",
+  "source_check_not_compatible": "未相容",
   "source_not_checkable": "非 HTTP 書源不支援校驗",
   "source_check_passed": "檢驗通過",
   "source_use_count_arg": "書架使用 %d 本",

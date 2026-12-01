@@ -270,16 +270,24 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         .map((data) {
           _hostMap.clear(); // 对应原项目 hostMap.clear()
           final filter = state.checkStatusFilter;
+          final normalizedFilter = filter.toUpperCase();
           final filtered = filter.isEmpty
               ? data
               : data.where((source) {
+                  // 本端增强：未兼容按持久化的「兼容缺口」分组判断。
+                  if (normalizedFilter == 'NOT_COMPATIBLE') {
+                    return source.bookSourceGroup?.contains(
+                          CheckSourceService.compatMissingGroup,
+                        ) ??
+                        false;
+                  }
                   // 上游 BookSourcePart.checkStatus 默认 NEEDS_CHECK，
                   // 未写入 cache 的新源也应落入「需要检验」。
                   // 状态表/cache 历史上有大写和小写两种写法，统一大写比较。
                   final status =
                       state.checkStatuses[source.bookSourceUrl] ??
                       'NEEDS_CHECK';
-                  return status.toUpperCase() == filter.toUpperCase();
+                  return status.toUpperCase() == normalizedFilter;
                 }).toList();
           return _sortSources(filtered, state.sortType, state.sortAscending);
         })

@@ -2681,6 +2681,7 @@
   "source_check_needed": "検証が必要",
   "source_check_failed": "検証失敗",
   "source_check_uncheckable": "検証不可",
+  "source_check_not_compatible": "非互換",
   "source_not_checkable": "HTTP 以外の書源は検証できません",
   "source_check_passed": "検証成功",
   "source_use_count_arg": "本棚で %d 冊使用",

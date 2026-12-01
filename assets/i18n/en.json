@@ -2681,6 +2681,7 @@
   "source_check_needed": "Needs check",
   "source_check_failed": "Check failed",
   "source_check_uncheckable": "Not checkable",
+  "source_check_not_compatible": "Incompatible",
   "source_not_checkable": "Non-HTTP source cannot be checked",
   "source_check_passed": "Check passed",
   "source_use_count_arg": "Used by %d books",

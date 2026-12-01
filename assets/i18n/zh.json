@@ -2683,6 +2683,7 @@
   "source_check_needed": "需要检验",
   "source_check_failed": "校验失败",
   "source_check_uncheckable": "不可校验",
+  "source_check_not_compatible": "未兼容",
   "source_not_checkable": "非 HTTP 书源不支持校验",
   "source_check_passed": "校验通过",
   "source_use_count_arg": "书架使用 %d 本",

@@ -282,6 +282,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     'PASSED',
     'FAILED',
     'UNCHECKABLE',
+    // 本端增强：筛出 Packages 兼容缺口书源。
+    'NOT_COMPATIBLE',
   ];
 
   Widget _buildResultButton(BuildContext context) {
@@ -299,6 +301,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       'source_check_passed'.getString(context),
       'source_check_failed'.getString(context),
       'source_check_uncheckable'.getString(context),
+      'source_check_not_compatible'.getString(context),
     ];
     // 校验结果可能在当前进程刚跑完，也可能是从持久化状态恢复出来的。
     // 两种情况下都要能看到结果入口，且校验运行中不强弹。
