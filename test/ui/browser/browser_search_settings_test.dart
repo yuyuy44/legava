@@ -358,12 +358,20 @@ void main() {
     );
     expect(service.contains('driftDb.transaction(() async'), isTrue);
     expect(service.contains('source_changed_skip_check_result'), isTrue);
-
     expect(
-      service.contains('bool isCheckableSource(BookSource source)'),
+      service.contains('final checkRevision = await beginCheck(task.source, source)'),
       isTrue,
     );
-    expect(service.contains('if (source.isJsSource) return true;'), isTrue);
+    expect(
+      service.contains('CheckSourceStatus.notCompleted, message'),
+      isTrue,
+    );
+
+    // 非 HTTP 源不再提前判成 UNCHECKABLE：只有全部检查通过且
+    // domainUnchecked=true 时才在 _checkSource 里降级。
+    expect(service.contains('bool isCheckableSource('), isFalse);
+    expect(service.contains("AppI18n.t('source_not_checkable')"), isFalse);
+    expect(service.contains("AppI18n.t('check_source_not_http_url')"), isTrue);
     expect(service.contains('throw NoStackTraceException('), isTrue);
     expect(
       service.contains('throw TocEmptyException(AppI18n.t(\'toc_empty\'))'),
@@ -373,6 +381,46 @@ void main() {
     expect(service.contains("'JSError'"), isTrue);
     expect(service.contains("'TypeError'"), isTrue);
     expect(service.contains('e is! NoStackTraceException'), isTrue);
+
+    expect(
+      service.contains('if (!Debug.markCheckServiceStarted(session))'),
+      isTrue,
+    );
+    expect(
+      service.contains('succeeded: task.status != CheckStatus.failed'),
+      isTrue,
+    );
+    expect(service.contains("checkState.status != 'NEEDS_CHECK'"), isTrue);
+  });
+
+  test('书源管理与校验剩余未对齐项已修复', () {
+    final dao = read('lib/data/dao/book_source_dao.dart');
+    expect(dao.contains("COALESCE(c.detail, '') LIKE ?"), isTrue);
+    expect(dao.contains('attachedDatabase.bookSourceCheckStates'), isTrue);
+
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains('state.visibleSelectedSources'), isTrue);
+    expect(vm.contains('_getBookSourcesForExport'), isFalse);
+    expect(vm.contains('static String get enabled'), isTrue);
+    expect(vm.contains('Future<void> persistOrder()'), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('currentState.visibleSelectedSources'), isTrue);
+    expect(activity.contains('RestorationMixin'), isTrue);
+
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    expect(api.contains('chunked(900)'), isTrue);
+    expect(api.contains('putIfAbsent('), isTrue);
+
+    final mcp = read('lib/web/mcp/mcp_tool_server.dart');
+    expect(mcp.contains("'search': {'type': 'string'}"), isTrue);
+    expect(mcp.contains('_tryAcquireDebugMutex()'), isTrue);
+    expect(mcp.contains('Debug.tryStartCheckSession()'), isTrue);
+    expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
+    expect(mcp.contains('Debug.takeCheckSnapshot('), isTrue);
+    expect(mcp.contains('notifications/cancelled'), isTrue);
   });
 
   test('校验对齐：会话监听器、配置联动与通知动作', () {
@@ -414,6 +462,18 @@ void main() {
       isTrue,
     );
     expect(config.contains('if (!_checkDomain) _checkSearch = true;'), isTrue);
+    expect(config.contains('await CheckSource.putConfig();'), isTrue);
+    expect(config.contains('unawaited(CheckSource.putConfig())'), isFalse);
+
+    // 初始化只影响 enabled 链，不清空已保存值。
+    final initBody = config.substring(
+      config.indexOf('void initState() {'),
+      config.indexOf('Widget build(BuildContext context)'),
+    );
+    expect(initBody.contains('_checkInfo = false'), isFalse);
+    expect(initBody.contains('_checkCategory = false'), isFalse);
+    expect(initBody.contains('_checkContent = false'), isFalse);
+    expect(initBody.contains('_infoSectionDisabled = false'), isTrue);
 
     final summary = read('lib/models/check_source.dart');
     expect(summary.contains('(timeout ~/ 1000).toString()'), isTrue);

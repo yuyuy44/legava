@@ -118,12 +118,14 @@ class BookSourceManageState {
 
 /// 特殊搜索关键字常量（对应原项目 strings.xml 中的 R.string.enabled 等）
 class BookSourceSearchKey {
-  static final String enabled = AppI18n.t('enabled');
-  static final String disabled = AppI18n.t('disabled');
-  static final String needLogin = AppI18n.t('need_login');
-  static final String noGroup = AppI18n.t('no_group');
-  static final String enabledExplore = AppI18n.t('enabled_explore');
-  static final String disabledExplore = AppI18n.t('disabled_explore');
+  // 必须是 getter：运行期切语言后 AppI18n.t 的结果会变，static final
+  // 会在首次访问时固定成旧语言的文案，导致特殊搜索词失效。
+  static String get enabled => AppI18n.t('enabled');
+  static String get disabled => AppI18n.t('disabled');
+  static String get needLogin => AppI18n.t('need_login');
+  static String get noGroup => AppI18n.t('no_group');
+  static String get enabledExplore => AppI18n.t('enabled_explore');
+  static String get disabledExplore => AppI18n.t('disabled_explore');
   static const String groupPrefix = 'group:';
 }
 
@@ -143,6 +145,24 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   /// 是否正在执行拖拽排序（用于抑制 DB 流触发的全量重载）
   /// 拖拽排序后直接更新 state，避免 DB 流触发的全量重建导致 UI 卡死
   bool _isReordering = false;
+
+  /// 最后一次拖拽的「被移动项 / 相邻目标 / DB 方向的 after」。
+  ///
+  /// 升序时与可见列表方向一致；降序时由 Activity 翻转，因为 DB 的
+  /// custom_order 始终按升序存储，而 state.sources 是可见的降序视图。
+  String? _pendingMoveUrl;
+  String? _pendingTargetUrl;
+  bool _pendingMoveAfter = false;
+
+  void setPendingReorder({
+    required String movedUrl,
+    required String? targetUrl,
+    required bool after,
+  }) {
+    _pendingMoveUrl = movedUrl;
+    _pendingTargetUrl = targetUrl;
+    _pendingMoveAfter = after;
+  }
 
   /// 首屏列表是否已就绪；用于把非关键初始化延后到列表出现之后。
   bool _firstListLoaded = false;
@@ -657,19 +677,53 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     state = state.copyWith(selectedSources: selectedSources);
   }
 
-  /// 全选/取消全选
+  /// 全选当前可见列表（对应上游 adapter.selectAll）。
+  ///
+  /// 上游只在 getItems()（当前筛选下的可见项）上追加选择，跨筛选隐藏的
+  /// 已选项必须保留；不能直接把 selectedSources 重建为 state.sources。
   void selectAllSources() {
-    final visibleSelected = state.sources
-        .where((s) => state.selectedSourceUrls.contains(s.bookSourceUrl))
-        .length;
-    if (visibleSelected == state.sources.length && visibleSelected > 0) {
-      state = state.copyWith(selectedSources: []);
-    } else {
-      state = state.copyWith(selectedSources: List.from(state.sources));
+    final next = List<BookSourcePart>.from(state.selectedSources);
+    final known = next.map((s) => s.bookSourceUrl).toSet();
+    for (final source in state.sources) {
+      if (known.add(source.bookSourceUrl)) {
+        next.add(source);
+      }
     }
+    state = state.copyWith(selectedSources: next);
   }
 
-  /// 清空选择
+  /// 反选当前可见列表（对应上游 adapter.revertSelection）。
+  ///
+  /// 只切换可见项：可见已选移除，可见未选加入，隐藏项保持原状态。
+  void revertSelection() {
+    final visibleUrls = state.sources.map((s) => s.bookSourceUrl).toSet();
+    final visibleSelectedUrls = state.sources
+        .where((s) => state.selectedSourceUrls.contains(s.bookSourceUrl))
+        .map((s) => s.bookSourceUrl)
+        .toSet();
+    final next = state.selectedSources
+        .where((s) => !visibleUrls.contains(s.bookSourceUrl))
+        .toList();
+    for (final source in state.sources) {
+      if (!visibleSelectedUrls.contains(source.bookSourceUrl)) {
+        next.add(source);
+      }
+    }
+    state = state.copyWith(selectedSources: next);
+  }
+
+  /// 仅移除被删除书源的选择，保留其它跨筛选隐藏项（对应上游删后刷新 selection）。
+  void removeSourcesFromSelection(List<BookSourcePart> sources) {
+    if (sources.isEmpty) return;
+    final removed = sources.map((s) => s.bookSourceUrl).toSet();
+    state = state.copyWith(
+      selectedSources: state.selectedSources
+          .where((s) => !removed.contains(s.bookSourceUrl))
+          .toList(),
+    );
+  }
+
+  /// 清空全部选择（仅用于明确的“清空选择”入口）
   void clearSourceSelection() {
     state = state.copyWith(selectedSources: []);
   }
@@ -784,16 +838,51 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     state = state.copyWith(sources: List<BookSourcePart>.from(items));
   }
 
-  /// 松手后一次写入 customOrder（对应原项目 onClearView）。
+  /// 松手后一次写入 customOrder（对应上游 ViewModel.move）。
+  ///
+  /// 不能把 state.sources（可能经过搜索/筛选/降序反转）直接写成 customOrder：
+  /// 那会把隐藏项挤掉或把降序写进 DB。这里在 DB 顺序的 allPart 上做一次
+  /// moveRelativeTo 等价操作，再整体写回 0..n-1。
   Future<void> persistOrder() async {
     if (!_isReordering) return;
+    final movedUrl = _pendingMoveUrl;
+    final targetUrl = _pendingTargetUrl;
+    final after = _pendingMoveAfter;
+    _pendingMoveUrl = null;
+    _pendingTargetUrl = null;
     try {
-      final orderedItems = <BookSourcePart>[];
-      for (var i = 0; i < state.sources.length; i++) {
-        orderedItems.add(state.sources[i].copyWith(customOrder: i));
+      final dbOrder = List<BookSourcePart>.from(await _bookSourceDao.allPart);
+      if (movedUrl != null && targetUrl != null && movedUrl != targetUrl) {
+        final fromIndex = dbOrder.indexWhere(
+          (s) => s.bookSourceUrl == movedUrl,
+        );
+        if (fromIndex >= 0) {
+          final moved = dbOrder.removeAt(fromIndex);
+          var insertAt = dbOrder.indexWhere(
+            (s) => s.bookSourceUrl == targetUrl,
+          );
+          if (insertAt < 0) {
+            // 目标不在库里（极端并发删除）：按原样插回，不破坏其它顺序。
+            insertAt = fromIndex;
+          } else if (after) {
+            insertAt++;
+          }
+          dbOrder.insert(insertAt, moved);
+        }
       }
-      state = state.copyWith(sources: orderedItems);
+      final orderedItems = <BookSourcePart>[];
+      for (var i = 0; i < dbOrder.length; i++) {
+        orderedItems.add(dbOrder[i].copyWith(customOrder: i));
+      }
       await _bookSourceDao.upOrder(bookSourcePartsList: orderedItems);
+      // 内存列表按当前可见排序重建，降序仍显示降序，不因落库顺序跳变。
+      state = state.copyWith(
+        sources: _sortSources(
+          List<BookSourcePart>.from(orderedItems),
+          state.sortType,
+          state.sortAscending,
+        ),
+      );
     } catch (e) {
       AppLog().put('BookSourceManage: 更新排序失败', error: e);
     } finally {
@@ -859,17 +948,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     }
   }
 
-  /// 反选（对应原项目 adapter.revertSelection Line 264-274）
-  void revertSelection() {
-    final newSelected = <BookSourcePart>[];
-    for (final source in state.sources) {
-      if (!state.selectedSourceUrls.contains(source.bookSourceUrl)) {
-        newSelected.add(source);
-      }
-    }
-    state = state.copyWith(selectedSources: newSelected);
-  }
-
   /// 区间选择（对应原项目 adapter.checkSelectedInterval Line 276-293）
   void checkSelectedInterval() {
     if (state.selectedSources.isEmpty) return;
@@ -898,144 +976,46 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     state = state.copyWith(selectedSources: newSelected);
   }
 
-  /// 保存选中书源到临时文件（对应原项目 saveToFile Line 126-165）
+  /// 保存选中书源到临时文件（对应上游 saveToFile）。
+  ///
+  /// 上游导出的是 `adapter.selection`——当前可见且被选中的项，按可见顺序。
+  /// 这里用 `visibleSelectedSources` 对齐；隐藏的跨筛选选中项不导出，
+  /// 也不再按“选中比例”回退到导出整个搜索结果。
   ///
   /// 返回保存的文件路径，失败返回 null
   Future<String?> saveSelectedToFile() async {
     try {
-      final selectedSources = state.visibleSelectedSources;
-      if (selectedSources.isEmpty) return null;
+      final visibleSelected = state.visibleSelectedSources;
+      if (visibleSelected.isEmpty) return null;
 
-      // 计算选中比例（对应原项目 selectedRate）
-      final selectedRate = selectedSources.length / state.sources.length;
-
-      List<BookSource> sourcesToExport;
-      if (selectedRate == 1.0) {
-        // 全选时导出当前搜索结果对应的全部书源
-        sourcesToExport = await _getBookSourcesForExport();
-      } else if (selectedRate < 0.3) {
-        // 选中较少时，逐个获取完整书源
-        sourcesToExport = [];
-        for (final part in selectedSources) {
-          final full = await _bookSourceDao.getBookSource(part.bookSourceUrl);
-          if (full != null) sourcesToExport.add(full);
-        }
-      } else {
-        // 选中较多时，从全部书源中过滤
-        final keys = selectedSources.map((s) => s.bookSourceUrl).toSet();
-        final allSources = await _getBookSourcesForExport();
-        sourcesToExport = allSources
-            .where((s) => keys.contains(s.bookSourceUrl))
-            .toList();
+      // 一次 IN 查询取回完整实体，再按可见顺序组装，避免 N 次单行查询。
+      final byUrl = {
+        for (final source
+            in await _bookSourceDao.getBookSources(
+              visibleSelected.map((s) => s.bookSourceUrl).toList(),
+            ))
+        source.bookSourceUrl: source,
+      };
+      final sourcesToExport = <BookSource>[];
+      for (final part in visibleSelected) {
+        final full = byUrl[part.bookSourceUrl];
+        if (full != null) sourcesToExport.add(full);
       }
+      if (sourcesToExport.isEmpty) return null;
 
-      // 写入临时文件（对应原项目 saveToFile Line 127-138）
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/shareBookSource.json');
       if (await file.exists()) {
         await file.delete();
       }
-      final jsonList = sourcesToExport
-          .map((source) => source.toJson())
-          .toList();
-      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
+      final jsonString = const JsonEncoder.withIndent('  ')
+          .convert(sourcesToExport.map((source) => source.toJson()).toList());
       await file.writeAsString(jsonString);
 
       return file.path;
     } catch (e) {
       AppLog().put('BookSourceManage: 保存书源到文件失败', error: e);
       return null;
-    }
-  }
-
-  /// 获取当前搜索/排序条件下的全部书源（对应原项目 getBookSources Line 167-249）
-  Future<List<BookSource>> _getBookSourcesForExport() async {
-    final searchKey = state.searchKey;
-    List<BookSource> data;
-
-    if (searchKey.isEmpty) {
-      data = await _bookSourceDao.all;
-    } else if (searchKey == BookSourceSearchKey.enabled) {
-      data = await _bookSourceDao.allEnabled;
-    } else if (searchKey == BookSourceSearchKey.disabled) {
-      data = await _bookSourceDao.allDisabled;
-    } else if (searchKey == BookSourceSearchKey.needLogin) {
-      data = await _bookSourceDao.allLogin;
-    } else if (searchKey == BookSourceSearchKey.noGroup) {
-      data = await _bookSourceDao.allNoGroup;
-    } else if (searchKey == BookSourceSearchKey.enabledExplore) {
-      data = await _bookSourceDao.allEnabledExplore;
-    } else if (searchKey == BookSourceSearchKey.disabledExplore) {
-      data = await _bookSourceDao.allDisabledExplore;
-    } else if (searchKey.startsWith(BookSourceSearchKey.groupPrefix)) {
-      final key = searchKey.substring(BookSourceSearchKey.groupPrefix.length);
-      data = await _bookSourceDao.groupSearch(key);
-    } else {
-      data = await _bookSourceDao.search(searchKey);
-    }
-
-    // 排序（对应原项目排序逻辑）
-    return _sortBookSources(data, state.sortType, state.sortAscending);
-  }
-
-  /// 排序完整书源列表（用于导出）
-  List<BookSource> _sortBookSources(
-    List<BookSource> data,
-    BookSourceSort sort,
-    bool sortAscending,
-  ) {
-    if (sortAscending) {
-      switch (sort) {
-        case BookSourceSort.weight:
-          return data..sort((a, b) => a.weight.compareTo(b.weight));
-        case BookSourceSort.name:
-          return data
-            ..sort((a, b) => a.bookSourceName.cnCompare(b.bookSourceName));
-        case BookSourceSort.url:
-          return data
-            ..sort((a, b) => a.bookSourceUrl.compareTo(b.bookSourceUrl));
-        case BookSourceSort.update:
-          return data
-            ..sort((a, b) => b.lastUpdateTime.compareTo(a.lastUpdateTime));
-        case BookSourceSort.respond:
-          return data..sort((a, b) => a.respondTime.compareTo(b.respondTime));
-        case BookSourceSort.enable:
-          return data..sort((a, b) {
-            var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
-            if (sortNum == 0) {
-              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
-            }
-            return sortNum;
-          });
-        case BookSourceSort.defaultSort:
-          return data;
-      }
-    } else {
-      switch (sort) {
-        case BookSourceSort.weight:
-          return data..sort((a, b) => b.weight.compareTo(a.weight));
-        case BookSourceSort.name:
-          return data
-            ..sort((a, b) => b.bookSourceName.cnCompare(a.bookSourceName));
-        case BookSourceSort.url:
-          return data
-            ..sort((a, b) => b.bookSourceUrl.compareTo(a.bookSourceUrl));
-        case BookSourceSort.update:
-          return data
-            ..sort((a, b) => a.lastUpdateTime.compareTo(b.lastUpdateTime));
-        case BookSourceSort.respond:
-          return data..sort((a, b) => b.respondTime.compareTo(a.respondTime));
-        case BookSourceSort.enable:
-          return data..sort((a, b) {
-            var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
-            if (sortNum == 0) {
-              sortNum = a.bookSourceName.cnCompare(b.bookSourceName);
-            }
-            return sortNum;
-          });
-        case BookSourceSort.defaultSort:
-          return data.reversed.toList();
-      }
     }
   }
 }

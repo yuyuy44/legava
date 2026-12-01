@@ -255,8 +255,8 @@ Future<void> _confirmBatchDeleteImpl({
     await notifier.deleteSources(selectedSources);
     if (!context.mounted) return;
     AppToast.showMessage(I18nFmt.deletedCountSources(selectedSources.length));
-    // 退出多选模式
-    notifier.clearSourceSelection();
+    // 只移除已删除项的选择，保留其它筛选下隐藏的跨筛选选择。
+    notifier.removeSourcesFromSelection(selectedSources);
   }
 }
 

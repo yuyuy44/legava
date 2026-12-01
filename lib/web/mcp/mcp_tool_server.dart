@@ -44,6 +44,42 @@ const Map<String, Object?> mcpServerInfo = {
 class McpToolServer {
   const McpToolServer._();
 
+  /// 对应上游 `debugMutex`：MCP 调试/校验是进程级独占通道。
+  ///
+  /// Dart 没有 Kotlin 的 tryLock，这里用一个布尔量实现同样的「抢占失败即报错」，
+  /// 防止两个 MCP 校验同时申请 Debug 会话、互相覆盖快照。
+  static bool _debugMutexHeld = false;
+
+  /// tools/call 的 requestId → 正在运行的校验会话。
+  ///
+  /// 用于 `notifications/cancelled` 精确定位；只登记 MCP 自己申请的会话，
+  /// 不会误停 UI 发起的校验。
+  static final Map<Object?, int> _activeChecks = <Object?, int>{};
+
+  static bool _tryAcquireDebugMutex() {
+    if (_debugMutexHeld) return false;
+    _debugMutexHeld = true;
+    return true;
+  }
+
+  static void _releaseDebugMutex() => _debugMutexHeld = false;
+
+  /// 取消 MCP 校验：只停止本工具登记、且仍是当前会话的校验。
+  static void _cancelCheck(Object? requestId) {
+    final session = _activeChecks.remove(requestId);
+    if (session == null) return;
+    final service = CheckSourceService();
+    if (Debug.currentCheckSession() == session) {
+      if (service.isRunning) {
+        // CheckSourceService.stop() 没有 sessionId 参数（本端是单例服务），
+        // 先确认当前会话仍是本工具申请的，再停止，避免误停 UI 的校验。
+        service.stop();
+      } else {
+        Debug.finishChecking(session);
+      }
+    }
+  }
+
   /// 处理 JSON-RPC 请求，返回响应 Map（通知返回 null）
   ///
   /// [id] 为请求 id（null 表示通知）；[method] 方法名；[params] 参数。
@@ -84,6 +120,8 @@ class McpToolServer {
             name ?? '',
             arguments ?? const {},
             progress: progress,
+            // 供 notifications/cancelled 按 requestId 定位并停止校验会话。
+            requestId: id,
           );
           final summary = progress?.summary;
           if (summary != null) text = '$text\n\n$summary';
@@ -111,7 +149,12 @@ class McpToolServer {
           return _error(id, -32002, e.toString());
         }
       case 'notifications/initialized':
+        return null;
       case 'notifications/cancelled':
+        // 标准 MCP 取消通知：{"method":"notifications/cancelled",
+        // "params":{"requestId": <tools/call 的 id>}}。Dart 端没有协程取消，
+        // 这里按 requestId 找到 MCP 校验会话并主动 stop。
+        _cancelCheck(params?['requestId']);
         return null;
       default:
         // 通用通知（notifications/*）：无响应体（对应上游 202 Accepted）
@@ -126,28 +169,41 @@ class McpToolServer {
   static List<Map<String, Object?>> get toolDefinitions => [
     {
       'name': 'save_source',
-      'description': '保存书源（format=js 提交 JS 单文件源码；format=json 提交声明式 JSON）',
+      'description':
+          '保存单个书源。纯 JavaScript 单文件源传脚本原文；声明式源传 BookSource JSON。'
+          'format 可省略，缺省时按内容自动识别（js|json）。',
       'inputSchema': {
         'type': 'object',
         'properties': {
+          'source': {
+            'type': 'string',
+            'description': 'JS 脚本原文或 BookSource JSON 对象',
+          },
           'format': {
             'type': 'string',
             'enum': ['json', 'js'],
+            'description': 'js|json；缺省时自动识别',
           },
-          'source': {'type': 'string'},
         },
-        'required': ['format', 'source'],
+        // 对齐上游：只有 source 必填，format 是可选提示。
+        'required': ['source'],
       },
     },
     {
       'name': 'list_sources',
-      'description': '列出书源（支持关键字与分组过滤）',
+      'description': '列出书源摘要，可按名称或 URL 子串过滤（大小写不敏感）。',
       'inputSchema': {
         'type': 'object',
         'properties': {
-          'keyword': {'type': 'string'},
-          'group': {'type': 'string'},
-          'limit': {'type': 'number'},
+          'search': {
+            'type': 'string',
+            'description': '名称或 URL 子串，大小写不敏感；上游标准参数',
+          },
+          // 本端兼容旧客户端；新客户端请用 search。
+          'keyword': {'type': 'string', 'description': 'search 的旧别名（兼容本端旧客户端）'},
+          // 以下两项是本端增强，上游 schema 没有，不与上游语义冲突。
+          'group': {'type': 'string', 'description': '本端增强：按分组过滤'},
+          'limit': {'type': 'number', 'description': '本端增强：限制返回条数，默认 100'},
         },
       },
     },
@@ -297,6 +353,7 @@ class McpToolServer {
     String name,
     Map<String, Object?> args, {
     McpProgress? progress,
+    Object? requestId,
   }) async {
     switch (name) {
       case 'save_source':
@@ -310,7 +367,7 @@ class McpToolServer {
       case 'debug_source':
         return _debugSource(args, progress);
       case 'check_source':
-        return _checkSource(args, progress);
+        return _checkSource(args, progress, requestId: requestId);
       case 'eval_js':
         return _evalJs(args);
       case 'get_cookies':
@@ -434,7 +491,11 @@ class McpToolServer {
     }
     final old = await appDb.bookSourceDao.getBookSource(source.bookSourceUrl);
     if (old != null && !old.equal(source)) {
+      // DAO.deleteByUrl 已在事务内级联清理校验状态（对应上游外键 CASCADE），
+      // 这里显式再清一次：即使 DAO 的清理分支后续调整，也不会把旧版本的
+      // 「校验失败」挂到新保存的规则上。
       await appDb.bookSourceDao.deleteByUrl(key: old.bookSourceUrl);
+      await CheckSourceService.clearCheckStatus(source.bookSourceUrl);
     }
     await appDb.bookSourceDao.insertBookSource(bookSource: source);
     return '已保存：${source.bookSourceName}\nbookSourceUrl: ${source.bookSourceUrl}';
@@ -448,56 +509,77 @@ class McpToolServer {
     Map<String, Object?> args,
     McpProgress? progress,
   ) async {
-    final url = (args['url'] as String?)?.trim() ?? '';
-    if (url.isEmpty) throw const NoStackTraceException('参数 url 不能为空');
-    final key = (args['key'] as String?)?.trim() ?? '';
-    if (key.isEmpty) throw const NoStackTraceException('参数 key 不能为空');
-    final timeoutSec = ((args['timeoutSec'] as num?)?.toInt() ?? 120).clamp(
-      10,
-      600,
-    );
-    final source = await appDb.bookSourceDao.getBookSource(url);
-    if (source == null) {
-      throw const NoStackTraceException('未找到书源，请检查书源地址');
-    }
-    final lines = <String>[];
-    final completer = Completer<void>();
-    // 临时回调收集日志（对应上游 McpDebugCollector）
-    final collector = _LogCollector(lines, completer, progress);
-    // 通道占用保护（对应上游 McpDebugCollector 的 tryAcquireCallback）
-    if (!Debug.tryAcquireCallback(collector)) {
+    // 与 check_source 共用上游 debugMutex 语义：MCP 调试/校验互不重叠。
+    if (!_tryAcquireDebugMutex()) {
       throw const NoStackTraceException('调试通道占用中，请稍后重试');
     }
     try {
-      await Debug.startDebugBook(source, key);
-      // 等待完成（state 1000）或超时
-      await completer.future.timeout(
-        Duration(seconds: timeoutSec),
-        onTimeout: () {},
+      final url = (args['url'] as String?)?.trim() ?? '';
+      if (url.isEmpty) throw const NoStackTraceException('参数 url 不能为空');
+      final key = (args['key'] as String?)?.trim() ?? '';
+      if (key.isEmpty) throw const NoStackTraceException('参数 key 不能为空');
+      final timeoutSec = ((args['timeoutSec'] as num?)?.toInt() ?? 120).clamp(
+        10,
+        600,
       );
-      final body = lines.isEmpty ? '（调试无输出）' : lines.join('\n');
-      final timedOut = !completer.isCompleted;
-      return truncate(
-        timedOut ? '$body\n\n[调试超时 ${timeoutSec}s，以上为已收到的部分日志]' : body,
-      );
+      final source = await appDb.bookSourceDao.getBookSource(url);
+      if (source == null) {
+        throw const NoStackTraceException('未找到书源，请检查书源地址');
+      }
+      final lines = <String>[];
+      final completer = Completer<void>();
+      // 临时回调收集日志（对应上游 McpDebugCollector）
+      final collector = _LogCollector(lines, completer, progress);
+      // 通道占用保护（对应上游 McpDebugCollector 的 tryAcquireCallback）
+      if (!Debug.tryAcquireCallback(collector)) {
+        throw const NoStackTraceException('调试通道占用中，请稍后重试');
+      }
+      try {
+        await Debug.startDebugBook(source, key);
+        // 等待完成（state 1000）或超时
+        await completer.future.timeout(
+          Duration(seconds: timeoutSec),
+          onTimeout: () {},
+        );
+        final body = lines.isEmpty ? '（调试无输出）' : lines.join('\n');
+        final timedOut = !completer.isCompleted;
+        return truncate(
+          timedOut ? '$body\n\n[调试超时 ${timeoutSec}s，以上为已收到的部分日志]' : body,
+        );
+      } finally {
+        // 对齐上游 McpDebugCollector 的 finally { Debug.cancelDebug(this) }：
+        // 超时/结束后仅清 callback 会让后台任务继续跑、debugSource 残留。
+        Debug.cancelDebug(destroy: true, owner: collector);
+      }
     } finally {
-      // 对齐上游 McpDebugCollector 的 finally { Debug.cancelDebug(this) }：
-      // 超时/结束后仅清 callback 会让后台任务继续跑、debugSource 残留。
-      Debug.cancelDebug(destroy: true, owner: collector);
+      _releaseDebugMutex();
     }
   }
 
   /// check_source（对应上游 check_source 工具）
   ///
   /// 按应用当前校验配置批量校验（单批最多 50 个），结果独立持久化。
+  ///
+  /// 对齐上游核心链路：debugMutex → Debug.tryStartCheckSession() →
+  /// service.start(sessionId) → 等待 started（5 秒）→ 每 250ms 轮询
+  /// Debug.getCheckSnapshot() → Debug.takeCheckSnapshot() 一次消费并汇总 →
+  /// 失败/取消时 stop 或 finishChecking。
+  ///
+  /// 残留差异（Dart 架构限制，已用等价手段覆盖）：
+  /// - 本端 [CheckSourceService.stop] 没有 sessionId 参数，取消前先校验
+  ///   `Debug.currentCheckSession()` 仍等于本工具申请的会话，避免误停 UI 校验；
+  /// - Dart 没有 Kotlin 的 CancellationException，`notifications/cancelled`
+  ///   通过 [requestId] 主动调用 [_cancelCheck] 停止当前会话。
   static Future<String> _checkSource(
     Map<String, Object?> args,
-    McpProgress? progress,
-  ) async {
+    McpProgress? progress, {
+    Object? requestId,
+  }) async {
     final urls =
         (args['urls'] as List?)
             ?.cast<String>()
-            .where((u) => u.trim().isNotEmpty)
+            .map((u) => u.trim())
+            .where((u) => u.isNotEmpty)
             .toSet()
             .toList() ??
         const [];
@@ -509,66 +591,227 @@ class McpToolServer {
       if (part == null) throw NoStackTraceException('未找到书源：$url');
       parts.add(part);
     }
-    final service = CheckSourceService();
-    if (service.isRunning) {
+
+    // 上游 debugMutex.tryLock()：抢不到就明确报忙，不等候、不重叠。
+    if (!_tryAcquireDebugMutex()) {
       throw const NoStackTraceException('调试通道占用中，请稍后重试');
     }
-    final completer = Completer<void>();
+    final service = CheckSourceService();
+    if (service.isRunning || Debug.currentCheckSession() != null) {
+      _releaseDebugMutex();
+      throw const NoStackTraceException('调试通道占用中，请稍后重试');
+    }
+
+    int? session;
+    var serviceRequested = false;
+    var registered = false;
     final owner = Object();
-    CheckSourceService.addListener(
-      owner,
-      onComplete: () {
-        if (!completer.isCompleted) completer.complete();
-      },
-      onProgress: (message, current, total) {
-        progress?.report(current, total, message);
-      },
-    );
     try {
-      if (!service.start(parts)) {
+      // 会话令牌必须在启动 service 之前申请；失败/取消时只清理这个会话。
+      session = Debug.tryStartCheckSession();
+      if (session == null) {
+        throw const NoStackTraceException('调试通道占用中，请稍后重试');
+      }
+      if (requestId != null) {
+        _activeChecks[requestId] = session;
+        registered = true;
+      }
+      CheckSourceService.addListener(
+        owner,
+        sessionId: session,
+        onProgress: (message, current, total) {
+          progress?.report(current, total, message);
+        },
+      );
+
+      serviceRequested = service.start(parts, sessionId: session);
+      if (!serviceRequested) {
         throw const NoStackTraceException('书源校验已在运行或通道被占用');
       }
-      await completer.future.timeout(const Duration(minutes: 10));
-      // 汇总（对应上游 renderCheckSummary）
-      final buffer = StringBuffer();
-      var passed = 0;
-      var failed = 0;
-      for (final task in service.tasks) {
-        final status = switch (task.status) {
-          CheckStatus.passed => '通过',
-          CheckStatus.failed => '失败',
-          CheckStatus.uncheckable => '无法校验',
-          CheckStatus.skipped => '跳过',
-          _ => '未完成',
-        };
-        if (task.status == CheckStatus.passed) passed++;
-        if (task.status == CheckStatus.failed) failed++;
-        buffer.writeln(
-          '${task.source.bookSourceName}（${task.source.bookSourceUrl}）: $status'
-          '${task.error != null && task.error!.isNotEmpty ? ' - ${task.error}' : ''}',
+
+      final sourcesByUrl = <String, BookSourcePart>{
+        for (final part in parts) part.bookSourceUrl: part,
+      };
+      final reportedUrls = <String>{};
+
+      // 等待 service 真正接管会话（上游也是 5 秒上限）。本端 start() 是同步
+      // markCheckServiceStarted，通常第一轮即通过；保留轮询以兼容异步启动。
+      final startedDeadline = DateTime.now().add(const Duration(seconds: 5));
+      while (!Debug.isCheckServiceStarted(session) &&
+          Debug.isCheckingSession(session) &&
+          DateTime.now().isBefore(startedDeadline)) {
+        _sendCheckProgress(
+          sourcesByUrl,
+          Debug.getCheckSnapshot(session, urls).results,
+          reportedUrls,
+          urls.length,
+          progress,
         );
+        await Future.delayed(const Duration(milliseconds: 100));
       }
-      buffer.write('合计：通过 $passed / 失败 $failed / 共 ${parts.length}');
-      return truncate(buffer.toString());
+      if (!Debug.isCheckServiceStarted(session)) {
+        if (Debug.currentCheckSession() != session) {
+          throw const NoStackTraceException('校验会话已失效，请重试');
+        }
+        throw const NoStackTraceException('校验服务未能启动，请将应用置于前台后重试');
+      }
+
+      // 上游按 250ms 轮询快照推进度；本端额外保留 10 分钟上限（原增强），
+      // 避免旧实现里 `completer.future.timeout(10min)` 丢失后的无限等待。
+      final deadline = DateTime.now().add(const Duration(minutes: 10));
+      while (Debug.isCheckingSession(session) &&
+          DateTime.now().isBefore(deadline)) {
+        if (Debug.currentCheckSession() != session) {
+          throw const NoStackTraceException('校验会话已失效，请重试');
+        }
+        _sendCheckProgress(
+          sourcesByUrl,
+          Debug.getCheckSnapshot(session, urls).results,
+          reportedUrls,
+          urls.length,
+          progress,
+        );
+        await Future.delayed(const Duration(milliseconds: 250));
+      }
+      if (Debug.isCheckingSession(session)) {
+        throw const NoStackTraceException('校验超时，已停止当前会话');
+      }
+
+      // 一次性消费结束会话快照并汇总（对应上游 takeCheckSnapshot）。
+      final snapshot = Debug.takeCheckSnapshot(session, urls);
+      _sendCheckProgress(
+        sourcesByUrl,
+        snapshot.results,
+        reportedUrls,
+        urls.length,
+        progress,
+      );
+      return truncate(
+        _renderCheckSummary(parts, snapshot.results, snapshot.messages),
+      );
+    } on Object catch (_) {
+      // 对齐上游 catch：服务已接管则 stop；否则只结束会话令牌。
+      if (session != null) {
+        if (serviceRequested &&
+            Debug.currentCheckSession() == session &&
+            service.isRunning) {
+          service.stop();
+        } else if (Debug.isCheckingSession(session)) {
+          Debug.finishChecking(session);
+        }
+      }
+      rethrow;
     } finally {
-      CheckSourceService.removeListener(owner);
+      if (registered && requestId != null) _activeChecks.remove(requestId);
+      if (session != null) CheckSourceService.removeListener(owner);
+      _releaseDebugMutex();
     }
+  }
+
+  /// 上游 sendCheckProgress：每个 URL 只上报一次已完成结果。
+  static void _sendCheckProgress(
+    Map<String, BookSourcePart> sourcesByUrl,
+    Map<String, CheckSourceResult> results,
+    Set<String> reportedUrls,
+    int total,
+    McpProgress? progress,
+  ) {
+    for (final entry in results.entries) {
+      final source = sourcesByUrl[entry.key];
+      if (source == null || !reportedUrls.add(entry.key)) continue;
+      progress?.report(
+        reportedUrls.length,
+        total,
+        '[${reportedUrls.length}/$total] ${_renderCheckResult(source, entry.value)}',
+      );
+    }
+  }
+
+  /// 对应上游 McpFormat.renderCheckResult
+  static String _renderCheckResult(
+    BookSourcePart source,
+    CheckSourceResult result,
+  ) {
+    final status = switch (result.status) {
+      CheckSourceStatus.passed => '通过',
+      CheckSourceStatus.failed => '失败',
+      CheckSourceStatus.uncheckable => '无法校验',
+      CheckSourceStatus.notCompleted => '未完成',
+    };
+    final detail = result.detail.isEmpty ? '' : ':${result.detail}';
+    return '[$status] ${source.bookSourceName}(${source.bookSourceUrl})$detail';
+  }
+
+  /// 对应上游 McpFormat.renderCheckSummary
+  static String _renderCheckSummary(
+    List<BookSourcePart> requested,
+    Map<String, CheckSourceResult> results,
+    Map<String, String> messages,
+  ) {
+    final failed = <String>[];
+    final passed = <String>[];
+    final uncheckable = <String>[];
+    final pending = <String>[];
+    for (final source in requested) {
+      final result = results[source.bookSourceUrl];
+      if (result == null) {
+        final message = messages[source.bookSourceUrl] ?? '';
+        final detail = message.isEmpty ? '' : ':$message';
+        pending.add(
+          '[未完成] ${source.bookSourceName}(${source.bookSourceUrl})$detail',
+        );
+        continue;
+      }
+      final line = _renderCheckResult(source, result);
+      switch (result.status) {
+        case CheckSourceStatus.failed:
+          failed.add(line);
+        case CheckSourceStatus.passed:
+          passed.add(line);
+        case CheckSourceStatus.uncheckable:
+          uncheckable.add(line);
+        case CheckSourceStatus.notCompleted:
+          pending.add(line);
+      }
+    }
+    void appendGroup(StringBuffer buffer, String title, List<String> lines) {
+      buffer.writeln('$title ${lines.length}/${requested.length}:');
+      if (lines.isEmpty) {
+        buffer.writeln('(无)');
+      } else {
+        for (final line in lines) {
+          buffer.writeln(line);
+        }
+      }
+      buffer.writeln();
+    }
+
+    final buffer = StringBuffer();
+    appendGroup(buffer, '失败', failed);
+    appendGroup(buffer, '通过', passed);
+    appendGroup(buffer, '无法校验', uncheckable);
+    appendGroup(buffer, '未完成', pending);
+    return buffer.toString().trimRight();
   }
 
   /// list_sources（对应上游 list_sources 工具）
   static Future<String> _listSources(Map<String, Object?> args) async {
-    final keyword = (args['keyword'] as String?)?.trim() ?? '';
+    // 上游契约是 search；keyword 只作为本端旧客户端的兼容别名。
+    final search =
+        ((args['search'] as String?) ?? (args['keyword'] as String?) ?? '')
+            .trim();
+    final needle = search.toLowerCase();
     final group = (args['group'] as String?)?.trim();
     final limit = (args['limit'] as num?)?.toInt() ?? 100;
     // 全量书源（list 展示 url/name/group/enabled/isJsSource）
     final all = await appDb.bookSourceDao.all;
-    final sources = keyword.isEmpty
+    final sources = needle.isEmpty
         ? all
         : all
               .where(
                 (s) =>
-                    s.bookSourceName.contains(keyword) ||
-                    s.bookSourceUrl.contains(keyword),
+                    s.bookSourceName.toLowerCase().contains(needle) ||
+                    s.bookSourceUrl.toLowerCase().contains(needle),
               )
               .toList();
     final filtered = group == null || group.isEmpty
@@ -614,6 +857,10 @@ class McpToolServer {
       final source = await appDb.bookSourceDao.getBookSource(url);
       if (source == null) continue;
       await appDb.bookSourceDao.deleteBookSource(source);
+      // 上游删除书源时 book_source_check_states 由外键 CASCADE 清理；
+      // 本端 DAO.deleteBookSource 已级联清理，这里再显式同步清 cache 状态，
+      // 避免重新导入同一 URL 时残留上一次的校验结果。
+      await CheckSourceService.clearCheckStatus(url);
       deleted++;
     }
     return jsonEncode({'deleted': deleted});

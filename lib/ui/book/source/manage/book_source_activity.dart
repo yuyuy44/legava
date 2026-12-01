@@ -59,10 +59,15 @@ class BookSourceManageScreen extends ConsumerStatefulWidget {
       _BookSourceManageScreenState();
 }
 
-class _BookSourceManageScreenState
-    extends ConsumerState<BookSourceManageScreen> {
+class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
+    with RestorationMixin {
   /// 搜索控制器
   final _searchController = TextEditingController();
+
+  /// 对应上游 onSaveInstanceState/onActivityCreated 保存的两个字段。
+  /// Route 级别的 restoration bucket 会在页面被系统回收/重建时恢复它们。
+  final RestorableString _restoredSearchKey = RestorableString('');
+  final RestorableInt _restoredCheckStatusFilter = RestorableInt(0);
 
   /// 当前进度 Snackbar 已切换到最终 N/N 短提示。
   bool _checkSnackBarIsFinal = false;
@@ -90,6 +95,21 @@ class _BookSourceManageScreenState
   /// 0 全部 / 1 需要检验 / 2 检验成功 / 3 检验失败 / 4 无法校验。
   int _checkStatusFilter = 0;
 
+  @override
+  String? get restorationId => 'book_source_manage';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_restoredSearchKey, 'sourceSearch');
+    registerForRestoration(_restoredCheckStatusFilter, 'checkStatusFilter');
+  }
+
+  /// 统一设置搜索词，顺手写入可恢复状态（对应上游 SearchView 的 query）。
+  void _setSearchKey(BookSourceManageNotifier notifier, String key) {
+    _restoredSearchKey.value = key;
+    notifier.setSearchKey(key);
+  }
+
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
@@ -113,6 +133,29 @@ class _BookSourceManageScreenState
     CheckSourceNotification.onOpenPage = () {};
     // 恢复校验（对应原项目 resumeCheckSource Line 530-537）
     _resumeCheckSource();
+    // 对应上游 onActivityCreated 恢复 sourceSearch / checkStatusFilter。
+    // notifier 是 keepAlive 的，但页面被系统回收重建时仍要按保存值复位。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final searchKey = _restoredSearchKey.value;
+      final rawFilter = _restoredCheckStatusFilter.value;
+      final filter = rawFilter.clamp(0, _checkStatusFilterValues.length - 1);
+      if (searchKey.isEmpty && filter == 0) return;
+      final current = ref.read(bookSourceManageProvider);
+      setState(() {
+        _searchController.text = searchKey;
+        _checkStatusFilter = filter;
+        _isInvalidFilter = searchKey == AppI18n.t('invalid_label');
+      });
+      final notifier = ref.read(bookSourceManageProvider.notifier);
+      if (filter != 0 &&
+          _checkStatusFilterValues[filter] != current.checkStatusFilter) {
+        notifier.setCheckStatusFilter(_checkStatusFilterValues[filter]);
+      }
+      if (searchKey.isNotEmpty && searchKey != current.searchKey) {
+        _setSearchKey(notifier, searchKey);
+      }
+    });
     // 【有意偏离上游】原项目 Line 154-156 首次进入会弹 SourceMBookHelp；
     // 本端按产品要求删除所有界面的首次弹窗，帮助改由菜单手动打开。
   }
@@ -133,6 +176,8 @@ class _BookSourceManageScreenState
       CheckSourceNotification.onOpenPage = null;
     }
     _searchController.dispose();
+    _restoredSearchKey.dispose();
+    _restoredCheckStatusFilter.dispose();
     super.dispose();
   }
 
@@ -214,7 +259,7 @@ class _BookSourceManageScreenState
         // 搜索状态下按返回清空搜索（对应原项目 searchView.setQuery("", true)）
         if (_showSearchBar) {
           _searchController.clear();
-          notifier.setSearchKey('');
+          _setSearchKey(notifier, '');
           setState(() {
             _showSearchBar = false;
             _isInvalidFilter = false;
@@ -267,6 +312,7 @@ class _BookSourceManageScreenState
         ],
         onChanged: (value) {
           if (value == null) return;
+          _restoredCheckStatusFilter.value = value;
           setState(() => _checkStatusFilter = value);
           if (checkSourceService.isRunning) {
             _checkSnackBarSuspended = true;
@@ -313,7 +359,7 @@ class _BookSourceManageScreenState
             TextButton(
               onPressed: () {
                 _searchController.clear();
-                notifier.setSearchKey('');
+                _setSearchKey(notifier, '');
                 setState(() {
                   _showSearchBar = false;
                   _isInvalidFilter = false;
@@ -391,7 +437,7 @@ class _BookSourceManageScreenState
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
             _searchController.clear();
-            notifier.setSearchKey('');
+            _setSearchKey(notifier, '');
             setState(() {
               _showSearchBar = false;
               // 退出时要解锁，否则下次手动搜索仍是只读
@@ -430,7 +476,7 @@ class _BookSourceManageScreenState
                   tooltip: 'cancel'.getString(context),
                   onPressed: () {
                     _searchController.clear();
-                    notifier.setSearchKey('');
+                    _setSearchKey(notifier, '');
                     // 用户手动清空 → 已脱离「校验结果视图」语义
                     if (_isInvalidFilter) {
                       setState(() {
@@ -451,7 +497,7 @@ class _BookSourceManageScreenState
                 _isInvalidFilter = false;
               });
             }
-            notifier.setSearchKey(value);
+            _setSearchKey(notifier, value);
           },
           onSubmitted: (value) {
             // 对应原项目 onQueryTextSubmit 返回 false（不做额外操作）
@@ -542,7 +588,7 @@ class _BookSourceManageScreenState
               FilledButton.tonal(
                 onPressed: () {
                   _searchController.clear();
-                  notifier.setSearchKey('');
+                  _setSearchKey(notifier, '');
                   setState(() {
                     _showSearchBar = false;
                     _isInvalidFilter = false;
@@ -608,7 +654,12 @@ class _BookSourceManageScreenState
       selectedIndices: _getSelectedIndices(state),
       onReorder: (oldIndex, newIndex) {
         if (isManualSort) {
-          _handleReorder(oldIndex, newIndex, notifier, state);
+          // Flutter 的 newIndex 已按“先移除再插入”调整过；newIndex > oldIndex
+          // 表示在可见列表里向下移动。DB 的 custom_order 是升序，降序视图里
+          // 视觉方向要翻转，和上游 `if (sortAscending) after else !after` 一致。
+          final displayAfter = newIndex > oldIndex;
+          final dbAfter = state.sortAscending ? displayAfter : !displayAfter;
+          _handleReorder(oldIndex, newIndex, notifier, state, dbAfter);
         }
       },
       onReorderCommit: isManualSort
@@ -764,10 +815,11 @@ class _BookSourceManageScreenState
       },
       callback: SelectActionBarCallback(
         onSelectAll: (all) {
+          // 上游 selectAll(false) 走 adapter.revertSelection，只切当前可见项。
           if (all) {
             notifier.selectAllSources();
           } else {
-            notifier.clearSourceSelection();
+            notifier.revertSelection();
           }
         },
         onRevertSelection: notifier.revertSelection,
@@ -795,12 +847,26 @@ class _BookSourceManageScreenState
     int newIndex,
     BookSourceManageNotifier notifier,
     BookSourceManageState state,
+    bool dbAfter,
   ) {
     // onReorderItem 已按 Flutter 约定调整过 newIndex（向下移动时减一），
     // 这里不能再减一次，否则轻量排序和原生排序都会错位一格。
     final newSources = List<BookSourcePart>.from(state.sources);
     final item = newSources.removeAt(oldIndex);
     newSources.insert(newIndex, item);
+
+    // 上游 onClearView 取的是最终可见列表里的相邻项作为 target：
+    // 向下移动取前一项，向上移动取后一项。after 则由调用方按升降序翻转。
+    final displayAfter = newIndex > oldIndex;
+    final targetIndex = displayAfter ? newIndex - 1 : newIndex + 1;
+    final targetUrl = (targetIndex >= 0 && targetIndex < newSources.length)
+        ? newSources[targetIndex].bookSourceUrl
+        : null;
+    notifier.setPendingReorder(
+      movedUrl: item.bookSourceUrl,
+      targetUrl: targetUrl,
+      after: dbAfter,
+    );
 
     // 拖动中只更新内存顺序，保证跟手；customOrder 在松手时统一落库。
     notifier.previewOrder(newSources);
@@ -838,42 +904,42 @@ class _BookSourceManageScreenState
         break;
       case 'filter_enabled':
         _searchController.text = BookSourceSearchKey.enabled;
-        notifier.setSearchKey(BookSourceSearchKey.enabled);
+        _setSearchKey(notifier, BookSourceSearchKey.enabled);
         setState(() {
           _showSearchBar = true;
         });
         break;
       case 'filter_disabled':
         _searchController.text = BookSourceSearchKey.disabled;
-        notifier.setSearchKey(BookSourceSearchKey.disabled);
+        _setSearchKey(notifier, BookSourceSearchKey.disabled);
         setState(() {
           _showSearchBar = true;
         });
         break;
       case 'filter_need_login':
         _searchController.text = BookSourceSearchKey.needLogin;
-        notifier.setSearchKey(BookSourceSearchKey.needLogin);
+        _setSearchKey(notifier, BookSourceSearchKey.needLogin);
         setState(() {
           _showSearchBar = true;
         });
         break;
       case 'filter_no_group':
         _searchController.text = BookSourceSearchKey.noGroup;
-        notifier.setSearchKey(BookSourceSearchKey.noGroup);
+        _setSearchKey(notifier, BookSourceSearchKey.noGroup);
         setState(() {
           _showSearchBar = true;
         });
         break;
       case 'filter_enabled_explore':
         _searchController.text = BookSourceSearchKey.enabledExplore;
-        notifier.setSearchKey(BookSourceSearchKey.enabledExplore);
+        _setSearchKey(notifier, BookSourceSearchKey.enabledExplore);
         setState(() {
           _showSearchBar = true;
         });
         break;
       case 'filter_disabled_explore':
         _searchController.text = BookSourceSearchKey.disabledExplore;
-        notifier.setSearchKey(BookSourceSearchKey.disabledExplore);
+        _setSearchKey(notifier, BookSourceSearchKey.disabledExplore);
         setState(() {
           _showSearchBar = true;
         });
@@ -884,7 +950,7 @@ class _BookSourceManageScreenState
           final groupName = action.substring('filter_group:'.length);
           final searchKey = '${BookSourceSearchKey.groupPrefix}$groupName';
           _searchController.text = searchKey;
-          notifier.setSearchKey(searchKey);
+          _setSearchKey(notifier, searchKey);
           setState(() {
             _showSearchBar = true;
           });
@@ -941,6 +1007,7 @@ class _BookSourceManageScreenState
         AppConfig.instance.showSourceCheckStatus =
             !AppConfig.instance.showSourceCheckStatus;
         if (!AppConfig.instance.showSourceCheckStatus) {
+          _restoredCheckStatusFilter.value = 0;
           setState(() => _checkStatusFilter = 0);
           notifier.setCheckStatusFilter('');
         }
@@ -1285,8 +1352,8 @@ class _BookSourceManageScreenState
   ) async {
     final currentState = ref.read(bookSourceManageProvider);
 
-    // 1. 获取选中的书源
-    final selectedSources = currentState.selectedSources;
+    // 1. 获取当前可见且选中的书源（对齐上游 adapter.selection）
+    final selectedSources = currentState.visibleSelectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
       AppToast.showMessage(
@@ -1778,7 +1845,7 @@ class _BookSourceManageScreenState
         // BookSourceItem 的 Debug.isChecking 门控负责，不在这里清选择。
         final searchKey = AppI18n.t('invalid_label');
         _searchController.text = searchKey;
-        notifier.setSearchKey(searchKey);
+        _setSearchKey(notifier, searchKey);
         setState(() {
           _showSearchBar = true;
           // 标记为「结果视图」：关键词只读，避免点出光标

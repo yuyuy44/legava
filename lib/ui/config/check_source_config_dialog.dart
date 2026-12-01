@@ -3,8 +3,6 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,15 +46,12 @@ class _CheckSourceConfigDialogState
     super.initState();
     // 对应原项目 Line 63: binding.checkSourceTimeout.setText((timeout / 1000).toString())
     _timeoutController.text = (CheckSource.timeout ~/ 1000).toString();
-    // 上游 CheckSourceConfig 初始化：
+    // 上游初始化只设置下游的 enabled 链：
     // checkCategory.isEnabled = checkInfo; checkContent.isEnabled = checkCategory。
-    // 若旧配置中搜索/发现全关，详情区整体禁用。
-    _infoSectionDisabled = !_checkSearch && !_checkDiscovery;
-    if (_infoSectionDisabled) {
-      _checkInfo = false;
-      _checkCategory = false;
-      _checkContent = false;
-    }
+    // 搜索/发现即便全关，也不在这里清空已保存的 info/category/content 值；
+    // enabled 链由下面 CheckboxListTile 的 `enabled` 表达式按当前值推导。
+    // 点击搜索/发现触发的链式禁用仍保留在 _disableInfoSection()。
+    _infoSectionDisabled = false;
   }
 
   @override
@@ -202,7 +197,7 @@ class _CheckSourceConfigDialogState
   }
 
   /// 保存配置
-  void _saveConfig() {
+  Future<void> _saveConfig() async {
     final text = _timeoutController.text.trim();
 
     // 验证超时时间
@@ -229,9 +224,10 @@ class _CheckSourceConfigDialogState
     CheckSource.checkCategory = _checkCategory;
     CheckSource.checkContent = _checkContent;
 
-    // 3. 调用 putConfig() 保存配置到缓存（对应原项目 Line 98）
-    unawaited(CheckSource.putConfig());
-
+    // 3. 先落盘再关闭弹窗（对应原项目 Line 98）：
+    // 异步写缓存未完成时 pop，用户立刻重开弹窗会读到旧配置。
+    await CheckSource.putConfig();
+    if (!mounted) return;
     Navigator.pop(context);
   }
 }

@@ -9,11 +9,10 @@ import 'package:legava/models/debug.dart'; // Debug
 
 import 'package:drift/drift.dart';
 
-import '../../constants/app_const.dart'; // AppConst（校验状态 cache 前缀）
 import '../../constants/app_pattern.dart'; // AppPattern
+import '../../services/check_source_service.dart'; // CheckSourceService（删除书源时级联清校验状态）
 import '../../utils/string_extensions.dart'; // cnCompare（中文拼音排序）
 import '../app_database_schema.dart';
-import 'cache_dao.dart'; // CacheDao（删除书源时级联清校验状态）
 import '../entities/book_source.dart' as bs;
 import '../entities/book_source_part.dart'; // BookSourcePart
 import '../entities/rule/book_info_rule.dart';
@@ -297,6 +296,18 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 插入/更新/删除方法 ====================
 
+  /// 删除书源时级联清理校验状态（对应上游外键 CASCADE）。
+  ///
+  /// 校验详情既存 cache（状态/时间/指纹/日志），也镜像在
+  /// `book_source_check_states` 表里；两边都要清，否则重新导入同一 URL
+  /// 后仍会显示上一次的失败详情，详情搜索也会命中旧记录。
+  Future<void> _clearCheckStatusForDelete(String url) async {
+    await CheckSourceService.clearCheckStatus(url);
+    await (delete(attachedDatabase.bookSourceCheckStates)
+          ..where((tbl) => tbl.bookSourceUrl.equals(url)))
+        .go();
+  }
+
   /// 插入书源（对应原项目 insert）
   ///
   /// 支持单个插入和批量插入：
@@ -348,12 +359,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
       await SearchBookDao(attachedDatabase)
           .deleteByOrigin(bookSource.bookSourceUrl);
-      // 级联清理校验状态：原项目靠 BookSourceCheckState 的外键 CASCADE，
-      // legava 存在通用 cache 表里，必须按前缀手动删，否则重新导入
-      // 同一个书源时仍会显示上一次的「校验失败」
-      await CacheDao(attachedDatabase).deleteByKey(
-        '${AppConst.checkStatusCachePrefix}${bookSource.bookSourceUrl}',
-      );
+      await _clearCheckStatusForDelete(bookSource.bookSourceUrl);
       await (delete(
             bookSources,
           )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
@@ -379,9 +385,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       if (key != null) {
         // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
         await SearchBookDao(attachedDatabase).deleteByOrigin(key);
-        // 级联清理校验状态（同 deleteBookSource 的说明）
-        await CacheDao(attachedDatabase)
-            .deleteByKey('${AppConst.checkStatusCachePrefix}$key');
+        await _clearCheckStatusForDelete(key);
         // 对应原项目 BookSourceDao.kt Line 267-268
         // delete from book_sources where bookSourceUrl = :key
         await (delete(
@@ -398,11 +402,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
               .map((item) => item.bookSourceUrl)
               .toList(growable: false),
         );
-        // 级联清理校验状态（同 deleteBookSource 的说明）
         for (final item in bookSourcesList) {
-          await CacheDao(attachedDatabase).deleteByKey(
-            '${AppConst.checkStatusCachePrefix}${item.bookSourceUrl}',
-          );
+          await _clearCheckStatusForDelete(item.bookSourceUrl);
         }
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
@@ -428,11 +429,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       await SearchBookDao(attachedDatabase).deleteByOrigins(
         sources.map((source) => source.bookSourceUrl).toList(growable: false),
       );
-      // 级联清理校验状态（同 deleteBookSource 的说明）
       for (final source in sources) {
-        await CacheDao(attachedDatabase).deleteByKey(
-          '${AppConst.checkStatusCachePrefix}${source.bookSourceUrl}',
-        );
+        await _clearCheckStatusForDelete(source.bookSourceUrl);
       }
       await batch((b) {
         for (final source in sources) {
@@ -933,8 +931,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     final query = customSelect(
       '${_partSelect}WHERE b.book_source_name LIKE ? '
       'OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? '
-      'OR b.book_source_comment LIKE ? OR COALESCE(c.detail, '
-      ') LIKE ? '
+      'OR b.book_source_comment LIKE ? OR COALESCE(c.detail, \'\') LIKE ? '
       'ORDER BY b.custom_order ASC',
       variables: [
         Variable.withString(pattern),
@@ -943,7 +940,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
         Variable.withString(pattern),
         Variable.withString(pattern),
       ],
-      readsFrom: {bookSources},
+      // _partSelect LEFT JOIN 了 book_source_check_states（别名 c），
+      // 必须把两张表都登记为依赖，校验详情变化才会触发 watch 重查。
+      readsFrom: {bookSources, attachedDatabase.bookSourceCheckStates},
     );
     return query.watch().map((rows) {
       return rows.map(_partFromRow).toList();

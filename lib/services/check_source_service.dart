@@ -60,21 +60,11 @@ enum CheckStatus {
   /// 跳过
   skipped,
 
-  /// 不可校验（非 HTTP 书源：本地文件 / JS 单文件 / 定时任务书源）
+  /// 不可校验（域名未检查：源地址不是 http 链接）
   ///
-  /// 与 failed 区分：这类源根本没有可请求的搜索入口，
-  /// 计入失败会让校验结果失真（对应上游 BookSourceCheckState 的不可校验态）。
+  /// 与上游一致：先按配置走搜索/发现等校验；只有全部检查通过且
+  /// `domainUnchecked == true` 时，才把最终结果降级为 UNCHECKABLE。
   uncheckable,
-}
-
-/// 书源是否具备可校验入口（对应上游 `isJsSource() || searchUrl 非空`）
-///
-/// http/https 源走搜索入口；mainJs 非空的 JS 源即使 URL 不是 http(s)，
-/// 也由 WebBook 的 JS 入口完成校验。`file://`、`auto_task:` 等仍不可校验。
-bool isCheckableSource(BookSource source) {
-  if (source.isJsSource) return true;
-  final url = source.bookSourceUrl.trim().toLowerCase();
-  return url.startsWith('http://') || url.startsWith('https://');
 }
 
 /// 校验项枚举
@@ -168,6 +158,8 @@ class CheckSourceService {
     // 并发远超缓存上限时，任务会疯狂争抢同一批 runtime：排队等锁 +
     // 频繁淘汰重建引擎，批量校验（数百个书源）跑着跑着就停住。
     // 这里并发再高也无收益——JS 求值是同步阻塞主 isolate 的。
+    // 上游 threadCount 上限为 9；本端取 8 是桌面端 JS 同步执行的
+    // 性能策略差异，刻意不强制对齐。
     return v > 8 ? 8 : v;
   }
 
@@ -316,6 +308,13 @@ class CheckSourceService {
       AppLog().putDebug('书源调试通道占用中，无法开始校验');
       return false;
     }
+    // 对应上游 CheckSourceService.check()：mark 失败则服务不接管会话，
+    // 本端还要主动结束自己刚申请的会话，避免后续一直提示通道占用。
+    if (!Debug.markCheckServiceStarted(session)) {
+      Debug.finishChecking(session);
+      AppLog().putDebug('校验会话未能启动，已结束本次会话');
+      return false;
+    }
     _sessionId = session;
     // 校验期间主 isolate 兜底求值只给 5 秒；worker 仍失败回落时，
     // 单条脚本最多冻结 UI 5 秒而不是 60 秒。
@@ -325,8 +324,6 @@ class CheckSourceService {
       session,
       sources.map((source) => source.bookSourceUrl),
     );
-    // 对应上游 service 里的 markCheckServiceStarted
-    Debug.markCheckServiceStarted(session);
 
     // 新一轮检查：清空上一轮收集的缺口，避免跨批次累积
     missingPackagesBySource.clear();
@@ -681,49 +678,26 @@ class CheckSourceService {
         return;
       }
 
-      // 非 HTTP 书源（本地文件/JS 单文件/定时任务书源）没有可请求的搜索入口，
-      // 不能按"失败"处理：标记为不可校验并说明原因（对应上游 check 状态扩展）。
-      if (!isCheckableSource(source)) {
-        task.status = CheckStatus.uncheckable;
-        task.error = AppI18n.t('source_not_checkable');
+      // 登记本次校验 Revision：写回时用它做乐观锁。
+      // 与上游 DAO 一致：当前库里的 lastUpdateTime / checkRevision /
+      // sourceRevision 与任务携带值不一致时不进入校验、也不写任何 DB。
+      final checkRevision = await beginCheck(task.source, source);
+      if (checkRevision == null) {
+        final message = AppI18n.t('source_changed_skip_check_result');
+        task.status = CheckStatus.skipped;
+        task.error = message;
         task.duration = DateTime.now()
             .difference(task.startTime!)
             .inMilliseconds;
-        await saveCheckStatus(
-          source.bookSourceUrl,
-          state: CheckStatus.uncheckable.name,
-          detail: task.error,
-          source: source,
-        );
         final session = _sessionId;
         if (session != null) {
-          Debug.updateCheckMessage(
-            session,
-            source.bookSourceUrl,
-            task.error ?? '',
-          );
+          Debug.updateCheckMessage(session, source.bookSourceUrl, message);
           Debug.recordCheckResult(
             session,
             source.bookSourceUrl,
-            CheckSourceResult(CheckSourceStatus.uncheckable, task.error ?? ''),
+            CheckSourceResult(CheckSourceStatus.notCompleted, message),
           );
         }
-        _updateProgressAfterTask(task.source.bookSourceName);
-        return;
-      }
-
-      // 登记本次校验 Revision：写回时用它做乐观锁，避免覆盖校验期间
-      // 的用户编辑（对应上游 beginCheck）。
-      if (source.lastUpdateTime != task.source.lastUpdateTime) {
-        task.status = CheckStatus.skipped;
-        task.error = AppI18n.t('source_changed_skip_check_result');
-        _updateProgressAfterTask(task.source.bookSourceName);
-        return;
-      }
-      final checkRevision = await beginCheck(source);
-      if (checkRevision == null) {
-        task.status = CheckStatus.skipped;
-        task.error = AppI18n.t('source_changed_skip_check_result');
         _updateProgressAfterTask(task.source.bookSourceName);
         return;
       }
@@ -878,11 +852,12 @@ class CheckSourceService {
             ? Debug.getRespondTimeInSession(
                 session,
                 source.bookSourceUrl,
-                succeeded: task.status == CheckStatus.passed,
+                // 上游判断是 `status != FAILED`：UNCHECKABLE 也按成功计时。
+                succeeded: task.status != CheckStatus.failed,
               )
             : Debug.getRespondTime(
                 source.bookSourceUrl,
-                succeeded: task.status == CheckStatus.passed,
+                succeeded: task.status != CheckStatus.failed,
               );
         task.duration = DateTime.now()
             .difference(task.startTime!)
@@ -1112,18 +1087,41 @@ class CheckSourceService {
   /// 批量读取校验状态（返回 url → state）
   ///
   /// 一次查 cache 表；循环里逐个 [getCheckStatus] 在书源上千时是 N 次查询。
-  /// 与单条版本一致：没有记录的书源不出现在结果里。
+  /// 同时批量取回内容指纹：cache 只存 `state|detail` 字符串，无法把
+  /// sourceRevision 塞进同一条记录，所以用独立 key 做等价校验——上游
+  /// `BookSourceDao.update()` 在内容变化时重置状态，这里让旧状态直接不返回，
+  /// 避免规则改了仍显示上一次的通过/失败。
   static Future<Map<String, String>> getCheckStatuses(
     List<String> bookSourceUrls,
   ) async {
     if (bookSourceUrls.isEmpty) return {};
     try {
-      final keys = bookSourceUrls.map(_checkStatusCacheKey).toList();
-      final values = await appDb.cacheDao.getValues(keys);
+      final statusKeys = bookSourceUrls.map(_checkStatusCacheKey).toList();
+      final revisionKeys = bookSourceUrls.map(_checkSourceRevisionCacheKey).toList();
+      final snapshot = await appDb.runInTransaction(() async {
+        final values = await appDb.cacheDao.getValues([
+          ...statusKeys,
+          ...revisionKeys,
+        ]);
+        final sources = await appDb.bookSourceDao.getBookSources(bookSourceUrls);
+        return (
+          values: values,
+          sources: {for (final s in sources) s.bookSourceUrl: s},
+        );
+      });
       final result = <String, String>{};
       for (final url in bookSourceUrls) {
-        final value = values[_checkStatusCacheKey(url)];
+        final value = snapshot.values[_checkStatusCacheKey(url)];
         if (value == null || value.isEmpty) continue;
+        final current = snapshot.sources[url];
+        final storedRev = snapshot.values[_checkSourceRevisionCacheKey(url)];
+        if (current != null &&
+            storedRev != null &&
+            storedRev.isNotEmpty &&
+            storedRev != checkContentOf(current)) {
+          lastCheckStatus.remove(url);
+          continue;
+        }
         result[url] = value.split('|').first;
       }
       lastCheckStatus.addAll(result);
@@ -1184,23 +1182,36 @@ class CheckSourceService {
     }
   }
 
-  /// 开始校验单源前登记 Revision（对应上游 beginCheck）。
-  static Future<String?> beginCheck(BookSource source) async {
+  /// 开始校验单源前登记 Revision（对应上游 `BookSourceDao.beginCheck`）。
+  ///
+  /// 先用当前库里的 part 与任务携带的 part 比对 lastUpdateTime /
+  /// checkRevision / sourceRevision；任一不一致就返回 null，不写任何 DB。
+  /// 一致时一次性把状态重置为 NEEDS_CHECK，并返回新 revision 供写回时
+  /// 做乐观锁。[currentSource] 只用来生成本端等价的 sourceRevision 指纹。
+  static Future<String?> beginCheck(
+    BookSourcePart selected,
+    BookSource currentSource,
+  ) async {
     try {
       return await driftDb.transaction(() async {
-        final current = await appDb.bookSourceDao.getBookSource(
-          source.bookSourceUrl,
+        final current = await appDb.bookSourceDao.getBookSourcePart(
+          selected.bookSourceUrl,
         );
-        if (current == null) return null;
+        if (current == null ||
+            current.lastUpdateTime != selected.lastUpdateTime ||
+            current.checkRevision != selected.checkRevision ||
+            current.sourceRevision != selected.sourceRevision) {
+          return null;
+        }
         final revision =
             '${DateTime.now().millisecondsSinceEpoch}-${Random.secure().nextInt(1 << 30)}';
         await driftDb
             .into(driftDb.bookSourceCheckStates)
             .insert(
               BookSourceCheckStatesCompanion.insert(
-                bookSourceUrl: source.bookSourceUrl,
+                bookSourceUrl: selected.bookSourceUrl,
                 revision: Value(revision),
-                sourceRevision: Value(checkContentOf(source)),
+                sourceRevision: Value(checkContentOf(currentSource)),
                 status: const Value('NEEDS_CHECK'),
                 checkedAt: const Value(0),
                 detail: const Value(''),
@@ -1244,6 +1255,7 @@ class CheckSourceService {
                   .getSingleOrNull();
           if (checkState == null ||
               checkState.revision != selectedCheckRevision ||
+              checkState.status != 'NEEDS_CHECK' ||
               checkState.sourceRevision != checkContentOf(current)) {
             return false;
           }
