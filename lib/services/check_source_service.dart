@@ -419,11 +419,7 @@ class CheckSourceService {
   void notifyCurrentProgress() {
     if (!_isRunning) return;
     // 只重播当前进度，不能走 _updateProgressAfterTask（那会把已完成数加一）。
-    _updateProgress(
-      '',
-      _finishedCount.clamp(0, _tasks.length),
-      _tasks.length,
-    );
+    _updateProgress('', _finishedCount.clamp(0, _tasks.length), _tasks.length);
   }
 
   /// 结束当前校验会话（对应上游 finishCheckSession）
@@ -667,11 +663,21 @@ class CheckSourceService {
         task.source.bookSourceUrl,
       );
       if (source == null) {
+        final message = AppI18n.t('source_not_exists');
         task.status = CheckStatus.skipped;
-        task.error = AppI18n.t('source_not_exists');
+        task.error = message;
         task.duration = DateTime.now()
             .difference(task.startTime!)
             .inMilliseconds;
+        final session = _sessionId;
+        if (session != null) {
+          Debug.updateFinalMessage(session, task.source.bookSourceUrl, message);
+          Debug.recordCheckResult(
+            session,
+            task.source.bookSourceUrl,
+            const CheckSourceResult(CheckSourceStatus.notCompleted, '书源已删除'),
+          );
+        }
 
         // 更新进度
         _updateProgressAfterTask(task.source.bookSourceName);
@@ -1097,13 +1103,17 @@ class CheckSourceService {
     if (bookSourceUrls.isEmpty) return {};
     try {
       final statusKeys = bookSourceUrls.map(_checkStatusCacheKey).toList();
-      final revisionKeys = bookSourceUrls.map(_checkSourceRevisionCacheKey).toList();
+      final revisionKeys = bookSourceUrls
+          .map(_checkSourceRevisionCacheKey)
+          .toList();
       final snapshot = await appDb.runInTransaction(() async {
         final values = await appDb.cacheDao.getValues([
           ...statusKeys,
           ...revisionKeys,
         ]);
-        final sources = await appDb.bookSourceDao.getBookSources(bookSourceUrls);
+        final sources = await appDb.bookSourceDao.getBookSources(
+          bookSourceUrls,
+        );
         return (
           values: values,
           sources: {for (final s in sources) s.bookSourceUrl: s},
@@ -1418,7 +1428,9 @@ class CheckSourceService {
       final rows = await appDb.bookSourceDao.getGroupMigrationRows();
       final updates = <String, String>{};
       for (final row in rows) {
-        final parts = row.group.splitNotBlankByRegex(AppPattern.splitGroupRegex);
+        final parts = row.group.splitNotBlankByRegex(
+          AppPattern.splitGroupRegex,
+        );
         var changed = false;
         final fixed = <String>[];
         for (final g in parts) {
@@ -1457,6 +1469,11 @@ class CheckSourceService {
         _checkSourceRevisionCacheKey(bookSourceUrl),
       );
       await appDb.cacheDao.deleteByKey(_checkLogCacheKey(bookSourceUrl));
+      // 上游状态表由外键级联删除；legava 的 cache 与状态表是双写，
+      // 这里必须同步删除，否则 JOIN 查询仍会读到旧 checkStatus/detail。
+      await (driftDb.delete(
+        driftDb.bookSourceCheckStates,
+      )..where((t) => t.bookSourceUrl.equals(bookSourceUrl))).go();
     } catch (_) {
       // 清理失败不影响删除流程
     }

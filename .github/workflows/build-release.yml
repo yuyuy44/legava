@@ -340,6 +340,11 @@ jobs:
           cat ios/Flutter/Rust.xcconfig
           echo "OK: legava_http_request 已导出（device + simulator）"
 
+      # 直接 xcodebuild 不再经过 `flutter build ios` 的 config-only 步骤，
+      # 必须显式生成 Generated.xcconfig / flutter_export_environment.sh。
+      - name: Generate iOS Flutter config
+        run: flutter build ios --config-only --release
+
       - name: Install CocoaPods dependencies
         # CDN / 网络异常时不要让整个 job 卡到 90 分钟
         timeout-minutes: 15
@@ -347,14 +352,31 @@ jobs:
           cd ios
           pod install
 
-      # --release --no-codesign 无需签名证书：Flutter 会跳过 IPA 打包
-      # （该步骤才需要证书），仅产出未签名的 .xcarchive。
+      # Flutter 3.50 的 `flutter build ios --release --no-codesign` 仍会在
+      # Xcode 构建成功后检查 DEVELOPMENT_TEAM，并在 CI 无 Apple 账号时报错。
+      # 这里直接调用 xcodebuild 生成未签名的 Runner.app：
+      # - CODE_SIGNING_ALLOWED=NO 明确禁用签名；
+      # - 不经过 Flutter 的 Development Team 检查；
+      # - 后续步骤仍严格校验 executable/native symbols，真实编译错误不会通过。
       - name: Build app bundle (unsigned)
-        # 正常 10-15 分钟；给足余量，但绝不允许再出现 40+ 分钟无输出的挂起。
-        # 已关闭 SPM（pubspec.yaml），避免 xcodebuild -resolvePackageDependencies
-        # 无超时等待网络。
         timeout-minutes: 30
-        run: flutter build ios --release --no-codesign
+        run: |
+          set -e
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            build
+          test -f build/ios/Build/Products/Release-iphoneos/Runner.app/Runner
+          mkdir -p build/ios/iphoneos
+          rm -rf build/ios/iphoneos/Runner.app
+          cp -R build/ios/Build/Products/Release-iphoneos/Runner.app \
+            build/ios/iphoneos/Runner.app
 
       # 校验符号确实链进了可执行文件，并且是 dart:ffi 能 dlsym 到的导出符号。
       # tool/build_rust.sh 已用 -Wl,-u,_legava_* 防止 release 的 -dead_strip

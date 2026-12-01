@@ -9,11 +9,8 @@
 /// 注意：校验执行逻辑统一通过 CheckSourceService，此类只负责配置管理
 library;
 
-import 'package:legava/generated/i18n_keys.dart';
-
 import '../data/entities/cache.dart';
 import '../data/app_database.dart'; // appDb
-import '../utils/app_i18n.dart'; // AppI18n
 
 /// 书源校验配置
 class CheckSource {
@@ -135,44 +132,5 @@ class CheckSource {
         ).toCompanion(),
       ],
     );
-  }
-
-  /// 获取配置摘要
-  static String get summary {
-    return _upSummary();
-  }
-
-  /// 更新摘要信息
-  static String _upSummary() {
-    var checkItem = '';
-
-    // 与 doCheckSource 的检查顺序一致：域名在最前
-    if (checkDomain) {
-      checkItem = '$checkItem ${AppI18n.t('check_domain')}';
-    }
-
-    if (checkSearch) {
-      checkItem = '$checkItem ${AppI18n.t('search')}';
-    }
-
-    if (checkDiscovery) {
-      checkItem = '$checkItem ${AppI18n.t('discovery')}';
-    }
-
-    if (checkInfo) {
-      checkItem = '$checkItem ${AppI18n.t('source_tab_info')}';
-    }
-
-    if (checkCategory) {
-      checkItem = '$checkItem ${AppI18n.t('chapter_list')}';
-    }
-
-    if (checkContent) {
-      checkItem = '$checkItem ${AppI18n.t('main_body')}';
-    }
-
-    final timeoutSeconds = (timeout ~/ 1000).toString();
-
-    return I18nFmt.checkSourceConfigSummary(timeoutSeconds, checkItem);
   }
 }

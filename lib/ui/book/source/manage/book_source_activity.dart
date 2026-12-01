@@ -76,7 +76,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   /// 本端用 ValueNotifier 更新文本，避免 hide/show 造成切换标签时重新弹出。
   final ValueNotifier<String> _checkProgressMessage = ValueNotifier<String>('');
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>?
-      _checkSnackBarController;
+  _checkSnackBarController;
 
   /// 校验中切换筛选标签会打开浮层；Flutter 可能因此关闭 Snackbar。
   /// 上游复用同一个 Snackbar，不会因浮层重发而重新弹出，这里做同等抑制。
@@ -84,12 +84,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
 
   /// 是否显示搜索栏
   bool _showSearchBar = false;
-
-  /// 当前搜索词是否来自「校验后自动筛选失效源」
-  ///
-  /// 这种筛选是**结果视图**，不是用户手动搜索：关键词不该可编辑
-  ///（点一下冒出光标会让人以为自己要输入）。点返回或清除即退出。
-  bool _isInvalidFilter = false;
 
   /// 检验状态筛选索引，对应上游 checkStatusFilter：
   /// 0 全部 / 1 需要检验 / 2 检验成功 / 3 检验失败 / 4 无法校验。
@@ -145,7 +139,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       setState(() {
         _searchController.text = searchKey;
         _checkStatusFilter = filter;
-        _isInvalidFilter = searchKey == AppI18n.t('invalid_label');
       });
       final notifier = ref.read(bookSourceManageProvider.notifier);
       if (filter != 0 &&
@@ -239,9 +232,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
 
         // 校验结果已写库，但数据库流不保证在本回调前已刷新状态；
         // 显式重载一次，避免必须关闭再打开「显示校验状态」才看到结果。
-        unawaited(ref.read(bookSourceManageProvider.notifier).loadCheckStatuses());
-        // 自动筛选失效源保留；它不再弹任何 Snackbar。
-        _autoFilterInvalidSources(context, ref);
+        unawaited(
+          ref.read(bookSourceManageProvider.notifier).loadCheckStatuses(),
+        );
       },
     );
   }
@@ -260,10 +253,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         if (_showSearchBar) {
           _searchController.clear();
           _setSearchKey(notifier, '');
-          setState(() {
-            _showSearchBar = false;
-            _isInvalidFilter = false;
-          });
+          setState(() => _showSearchBar = false);
         }
       },
       child: Scaffold(
@@ -272,7 +262,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           children: [
             // 筛选结果视图的常驻标识：否则用户只看到列表变短，
             // 分不清「这是筛选后的结果」还是「书源丢了」
-            if (_isInvalidFilter) _buildFilterBanner(context, notifier),
             if (AppConfig.instance.showSourceCheckStatus)
               _buildCheckStatusFilter(context),
             Expanded(child: _buildBody(context, state, notifier)),
@@ -325,63 +314,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     );
   }
 
-  /// 筛选结果视图的常驻提示条
-  ///
-  /// 校验完成后会自动把列表切到「失效」筛选。没有这条提示时，
-  /// 页面和书源管理页长得完全一样，用户会以为进了另一个页面。
-  Widget _buildFilterBanner(
-    BuildContext context,
-    BookSourceManageNotifier notifier,
-  ) {
-    final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 16, right: 8),
-        child: Row(
-          children: [
-            Icon(
-              Icons.filter_alt_outlined,
-              size: 18,
-              color: theme.colorScheme.onSecondaryContainer,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '当前为校验结果视图：只显示校验失效的书源',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                _searchController.clear();
-                _setSearchKey(notifier, '');
-                setState(() {
-                  _showSearchBar = false;
-                  _isInvalidFilter = false;
-                });
-              },
-              child: Text('exit_filter'.getString(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 构建 AppBar（支持多选模式和搜索模式）
-  /// 校验控制按钮：筛选态与普通态共用。
-  ///
-  /// 上游没有结果按钮，这是本端替代「校验完成 Snackbar」的增强；
-  /// 但不应因为进入搜索/筛选态就消失。
   List<Widget> _buildCheckControlActions(BuildContext context) {
     final actions = <Widget>[];
-    if (!checkSourceService.isRunning &&
-        checkSourceService.tasks.isNotEmpty) {
+    if (!checkSourceService.isRunning && checkSourceService.tasks.isNotEmpty) {
       actions.add(
         IconButton(
           icon: const Icon(Icons.fact_check_outlined),
@@ -396,8 +331,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           icon: Icon(
             checkSourceService.isPaused ? Icons.play_arrow : Icons.pause,
           ),
-          tooltip: (checkSourceService.isPaused ? 'resume' : 'pause')
-              .getString(context),
+          tooltip: (checkSourceService.isPaused ? 'resume' : 'pause').getString(
+            context,
+          ),
           onPressed: () {
             setState(() {
               if (checkSourceService.isPaused) {
@@ -438,11 +374,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           onPressed: () {
             _searchController.clear();
             _setSearchKey(notifier, '');
-            setState(() {
-              _showSearchBar = false;
-              // 退出时要解锁，否则下次手动搜索仍是只读
-              _isInvalidFilter = false;
-            });
+            setState(() => _showSearchBar = false);
           },
         ),
         title: TextField(
@@ -450,7 +382,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           // 筛选结果视图**不自动聚焦**（避免一进来就冒光标、弹键盘），
           // 但仍可编辑：用户要能把它改成别的筛选词，
           // 否则筛选视图就被锁死在「失效」这一条上了。
-          autofocus: !_isInvalidFilter,
+          autofocus: true,
           // TextField 不会继承 AppBar 的 foregroundColor，默认用 onSurface；
           // 在主题 AppBar 背景上对比度不对（关键词看起来偏灰/发黑）。
           // 显式取 AppBar 前景色，提示文本用其半透明版本。
@@ -477,12 +409,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                   onPressed: () {
                     _searchController.clear();
                     _setSearchKey(notifier, '');
-                    // 用户手动清空 → 已脱离「校验结果视图」语义
-                    if (_isInvalidFilter) {
-                      setState(() {
-                        _isInvalidFilter = false;
-                      });
-                    }
                   },
                 );
               },
@@ -490,13 +416,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           ),
           // 实时搜索（对应原项目 onQueryTextChange）
           onChanged: (value) {
-            // 用户改了关键词 → 已经脱离「校验结果视图」，
-            // 提示条与清除按钮要跟着恢复正常搜索语义
-            if (_isInvalidFilter) {
-              setState(() {
-                _isInvalidFilter = false;
-              });
-            }
             _setSearchKey(notifier, value);
           },
           onSubmitted: (value) {
@@ -591,7 +510,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                   _setSearchKey(notifier, '');
                   setState(() {
                     _showSearchBar = false;
-                    _isInvalidFilter = false;
                   });
                 },
                 child: Text('exit_filter'.getString(context)),
@@ -1514,11 +1432,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       SnackBar(
         content: ValueListenableBuilder<String>(
           valueListenable: _checkProgressMessage,
-          builder: (context, text, _) => Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          builder: (context, text, _) =>
+              Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         duration: duration,
         action: duration == const Duration(milliseconds: 1200)
@@ -1530,12 +1445,14 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       ),
     );
     _checkSnackBarController = controller;
-    unawaited(controller.closed.whenComplete(() {
-      if (identical(_checkSnackBarController, controller)) {
-        _checkSnackBarController = null;
-        _checkSnackBarIsFinal = false;
-      }
-    }));
+    unawaited(
+      controller.closed.whenComplete(() {
+        if (identical(_checkSnackBarController, controller)) {
+          _checkSnackBarController = null;
+          _checkSnackBarIsFinal = false;
+        }
+      }),
+    );
   }
 
   /// 安全地清空当前页面上的 SnackBar
@@ -1821,40 +1738,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         builder: (context) => const CheckSourceConfigDialog(),
       ),
     );
-  }
-
-  /// 自动筛选失效源（对应原项目 observeLiveBus CHECK_SOURCE_DONE Line 637-643）
-  /// 自动筛选失效源（对应原项目 `searchView.setQuery("失效", true)`）
-  ///
-  /// 返回是否真的进入了筛选状态：调用方据此把「已筛选」并入完成提示。
-  /// 不再单独弹 SnackBar —— 它与完成提示是竞争关系，会被排队挡住
-  /// （用户只看到「校验完成」，不知道页面为什么变成了筛选结果）。
-  bool _autoFilterInvalidSources(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(bookSourceManageProvider.notifier);
-    final state = ref.read(bookSourceManageProvider);
-
-    // 对应原项目：仅在搜索框为空时才自动筛选失效源
-    // if (group.contains("失效") && searchView.query.isEmpty())
-    if (_searchController.text.isNotEmpty) return false;
-
-    // 检查分组中是否有"失效"关键字
-    for (final group in state.groups) {
-      if (group.contains('invalid_label'.getString(context))) {
-        // 对齐上游：校验完成后不退出多选（BookSourceActivity.checkSource
-        // 只启动校验，selection 保持不动）。实时调试消息的隐藏由
-        // BookSourceItem 的 Debug.isChecking 门控负责，不在这里清选择。
-        final searchKey = AppI18n.t('invalid_label');
-        _searchController.text = searchKey;
-        _setSearchKey(notifier, searchKey);
-        setState(() {
-          _showSearchBar = true;
-          // 标记为「结果视图」：关键词只读，避免点出光标
-          _isInvalidFilter = true;
-        });
-        return true;
-      }
-    }
-    return false;
   }
 
   /// 处理批量操作（对应原项目 selectActionBar 的批量操作）
@@ -2169,10 +2052,8 @@ extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
           ),
           if (state.groups.isNotEmpty) const PopupMenuDivider(),
           ...state.groups.map(
-            (group) => PopupMenuItem(
-              value: 'filter_group:$group',
-              child: Text(group),
-            ),
+            (group) =>
+                PopupMenuItem(value: 'filter_group:$group', child: Text(group)),
           ),
         ],
       ),
@@ -2180,7 +2061,8 @@ extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
       PopupMenuButton<String>(
         iconColor: Theme.of(context).appBarTheme.foregroundColor,
         tooltip: 'more_options'.getString(context),
-        onSelected: (value) => unawaited(_handleMenuAction(context, value, ref)),
+        onSelected: (value) =>
+            unawaited(_handleMenuAction(context, value, ref)),
         itemBuilder: (context) => [
           PopupMenuItem(
             value: 'add_source',
@@ -2227,10 +2109,7 @@ extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
             checked: AppConfig.instance.checkDetailFullMessage,
             label: 'check_detail_full'.getString(context),
           ),
-          PopupMenuItem(
-            value: 'help',
-            child: Text('help'.getString(context)),
-          ),
+          PopupMenuItem(value: 'help', child: Text('help'.getString(context))),
         ],
       ),
     ];

@@ -229,7 +229,7 @@ class McpToolServer {
       'name': 'check_source',
       'description':
           '按应用当前校验配置批量校验书源（单批最多 50 个），'
-          '结果独立持久化，不修改分组或备注。',
+          '结果独立持久化；按本端增强会把失效分组写回书源，便于手动筛选。',
       'inputSchema': {
         'type': 'object',
         'properties': {

@@ -359,13 +359,12 @@ void main() {
     expect(service.contains('driftDb.transaction(() async'), isTrue);
     expect(service.contains('source_changed_skip_check_result'), isTrue);
     expect(
-      service.contains('final checkRevision = await beginCheck(task.source, source)'),
+      service.contains(
+        'final checkRevision = await beginCheck(task.source, source)',
+      ),
       isTrue,
     );
-    expect(
-      service.contains('CheckSourceStatus.notCompleted, message'),
-      isTrue,
-    );
+    expect(service.contains('CheckSourceStatus.notCompleted, message'), isTrue);
 
     // 非 HTTP 源不再提前判成 UNCHECKABLE：只有全部检查通过且
     // domainUnchecked=true 时才在 _checkSource 里降级。
@@ -395,7 +394,7 @@ void main() {
 
   test('书源管理与校验剩余未对齐项已修复', () {
     final dao = read('lib/data/dao/book_source_dao.dart');
-    expect(dao.contains("COALESCE(c.detail, '') LIKE ?"), isTrue);
+    expect(dao.contains(r"COALESCE(c.detail, \'\') LIKE ?"), isTrue);
     expect(dao.contains('attachedDatabase.bookSourceCheckStates'), isTrue);
 
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
@@ -411,11 +410,12 @@ void main() {
     expect(activity.contains('RestorationMixin'), isTrue);
 
     final api = read('lib/api/controller/book_source_check_controller.dart');
-    expect(api.contains('chunked(900)'), isTrue);
+    expect(api.contains('bookSourceQueryChunkSize = 900'), isTrue);
+    expect(api.contains('_getBookSourcesChunked('), isTrue);
     expect(api.contains('putIfAbsent('), isTrue);
 
     final mcp = read('lib/web/mcp/mcp_tool_server.dart');
-    expect(mcp.contains("'search': {'type': 'string'}"), isTrue);
+    expect(mcp.contains("'search': {"), isTrue);
     expect(mcp.contains('_tryAcquireDebugMutex()'), isTrue);
     expect(mcp.contains('Debug.tryStartCheckSession()'), isTrue);
     expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
@@ -475,9 +475,6 @@ void main() {
     expect(initBody.contains('_checkContent = false'), isFalse);
     expect(initBody.contains('_infoSectionDisabled = false'), isTrue);
 
-    final summary = read('lib/models/check_source.dart');
-    expect(summary.contains('(timeout ~/ 1000).toString()'), isTrue);
-
     final debug = read('lib/models/debug.dart');
     expect(debug.contains('CheckSource.timeout + spendingTime'), isTrue);
 
@@ -534,7 +531,10 @@ void main() {
     );
     expect(activity.contains('loadCheckStatuses()'), isTrue);
     expect(activity.contains('_checkProgressMessage'), isTrue);
-    expect(activity.contains('if (_checkSnackBarController != null) return;'), isTrue);
+    expect(
+      activity.contains('if (_checkSnackBarController != null) return;'),
+      isTrue,
+    );
   });
 
   test('校验完成短暂保留最终进度且防止跨批次清理', () {
@@ -549,7 +549,9 @@ void main() {
       isTrue,
     );
     expect(
-      activity.contains('if (!mounted || checkSourceService.isRunning) return;'),
+      activity.contains(
+        'if (!mounted || checkSourceService.isRunning) return;',
+      ),
       isTrue,
     );
     expect(activity.contains('final manualStop'), isTrue);
@@ -574,7 +576,12 @@ void main() {
     expect(activity.contains("value: 'more_options'"), isFalse);
     expect(activity.contains("tooltip: 'more_options'"), isTrue);
     // 筛选态与普通态都引用公共按钮方法。
-    expect(RegExp(r'\.\.\.buildManageActions\(context, state, ref\)').allMatches(activity).length, 2);
+    expect(
+      RegExp(r'\.\.\.buildManageActions\(context, state, ref\)')
+          .allMatches(activity)
+          .length,
+      2,
+    );
     expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
     expect(activity.contains('_checkSnackBarIsFinal'), isTrue);
   });
@@ -583,7 +590,10 @@ void main() {
     final main = read('lib/main.dart');
     expect(main.contains('Future.wait(['), isTrue);
     expect(main.contains('AppPaths.migrateLegacyLayout()'), isTrue);
-    expect(main.contains('WidgetsBinding.instance.addPostFrameCallback'), isTrue);
+    expect(
+      main.contains('WidgetsBinding.instance.addPostFrameCallback'),
+      isTrue,
+    );
     expect(main.contains('VideoPlayerMediaKit.ensureInitialized('), isTrue);
     final jsIntl = read('lib/helpers/js_intl.dart');
     expect(jsIntl.contains('await Future.wait('), isTrue);
@@ -594,7 +604,10 @@ void main() {
     expect(vm.contains('Future.microtask(_subscribeToSources)'), isTrue);
     expect(vm.contains('const BookSourceManageState(isLoading: true)'), isTrue);
     final main = read('lib/main.dart');
-    expect(main.contains('appContainer.read(bookSourceManageProvider)'), isTrue);
+    expect(
+      main.contains('appContainer.read(bookSourceManageProvider)'),
+      isTrue,
+    );
     expect(vm.contains('_firstListLoaded'), isTrue);
 
     final dao = read('lib/data/dao/book_source_dao.dart');
@@ -610,9 +623,16 @@ void main() {
   test('校验进度文案对齐上游 progress_show', () {
     final service = read('lib/services/check_source_service.dart');
     // 启动提示按用户确认的语义显示「开始校验」，逐源完成才显示 progress_show。
-    expect(service.contains("_emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length)"), isTrue);
     expect(
-      service.contains('final message = I18nFmt.progressShow(sourceName, current, total);'),
+      service.contains(
+        "_emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length)",
+      ),
+      isTrue,
+    );
+    expect(
+      service.contains(
+        'final message = I18nFmt.progressShow(sourceName, current, total);',
+      ),
       isTrue,
     );
   });
@@ -682,9 +702,8 @@ void main() {
     expect(activity.contains('Icons.fact_check_outlined'), isTrue);
     // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
     expect(
-      RegExp(r'actions: _buildCheckControlActions\(context\)').hasMatch(
-        activity,
-      ),
+      RegExp(r'actions: _buildCheckControlActions\(context\)')
+          .hasMatch(activity),
       isTrue,
     );
     expect(activity.contains('..._buildCheckControlActions(context)'), isTrue);

@@ -312,13 +312,15 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
             if (!_firstListLoaded) {
               _firstListLoaded = true;
               // 首帧之后再启动非关键查询，避免与列表首屏抢 IO / CPU。
-              unawaited(Future<void>.delayed(const Duration(milliseconds: 120), () {
-                if (!ref.mounted) return;
-                _subscribeToGroups();
-                unawaited(_loadBookshelfCounts());
-                // 修复历史脏数据：旧版本把 i18n key 写进了分组名。
-                unawaited(CheckSourceService.migrateLegacyCheckGroups());
-              }));
+              unawaited(
+                Future<void>.delayed(const Duration(milliseconds: 120), () {
+                  if (!ref.mounted) return;
+                  _subscribeToGroups();
+                  unawaited(_loadBookshelfCounts());
+                  // 修复历史脏数据：旧版本把 i18n key 写进了分组名。
+                  unawaited(CheckSourceService.migrateLegacyCheckGroups());
+                }),
+              );
             }
             // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
             unawaited(_loadCheckStatuses());
@@ -875,76 +877,13 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         orderedItems.add(dbOrder[i].copyWith(customOrder: i));
       }
       await _bookSourceDao.upOrder(bookSourcePartsList: orderedItems);
-      // 内存列表按当前可见排序重建，降序仍显示降序，不因落库顺序跳变。
-      state = state.copyWith(
-        sources: _sortSources(
-          List<BookSourcePart>.from(orderedItems),
-          state.sortType,
-          state.sortAscending,
-        ),
-      );
+      // 不能把全量 DB 顺序直接写回 state：当前可能处于搜索/状态筛选视图。
+      // 在 finally 复位 _isReordering 后重新订阅，按现有筛选/排序规则重建列表。
     } catch (e) {
       AppLog().put('BookSourceManage: 更新排序失败', error: e);
     } finally {
       _isReordering = false;
-    }
-  }
-
-  /// 更新拖拽排序后的 customOrder（对应原项目 upOrder Line 61-66）
-  ///
-  /// [items] 拖拽排序后的完整列表
-  Future<void> upOrder(List<BookSourcePart> items) async {
-    if (items.isEmpty) return;
-
-    // 顺序没变就不写库（对应原项目 move 里的
-    // `if (reordered == current) return@runInTransaction`）：
-    // 拖到原位松手会走到这里，避免一次无意义的全量更新
-    //（书源多时那是一次几百行的批量写）。
-    if (items.length == state.sources.length) {
-      var same = true;
-      for (var i = 0; i < items.length; i++) {
-        if (items[i].bookSourceUrl != state.sources[i].bookSourceUrl) {
-          same = false;
-          break;
-        }
-      }
-      if (same) return;
-    }
-
-    try {
-      // 对应原项目 BookSourceAdapter.onClearView 的逻辑
-      // 拖拽后更新所有项的 customOrder
-      // 优化：直接使用 bookSourcePartsList 批量更新 customOrder 字段
-      // （单事务 + 仅 UPDATE customOrder 列，避免 N 次顺序查询加载完整 BookSource 实体）
-
-      // 抑制 DB 流触发的全量重载，避免大量书源时 UI 卡死
-      // upOrder 已直接更新 state.sources，DB 流刷新是冗余的
-      _isReordering = true;
-      try {
-        // 更新 customOrder（创建新对象避免原地修改 state 中的对象引用）
-        final orderedItems = <BookSourcePart>[];
-        for (int i = 0; i < items.length; i++) {
-          // customOrder 始终写非负的 index（对齐原项目 move：
-          // `reordered.mapIndexed { index, source -> source.copy(customOrder = index) }`）。
-          // 此前降序时写 -i，会让 DB 里出现负 customOrder——
-          // 其它按 custom_order 排序的查询（分组、搜索）会因此错位。
-          // 降序只应在内存排序层处理，不落库。
-          final order = i;
-          // 创建新 BookSourcePart 副本，避免修改 state.sources 中的原始对象
-          orderedItems.add(items[i].copyWith(customOrder: order));
-        }
-
-        // 直接更新 state，使 UI 立即反映新顺序（无需等待 DB 流刷新）
-        state = state.copyWith(sources: orderedItems);
-
-        // 批量写入 DB（单事务 + 仅 UPDATE customOrder 列）
-        await _bookSourceDao.upOrder(bookSourcePartsList: orderedItems);
-      } finally {
-        // 重置标志，允许后续 DB 流更新
-        _isReordering = false;
-      }
-    } catch (e) {
-      AppLog().put('BookSourceManage: 更新排序失败', error: e);
+      if (ref.mounted) _subscribeToSources();
     }
   }
 
@@ -990,11 +929,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
       // 一次 IN 查询取回完整实体，再按可见顺序组装，避免 N 次单行查询。
       final byUrl = {
-        for (final source
-            in await _bookSourceDao.getBookSources(
-              visibleSelected.map((s) => s.bookSourceUrl).toList(),
-            ))
-        source.bookSourceUrl: source,
+        for (final source in await _bookSourceDao.getBookSources(
+          visibleSelected.map((s) => s.bookSourceUrl).toList(),
+        ))
+          source.bookSourceUrl: source,
       };
       final sourcesToExport = <BookSource>[];
       for (final part in visibleSelected) {
