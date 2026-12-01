@@ -19,7 +19,7 @@ import 'package:legava/helpers/config/local_config.dart';
 import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 
 import 'dart:io';
 import 'package:legava/utils/app_toast.dart';

@@ -30,7 +30,7 @@ import 'package:legava/ui/book/read/chapter_web_view_page.dart'; // ChapterWebVi
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/utils/color_utils.dart'; // ColorUtils
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
-import 'package:file_selector/file_selector.dart'; // getSaveLocation
+import 'package:file_drop/file_selector.dart'; // getSaveLocation
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp.saveImage
 import 'package:legava/utils/app_toast.dart'; // AppToast
 import 'package:legava/utils/http_header_utils.dart'; // refererOf

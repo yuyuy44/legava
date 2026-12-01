@@ -8,7 +8,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:file_selector/file_selector.dart'; // 文件选择器
+import 'package:file_drop/file_selector.dart' hide XFile; // 文件选择器（XFile 用 share_plus 的）
 import 'package:share_plus/share_plus.dart'; // 分享
 import 'package:legava/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog

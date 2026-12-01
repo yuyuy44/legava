@@ -9,7 +9,7 @@ import 'bottom_bar_skin_activity.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_localization/flutter_localization.dart';

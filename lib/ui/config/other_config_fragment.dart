@@ -22,7 +22,7 @@ import 'package:legava/helpers/http/custom_hosts.dart';
 import 'package:legava/helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'package:legava/helpers/direct_link_upload.dart';
 import 'package:legava/helpers/download_path_helper.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:legava/services/web_service.dart';
 import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp.setCustomHosts
 import 'package:legava/ui/config/config_view_model.dart';

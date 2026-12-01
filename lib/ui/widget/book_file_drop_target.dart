@@ -3,7 +3,7 @@
 /// 用于「本地导入页」与「书架页」共用，保证两处拖放行为一致：
 /// 复制到内部存储 → 入库 → 刷新书架。
 ///
-/// 基于 super_drag_and_drop（跨平台：桌面 / 移动端均可用）。
+/// 基于 desktop_drop（跨平台：桌面 / 移动端均可用）。
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
@@ -12,7 +12,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:super_drag_and_drop/super_drag_and_drop.dart';
+import 'package:file_drop/desktop_drop.dart';
 
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/utils/book_import_helper.dart';
@@ -52,26 +52,16 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
 
-    return DropRegion(
-      formats: const <DataFormat>[Formats.fileUri, Formats.plainTextFile],
-      hitTestBehavior: HitTestBehavior.opaque,
-      onDropOver: (event) {
-        if (_isImporting) return DropOperation.none;
-        final ops = event.session.allowedOperations;
-        // 不同平台/来源允许的操作不同：Windows 拖入文件常只报 move，
-        // 若只接受 copy 会导致整个拖放被拒绝。
-        if (ops.contains(DropOperation.copy)) return DropOperation.copy;
-        if (ops.contains(DropOperation.move)) return DropOperation.move;
-        if (ops.contains(DropOperation.link)) return DropOperation.link;
-        return DropOperation.none;
-      },
-      onDropEnter: (_) {
+
+    return DropTarget(
+      onDragEntered: (_) {
+        if (_isImporting) return;
         if (mounted) setState(() => _isDragOver = true);
       },
-      onDropLeave: (_) {
+      onDragExited: (_) {
         if (mounted) setState(() => _isDragOver = false);
       },
-      onPerformDrop: _handleDrop,
+      onDragDone: _handleDrop,
       child: Stack(
         children: <Widget>[
           widget.child,
@@ -107,22 +97,12 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
 
   /// 处理拖入
   ///
-  /// onPerformDrop 的回调会阻塞平台线程、必须尽快返回，
-  /// 因此这里只收集路径，实际导入放到异步执行。
-  Future<void> _handleDrop(PerformDropEvent event) async {
-    for (final item in event.session.items) {
-      final reader = item.dataReader;
-      if (reader == null) continue;
-      if (!reader.canProvide(Formats.fileUri)) continue;
-
-      // 关键：getValue 的回调是**异步**触发的，并非同步返回。
-      // 必须在回调内部启动导入——若在回调外先收集列表再判断，
-      // 此刻列表仍为空，会表现为「拖入有特效但没有任何文件被导入」。
-      reader.getValue<Uri>(Formats.fileUri, (uri) {
-        final filePath = uri?.toFilePath();
-        if (filePath == null) return;
-        unawaited(_enqueueImport(filePath));
-      }, onError: (_) {});
+  /// onDragDone 是同步回调，这里只把路径入队，实际导入放到异步执行。
+  void _handleDrop(DropDoneDetails details) {
+    for (final file in details.files) {
+      final filePath = file.path;
+      if (filePath.isEmpty) continue;
+      unawaited(_enqueueImport(filePath));
     }
   }
 

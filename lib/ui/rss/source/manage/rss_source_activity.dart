@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart' as fd;
 import 'package:legava/data/repository/rss_source_repository.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/helpers/storage/export_file.dart';
@@ -958,14 +958,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
   /// 本地导入文件（对应原项目 Line 121-124）
   Future<void> _importLocalFile() async {
     // 定义允许的文件类型
-    final XTypeGroup typeGroup = XTypeGroup(
+    final fd.XTypeGroup typeGroup = fd.XTypeGroup(
       label: AppI18n.t('label_rss_source_file'),
       extensions: ['txt', 'json'],
     );
 
     try {
       // 打开文件选择器
-      final XFile? file = await openFile(acceptedTypeGroups: [typeGroup]);
+      final file = await fd.openFile(acceptedTypeGroups: [typeGroup]);
 
       if (!mounted) return;
 
@@ -1004,7 +1004,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
       if (!mounted) return;
 
       // 桌面选保存位置；移动端写入导出目录（对应原项目 exportResult.launch）
-      final typeGroup = XTypeGroup(
+      final typeGroup = fd.XTypeGroup(
         label: AppI18n.t('label_json_file'),
         extensions: ['json'],
       );

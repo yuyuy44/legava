@@ -10,7 +10,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart' hide XFile;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 

@@ -23,7 +23,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';

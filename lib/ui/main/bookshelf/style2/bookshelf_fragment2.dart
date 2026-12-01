@@ -22,7 +22,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'dart:io';
 import 'dart:async';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/app_database.dart';

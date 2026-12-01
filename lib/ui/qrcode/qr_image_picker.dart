@@ -7,7 +7,7 @@ library;
 
 import 'dart:io' show Platform;
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 

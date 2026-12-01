@@ -11,7 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart' as fd;
 import 'package:legava/data/entities/replace_rule.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/helpers/book/content_processor.dart';
@@ -686,14 +686,14 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   /// 本地导入文件（对应原项目 ReplaceRuleActivity.importDoc Line 86-90）
   Future<void> _importLocalFile() async {
     // 定义允许的文件类型（对应原项目 allowExtensions = arrayOf("txt", "json")）
-    final XTypeGroup typeGroup = XTypeGroup(
+    final fd.XTypeGroup typeGroup = fd.XTypeGroup(
       label: 'replace_rule_file'.getString(context),
       extensions: ['txt', 'json'],
     );
 
     try {
       // 打开文件选择器
-      final XFile? file = await openFile(acceptedTypeGroups: [typeGroup]);
+      final file = await fd.openFile(acceptedTypeGroups: [typeGroup]);
 
       if (!mounted) return;
 
@@ -831,7 +831,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         content: jsonStr,
         suggestedName: fileName,
         acceptedTypeGroups: const [
-          XTypeGroup(label: 'JSON', extensions: ['json']),
+          fd.XTypeGroup(label: 'JSON', extensions: ['json']),
         ],
       );
       if (savedPath == null) return;

@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart' as fd;
 import 'package:image_picker/image_picker.dart';
 
 // AppStrings
@@ -249,7 +249,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   Future<void> _showSystemDirectoryPicker() async {
     try {
       // 使用 file_selector 的 getDirectoryPath（跨平台）
-      final String? path = await getDirectoryPath();
+      final String? path = await fd.getDirectoryPath();
 
       if (!mounted) return;
 
@@ -269,10 +269,10 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   Future<void> _showSystemFilePicker() async {
     try {
       // 构建允许的文件类型（对应原项目 typesOfExtensions）
-      final List<XTypeGroup> typeGroups = _buildTypeGroups();
+      final List<fd.XTypeGroup> typeGroups = _buildTypeGroups();
 
       // 使用 file_selector 的 openFile（跨平台）
-      final XFile? file = await openFile(acceptedTypeGroups: typeGroups);
+      final file = await fd.openFile(acceptedTypeGroups: typeGroups);
 
       if (!mounted) return;
 
@@ -310,29 +310,29 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   }
 
   /// 构建文件类型组（对应原项目 Line 291-310）
-  List<XTypeGroup> _buildTypeGroups() {
+  List<fd.XTypeGroup> _buildTypeGroups() {
     final extensions = widget.allowExtensions;
 
     if (extensions == null || extensions.isEmpty) {
       // 允许所有文件类型
-      return [const XTypeGroup(label: 'all files', extensions: <String>[])];
+      return [const fd.XTypeGroup(label: 'all files', extensions: <String>[])];
     }
 
     // 根据扩展名构建 MIME 类型组
-    final typeGroups = <XTypeGroup>[];
+    final typeGroups = <fd.XTypeGroup>[];
 
     for (final ext in extensions) {
       if (ext == '*') {
         // 通配符：允许所有类型
         typeGroups.add(
-          const XTypeGroup(label: 'all files', extensions: <String>[]),
+          const fd.XTypeGroup(label: 'all files', extensions: <String>[]),
         );
       } else if (ext == 'txt' || ext == 'xml') {
         // 文本类型（使用具体扩展名）
-        typeGroups.add(XTypeGroup(label: ext, extensions: [ext]));
+        typeGroups.add(fd.XTypeGroup(label: ext, extensions: [ext]));
       } else {
         // 其他类型，使用具体扩展名
-        typeGroups.add(XTypeGroup(label: ext, extensions: [ext]));
+        typeGroups.add(fd.XTypeGroup(label: ext, extensions: [ext]));
       }
     }
 

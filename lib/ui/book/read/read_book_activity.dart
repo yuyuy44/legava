@@ -8,7 +8,7 @@ import '../../../helpers/http/unified_http.dart';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';

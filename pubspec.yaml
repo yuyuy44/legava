@@ -38,7 +38,7 @@ dependencies:
   #    app_database_schema.g.dart），导致上千个编译错误。
 
   # ==================== 路由管理 ====================
-  go_router: ^18.1.4 # 声明式路由（支持 deep links）
+  go_router: ^18.1.5 # 声明式路由（支持 deep links）
 
   # ==================== 国际化 ====================
   flutter_localizations:
@@ -84,7 +84,6 @@ dependencies:
   json_path: ^0.9.0 # JSONPath查询
 
   # ==================== 文件操作 ====================
-  file_selector: ^1.1.0 # 文件选择器（替代 file_picker）
   image_picker: ^1.2.4 # 相机拍摄和相册选择
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.6 # 路径提供者
@@ -119,7 +118,7 @@ dependencies:
   cached_network_image: ^4.0.7 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
   image: ^4.13.1 # 图片处理
-  flutter_svg: ^2.5.0 # SVG 渲染（对应原项目 com.caverock.androidsvg）
+  flutter_svg: ^2.5.1 # SVG 渲染（对应原项目 com.caverock.androidsvg）
 
   # ==================== 工具类 ====================
   intl: ^0.20.3 # 国际化/日期格式化
@@ -150,14 +149,14 @@ dependencies:
   battery_plus: ^7.1.2 # 电池状态监听
   wakelock_plus: ^1.8.0 # 保持屏幕常亮（防止自动锁屏）
   app_links: ^7.2.2 # App Links / Deep Links（系统级分享）
-  screen_brightness: ^2.1.11 # 屏幕亮度调节（跨平台）
+  screen_brightness: ^2.1.12 # 屏幕亮度调节（跨平台）
 
   # ==================== 日志与异常监控 ====================
   # 说明：talker 核心包不再单独声明，由 talker_flutter 传递依赖引入（无直接 import）。
   # 说明：talker_dio_logger 已移除 —— 见 http_helper.dart 注释，其 useConsoleLogs
   #       会在每次请求输出日志，调试期 HTTP 详情已由 Debug.log 调试面板承担。
-  talker_flutter: ^5.2.0 # Flutter 扩展（UI展示、彩色日志）
-  talker_riverpod_logger: ^5.2.0 # Riverpod 状态管理日志
+  talker_flutter: ^5.3.0 # Flutter 扩展（UI展示、彩色日志）
+  talker_riverpod_logger: ^5.3.0 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
   dynamic_app_icon_flutter_plus: ^2.2.1 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
@@ -185,7 +184,7 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.13.1 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^3.2.0 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
@@ -216,13 +215,13 @@ dependencies:
 
   # ==================== 远程同步 ====================
   webdav_client_plus: ^3.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
-  super_drag_and_drop: 0.10.0-dev.2
+  file_drop: ^1.0.1 # 文件拖放导入（零外部依赖，跨平台，避免 cross_file/code_assets 冲突）
   pip_kit: ^1.0.2
   zxing2: ^0.2.4
   flutter_qjs_next: 1.5.2
 
   # 与 Flutter SDK 配套，禁用 any；升级 SDK 时同步改这里与 lock。
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
   # flutter_slidable: ^5.2.0 # 暂不启用：列表项操作仍使用固定按钮
   cupertino_ui: ^1.1.7
   webview_flutter: 4.14.1

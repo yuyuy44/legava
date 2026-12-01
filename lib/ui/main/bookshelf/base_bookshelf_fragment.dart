@@ -36,7 +36,7 @@ import 'package:legava/ui/book/import/local/import_local_activity.dart'; // Impo
 import 'package:legava/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:file_selector/file_selector.dart'; // 系统文件选择器
+import 'package:file_drop/file_selector.dart'; // 系统文件选择器
 import 'package:legava/ui/file/file_picker_dialog.dart'; // FilePickerDialog（兜底）
 // HandleFileContract
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfViewModelProvider

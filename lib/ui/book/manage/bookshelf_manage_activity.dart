@@ -6,7 +6,7 @@ import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:file_selector/file_selector.dart' as fs;
+import 'package:file_drop/file_selector.dart' as fs;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

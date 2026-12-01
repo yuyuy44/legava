@@ -6,14 +6,13 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links
   battery_plus
   connectivity_plus
+  file_drop
   file_selector_windows
   flutter_qjs_next
   flutter_tts
-  irondash_engine_context
   media_kit_libs_windows_video
   permission_handler_windows
   screen_brightness_windows
-  super_native_extensions
   url_launcher_windows
   share_plus
   media_kit_video

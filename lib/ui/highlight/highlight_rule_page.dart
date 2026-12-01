@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart'; // Clipboard
-import 'package:file_selector/file_selector.dart'; // getSaveLocation, XTypeGroup
+import 'package:file_drop/file_selector.dart'; // getSaveLocation, XTypeGroup
 import 'package:share_plus/share_plus.dart';
 
 import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRule

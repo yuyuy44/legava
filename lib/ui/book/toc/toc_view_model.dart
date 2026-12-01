@@ -15,7 +15,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/storage/export_file.dart';
 import 'package:legava/view_models/local_book.dart';
 import 'package:legava/view_models/web_book.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:file_drop/file_selector.dart';
 
 import 'dart:convert';
 
