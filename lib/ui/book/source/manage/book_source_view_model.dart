@@ -270,23 +270,16 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
         .map((data) {
           _hostMap.clear(); // 对应原项目 hostMap.clear()
           final filter = state.checkStatusFilter;
-          // UI 使用上游常量（NEEDS_CHECK/PASSED/FAILED/UNCHECKABLE），
-          // 本端 cache 历史上存的是小写 passed/failed/uncheckable。
-          final storedFilter = switch (filter) {
-            'PASSED' => 'passed',
-            'FAILED' => 'failed',
-            'UNCHECKABLE' => 'uncheckable',
-            _ => filter,
-          };
           final filtered = filter.isEmpty
               ? data
               : data.where((source) {
                   // 上游 BookSourcePart.checkStatus 默认 NEEDS_CHECK，
                   // 未写入 cache 的新源也应落入「需要检验」。
+                  // 状态表/cache 历史上有大写和小写两种写法，统一大写比较。
                   final status =
                       state.checkStatuses[source.bookSourceUrl] ??
                       'NEEDS_CHECK';
-                  return status == storedFilter;
+                  return status.toUpperCase() == filter.toUpperCase();
                 }).toList();
           return _sortSources(filtered, state.sortType, state.sortAscending);
         })

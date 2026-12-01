@@ -392,6 +392,15 @@ void main() {
     expect(service.contains("checkState.status != 'NEEDS_CHECK'"), isTrue);
   });
 
+  test('检验状态筛选统一按大写比较', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains('status.toUpperCase() == filter.toUpperCase()'), isTrue);
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains("'source_check_all'.getString(context)"), isTrue);
+  });
+
   test('书源管理与校验剩余未对齐项已修复', () {
     final dao = read('lib/data/dao/book_source_dao.dart');
     expect(dao.contains(r"COALESCE(c.detail, \'\') LIKE ?"), isTrue);
@@ -700,6 +709,14 @@ void main() {
       isFalse,
     );
     expect(activity.contains('Icons.fact_check_outlined'), isTrue);
+    expect(activity.contains('Widget _buildResultButton'), isTrue);
+    // 校验结果按钮在检验状态行最右侧，不再占用 AppBar。
+    final statusRow = activity.substring(
+      activity.indexOf('Widget _buildCheckStatusFilter('),
+      activity.indexOf('List<Widget> _buildCheckControlActions('),
+    );
+    expect(statusRow.contains('_buildResultButton(context)'), isTrue);
+    expect(statusRow.contains('const Spacer()'), isTrue);
     // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
     expect(
       RegExp(r'actions: _buildCheckControlActions\(context\)')

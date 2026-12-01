@@ -262,7 +262,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           children: [
             // 筛选结果视图的常驻标识：否则用户只看到列表变短，
             // 分不清「这是筛选后的结果」还是「书源丢了」
-            if (AppConfig.instance.showSourceCheckStatus)
+            if (AppConfig.instance.showSourceCheckStatus ||
+                (!checkSourceService.isRunning &&
+                    checkSourceService.tasks.isNotEmpty))
               _buildCheckStatusFilter(context),
             Expanded(child: _buildBody(context, state, notifier)),
             _buildSelectActionBar(context, state, notifier),
@@ -281,6 +283,14 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     'UNCHECKABLE',
   ];
 
+  Widget _buildResultButton(BuildContext context) {
+    return IconButton(
+      icon: const Icon(Icons.fact_check_outlined),
+      tooltip: 'check_result'.getString(context),
+      onPressed: () => _showCheckResultDialog(context, missingReport: null),
+    );
+  }
+
   Widget _buildCheckStatusFilter(BuildContext context) {
     final labels = [
       'source_check_all'.getString(context),
@@ -289,42 +299,46 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       'source_check_failed'.getString(context),
       'source_check_uncheckable'.getString(context),
     ];
+    final hasResult =
+        !checkSourceService.isRunning && checkSourceService.tasks.isNotEmpty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      alignment: Alignment.centerLeft,
-      child: DropdownButton<int>(
-        value: _checkStatusFilter,
-        isDense: true,
-        items: [
-          for (var i = 0; i < labels.length; i++)
-            DropdownMenuItem<int>(value: i, child: Text(labels[i])),
+      child: Row(
+        children: [
+          if (AppConfig.instance.showSourceCheckStatus)
+            Expanded(
+              child: DropdownButton<int>(
+                value: _checkStatusFilter,
+                isDense: true,
+                isExpanded: true,
+                items: [
+                  for (var i = 0; i < labels.length; i++)
+                    DropdownMenuItem<int>(value: i, child: Text(labels[i])),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  _restoredCheckStatusFilter.value = value;
+                  setState(() => _checkStatusFilter = value);
+                  if (checkSourceService.isRunning) {
+                    _checkSnackBarSuspended = true;
+                  }
+                  ref
+                      .read(bookSourceManageProvider.notifier)
+                      .setCheckStatusFilter(_checkStatusFilterValues[value]);
+                },
+              ),
+            )
+          else
+            const Spacer(),
+          // 本端增强按钮：放在检验状态行最右侧，避免 AppBar 按钮过多。
+          if (hasResult) _buildResultButton(context),
         ],
-        onChanged: (value) {
-          if (value == null) return;
-          _restoredCheckStatusFilter.value = value;
-          setState(() => _checkStatusFilter = value);
-          if (checkSourceService.isRunning) {
-            _checkSnackBarSuspended = true;
-          }
-          ref
-              .read(bookSourceManageProvider.notifier)
-              .setCheckStatusFilter(_checkStatusFilterValues[value]);
-        },
       ),
     );
   }
 
   List<Widget> _buildCheckControlActions(BuildContext context) {
     final actions = <Widget>[];
-    if (!checkSourceService.isRunning && checkSourceService.tasks.isNotEmpty) {
-      actions.add(
-        IconButton(
-          icon: const Icon(Icons.fact_check_outlined),
-          tooltip: 'check_result'.getString(context),
-          onPressed: () => _showCheckResultDialog(context, missingReport: null),
-        ),
-      );
-    }
     if (checkSourceService.isRunning) {
       actions.addAll([
         IconButton(
