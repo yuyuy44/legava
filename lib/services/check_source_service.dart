@@ -392,6 +392,61 @@ class CheckSourceService {
       )
       .toList(growable: false);
 
+  /// 冷启动/无本批任务时使用的持久化校验结果。
+  ///
+  /// 对应上游 Debug 快照：status 取 `PASSED/FAILED/UNCHECKABLE/NOT_COMPLETED`，
+  /// detail 按「失效组 | 异常消息 | 注释」拼接，这里拆回 groups/error。
+  static Future<List<Map<String, String>>> getPersistedResults() async {
+    try {
+      final urls = lastCheckStatus.keys.toList(growable: false);
+      if (urls.isEmpty) return <Map<String, String>>[];
+      final parts = await appDb.bookSourceDao.getBookSourceParts(urls);
+      final nameByUrl = <String, String>{
+        for (final part in parts) part.bookSourceUrl: part.bookSourceName,
+      };
+      final values = await appDb.cacheDao.getValues([
+        ...urls.map(_checkStatusCacheKey),
+        ...urls.map(_checkStatusAtCacheKey),
+      ]);
+      final rows = <Map<String, String>>[];
+      for (final url in urls) {
+        final raw = values[_checkStatusCacheKey(url)];
+        if (raw == null || raw.isEmpty) continue;
+        final pieces = raw
+            .split('|')
+            .map((part) => part.trim())
+            .where((part) => part.isNotEmpty)
+            .toList(growable: false);
+        if (pieces.isEmpty) continue;
+        final status = pieces.first.toUpperCase();
+        if (status == 'NEEDS_CHECK') continue;
+        final detailParts = pieces.skip(1).toList(growable: false);
+        final groups = detailParts
+            .where(
+              (part) => part.contains('失效') || part == '校验超时',
+            )
+            .join('\n');
+        final error = detailParts
+            .where(
+              (part) => !(part.contains('失效') || part == '校验超时'),
+            )
+            .join(' | ');
+        final checkedAt = values[_checkStatusAtCacheKey(url)];
+        rows.add({
+          'name': nameByUrl[url] ?? url,
+          'url': url,
+          'status': status,
+          'error': error,
+          'groups': groups,
+          'checkedAt': checkedAt ?? '',
+        });
+      }
+      return rows;
+    } catch (_) {
+      return <Map<String, String>>[];
+    }
+  }
+
   /// 本批校验通过的数量（供完成提示展示统计）
   int get passedCount =>
       _tasks.where((t) => t.status == CheckStatus.passed).length;

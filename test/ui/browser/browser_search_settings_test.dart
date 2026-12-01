@@ -392,6 +392,26 @@ void main() {
     expect(service.contains("checkState.status != 'NEEDS_CHECK'"), isTrue);
   });
 
+  test('校验结果弹窗支持持久化回退与四类状态', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('getPersistedResults()'), isTrue);
+    expect(service.contains("'NOT_COMPLETED'"), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    final dialog = activity.substring(
+      activity.indexOf('Future<void> _showCheckResultDialog('),
+      activity.indexOf('/// 从书源分组里挑出'),
+    );
+    expect(dialog.contains('getPersistedResults()'), isTrue);
+    expect(dialog.contains("countOf(results, 'PASSED')"), isTrue);
+    expect(dialog.contains("countOf(results, 'FAILED')"), isTrue);
+    expect(dialog.contains("countOf(results, 'UNCHECKABLE')"), isTrue);
+    expect(dialog.contains("countOf(results, 'NOT_COMPLETED')"), isTrue);
+    expect(dialog.contains('Icons.help_outline'), isTrue);
+  });
+
   test('检验状态筛选统一按大写比较', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('status.toUpperCase() == filter.toUpperCase()'), isTrue);

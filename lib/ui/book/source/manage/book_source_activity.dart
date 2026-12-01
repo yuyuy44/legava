@@ -1334,98 +1334,130 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   ///
   /// 原项目完成后只给一条 toast，看不出「哪个源失败、失败原因是什么」。
   /// 这里按书源列出状态与错误，完整的错误文本可长按复制。
-  void _showCheckResultDialog(BuildContext context, {String? missingReport}) {
-    final results = checkSourceService.results;
+  Future<void> _showCheckResultDialog(
+    BuildContext context, {
+    String? missingReport,
+  }) async {
+    // 本批结果优先；冷启动/无本批任务时回退到持久化校验状态。
+    var results = checkSourceService.results;
+    if (results.isEmpty) {
+      results = await CheckSourceService.getPersistedResults();
+    }
+    if (!context.mounted) return;
+
     final theme = Theme.of(context);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('check_complete'.getString(context)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '共 ${results.length} 个 · '
-                  '${AppI18n.t('source_check_passed')} '
-                  '${checkSourceService.passedCount} · '
-                  '${AppI18n.t('source_check_failed')} '
-                  '${checkSourceService.failedCount}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+    String statusOf(String raw) => raw.toUpperCase();
+    int countOf(List<Map<String, String>> rows, String status) {
+      return rows
+          .where((row) => statusOf(row['status'] ?? '') == status)
+          .length;
+    }
+    final passed = countOf(results, 'PASSED');
+    final failed = countOf(results, 'FAILED');
+    final uncheckable = countOf(results, 'UNCHECKABLE');
+    final notCompleted = countOf(results, 'NOT_COMPLETED');
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('check_complete'.getString(context)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                <String>[
+                  '共 ${results.length} 个',
+                  '${AppI18n.t('source_check_passed')} $passed',
+                  '${AppI18n.t('source_check_failed')} $failed',
+                  if (uncheckable > 0)
+                    '${AppI18n.t('source_check_uncheckable')} $uncheckable',
+                  if (notCompleted > 0) '未写回 $notCompleted',
+                ].join(' · '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: results.length,
-                    itemBuilder: (_, i) {
-                      final r = results[i];
-                      final passed = r['status'] == 'passed';
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          passed
-                              ? Icons.check_circle_outline
-                              : Icons.error_outline,
-                          size: 20,
-                          color: passed
-                              ? Colors.green
-                              : theme.colorScheme.error,
-                        ),
-                        title: Text(
-                          r['name'] ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        // 优先显示「哪些检查项失效」——比一条长异常直观；
-                        // 完整异常在详情里看
-                        subtitle: () {
-                          final groups = (r['groups'] ?? '').replaceAll(
-                            '\n',
-                            '、',
-                          );
-                          final text = groups.isNotEmpty
-                              ? groups
-                              : (r['error'] ?? '');
-                          if (text.isEmpty) return null;
-                          return Text(
-                            text,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          );
-                        }(),
-                        trailing: const Icon(Icons.chevron_right, size: 18),
-                        // 错误文本在列表里只能截断，点开看完整内容
-                        onTap: () => _showSingleCheckDetail(context, r),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            if (missingReport != null)
-              TextButton(
-                onPressed: () {
-                  // 子弹窗叠加显示，关闭后回到校验结果列表。
-                  _showMissingPackagesDialog(context, missingReport);
-                },
-                child: Text('view_compat_gap'.getString(context)),
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('close'.getString(context)),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: results.length,
+                  itemBuilder: (_, i) {
+                    final r = results[i];
+                    final status = statusOf(r['status'] ?? '');
+                    final passed = status == 'PASSED';
+                    final neutral =
+                        status == 'UNCHECKABLE' || status == 'NOT_COMPLETED';
+                    final iconColor = passed
+                        ? Colors.green
+                        : neutral
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.error;
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        passed
+                            ? Icons.check_circle_outline
+                            : neutral
+                            ? Icons.help_outline
+                            : Icons.error_outline,
+                        size: 20,
+                        color: iconColor,
+                      ),
+                      title: Text(
+                        r['name'] ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: () {
+                        final groups = (r['groups'] ?? '').replaceAll(
+                          '\n',
+                          '、',
+                        );
+                        final error = r['error'] ?? '';
+                        final text = <String>[
+                          if (groups.isNotEmpty) groups,
+                          if (error.isNotEmpty) error,
+                        ].join(' · ');
+                        if (text.isEmpty) return null;
+                        return Text(
+                          text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        );
+                      }(),
+                      trailing: const Icon(Icons.chevron_right, size: 18),
+                      onTap: () => _showSingleCheckDetail(context, r),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          if (missingReport != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (context.mounted) {
+                    _showMissingPackagesDialog(context, missingReport);
+                  }
+                });
+              },
+              child: Text('view_compat_gap'.getString(context)),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('close'.getString(context)),
+          ),
+        ],
       ),
     );
   }
