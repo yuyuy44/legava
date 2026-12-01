@@ -144,6 +144,7 @@ void _showSourceActionsImpl({
                   if (context.mounted) {
                     AppToast.showMessage('deleted'.getString(context));
                   }
+                  notifier.removeSourcesFromSelection([source]);
                 }
               },
             ),

@@ -488,6 +488,58 @@ class BookSource with JsExtensions, BaseSource {
         .contains(group);
   }
 
+  /// 校验失败分组的稳定名称。
+  ///
+  /// 这些名称是持久化数据的一部分，不能跟随界面语言变化：
+  /// 上游同样以固定中文分组名写入，本地化只用于错误文案。
+  static const String checkGroupTimeout = '校验超时';
+  static const String checkGroupJsInvalid = 'js失效';
+  static const String checkGroupWebsiteInvalid = '网站失效';
+  static const String checkGroupDomainInvalid = '域名失效';
+  static const String checkGroupSearchInvalid = '搜索失效';
+  static const String checkGroupExploreInvalid = '发现失效';
+  static const String checkGroupSearchRuleEmpty = '搜索链接规则为空';
+  static const String checkGroupExploreRuleEmpty = '发现规则为空';
+
+  /// 把历史本地化分组名还原成稳定分组名。
+  static String canonicalizeCheckGroup(String group) {
+    const canonical = <String>[
+      checkGroupTimeout,
+      checkGroupJsInvalid,
+      checkGroupWebsiteInvalid,
+      checkGroupDomainInvalid,
+      checkGroupSearchInvalid,
+      checkGroupExploreInvalid,
+      checkGroupSearchRuleEmpty,
+      checkGroupExploreRuleEmpty,
+    ];
+    if (canonical.contains(group)) return group;
+    const legacy = <String, String>{
+      'check_source_timeout_invalid': checkGroupTimeout,
+      'check_source_js_invalid': checkGroupJsInvalid,
+      'check_source_website_invalid': checkGroupWebsiteInvalid,
+      'check_source_domain_invalid': checkGroupDomainInvalid,
+      'check_source_search_invalid': checkGroupSearchInvalid,
+      'check_source_explore_invalid': checkGroupExploreInvalid,
+      'check_source_search_rule_empty': checkGroupSearchRuleEmpty,
+      'check_source_explore_rule_empty': checkGroupExploreRuleEmpty,
+      // zh_TW/zh_HK 与中文简体相同，en/ja/pt/es/vi 沿用英文文案。
+      'Check timeout': checkGroupTimeout,
+      'JS error': checkGroupJsInvalid,
+      'Website unreachable': checkGroupWebsiteInvalid,
+      'Domain unavailable': checkGroupDomainInvalid,
+      'ドメインが無効です': checkGroupDomainInvalid,
+      'Domínio inválido': checkGroupDomainInvalid,
+      'Dominio no válido': checkGroupDomainInvalid,
+      'Tên miền không hợp lệ': checkGroupDomainInvalid,
+      'Search failed': checkGroupSearchInvalid,
+      'Explore failed': checkGroupExploreInvalid,
+      'Search rule is empty': checkGroupSearchRuleEmpty,
+      'Explore rule is empty': checkGroupExploreRuleEmpty,
+    };
+    return legacy[group] ?? group;
+  }
+
   /// 移除无效分组（对应原项目 removeInvalidGroups）
   void removeInvalidGroups() {
     removeGroup(getInvalidGroupNames());

@@ -18,6 +18,7 @@ import '../utils/js_engine/worker_js_evaluator.dart';
 import '../utils/js_engine/js_engine_manager.dart';
 import '../utils/md5_utils.dart';
 import '../../data/entities/book_source_part.dart';
+import '../../data/entities/book_source.dart' as bs_source;
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
 import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
@@ -400,7 +401,7 @@ class CheckSourceService {
     try {
       final urls = lastCheckStatus.keys.toList(growable: false);
       if (urls.isEmpty) return <Map<String, String>>[];
-      final parts = await appDb.bookSourceDao.getBookSourceParts(urls);
+      final parts = await _getBookSourcePartsChunked(urls);
       final nameByUrl = <String, String>{
         for (final part in parts) part.bookSourceUrl: part.bookSourceName,
       };
@@ -869,11 +870,15 @@ class CheckSourceService {
       // 包在校验上下文里（对应原项目 `withContext(SuppressSourceNavigation)`）：
       // 只有「禁止网页跳转」开关打开 **且** 在校验流程中才抑制书源跳转，
       // 正常阅读时仍然允许。
-      final domainUnchecked = await SourceNavigationPolicy.run(
-        () =>
-            Future.delayed(Duration.zero)
-                .then((_) => _doCheckSource(source, task, token)),
-      ).timeout(timeoutDuration);
+      final domainUnchecked = await SourceNavigationPolicy.run(() async {
+        beginMissingPackageCollection(source.bookSourceUrl);
+        try {
+          await Future.delayed(Duration.zero);
+          return await _doCheckSource(source, task, token);
+        } finally {
+          endMissingPackageCollection();
+        }
+      }).timeout(timeoutDuration);
       // 超时后底层 Future 仍可能继续跑；代次已失效时不再写回结果。
       if (!isCurrent()) return;
       // 同上：不逐源打印「checked」，控制台只留失败与批次汇总。
@@ -895,7 +900,8 @@ class CheckSourceService {
         return;
       }
 
-      // 校验成功
+      // 校验成功：把本源实际触发的 Packages 缺口固化为分组。
+      applyCompatibilityGroup(source);
       task.status = CheckStatus.passed;
       final session = _sessionId;
       if (session != null) {
@@ -931,11 +937,11 @@ class CheckSourceService {
       }
       // 错误分类（对应原项目 onFailure）
       if (timedOut) {
-        source.addGroup(AppI18n.t('check_source_timeout_invalid'));
+        source.addGroup(BookSource.checkGroupTimeout);
       } else if (_isJsCheckError(e)) {
-        source.addGroup(AppI18n.t('check_source_js_invalid'));
+        source.addGroup(BookSource.checkGroupJsInvalid);
       } else if (e is! NoStackTraceException) {
-        source.addGroup(AppI18n.t('check_source_website_invalid'));
+        source.addGroup(BookSource.checkGroupWebsiteInvalid);
       }
 
       if (CheckSource.wSourceComment) {
@@ -1056,11 +1062,51 @@ class CheckSourceService {
   /// 跑完一批就能知道该补哪些类，无需逐个书源开控制台。
   static final Map<String, String> missingPackagesBySource = {};
 
+  /// 当前 JS 求值所属的书源 URL，供 JS 兼容层的缺包桥做归属判断。
+  static String? _currentMissingPackageUrl;
+
+  /// 设置当前缺包归属；worker 的桥回调在主 isolate 执行，槽位可跨 isolate 生效。
+  static void beginMissingPackageCollection(String url) {
+    _currentMissingPackageUrl = url;
+  }
+
+  static void endMissingPackageCollection() {
+    _currentMissingPackageUrl = null;
+  }
+
+  /// JS 兼容层缺包回调：按路径计数并写入当前书源。
+  static void recordMissingPackage(String path, {String? url}) {
+    url ??= _currentMissingPackageUrl;
+    if (url == null || url.isEmpty) return;
+    final report = missingPackagesBySource[url] ?? '';
+    final lines = report.split('\n').where((line) => line.trim().isNotEmpty);
+    final counts = <String, int>{};
+    final pattern = RegExp(r'^(\d+)×\s+(.+)$');
+    for (final line in lines) {
+      final match = pattern.firstMatch(line.trim());
+      if (match == null) continue;
+      counts[match.group(2)!] = int.tryParse(match.group(1)!) ?? 0;
+    }
+    counts[path] = (counts[path] ?? 0) + 1;
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    missingPackagesBySource[url] = sorted
+        .map((e) => '${e.value}×  ${e.key}')
+        .join('\n');
+  }
+
   /// 兼容缺口的分组名（本端增强）
   ///
   /// 写进书源分组而不是只放内存，才能像「搜索失效」那样被列表筛选、
   /// 被搜索框搜到，并在重启后仍然可见。
   static const String compatMissingGroup = '兼容缺口';
+
+  /// 本源有兼容缺口时写入固定分组，供“未兼容”筛选持久化识别。
+  static void applyCompatibilityGroup(BookSource source) {
+    final report = missingPackagesBySource[source.bookSourceUrl];
+    if (report == null || report.isEmpty) return;
+    source.addGroup(compatMissingGroup);
+  }
 
   /// 跨书源聚合缺口，按总调用次数降序
   ///
@@ -1197,6 +1243,29 @@ class CheckSourceService {
     }
   }
 
+  /// SQLite `IN` 变量上限余量（对应上游 BOOK_SOURCE_QUERY_CHUNK_SIZE）。
+  static const int _queryChunkSize = 900;
+
+  static List<List<T>> _chunks<T>(List<T> values) {
+    final chunks = <List<T>>[];
+    for (var i = 0; i < values.length; i += _queryChunkSize) {
+      chunks.add(
+        values.sublist(i, (i + _queryChunkSize).clamp(0, values.length)),
+      );
+    }
+    return chunks;
+  }
+
+  static Future<List<BookSourcePart>> _getBookSourcePartsChunked(
+    List<String> urls,
+  ) async {
+    final result = <BookSourcePart>[];
+    for (final chunk in _chunks(urls)) {
+      result.addAll(await appDb.bookSourceDao.getBookSourceParts(chunk));
+    }
+    return result;
+  }
+
   /// 批量读取校验状态（返回 url → state）
   ///
   /// 一次查 cache 表；循环里逐个 [getCheckStatus] 在书源上千时是 N 次查询。
@@ -1209,29 +1278,31 @@ class CheckSourceService {
   ) async {
     if (bookSourceUrls.isEmpty) return {};
     try {
-      final statusKeys = bookSourceUrls.map(_checkStatusCacheKey).toList();
-      final revisionKeys = bookSourceUrls
-          .map(_checkSourceRevisionCacheKey)
-          .toList();
-      final snapshot = await appDb.runInTransaction(() async {
-        final values = await appDb.cacheDao.getValues([
-          ...statusKeys,
-          ...revisionKeys,
-        ]);
-        final sources = await appDb.bookSourceDao.getBookSources(
-          bookSourceUrls,
-        );
-        return (
-          values: values,
-          sources: {for (final s in sources) s.bookSourceUrl: s},
-        );
-      });
+      final values = <String, String>{};
+      final sources = <String, bs_source.BookSource>{};
+      for (final chunk in _chunks(bookSourceUrls)) {
+        final statusKeys = chunk.map(_checkStatusCacheKey).toList();
+        final revisionKeys = chunk.map(_checkSourceRevisionCacheKey).toList();
+        final snapshot = await appDb.runInTransaction(() async {
+          return (
+            values: await appDb.cacheDao.getValues([
+              ...statusKeys,
+              ...revisionKeys,
+            ]),
+            sources: await appDb.bookSourceDao.getBookSources(chunk),
+          );
+        });
+        values.addAll(snapshot.values);
+        for (final source in snapshot.sources) {
+          sources[source.bookSourceUrl] = source;
+        }
+      }
       final result = <String, String>{};
       for (final url in bookSourceUrls) {
-        final value = snapshot.values[_checkStatusCacheKey(url)];
+        final value = values[_checkStatusCacheKey(url)];
         if (value == null || value.isEmpty) continue;
-        final current = snapshot.sources[url];
-        final storedRev = snapshot.values[_checkSourceRevisionCacheKey(url)];
+        final current = sources[url];
+        final storedRev = values[_checkSourceRevisionCacheKey(url)];
         if (current != null &&
             storedRev != null &&
             storedRev.isNotEmpty &&
@@ -1517,14 +1588,11 @@ class CheckSourceService {
     }
   }
 
-  /// 修复历史脏数据：把分组名里的 i18n key 换成文案
+  /// 修复历史脏数据：把本地化分组名还原成稳定分组名。
   ///
-  /// 文案补齐之前，校验写入的分组名是 `check_source_search_invalid` 这类
-  /// key 本身；补完文案后 `getInvalidGroupNames()` 返回「搜索失效」，
-  /// 与存量 key 对不上——「从分组移除」清不掉，界面上也一直显示 key。
-  ///
-  /// 只替换 i18n 表里确实存在的 key（`AppI18n.t(k) != k`），
-  /// 用户自定义分组不会被误改。
+  /// 早期版本把 `check_source_*_invalid` 的翻译写进书源分组，导致
+  /// `getInvalidGroupNames()` 的非中文判据失效，也无法按固定名移除。
+  /// 这里只替换已知 key/翻译，用户自定义分组不会被误改。
   static bool _groupMigrated = false;
 
   static Future<void> migrateLegacyCheckGroups() async {
@@ -1541,10 +1609,10 @@ class CheckSourceService {
         var changed = false;
         final fixed = <String>[];
         for (final g in parts) {
-          final translated = AppI18n.t(g);
-          if (translated != g) {
+          final canonical = BookSource.canonicalizeCheckGroup(g);
+          if (canonical != g) {
             changed = true;
-            fixed.add(translated);
+            fixed.add(canonical);
           } else {
             fixed.add(g);
           }
@@ -1723,9 +1791,9 @@ class CheckSourceService {
         domainUnchecked = true;
       } else if (await _isDomainReachable(endpoint)) {
         // 可达：清掉上一次的「域名失效」标记
-        source.removeGroup(AppI18n.t('check_source_domain_invalid'));
+        source.removeGroup(BookSource.checkGroupDomainInvalid);
       } else {
-        source.addGroup(AppI18n.t('check_source_domain_invalid'));
+        source.addGroup(BookSource.checkGroupDomainInvalid);
         // 原项目抛 NoStackTraceException("源地址不可访问")，
         // 分组名与异常消息不是同一句。
         throw NoStackTraceException(
@@ -1741,14 +1809,14 @@ class CheckSourceService {
       final searchWord = source.getCheckKeyword(CheckSource.keyword);
       if (source.isJsSource ||
           (source.searchUrl != null && source.searchUrl!.isNotEmpty)) {
-        source.removeGroup(AppI18n.t('check_source_search_rule_empty'));
+        source.removeGroup(BookSource.checkGroupSearchRuleEmpty);
         try {
           final searchBooks = await WebBook.searchBookAwait(source, searchWord);
           ensureActive();
           if (searchBooks.isEmpty) {
-            source.addGroup(AppI18n.t('check_source_search_invalid'));
+            source.addGroup(BookSource.checkGroupSearchInvalid);
           } else {
-            source.removeGroup(AppI18n.t('check_source_search_invalid'));
+            source.removeGroup(BookSource.checkGroupSearchInvalid);
             await _checkBook(
               searchBooks.first.toBook(),
               source,
@@ -1761,8 +1829,8 @@ class CheckSourceService {
         }
       } else {
         // 对齐上游：规则为空只抛异常，不写入分组。
-        throw NoStackTraceException(
-          AppI18n.t('check_source_search_rule_empty'),
+        throw const NoStackTraceException(
+          BookSource.checkGroupSearchRuleEmpty,
         );
       }
     }
@@ -1793,18 +1861,18 @@ class CheckSourceService {
       // 对应原项目: if (url.isNullOrBlank())
       if (url == null || url.trim().isEmpty) {
         // 对齐上游：规则为空只抛异常，不写入分组。
-        throw NoStackTraceException(
-          AppI18n.t('check_source_explore_rule_empty'),
+        throw const NoStackTraceException(
+          BookSource.checkGroupExploreRuleEmpty,
         );
       } else {
-        source.removeGroup(AppI18n.t('check_source_explore_rule_empty'));
+        source.removeGroup(BookSource.checkGroupExploreRuleEmpty);
         try {
           final exploreBooks = await WebBook.exploreBookAwait(source, url);
           ensureActive();
           if (exploreBooks.isEmpty) {
-            source.addGroup(AppI18n.t('check_source_explore_invalid'));
+            source.addGroup(BookSource.checkGroupExploreInvalid);
           } else {
-            source.removeGroup(AppI18n.t('check_source_explore_invalid'));
+            source.removeGroup(BookSource.checkGroupExploreInvalid);
             await _checkBook(
               exploreBooks.first.toBook(),
               source,

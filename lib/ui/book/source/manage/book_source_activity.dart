@@ -82,6 +82,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   /// 上游复用同一个 Snackbar，不会因浮层重发而重新弹出，这里做同等抑制。
   bool _checkSnackBarSuspended = false;
 
+  /// 切换筛选标签后的短时抑制定时器。
+  Timer? _checkSnackBarResumeTimer;
+
   /// 是否显示搜索栏
   bool _showSearchBar = false;
 
@@ -133,7 +136,10 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       if (!mounted) return;
       final searchKey = _restoredSearchKey.value;
       final rawFilter = _restoredCheckStatusFilter.value;
-      final filter = rawFilter.clamp(0, _checkStatusFilterValues.length - 1);
+      // 对齐上游：隐藏检验状态时强制使用“全部”，不能保留旧筛选。
+      final filter = AppConfig.instance.showSourceCheckStatus
+          ? rawFilter.clamp(0, _checkStatusFilterValues.length - 1)
+          : 0;
       if (searchKey.isEmpty && filter == 0) return;
       final current = ref.read(bookSourceManageProvider);
       setState(() {
@@ -328,7 +334,17 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                   _restoredCheckStatusFilter.value = value;
                   setState(() => _checkStatusFilter = value);
                   if (checkSourceService.isRunning) {
+                    // 浮层关闭后短时抑制重弹；之后的进度仍复用同一个 Snackbar。
                     _checkSnackBarSuspended = true;
+                    _checkSnackBarResumeTimer?.cancel();
+                    _checkSnackBarResumeTimer = Timer(
+                      const Duration(milliseconds: 600),
+                      () {
+                        if (!mounted) return;
+                        _checkSnackBarResumeTimer = null;
+                        _checkSnackBarSuspended = false;
+                      },
+                    );
                   }
                   ref
                       .read(bookSourceManageProvider.notifier)
@@ -632,7 +648,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             isHeader: isHeader,
             // 书架使用数量与检验状态（对应上游 bookshelfCounts / showSourceCheckStatus）
             bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
-            checkStatus: state.checkStatuses[source.bookSourceUrl],
+            checkStatus: state.checkStatuses[source.bookSourceUrl] ?? 'NEEDS_CHECK',
             // 只有本批校验里还没跑完的书源才显示进度条
             isPendingCheck: checkSourceService.pendingUrls.contains(
               source.bookSourceUrl,
@@ -1564,6 +1580,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     _checkSnackBarController = null;
     _checkSnackBarIsFinal = false;
     _checkSnackBarSuspended = false;
+    _checkSnackBarResumeTimer?.cancel();
+    _checkSnackBarResumeTimer = null;
     try {
       controller?.close();
       ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
@@ -1589,7 +1607,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     Map<String, String> result,
   ) {
     final theme = Theme.of(context);
-    final passed = result['status'] == 'passed';
+    final passed = result['status']?.toUpperCase() == 'PASSED';
     final error = result['error'] ?? '';
     // 该源本批收集到的兼容缺口（可能为空）
     final missing =

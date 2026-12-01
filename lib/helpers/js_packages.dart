@@ -34,7 +34,8 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import 'package:legava/constants/app_log.dart';
 
-import '../models/debug.dart'; // Debug.log（选择器错误写调试面板）
+import '../models/debug.dart'; // Debug.log
+import '../services/check_source_service.dart'; // 缺包上报（选择器错误写调试面板）
 import '../utils/app_charset.dart';
 import '../utils/compress_rust.dart';
 import '../utils/sync_http_rust.dart';
@@ -391,6 +392,17 @@ class JsPackages {
 
   /// 注册所有桥接方法
   static void registerTo(JsBridge bridge) {
+    // 缺包同步上报：JS 兼容层检测到未实现的 Packages 路径时调用。
+    // 主 isolate 与 worker 共用同一桥；当前书源由 CheckSourceService 设置。
+    bridge.register('pkgMissingNotify', (args) {
+      final path = args.isNotEmpty ? args[0]?.toString() : null;
+      final url = args.length > 1 ? args[1]?.toString() : null;
+      if (path != null && path.isNotEmpty) {
+        CheckSourceService.recordMissingPackage(path, url: url);
+      }
+      return null;
+    });
+
     // ---------- 摘要 ----------
     bridge.register('pkgDigest', (args) {
       final algo = (args.isNotEmpty ? args[0]?.toString() : 'MD5') ?? 'MD5';
@@ -3451,6 +3463,9 @@ var Packages = (function () {
       },
       apply: function () {
         __legadoMissing[path] = (__legadoMissing[path] || 0) + 1;
+        try {
+          pkgMissingNotify(path, globalThis.__legavaCurrentSourceUrl || '');
+        } catch (_) {}
         throw new Error(
           'Packages.' + path + ' 未实现：本端兼容层还没有这个 Java 类/方法',
         );

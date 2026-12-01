@@ -467,9 +467,40 @@ void main() {
     }
   });
 
+  test('校验分组名稳定且兼容缺口有生产者', () {
+    final entity = read('lib/data/entities/book_source.dart');
+    expect(entity.contains("checkGroupTimeout = '校验超时'"), isTrue);
+    expect(entity.contains('canonicalizeCheckGroup'), isTrue);
+
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('BookSource.checkGroupTimeout'), isTrue);
+    expect(service.contains('pkgMissingNotify'), isFalse);
+    expect(service.contains('recordMissingPackage('), isTrue);
+    expect(service.contains('applyCompatibilityGroup('), isTrue);
+    expect(service.contains('_queryChunkSize = 900'), isTrue);
+
+    final js = read('lib/helpers/js_packages.dart');
+    expect(js.contains("bridge.register('pkgMissingNotify'"), isTrue);
+    expect(js.contains('pkgMissingNotify(path'), isTrue);
+
+    final parts = read('lib/models/analyze_rule/analyze_rule_tool_parts.dart');
+    expect(parts.contains('__legavaCurrentSourceUrl'), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains("result['status']?.toUpperCase()"), isTrue);
+    expect(activity.contains("?? 'NEEDS_CHECK'"), isTrue);
+    final restore = activity.substring(
+      activity.indexOf('rawFilter = _restoredCheckStatusFilter.value'),
+      activity.indexOf('final current = ref.read'),
+    );
+    expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
+  });
+
   test('检验状态筛选统一按大写比较', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
-    expect(vm.contains('status.toUpperCase() == filter.toUpperCase()'), isTrue);
+    expect(vm.contains('status.toUpperCase() == normalizedFilter'), isTrue);
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
@@ -516,7 +547,7 @@ void main() {
     expect(service.contains('static Function(String message'), isFalse);
     expect(service.contains('_stoppedManually = true'), isTrue);
     expect(
-      service.contains('if (_isRunning) notifyCurrentProgress();'),
+      service.contains('notifyCurrentProgress();'),
       isTrue,
     );
     expect(service.contains('bool start(List<BookSourcePart> sources'), isTrue);

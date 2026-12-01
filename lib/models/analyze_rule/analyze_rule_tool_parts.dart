@@ -164,6 +164,15 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
   }) {
     final bindingsScript = StringBuffer();
 
+    // 缺包归属：JS 兼容层在 Packages.xxx 未实现时上报当前书源 URL。
+    // 显式注入比主 isolate 的全局槽位更可靠（并发校验/worker 均适用）。
+    final missingOwner = _source is BookSource
+        ? (_source as BookSource).bookSourceUrl
+        : '';
+    bindingsScript.writeln(
+      "globalThis.__legavaCurrentSourceUrl = ${jsonEncode(missingOwner)};",
+    );
+
     // 按需注入 src / result：
     //
     // 发现页 HTML 常 100KB+，注入它们意味着每次求值都要在同步桥上

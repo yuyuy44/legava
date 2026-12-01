@@ -69,7 +69,7 @@ class BookSourceItem extends StatelessWidget {
     // 之前用的是全局 Debug.isChecking：只要有一批在跑，
     // 列表里每一行都会转圈，看起来像"全部书源都在校验"。
     final showProgressBar =
-        !hasFinalMessage && debugMessage.isEmpty && isPendingCheck;
+        isPendingCheck && (debugMessage.isEmpty || !hasFinalMessage);
     final theme = Theme.of(context);
 
     // 状态色：通过=绿，不可校验=中性，**失败**才用红色。

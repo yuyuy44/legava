@@ -211,12 +211,13 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
   /// 加载检验状态（对应上游 showSourceCheckStatus 开关）
   Future<void> _loadCheckStatuses() async {
-    if (!AppConfig.instance.showSourceCheckStatus) return;
+    // 即使“显示检验状态”关闭，也要填充服务层的持久化结果入口。
     // 一次批量读，避免逐个 getCheckStatus（书源多时是上千次查询）
     final statuses = await CheckSourceService.getCheckStatuses(
       state.sources.map((s) => s.bookSourceUrl).toList(),
     );
     if (!ref.mounted) return;
+    if (!AppConfig.instance.showSourceCheckStatus) return;
     // 合并内存中的最新校验结果（刚校验完尚未持久化读取的条目）
     statuses.addAll(CheckSourceService.lastCheckStatus);
     state = state.copyWith(checkStatuses: statuses);
@@ -928,13 +929,15 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       final visibleSelected = state.visibleSelectedSources;
       if (visibleSelected.isEmpty) return null;
 
-      // 一次 IN 查询取回完整实体，再按可见顺序组装，避免 N 次单行查询。
-      final byUrl = {
-        for (final source in await _bookSourceDao.getBookSources(
-          visibleSelected.map((s) => s.bookSourceUrl).toList(),
-        ))
-          source.bookSourceUrl: source,
-      };
+      // 按 900 分片取回完整实体，避免书源多时超 SQLite 变量上限。
+      final byUrl = <String, BookSource>{};
+      final urls = visibleSelected.map((s) => s.bookSourceUrl).toList();
+      for (var i = 0; i < urls.length; i += 900) {
+        final chunk = urls.sublist(i, (i + 900).clamp(0, urls.length));
+        for (final source in await _bookSourceDao.getBookSources(chunk)) {
+          byUrl[source.bookSourceUrl] = source;
+        }
+      }
       final sourcesToExport = <BookSource>[];
       for (final part in visibleSelected) {
         final full = byUrl[part.bookSourceUrl];
