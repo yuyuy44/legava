@@ -717,6 +717,14 @@ void main() {
     );
     expect(statusRow.contains('_buildResultButton(context)'), isTrue);
     expect(statusRow.contains('const Spacer()'), isTrue);
+    // 下拉框固定宽度，不再 Expanded 占满整行。
+    expect(statusRow.contains('width: 180'), isTrue);
+    expect(statusRow.contains('Expanded('), isFalse);
+    // 冷启动后从持久化校验状态恢复结果入口。
+    expect(
+      statusRow.contains('CheckSourceService.lastCheckStatus.isNotEmpty'),
+      isTrue,
+    );
     // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
     expect(
       RegExp(r'actions: _buildCheckControlActions\(context\)')

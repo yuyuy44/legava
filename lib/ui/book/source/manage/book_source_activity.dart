@@ -264,7 +264,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             // 分不清「这是筛选后的结果」还是「书源丢了」
             if (AppConfig.instance.showSourceCheckStatus ||
                 (!checkSourceService.isRunning &&
-                    checkSourceService.tasks.isNotEmpty))
+                    (checkSourceService.tasks.isNotEmpty ||
+                        CheckSourceService.lastCheckStatus.isNotEmpty)))
               _buildCheckStatusFilter(context),
             Expanded(child: _buildBody(context, state, notifier)),
             _buildSelectActionBar(context, state, notifier),
@@ -299,14 +300,18 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       'source_check_failed'.getString(context),
       'source_check_uncheckable'.getString(context),
     ];
-    final hasResult =
-        !checkSourceService.isRunning && checkSourceService.tasks.isNotEmpty;
+    // 校验结果可能在当前进程刚跑完，也可能是从持久化状态恢复出来的。
+    // 两种情况下都要能看到结果入口，且校验运行中不强弹。
+    final hasResult = !checkSourceService.isRunning &&
+        (checkSourceService.tasks.isNotEmpty ||
+            CheckSourceService.lastCheckStatus.isNotEmpty);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
         children: [
           if (AppConfig.instance.showSourceCheckStatus)
-            Expanded(
+            SizedBox(
+              width: 180,
               child: DropdownButton<int>(
                 value: _checkStatusFilter,
                 isDense: true,
@@ -327,10 +332,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                       .setCheckStatusFilter(_checkStatusFilterValues[value]);
                 },
               ),
-            )
-          else
-            const Spacer(),
-          // 本端增强按钮：放在检验状态行最右侧，避免 AppBar 按钮过多。
+            ),
+          const Spacer(),
+          // 本端增强按钮：状态筛选开启时同行最右；关闭时也保留右侧入口。
           if (hasResult) _buildResultButton(context),
         ],
       ),
