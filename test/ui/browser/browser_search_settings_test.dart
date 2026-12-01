@@ -504,6 +504,21 @@ void main() {
     expect(activity.contains('if (checkSourceService.isRunning)'), isTrue);
   });
 
+  test('筛选态保留书源管理公共按钮', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('buildManageActions'), isTrue);
+    expect(activity.contains("value: 'sort_desc'"), isTrue);
+    expect(activity.contains("value: 'group_manage'"), isTrue);
+    expect(activity.contains("value: 'more_options'"), isFalse);
+    expect(activity.contains("tooltip: 'more_options'"), isTrue);
+    // 筛选态与普通态都引用公共按钮方法。
+    expect(RegExp(r'\.\.\.buildManageActions\(context, state, ref\)').allMatches(activity).length, 2);
+    expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
+    expect(activity.contains('_checkSnackBarIsFinal'), isTrue);
+  });
+
   test('启动路径并行化且非首帧任务后移', () {
     final main = read('lib/main.dart');
     expect(main.contains('Future.wait(['), isTrue);

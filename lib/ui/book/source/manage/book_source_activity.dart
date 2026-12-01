@@ -64,8 +64,8 @@ class _BookSourceManageScreenState
   /// 搜索控制器
   final _searchController = TextEditingController();
 
-  /// 完成进度的短暂保留定时器。
-  Timer? _checkSnackBarHoldTimer;
+  /// 当前进度 Snackbar 已切换到最终 N/N 短提示。
+  bool _checkSnackBarIsFinal = false;
 
   /// 进度 Snackbar 单实例：上游复用同一个 SnackBar.setText，
   /// 本端用 ValueNotifier 更新文本，避免 hide/show 造成切换标签时重新弹出。
@@ -121,8 +121,6 @@ class _BookSourceManageScreenState
   void dispose() {
     // 离开页面前清掉进度 SnackBar：它的时长是分钟级，
     // 不清就会跟着用户跑到下一个页面底部（校验完成与否都碍事）。
-    _checkSnackBarHoldTimer?.cancel();
-    _checkSnackBarHoldTimer = null;
     _clearCheckSnackBars();
     _checkProgressMessage.dispose();
 
@@ -169,62 +167,29 @@ class _BookSourceManageScreenState
         _checkProgressMessage.value = message;
         if (_checkSnackBarSuspended) return;
 
-        // 已有 Snackbar 时只更新文本：上游是复用同一个 SnackBar.setText。
-        // hideCurrent + show 会在切换筛选/页面重建时造成进度条重新弹出。
+        // 最终 N/N 用短 duration 自动消失，避免依赖完成回调的定时器
+        // （页面 rebuild / 筛选切换会让完成回调里的 context 失效）。
+        final isFinal = total > 0 && current >= total;
+        if (isFinal && !_checkSnackBarIsFinal) {
+          _checkSnackBarController?.close();
+          _checkSnackBarController = null;
+          _checkSnackBarIsFinal = true;
+          _showCheckProgressSnackBar(const Duration(milliseconds: 1200));
+          return;
+        }
         if (_checkSnackBarController != null) return;
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        if (messenger == null) return;
-        final controller = messenger.showSnackBar(
-          SnackBar(
-            content: ValueListenableBuilder<String>(
-              valueListenable: _checkProgressMessage,
-              builder: (context, text, _) => Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            // 常驻直到完成事件 dismiss；期间只更新文本。
-            duration: const Duration(minutes: 5),
-            action: SnackBarAction(
-              label: 'cancel'.getString(context),
-              onPressed: () => checkSourceService.stop(),
-            ),
-          ),
-        );
-        _checkSnackBarController = controller;
-        unawaited(controller.closed.whenComplete(() {
-          if (identical(_checkSnackBarController, controller)) {
-            _checkSnackBarController = null;
-          }
-        }));
+        _checkSnackBarIsFinal = false;
+        _showCheckProgressSnackBar(const Duration(minutes: 5));
       },
       onComplete: () {
         if (!mounted) return;
         setState(() {});
 
-        final completedSession = checkSourceService.lastCompletedSessionId;
         final manualStop = checkSourceService.stoppedManually;
-
-        if (manualStop) {
-          // 手动停止：上游语义，立即 dismiss。
+        // 上游完成即 dismiss；本端的最终进度短提示由自身 duration 收尾。
+        // 没有走最终进度分支（异常/跳过）时仍立即清理。
+        if (manualStop || !_checkSnackBarIsFinal) {
           _clearCheckSnackBars();
-        } else {
-          // 本端增强：短暂保留「源名 进度 N/N」，尤其单源校验时
-          // 否则 0/1 会立刻被 dismiss，用户看不到最终源名和结果进度。
-          _checkSnackBarHoldTimer?.cancel();
-          _checkSnackBarHoldTimer = Timer(
-            const Duration(milliseconds: 1200),
-            () {
-              _checkSnackBarHoldTimer = null;
-              if (!mounted || checkSourceService.isRunning) return;
-              if (checkSourceService.lastCompletedSessionId !=
-                  completedSession) {
-                return;
-              }
-              _clearCheckSnackBars();
-            },
-          );
         }
 
         // 校验结果已写库，但数据库流不保证在本回调前已刷新状态；
@@ -492,9 +457,11 @@ class _BookSourceManageScreenState
             // 对应原项目 onQueryTextSubmit 返回 false（不做额外操作）
           },
         ),
-        // 不给右侧清除按钮：左侧返回已能退出搜索/筛选，
-        // 清除按钮放在 TextField 内部。校验控制按钮在搜索/筛选态也要可用。
-        actions: _buildCheckControlActions(context),
+        // 清除按钮放在 TextField 内部；其余书源管理按钮与上游一致仍保留。
+        actions: [
+          ..._buildCheckControlActions(context),
+          ...buildManageActions(context, state, ref),
+        ],
       );
     } else {
       // 正常模式 AppBar
@@ -511,159 +478,7 @@ class _BookSourceManageScreenState
               });
             },
           ),
-          // 排序按钮（对应原项目 ic_sort showAsAction="always"）
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.sort),
-            iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: 'sort'.getString(context),
-            onSelected: (value) {
-              _handleSortAction(value, ref);
-            },
-            itemBuilder: (context) => [
-              // 降序开关（对应原项目 menu_sort_desc checkable）
-              AccentCheckedPopupMenuItem<String>(
-                value: 'sort_desc',
-                checked: !state.sortAscending,
-                label: 'sort_desc'.getString(context),
-              ),
-              const PopupMenuDivider(),
-              // 顺序与上游 menu_group_sort 一致。
-              ...<({BookSourceSort sort, String labelKey})>[
-                (sort: BookSourceSort.defaultSort, labelKey: 'sort_manual'),
-                (sort: BookSourceSort.weight, labelKey: 'sort_auto'),
-                (sort: BookSourceSort.name, labelKey: 'sort_by_name'),
-                (sort: BookSourceSort.url, labelKey: 'sort_by_url'),
-                (
-                  sort: BookSourceSort.update,
-                  labelKey: 'sort_by_lastUpdateTime',
-                ),
-                (sort: BookSourceSort.respond, labelKey: 'sort_by_respondTime'),
-                (sort: BookSourceSort.enable, labelKey: 'is_enabled'),
-              ].map(
-                (item) => AccentCheckedPopupMenuItem<String>(
-                  value: 'sort_${item.sort.name}',
-                  checked: state.sortType == item.sort,
-                  label: item.labelKey.getString(context),
-                ),
-              ),
-            ],
-          ),
-          // 分组按钮（对应原项目 ic_groups showAsAction="always"）
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.group),
-            iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: 'group'.getString(context),
-            onSelected: (value) {
-              _handleGroupAction(context, value, ref);
-            },
-            itemBuilder: (context) => [
-              // 分组管理（对应原项目 menu_group_manage）
-              PopupMenuItem(
-                value: 'group_manage',
-                child: Text('group_manage'.getString(context)),
-              ),
-              const PopupMenuDivider(),
-              // 固定分组过滤（对应原项目菜单中的分组子菜单）
-              PopupMenuItem(
-                value: 'filter_enabled',
-                child: Text('enabled'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'filter_disabled',
-                child: Text('disabled'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'filter_need_login',
-                child: Text('need_login'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'filter_no_group',
-                child: Text('no_group'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'filter_enabled_explore',
-                child: Text('enabled_explore'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'filter_disabled_explore',
-                child: Text('disabled_explore'.getString(context)),
-              ),
-              // 动态分组列表（对应原项目 source_group）
-              if (state.groups.isNotEmpty) const PopupMenuDivider(),
-              ...state.groups.map(
-                (group) => PopupMenuItem(
-                  value: 'filter_group:$group',
-                  child: Text(group),
-                ),
-              ),
-            ],
-          ),
-          // 更多操作菜单（对应原项目 book_source.xml showAsAction="never"）
-          PopupMenuButton<String>(
-            iconColor: Theme.of(context).appBarTheme.foregroundColor,
-            tooltip: 'more_options'.getString(context),
-            onSelected: (value) {
-              unawaited(_handleMenuAction(context, value, ref));
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'add_source',
-                child: Text('add_book_source'.getString(context)),
-              ),
-              // 新建 JS 书源（对应上游 menu_add_js_source）
-              PopupMenuItem(
-                value: 'add_js_source',
-                child: Text('js_source_new'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'importLocal',
-                child: Text('import_local'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'import',
-                child: Text('import_on_line'.getString(context)),
-              ),
-              PopupMenuItem(
-                value: 'importQr',
-                child: Text('import_by_qr_code'.getString(context)),
-              ),
-              // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
-              AccentCheckedPopupMenuItem(
-                value: 'group_by_domain',
-                checked: state.showSourceHost,
-                label: 'group_sources_by_domain'.getString(context),
-              ),
-              // 显示检验状态（对应上游 menu_show_source_check_status，默认关闭）
-              AccentCheckedPopupMenuItem(
-                value: 'show_check_status',
-                checked: AppConfig.instance.showSourceCheckStatus,
-                label: 'show_source_check_status'.getString(context),
-              ),
-              // 显示书架使用数量（对应上游 menu_show_source_bookshelf_count，默认关闭）
-              AccentCheckedPopupMenuItem(
-                value: 'show_bookshelf_count',
-                checked: AppConfig.instance.showSourceBookshelfCount,
-                label: 'show_source_bookshelf_count'.getString(context),
-              ),
-              // 禁止网页跳转（对应上游 menu_block_source_navigation，默认关闭）
-              AccentCheckedPopupMenuItem(
-                value: 'block_source_navigation',
-                checked: AppConfig.instance.blockSourceNavigation,
-                label: 'block_source_navigation'.getString(context),
-              ),
-              // 详细校验信息（本端增强，默认关闭，对齐原项目的「无堆栈」）
-              // 打开后校验详情里会显示完整异常调用链
-              AccentCheckedPopupMenuItem(
-                value: 'check_detail_full',
-                checked: AppConfig.instance.checkDetailFullMessage,
-                label: 'check_detail_full'.getString(context),
-              ),
-              PopupMenuItem(
-                value: 'help',
-                child: Text('help'.getString(context)),
-              ),
-            ],
-          ),
+          ...buildManageActions(context, state, ref),
         ],
       );
     }
@@ -1495,11 +1310,8 @@ class _BookSourceManageScreenState
       _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
-      _checkSnackBarHoldTimer?.cancel();
-      _checkSnackBarHoldTimer = null;
       _clearCheckSnackBars();
       _checkProgressMessage.value = '';
-      _checkSnackBarSuspended = false;
       final started = checkSourceService.start(selectedSources);
       if (mounted) setState(() {});
       if (!started) {
@@ -1627,15 +1439,50 @@ class _BookSourceManageScreenState
         .join('\n');
   }
 
+  /// 显示校验进度 Snackbar。
+  void _showCheckProgressSnackBar(Duration duration) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        content: ValueListenableBuilder<String>(
+          valueListenable: _checkProgressMessage,
+          builder: (context, text, _) => Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        duration: duration,
+        action: duration == const Duration(milliseconds: 1200)
+            ? null
+            : SnackBarAction(
+                label: 'cancel'.getString(context),
+                onPressed: () => checkSourceService.stop(),
+              ),
+      ),
+    );
+    _checkSnackBarController = controller;
+    unawaited(controller.closed.whenComplete(() {
+      if (identical(_checkSnackBarController, controller)) {
+        _checkSnackBarController = null;
+        _checkSnackBarIsFinal = false;
+      }
+    }));
+  }
+
   /// 安全地清空当前页面上的 SnackBar
   ///
   /// 校验完成时页面可能已经销毁（用户离开了书源管理页），此时
   /// `ScaffoldMessenger.maybeOf(context)` 会抛异常。用 try/catch 吞掉，
   /// 宁可不清也不能让收尾流程崩掉。
   void _clearCheckSnackBars() {
+    final controller = _checkSnackBarController;
     _checkSnackBarController = null;
+    _checkSnackBarIsFinal = false;
     _checkSnackBarSuspended = false;
     try {
+      controller?.close();
       ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     } catch (_) {
       // context 已失效，忽略
@@ -2176,4 +2023,149 @@ class _BookSourceDragSelectCallback extends DragSelectCallback {
   @override
   void onSelectChange(int index, bool selected) =>
       _onSelectChange(index, selected);
+}
+
+extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
+  /// 书源管理公共操作按钮：上游 sort/group 为 showAsAction="always"，
+  /// 其余收在 overflow；搜索/筛选态仍保留这些按钮。
+  List<Widget> buildManageActions(
+    BuildContext context,
+    BookSourceManageState state,
+    WidgetRef ref,
+  ) {
+    return [
+      // 排序按钮（对应原项目 ic_sort showAsAction="always"）
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.sort),
+        iconColor: Theme.of(context).appBarTheme.foregroundColor,
+        tooltip: 'sort'.getString(context),
+        onSelected: (value) => _handleSortAction(value, ref),
+        itemBuilder: (context) => [
+          AccentCheckedPopupMenuItem<String>(
+            value: 'sort_desc',
+            checked: !state.sortAscending,
+            label: 'sort_desc'.getString(context),
+          ),
+          const PopupMenuDivider(),
+          ...<({BookSourceSort sort, String labelKey})>[
+            (sort: BookSourceSort.defaultSort, labelKey: 'sort_manual'),
+            (sort: BookSourceSort.weight, labelKey: 'sort_auto'),
+            (sort: BookSourceSort.name, labelKey: 'sort_by_name'),
+            (sort: BookSourceSort.url, labelKey: 'sort_by_url'),
+            (sort: BookSourceSort.update, labelKey: 'sort_by_lastUpdateTime'),
+            (sort: BookSourceSort.respond, labelKey: 'sort_by_respondTime'),
+            (sort: BookSourceSort.enable, labelKey: 'is_enabled'),
+          ].map(
+            (item) => AccentCheckedPopupMenuItem<String>(
+              value: 'sort_${item.sort.name}',
+              checked: state.sortType == item.sort,
+              label: item.labelKey.getString(context),
+            ),
+          ),
+        ],
+      ),
+      // 分组按钮（对应原项目 ic_groups showAsAction="always"）
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.group),
+        iconColor: Theme.of(context).appBarTheme.foregroundColor,
+        tooltip: 'group'.getString(context),
+        onSelected: (value) => _handleGroupAction(context, value, ref),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'group_manage',
+            child: Text('group_manage'.getString(context)),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'filter_enabled',
+            child: Text('enabled'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'filter_disabled',
+            child: Text('disabled'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'filter_need_login',
+            child: Text('need_login'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'filter_no_group',
+            child: Text('no_group'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'filter_enabled_explore',
+            child: Text('enabled_explore'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'filter_disabled_explore',
+            child: Text('disabled_explore'.getString(context)),
+          ),
+          if (state.groups.isNotEmpty) const PopupMenuDivider(),
+          ...state.groups.map(
+            (group) => PopupMenuItem(
+              value: 'filter_group:$group',
+              child: Text(group),
+            ),
+          ),
+        ],
+      ),
+      // 更多操作菜单（对应原项目 book_source.xml showAsAction="never"）
+      PopupMenuButton<String>(
+        iconColor: Theme.of(context).appBarTheme.foregroundColor,
+        tooltip: 'more_options'.getString(context),
+        onSelected: (value) => unawaited(_handleMenuAction(context, value, ref)),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'add_source',
+            child: Text('add_book_source'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'add_js_source',
+            child: Text('js_source_new'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'importLocal',
+            child: Text('import_local'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'import',
+            child: Text('import_on_line'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'importQr',
+            child: Text('import_by_qr_code'.getString(context)),
+          ),
+          AccentCheckedPopupMenuItem(
+            value: 'group_by_domain',
+            checked: state.showSourceHost,
+            label: 'group_sources_by_domain'.getString(context),
+          ),
+          AccentCheckedPopupMenuItem(
+            value: 'show_check_status',
+            checked: AppConfig.instance.showSourceCheckStatus,
+            label: 'show_source_check_status'.getString(context),
+          ),
+          AccentCheckedPopupMenuItem(
+            value: 'show_bookshelf_count',
+            checked: AppConfig.instance.showSourceBookshelfCount,
+            label: 'show_source_bookshelf_count'.getString(context),
+          ),
+          AccentCheckedPopupMenuItem(
+            value: 'block_source_navigation',
+            checked: AppConfig.instance.blockSourceNavigation,
+            label: 'block_source_navigation'.getString(context),
+          ),
+          AccentCheckedPopupMenuItem(
+            value: 'check_detail_full',
+            checked: AppConfig.instance.checkDetailFullMessage,
+            label: 'check_detail_full'.getString(context),
+          ),
+          PopupMenuItem(
+            value: 'help',
+            child: Text('help'.getString(context)),
+          ),
+        ],
+      ),
+    ];
+  }
 }
