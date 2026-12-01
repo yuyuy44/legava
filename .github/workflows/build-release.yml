@@ -343,7 +343,9 @@ jobs:
       # 直接 xcodebuild 不再经过 `flutter build ios` 的 config-only 步骤，
       # 必须显式生成 Generated.xcconfig / flutter_export_environment.sh。
       - name: Generate iOS Flutter config
-        run: flutter build ios --config-only --release
+        # config-only 仍会走真机签名检查；必须显式 --no-codesign，
+        # CI 没有 Apple Development Certificate/Development Team。
+        run: flutter build ios --config-only --release --no-codesign
 
       - name: Install CocoaPods dependencies
         # CDN / 网络异常时不要让整个 job 卡到 90 分钟
