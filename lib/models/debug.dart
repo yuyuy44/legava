@@ -398,6 +398,27 @@ class Debug {
     );
   }
 
+  /// 最近一次已完成校验会话（只读，不消费）。
+  ///
+  /// 本端“最近校验结果”入口据此显示最后一次真正跑过的批次，
+  /// 上游 `Debug.finishedCheckSnapshots` 同样保留最近 4 个会话。
+  static CheckSourceSnapshot? get latestFinishedCheckSnapshot {
+    if (_finishedCheckSnapshots.isEmpty) return null;
+    return _finishedCheckSnapshots.entries.last.value;
+  }
+
+  /// 最近 4 个已完成会话，按从旧到新排列（对应上游 snapshots FIFO）。
+  static List<({int sessionId, CheckSourceSnapshot snapshot})>
+      get recentFinishedCheckSnapshots => _finishedCheckSnapshots.entries
+          .map((e) => (sessionId: e.key, snapshot: e.value))
+          .toList(growable: false);
+
+  /// 最近一次已完成校验会话 id。
+  static int? get latestFinishedCheckSessionId {
+    if (_finishedCheckSnapshots.isEmpty) return null;
+    return _finishedCheckSnapshots.entries.last.key;
+  }
+
   /// 取快照并消费掉已结束会话的快照（对应上游 `takeCheckSnapshot`）
   static CheckSourceSnapshot takeCheckSnapshot(
     int sessionId,

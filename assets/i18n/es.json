@@ -593,6 +593,8 @@
   "check_book_source": "Verificar fuentes del libro",
   "check_category": "Verificar categorías",
   "check_result": "Resultados de verificación",
+  "recent_check_result": "Resultados recientes de verificación",
+  "latest_check": "Más reciente",
   "check_complete": "Check complete",
   "check_config": "Check config",
   "check_content": "Verificar contenido",

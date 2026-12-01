@@ -405,11 +405,38 @@ void main() {
       activity.indexOf('/// 从书源分组里挑出'),
     );
     expect(dialog.contains('getPersistedResults()'), isTrue);
+    expect(dialog.contains('recentFinishedCheckSnapshots'), isTrue);
+    expect(dialog.contains('resultsFromSnapshot('), isTrue);
+    expect(dialog.contains("'recent_check_result'.getString(context)"), isTrue);
+    expect(dialog.contains('DropdownButton<int>'), isTrue);
     expect(dialog.contains("countOf(results, 'PASSED')"), isTrue);
     expect(dialog.contains("countOf(results, 'FAILED')"), isTrue);
     expect(dialog.contains("countOf(results, 'UNCHECKABLE')"), isTrue);
     expect(dialog.contains("countOf(results, 'NOT_COMPLETED')"), isTrue);
     expect(dialog.contains('Icons.help_outline'), isTrue);
+  });
+
+  test('最近 4 次校验快照可查看', () {
+    final debug = read('lib/models/debug.dart');
+    expect(debug.contains('maxFinishedCheckSessions = 4'), isTrue);
+    expect(debug.contains('get recentFinishedCheckSnapshots'), isTrue);
+    expect(debug.contains('get latestFinishedCheckSnapshot'), isTrue);
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
+      final data = jsonDecode(
+        File('assets/i18n/$locale.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(data['recent_check_result'], isA<String>(), reason: locale);
+      expect(data['latest_check'], isA<String>(), reason: locale);
+    }
   });
 
   test('检验状态筛选统一按大写比较', () {

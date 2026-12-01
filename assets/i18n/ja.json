@@ -593,6 +593,8 @@
   "check_book_source": "Check book sources",
   "check_category": "Check categories",
   "check_result": "検証結果",
+  "recent_check_result": "最近の検証結果",
+  "latest_check": "最新",
   "check_complete": "Check complete",
   "check_config": "Check config",
   "check_content": "Check content",

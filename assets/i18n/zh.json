@@ -595,6 +595,8 @@
   "check_book_source": "校验书源",
   "check_category": "检测分类",
   "check_result": "校验结果",
+  "recent_check_result": "最近校验结果",
+  "latest_check": "最近一次",
   "check_complete": "校验完成",
   "check_config": "校验配置",
   "check_content": "检测内容",

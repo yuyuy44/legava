@@ -287,7 +287,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   Widget _buildResultButton(BuildContext context) {
     return IconButton(
       icon: const Icon(Icons.fact_check_outlined),
-      tooltip: 'check_result'.getString(context),
+      tooltip: 'recent_check_result'.getString(context),
       onPressed: () => _showCheckResultDialog(context, missingReport: null),
     );
   }
@@ -1338,126 +1338,172 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     BuildContext context, {
     String? missingReport,
   }) async {
-    // 本批结果优先；冷启动/无本批任务时回退到持久化校验状态。
-    var results = checkSourceService.results;
-    if (results.isEmpty) {
+    // 上游 Debug 保留最近 4 个已完成会话；本端结果入口按会话查看，
+    // 默认显示最新一次。无内存快照（冷启动）时才回退持久化状态。
+    final sessions = Debug.recentFinishedCheckSnapshots.reversed.toList();
+    int? selectedSession = sessions.isEmpty ? null : sessions.first.sessionId;
+    List<Map<String, String>> results;
+    if (sessions.isNotEmpty) {
+      results = await CheckSourceService.resultsFromSnapshot(
+        sessions.first.snapshot,
+      );
+    } else if (checkSourceService.results.isNotEmpty) {
+      results = checkSourceService.results;
+    } else {
       results = await CheckSourceService.getPersistedResults();
     }
     if (!context.mounted) return;
 
     final theme = Theme.of(context);
-    String statusOf(String raw) => raw.toUpperCase();
-    int countOf(List<Map<String, String>> rows, String status) {
-      return rows
-          .where((row) => statusOf(row['status'] ?? '') == status)
-          .length;
-    }
-    final passed = countOf(results, 'PASSED');
-    final failed = countOf(results, 'FAILED');
-    final uncheckable = countOf(results, 'UNCHECKABLE');
-    final notCompleted = countOf(results, 'NOT_COMPLETED');
-
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('check_complete'.getString(context)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                <String>[
-                  '共 ${results.length} 个',
-                  '${AppI18n.t('source_check_passed')} $passed',
-                  '${AppI18n.t('source_check_failed')} $failed',
-                  if (uncheckable > 0)
-                    '${AppI18n.t('source_check_uncheckable')} $uncheckable',
-                  if (notCompleted > 0) '未写回 $notCompleted',
-                ].join(' · '),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: results.length,
-                  itemBuilder: (_, i) {
-                    final r = results[i];
-                    final status = statusOf(r['status'] ?? '');
-                    final passed = status == 'PASSED';
-                    final neutral =
-                        status == 'UNCHECKABLE' || status == 'NOT_COMPLETED';
-                    final iconColor = passed
-                        ? Colors.green
-                        : neutral
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.error;
-                    return ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        passed
-                            ? Icons.check_circle_outline
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          String statusOf(String raw) => raw.toUpperCase();
+          int countOf(List<Map<String, String>> rows, String status) {
+            return rows
+                .where((row) => statusOf(row['status'] ?? '') == status)
+                .length;
+          }
+          final passed = countOf(results, 'PASSED');
+          final failed = countOf(results, 'FAILED');
+          final uncheckable = countOf(results, 'UNCHECKABLE');
+          final notCompleted = countOf(results, 'NOT_COMPLETED');
+
+          Future<void> selectSession(int sessionId) async {
+            final entry = sessions.where((e) => e.sessionId == sessionId);
+            if (entry.isEmpty) return;
+            final rows = await CheckSourceService.resultsFromSnapshot(
+              entry.first.snapshot,
+            );
+            if (!ctx.mounted) return;
+            setDialogState(() {
+              selectedSession = sessionId;
+              results = rows;
+            });
+          }
+
+          return AlertDialog(
+            title: Text('recent_check_result'.getString(context)),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (sessions.length > 1)
+                    DropdownButton<int>(
+                      value: selectedSession,
+                      isDense: true,
+                      isExpanded: true,
+                      items: [
+                        for (var i = 0; i < sessions.length; i++)
+                          DropdownMenuItem<int>(
+                            value: sessions[i].sessionId,
+                            child: Text(
+                              i == 0
+                                  ? '${AppI18n.t('latest_check')} · #${sessions[i].sessionId}'
+                                  : '#${sessions[i].sessionId}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) unawaited(selectSession(value));
+                      },
+                    ),
+                  Text(
+                    <String>[
+                      '共 ${results.length} 个',
+                      '${AppI18n.t('source_check_passed')} $passed',
+                      '${AppI18n.t('source_check_failed')} $failed',
+                      if (uncheckable > 0)
+                        '${AppI18n.t('source_check_uncheckable')} $uncheckable',
+                      if (notCompleted > 0) '未写回 $notCompleted',
+                    ].join(' · '),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: results.length,
+                      itemBuilder: (_, i) {
+                        final r = results[i];
+                        final status = statusOf(r['status'] ?? '');
+                        final passed = status == 'PASSED';
+                        final neutral =
+                            status == 'UNCHECKABLE' || status == 'NOT_COMPLETED';
+                        final iconColor = passed
+                            ? Colors.green
                             : neutral
-                            ? Icons.help_outline
-                            : Icons.error_outline,
-                        size: 20,
-                        color: iconColor,
-                      ),
-                      title: Text(
-                        r['name'] ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: () {
-                        final groups = (r['groups'] ?? '').replaceAll(
-                          '\n',
-                          '、',
+                            ? theme.colorScheme.onSurfaceVariant
+                            : theme.colorScheme.error;
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            passed
+                                ? Icons.check_circle_outline
+                                : neutral
+                                ? Icons.help_outline
+                                : Icons.error_outline,
+                            size: 20,
+                            color: iconColor,
+                          ),
+                          title: Text(
+                            r['name'] ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: () {
+                            final groups = (r['groups'] ?? '').replaceAll(
+                              '\n',
+                              '、',
+                            );
+                            final error = r['error'] ?? '';
+                            final text = <String>[
+                              if (groups.isNotEmpty) groups,
+                              if (error.isNotEmpty) error,
+                            ].join(' · ');
+                            if (text.isEmpty) return null;
+                            return Text(
+                              text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            );
+                          }(),
+                          trailing: const Icon(Icons.chevron_right, size: 18),
+                          onTap: () => _showSingleCheckDetail(context, r),
                         );
-                        final error = r['error'] ?? '';
-                        final text = <String>[
-                          if (groups.isNotEmpty) groups,
-                          if (error.isNotEmpty) error,
-                        ].join(' · ');
-                        if (text.isEmpty) return null;
-                        return Text(
-                          text,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        );
-                      }(),
-                      trailing: const Icon(Icons.chevron_right, size: 18),
-                      onTap: () => _showSingleCheckDetail(context, r),
-                    );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (missingReport != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        _showMissingPackagesDialog(context, missingReport);
+                      }
+                    });
                   },
+                  child: Text('view_compat_gap'.getString(context)),
                 ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('close'.getString(context)),
               ),
             ],
-          ),
-        ),
-        actions: [
-          if (missingReport != null)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (context.mounted) {
-                    _showMissingPackagesDialog(context, missingReport);
-                  }
-                });
-              },
-              child: Text('view_compat_gap'.getString(context)),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('close'.getString(context)),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

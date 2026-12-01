@@ -447,6 +447,58 @@ class CheckSourceService {
     }
   }
 
+  /// 把 Debug 会话快照转换成结果弹窗行。
+  ///
+  /// messages 覆盖本批全部书源，results 只含真正记录了结果的源；
+  /// 缺结果的源按上游 NOT_COMPLETED 展示，避免“最后一次校验”少行。
+  static Future<List<Map<String, String>>> resultsFromSnapshot(
+    CheckSourceSnapshot snapshot,
+  ) async {
+    final urls = (snapshot.messages.isNotEmpty
+            ? snapshot.messages.keys
+            : snapshot.results.keys)
+        .toList(growable: false);
+    if (urls.isEmpty) return <Map<String, String>>[];
+
+    // 单次 IN 查询在书源很多时会超 SQLite 变量上限；
+    // allPart 只读轻量字段，一次查询即可拿到名称。
+    final parts = await appDb.bookSourceDao.allPart;
+    final nameByUrl = <String, String>{
+      for (final part in parts) part.bookSourceUrl: part.bookSourceName,
+    };
+
+    return urls.map((url) {
+      final result = snapshot.results[url];
+      final status = result?.status.upperName ?? 'NOT_COMPLETED';
+      final pieces = (result?.detail ?? '')
+          .split('|')
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .toList(growable: false);
+      final groups = pieces
+          .where((part) => part.contains('失效') || part == '校验超时')
+          .join('\n');
+      var error = pieces
+          .where((part) => !(part.contains('失效') || part == '校验超时'))
+          .join(' | ');
+      if (error.isEmpty) {
+        final message = snapshot.messages[url] ?? '';
+        error = message.replaceFirst(
+          RegExp(r'^\[\d{2}:\d{2}\.\d{3}\]\s*'),
+          '',
+        );
+      }
+      return <String, String>{
+        'name': nameByUrl[url] ?? url,
+        'url': url,
+        'status': status,
+        'error': error,
+        'groups': groups,
+        'checkedAt': '',
+      };
+    }).toList(growable: false);
+  }
+
   /// 本批校验通过的数量（供完成提示展示统计）
   int get passedCount =>
       _tasks.where((t) => t.status == CheckStatus.passed).length;

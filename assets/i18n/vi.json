@@ -593,6 +593,8 @@
   "check_book_source": "Kiểm tra nguồn sách",
   "check_category": "Kiểm tra danh mục",
   "check_result": "Kết quả kiểm tra",
+  "recent_check_result": "Kết quả kiểm tra gần đây",
+  "latest_check": "Gần đây nhất",
   "check_complete": "Check complete",
   "check_config": "Check config",
   "check_content": "Kiểm tra nội dung",
