@@ -173,6 +173,7 @@ class CheckSourceNotification {
   static Future<void> finish({
     required int passed,
     required int total,
+    String? message,
     int? sessionId,
   }) async {
     if (!_supported) return;
@@ -182,9 +183,14 @@ class CheckSourceNotification {
       await _plugin.show(
         id: NotificationId.checkSourceService,
         title: AppI18n.t('check_book_source'),
-        // 形如「校验完成 · 8/10」
-        body: '${AppI18n.t('check_complete')} · $passed/$total',
-        notificationDetails: _details(ongoing: false),
+        // 上游完成时不重写通知，保留最后一条「源名 进度 N/N」；
+        // 没有进度记录（异常收尾）才回退到通过数汇总。
+        body: message ?? '${AppI18n.t('check_complete')} · $passed/$total',
+        notificationDetails: _details(
+          ongoing: false,
+          progress: total,
+          max: total,
+        ),
       );
     } catch (_) {
       // 忽略

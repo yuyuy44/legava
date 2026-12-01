@@ -180,6 +180,11 @@ class CheckSourceService {
   /// 不再遍历全部任务统计进度。
   int _finishedCount = 0;
 
+  /// 最后一条进度文案（对应上游 notificationMsg）。
+  ///
+  /// 完成时上游不重写通知内容，因此这里保留「源名 进度 N/N」用于系统通知收尾。
+  String? _lastNotificationMessage;
+
   /// 是否有任务槽位释放，用于事件驱动唤醒调度循环。
   Completer<void>? _slotFreed;
 
@@ -338,6 +343,7 @@ class CheckSourceService {
     _currentIndex = 0;
     _runningCount = 0;
     _finishedCount = 0;
+    _lastNotificationMessage = null;
     _slotFreed?.complete();
     _slotFreed = null;
     _completedNotified = false;
@@ -361,11 +367,7 @@ class CheckSourceService {
     AppLog().putDebug('开始校验 ${_tasks.length} 个书源');
 
     // 调用初始进度回调
-    _emitProgress(
-      I18nFmt.progressShow('', 0, _tasks.length),
-      0,
-      _tasks.length,
-    );
+    _emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length);
 
     // 后台校验：通知栏进度（离开页面后仍可见，对应原项目 CheckSourceService 的通知）
     unawaited(CheckSourceNotification.start(_tasks.length, sessionId: session));
@@ -447,6 +449,7 @@ class CheckSourceService {
         CheckSourceNotification.finish(
           passed: passed,
           total: total,
+          message: _lastNotificationMessage,
           sessionId: session,
         ),
       );
@@ -522,6 +525,7 @@ class CheckSourceService {
     if (!_isRunning) return;
     // 对应上游 progress_show：源名 + 进度 i/N。空源名时就是「进度 0/N」。
     final message = I18nFmt.progressShow(sourceName, current, total);
+    _lastNotificationMessage = message;
 
     // 调用进度回调
     _emitProgress(message, current, total);

@@ -458,6 +458,25 @@ void main() {
     expect(main.contains('WorkerJsEvaluator.prewarm()'), isTrue);
   });
 
+  test('校验完成通知保留最终进度且列表状态显式刷新', () {
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('String? _lastNotificationMessage'), isTrue);
+    expect(service.contains('message: _lastNotificationMessage'), isTrue);
+
+    final notification = read(
+      'lib/helpers/notification/check_source_notification.dart',
+    );
+    expect(notification.contains('String? message'), isTrue);
+    expect(notification.contains('body: message ??'), isTrue);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('loadCheckStatuses()'), isTrue);
+    expect(activity.contains('_checkProgressMessage'), isTrue);
+    expect(activity.contains('if (_checkSnackBarController != null) return;'), isTrue);
+  });
+
   test('校验完成短暂保留最终进度且防止跨批次清理', () {
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains('int? get lastCompletedSessionId'), isTrue);
@@ -474,6 +493,25 @@ void main() {
       isTrue,
     );
     expect(activity.contains('final manualStop'), isTrue);
+  });
+
+  test('校验中切换状态标签不会重新弹出进度 Snackbar', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('_checkSnackBarSuspended'), isTrue);
+    expect(activity.contains('if (_checkSnackBarSuspended) return;'), isTrue);
+    expect(activity.contains('if (checkSourceService.isRunning)'), isTrue);
+  });
+
+  test('启动路径并行化且非首帧任务后移', () {
+    final main = read('lib/main.dart');
+    expect(main.contains('Future.wait(['), isTrue);
+    expect(main.contains('AppPaths.migrateLegacyLayout()'), isTrue);
+    expect(main.contains('WidgetsBinding.instance.addPostFrameCallback'), isTrue);
+    expect(main.contains('VideoPlayerMediaKit.ensureInitialized('), isTrue);
+    final jsIntl = read('lib/helpers/js_intl.dart');
+    expect(jsIntl.contains('await Future.wait('), isTrue);
   });
 
   test('书源管理首屏不与大字段迁移竞争', () {
@@ -496,7 +534,8 @@ void main() {
 
   test('校验进度文案对齐上游 progress_show', () {
     final service = read('lib/services/check_source_service.dart');
-    expect(service.contains("I18nFmt.progressShow('', 0, _tasks.length)"), isTrue);
+    // 启动提示按用户确认的语义显示「开始校验」，逐源完成才显示 progress_show。
+    expect(service.contains("_emitProgress(AppI18n.t('check_source_start'), 0, _tasks.length)"), isTrue);
     expect(
       service.contains('final message = I18nFmt.progressShow(sourceName, current, total);'),
       isTrue,

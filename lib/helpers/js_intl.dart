@@ -158,13 +158,15 @@ class JsIntl {
       'ko_KR',
       'ru_RU',
     ];
-    for (final l in <String>{...defaults, ...extra}) {
-      try {
-        await initializeDateFormatting(l);
-      } catch (_) {
-        // 单个语种失败不影响其余
-      }
-    }
+    await Future.wait(
+      <String>{...defaults, ...extra}.map((locale) async {
+        try {
+          await initializeDateFormatting(locale);
+        } catch (_) {
+          // 单个语种失败不影响其余
+        }
+      }),
+    );
   }
 
   /// 该语种是否被 intl 支持

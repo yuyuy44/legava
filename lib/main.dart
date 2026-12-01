@@ -79,27 +79,12 @@ void main() async {
     wkwebview.WebKitWebViewPlatform.registerWith();
   }
 
-  // 初始化 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
-  // 用于 Android 8.x 特殊处理等平台判断
-  await SystemUtils.initAndroidSdkInt();
-
-  // 初始化 flutter_localization（必须在 runApp 之前）
-  await FlutterLocalization.instance.ensureInitialized();
-
-  // 初始化video_player_media_kit（必须在其他操作之前）
-  try {
-    VideoPlayerMediaKit.ensureInitialized(
-      android: true,
-      iOS: true,
-      windows: true,
-    );
-  } catch (e) {
-    // Windows 平台可能需要额外的 native 库配置
-    AppLog().put('VideoPlayerMediaKit 初始化失败', error: e);
-    AppLog().put(
-      '提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能',
-    );
-  }
+  // 初始化 Android SDK 版本号与 flutter_localization。
+  // 二者互不依赖，并行等待，减少 iOS 上的串行 platform channel 往返。
+  await Future.wait([
+    SystemUtils.initAndroidSdkInt(),
+    FlutterLocalization.instance.ensureInitialized(),
+  ]);
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegavaAppState.initState() 中调用
   // 因为 localization.init() 需要在 StatefulWidget 的上下文中设置 onTranslatedLanguage 回调
@@ -122,17 +107,6 @@ void main() async {
   // 必须在换源功能使用前完成，否则 SourceConfig.prefs 会抛出未初始化异常
   await SourceConfig.init();
 
-  // 初始化全局国际化访问器（对应原项目 appCtx 持有配置好 locale 的 Context）
-  // 预加载当前语言的 JSON 资源到内存，使 Service/ViewModel/Model 层可无 BuildContext 访问字符串
-  await AppI18n.init(AppConfig.instance.localeNotifier.value);
-
-  // 初始化阅读配置（对应原项目 ReadBookConfig.init 块中的 initConfigs + initShareConfig）
-  await ReadBookConfig.initConfigs();
-  await ReadBookConfig.initShareConfig();
-
-  // 初始化主题配置（对应原项目 ThemeConfig.init 块中的 initConfigs）
-  await ThemeConfig.initConfigs();
-
   // 初始化图片提供者（缓存管理）
   unawaited(ImageProviderManager.init());
 
@@ -140,23 +114,20 @@ void main() async {
   // 为 BookCover.loadBlur 等同步方法提供 WiFi 状态缓存
   NetworkUtils.initWifiConnectListener();
 
-  // 初始化共享 JS 作用域
-  await SharedJsScope.init();
+  // 目录迁移必须先完成：ReadBookConfig/ThemeConfig 会读取 AppPaths.root。
+  await AppPaths.migrateLegacyLayout();
 
-  // 预加载常用语种的国际化数据：
-  // JS 的 Intl 补齐脚本会调用 Dart 的 intl 包以获得真实 ICU 结果，
-  // 而 intl 在使用某语种前必须先初始化其数据（否则抛 LocaleDataException
-  // 并回退到 JS 侧的简化实现）。
-  await JsIntl.preloadLocales();
-
-  // 预加载 DefaultData 资源（必须在 drift 初始化之前）
-  // 原因：drift 的 NativeDatabase.createInBackground 后台 Isolate 会干扰
-  // rootBundle.loadString 的平台通道，导致 rootBundle.loadString 在 drift 查询后永久阻塞。
-  // 在 drift 初始化之前预加载，可确保 _coverRuleCache 等缓存已设置，
-  // 后续 getCoverRule 调用时直接从内存缓存返回，不再触发 rootBundle.loadString。
-  // 这 5 项彼此无依赖，原先串行 await 会把耗时逐项累加；改为并行等待。
-  // 仍必须在下面的 drift 初始化之前完成（原因见上方注释）。
+  // 以下工作都必须在 drift 初始化之前完成，但彼此无依赖：
+  // - AppI18n/ReadBookConfig/ThemeConfig/资源预加载需要 rootBundle；
+  // - rootBundle 在 drift 后台 isolate 启动后可能被平台通道阻塞。
+  // 改成一次并行屏障，避免 iOS 上多次串行 IO/JSON 解析累加成数秒白屏。
   await Future.wait([
+    AppI18n.init(AppConfig.instance.localeNotifier.value),
+    ReadBookConfig.initConfigs(),
+    ReadBookConfig.initShareConfig(),
+    ThemeConfig.initConfigs(),
+    SharedJsScope.init(),
+    JsIntl.preloadLocales(),
     DefaultData.coverRule,
     DefaultData.dictRules,
     DefaultData.httpTTS,
@@ -164,27 +135,18 @@ void main() async {
     ImageProviderManager.preloadErrorImage(),
   ]);
 
-  // 迁移旧版分散的目录布局（文档目录 / 可执行文件同级目录 → AppPaths 根）
-  //
-  // 必须在打开数据库之前完成：桌面端旧版本把库放在可执行文件同级目录，
-  // 迁移后才由 initDriftDatabase() 在新位置打开。
-  await AppPaths.migrateLegacyLayout();
-
   // 初始化 Drift 数据库
   await initDriftDatabase();
   AppLog().put('Drift 数据库初始化完成');
 
-  // 初始化书源校验配置（从缓存加载 - 需要数据库）
-  await CheckSource.init();
-
   // 初始化书籍封面管理（从缓存加载 - 需要数据库）
   await BookCover.init();
 
-  // 异步执行初始化任务（对应原项目 App.kt 的 Coroutine.async）
-  // 音频服务与 WebView 环境也移入此处：二者都不是首屏渲染所必需
-  // （分别只在「朗读」和「打开 WebView」时才用到），原先放在 runApp 之前
-  // 会实打实地拖慢启动。
-  _initAsyncTasks();
+  // 书源校验配置的 8 次 cacheDao.get 与所有非首帧预热放到首帧之后，
+  // 避免它们继续占用 main() 的串行启动路径。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _initAsyncTasks();
+  });
 
   // 创建全局唯一的 ProviderContainer（UI 与后台 isolate 共用同一实例）
   //
@@ -484,6 +446,23 @@ void _initAsyncTasks() {
         //    延后到首次打开时再创建同样安全）。
         //    音频服务排在最前，因为用户进入书籍后可能较快触发朗读。
         await _initAudioService();
+
+        // 书源校验配置（原 runApp 前的 8 次串行 DB 读取）
+        await CheckSource.init();
+
+        // 视频库初始化会同步加载 libmpv（iOS 上尤其明显），首帧后再做。
+        try {
+          VideoPlayerMediaKit.ensureInitialized(
+            android: true,
+            iOS: true,
+            windows: true,
+          );
+        } catch (e) {
+          AppLog().put('VideoPlayerMediaKit 初始化失败', error: e);
+          AppLog().put(
+            '提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能',
+          );
+        }
 
         // 1. LogUtils.init() - 日志系统初始化（文件日志）
         // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)

@@ -64,6 +64,19 @@ class _BookSourceManageScreenState
   /// 搜索控制器
   final _searchController = TextEditingController();
 
+  /// 完成进度的短暂保留定时器。
+  Timer? _checkSnackBarHoldTimer;
+
+  /// 进度 Snackbar 单实例：上游复用同一个 SnackBar.setText，
+  /// 本端用 ValueNotifier 更新文本，避免 hide/show 造成切换标签时重新弹出。
+  final ValueNotifier<String> _checkProgressMessage = ValueNotifier<String>('');
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>?
+      _checkSnackBarController;
+
+  /// 校验中切换筛选标签会打开浮层；Flutter 可能因此关闭 Snackbar。
+  /// 上游复用同一个 Snackbar，不会因浮层重发而重新弹出，这里做同等抑制。
+  bool _checkSnackBarSuspended = false;
+
   /// 是否显示搜索栏
   bool _showSearchBar = false;
 
@@ -108,7 +121,10 @@ class _BookSourceManageScreenState
   void dispose() {
     // 离开页面前清掉进度 SnackBar：它的时长是分钟级，
     // 不清就会跟着用户跑到下一个页面底部（校验完成与否都碍事）。
+    _checkSnackBarHoldTimer?.cancel();
+    _checkSnackBarHoldTimer = null;
     _clearCheckSnackBars();
+    _checkProgressMessage.dispose();
 
     // CheckSourceService 是 App 级单例，而 onProgress/onComplete 是 static 字段。
     // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
@@ -149,20 +165,26 @@ class _BookSourceManageScreenState
       this,
       onProgress: (message, current, total) {
         if (!mounted) return;
-        // 上游用同一个 SnackBar.setText 复用；Flutter 只能关闭旧的再显示新的。
-        // hideCurrent + show 会立即替换，不会排队。
         if (!checkSourceService.isRunning) return;
+        _checkProgressMessage.value = message;
+        if (_checkSnackBarSuspended) return;
+
+        // 已有 Snackbar 时只更新文本：上游是复用同一个 SnackBar.setText。
+        // hideCurrent + show 会在切换筛选/页面重建时造成进度条重新弹出。
+        if (_checkSnackBarController != null) return;
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger == null) return;
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(
+        final controller = messenger.showSnackBar(
           SnackBar(
-            content: Text(
-              message,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            content: ValueListenableBuilder<String>(
+              valueListenable: _checkProgressMessage,
+              builder: (context, text, _) => Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            // 常驻直到完成事件 dismiss；期间由后续进度替换。
+            // 常驻直到完成事件 dismiss；期间只更新文本。
             duration: const Duration(minutes: 5),
             action: SnackBarAction(
               label: 'cancel'.getString(context),
@@ -170,6 +192,12 @@ class _BookSourceManageScreenState
             ),
           ),
         );
+        _checkSnackBarController = controller;
+        unawaited(controller.closed.whenComplete(() {
+          if (identical(_checkSnackBarController, controller)) {
+            _checkSnackBarController = null;
+          }
+        }));
       },
       onComplete: () {
         if (!mounted) return;
@@ -184,18 +212,24 @@ class _BookSourceManageScreenState
         } else {
           // 本端增强：短暂保留「源名 进度 N/N」，尤其单源校验时
           // 否则 0/1 会立刻被 dismiss，用户看不到最终源名和结果进度。
-          unawaited(
-            Future<void>.delayed(const Duration(milliseconds: 1200), () {
+          _checkSnackBarHoldTimer?.cancel();
+          _checkSnackBarHoldTimer = Timer(
+            const Duration(milliseconds: 1200),
+            () {
+              _checkSnackBarHoldTimer = null;
               if (!mounted || checkSourceService.isRunning) return;
               if (checkSourceService.lastCompletedSessionId !=
                   completedSession) {
                 return;
               }
               _clearCheckSnackBars();
-            }),
+            },
           );
         }
 
+        // 校验结果已写库，但数据库流不保证在本回调前已刷新状态；
+        // 显式重载一次，避免必须关闭再打开「显示校验状态」才看到结果。
+        unawaited(ref.read(bookSourceManageProvider.notifier).loadCheckStatuses());
         // 自动筛选失效源保留；它不再弹任何 Snackbar。
         _autoFilterInvalidSources(context, ref);
       },
@@ -269,6 +303,9 @@ class _BookSourceManageScreenState
         onChanged: (value) {
           if (value == null) return;
           setState(() => _checkStatusFilter = value);
+          if (checkSourceService.isRunning) {
+            _checkSnackBarSuspended = true;
+          }
           ref
               .read(bookSourceManageProvider.notifier)
               .setCheckStatusFilter(_checkStatusFilterValues[value]);
@@ -1458,6 +1495,11 @@ class _BookSourceManageScreenState
       _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
+      _checkSnackBarHoldTimer?.cancel();
+      _checkSnackBarHoldTimer = null;
+      _clearCheckSnackBars();
+      _checkProgressMessage.value = '';
+      _checkSnackBarSuspended = false;
       final started = checkSourceService.start(selectedSources);
       if (mounted) setState(() {});
       if (!started) {
@@ -1591,6 +1633,8 @@ class _BookSourceManageScreenState
   /// `ScaffoldMessenger.maybeOf(context)` 会抛异常。用 try/catch 吞掉，
   /// 宁可不清也不能让收尾流程崩掉。
   void _clearCheckSnackBars() {
+    _checkSnackBarController = null;
+    _checkSnackBarSuspended = false;
     try {
       ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
     } catch (_) {
