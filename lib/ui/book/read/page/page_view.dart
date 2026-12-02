@@ -402,9 +402,9 @@ class PageViewState extends ConsumerState<PageView> {
         headerRowHeight +
         headerPaddingHeight +
         headerDividerHeight;
-    footerHeight = hideNavigationBar
-        ? 0.0
-        : MediaQuery.paddingOf(context).bottom;
+    // 底部安全区不再单独占位：页脚自己控制到屏幕底的距离，
+    // 否则页脚下边距拉到 0 后仍有一段无法消除的空白。
+    footerHeight = 0.0;
 
     // 当前书籍的书签列表（响应式）：加/删书签后，书签标志自动刷新。
     // 对应原项目 observeBookmarks 收集的 bookmarks 字段。
@@ -558,8 +558,6 @@ class PageViewState extends ConsumerState<PageView> {
                     ),
                   ),
 
-                // 导航栏占位（对应原项目 vwNavigationBar）
-                if (!hideNavigationBar) SizedBox(height: footerHeight),
               ],
             ),
             // 书签标志（对应原项目 pageBookmarkIndicator）：开关开启、非滚动模式
@@ -925,10 +923,8 @@ class _PageViewCallBack implements CallBack {
     // 这里返回的是内容区域可见高度（供 ContentTextView.scroll 使用）
     // headerHeight 已包含状态栏+提示行高度，footerHeight 是导航栏高度
     // 还需要减去底部提示行高度
-    final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
-    final navBarHeight = hideNavigationBar
-        ? 0.0
-        : MediaQuery.paddingOf(pageViewState.context).bottom;
+    // 与 footerHeight 同源：底部安全区不单独占位，页脚自己控制位置
+    const navBarHeight = 0.0;
 
     final config = ReadBookConfig.instance.config;
     final footerMode = ReadTipConfig.footerMode;

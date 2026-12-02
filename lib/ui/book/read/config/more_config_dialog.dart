@@ -595,36 +595,26 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             // 20.1 clickImgWay（点击图片的处理方式）
                             _buildListPreference(
                               title: 'click_image_way'.getString(context),
-                              options: [
+                              options: const [
                                 _Option(
                                   key: '',
-                                  label: 'click_image_way_default'.getString(
-                                    context,
-                                  ),
+                                  label: 'click_image_way_default',
                                 ),
                                 _Option(
                                   key: '1',
-                                  label: 'click_image_way_preview'.getString(
-                                    context,
-                                  ),
+                                  label: 'click_image_way_preview',
                                 ),
                                 _Option(
                                   key: '2',
-                                  label: 'click_image_way_compat'.getString(
-                                    context,
-                                  ),
+                                  label: 'click_image_way_compat',
                                 ),
                                 _Option(
                                   key: '3',
-                                  label: 'click_image_way_off'.getString(
-                                    context,
-                                  ),
+                                  label: 'click_image_way_off',
                                 ),
                                 _Option(
                                   key: '4',
-                                  label: 'click_image_way_double'.getString(
-                                    context,
-                                  ),
+                                  label: 'click_image_way_double',
                                 ),
                               ],
                               currentValue:

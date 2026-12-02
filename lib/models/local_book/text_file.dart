@@ -360,14 +360,25 @@ class TextFile implements BaseLocalBookParse {
       var length = 0;
       var lastChapterWordCount = 0;
       final buffer = Uint8List(_bufferSize);
-      var bufferStart = 3;
+      // UTF-8 BOM 由下面按 3 字节跳过；UTF-16/32 的 codec 会自行 strip BOM，
+      // 不能再按 3 字节跳过（奇数偏移会让整个 UTF-16 字节流错位）。
+      final charsetName = _charset.name.toLowerCase();
+      final isWideCharset = charsetName.contains('utf-16') ||
+          charsetName.contains('utf-32') ||
+          charsetName.contains('utf16') ||
+          charsetName.contains('utf32');
+      var bufferStart = isWideCharset ? 0 : 3;
 
-      // 读取前3字节检测BOM（对应原项目 bis.read(buffer, 0, 3)）
+      // 读取前3字节检测 UTF-8 BOM
       final bomRead = await raf.readInto(buffer, 0, 3);
-      if (bomRead >= 3 &&
+      if (!isWideCharset &&
+          bomRead >= 3 &&
           Utf8BomUtils.hasUTF8BOM(Uint8List.sublistView(buffer, 0, 3))) {
         bufferStart = 0;
         curOffset = 3;
+      } else if (isWideCharset && bomRead > 0) {
+        // 上面读了 3 字节做探测，wide charset 要从头重读让 codec 自己 strip BOM
+        await raf.setPosition(0);
       }
 
       // 获取文件中的数据到buffer，直到没有数据为止
@@ -858,12 +869,15 @@ class TextFile implements BaseLocalBookParse {
   /// 解码字节数据为字符串
   static String _decodeBytes(Uint8List bytes, Encoding charset) {
     try {
+      // 按编码名分派：`AppCharset` 对 UTF-16/32 LE 返回的是自定义 codec，
+      // 用 `charset == utf16` 身份比较会漏掉它，错走 utf8 分支导致整本乱码。
+      final name = charset.name.toLowerCase();
       if (charset == gbk) {
         return gbk.decode(bytes);
-      } else if (charset == utf16) {
-        return utf16.decode(bytes);
-      } else if (charset == utf32) {
-        return utf32.decode(bytes);
+      } else if (name.contains('utf-16') || name.contains('utf16')) {
+        return charset.decode(bytes);
+      } else if (name.contains('utf-32') || name.contains('utf32')) {
+        return charset.decode(bytes);
       } else {
         return utf8.decode(bytes, allowMalformed: true);
       }
@@ -880,12 +894,19 @@ class TextFile implements BaseLocalBookParse {
   /// 计算字符串在指定编码下的字节长度（对应原项目 content.toByteArray(charset).size）
   int _stringToByteLength(String content, Encoding charset) {
     try {
+      final name = charset.name.toLowerCase();
       if (charset == gbk) {
         return gbk.encode(content).length;
-      } else if (charset == utf16) {
-        return utf16.encode(content).length;
-      } else if (charset == utf32) {
-        return utf32.encode(content).length;
+      } else if (name.contains('utf-16') || name.contains('utf16')) {
+        // charset 包默认按大端且不写 BOM；长度与小端一致，按名字分派
+        // 避免编码名不同（UTF-16LE / utf-16）时误走 utf8 分支
+        return (utf16.encoder as Utf16Encoder)
+            .encodeUtf16Be(content, false)
+            .length;
+      } else if (name.contains('utf-32') || name.contains('utf32')) {
+        return (utf32.encoder as Utf32Encoder)
+            .encodeUtf32Be(content, false)
+            .length;
       } else {
         return utf8.encode(content).length;
       }

@@ -1352,11 +1352,9 @@ class _ReadViewState extends ConsumerState<ReadView>
         final width = constraints.maxWidth.toInt();
         final height = constraints.maxHeight.toInt();
         // 计算 PageView 内容区域的实际高度
-        // PageView 包含：状态栏占位 + Header(Padding+TipRow+Divider) + 内容 + Footer(Padding+TipRow+Divider) + 导航栏占位
+        // PageView 包含：状态栏占位 + Header + 内容 + Footer
         // 需要从总高度中减去这些非内容区域的高度，否则文本排版会超出底部边界
         final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
-        final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
-        final padding = MediaQuery.paddingOf(context);
         // 与 PageView 共用同一个顶部占位高度（DisplaySafety.readerStatusBarHeight）：
         // 显示页眉时页眉贴顶（高度 0），否则隐藏状态栏且不扩展刘海时
         // 仍让出剪裁区，避免 contentHeight 多算导致正文压到底部信息栏。
@@ -1368,7 +1366,8 @@ class _ReadViewState extends ConsumerState<ReadView>
           context,
           showHeader: showHeader,
         );
-        final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
+        // 与 PageView 同源：底部安全区不单独占位，页脚自己控制位置
+        const navBarHeight = 0.0;
         // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
         // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）
         final footerMode = ReadTipConfig.footerMode;

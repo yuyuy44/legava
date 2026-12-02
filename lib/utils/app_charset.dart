@@ -41,10 +41,59 @@ class AppCharset {
     if (name == null) return defaultEncoding;
     if (Big5Codec.isBig5(name)) return Big5Codec.instance;
     if (EucKrCodec.isEucKr(name)) return EucKrCodec.instance;
+    // charset 包把 utf-16le/be、utf-32le/be 都映射到同一个 BE codec；
+    // 直接用它解码 LE 文件会整本乱码（BOM 探测虽对，落盘解析仍失败）。
+    final normalized = name.trim().toLowerCase().replaceAll('_', '-');
+    if (normalized == 'utf-16le' || normalized == 'utf16le') {
+      return const _EndianEncoding('UTF-16LE', utf16, littleEndian: true);
+    }
+    if (normalized == 'utf-32le' || normalized == 'utf32le') {
+      return const _EndianEncoding('UTF-32LE', utf32, littleEndian: true);
+    }
     // 注意：这里**不能**把 defaultEncoding 传进去，否则不认识的名字会直接
     // 拿到默认值，永远走不到 Rust 分支。
     final dartEncoding = Charset.getByName(name);
     if (dartEncoding != null) return dartEncoding;
     return RustEncoding.encodingFor(name) ?? defaultEncoding;
+  }
+}
+
+/// 小端 UTF-16/32 编码：charset 包默认只按大端解码，这里显式走小端。
+class _EndianEncoding extends Encoding {
+  const _EndianEncoding(this._label, this._base, {required this.littleEndian});
+
+  final String _label;
+  final Encoding _base;
+  final bool littleEndian;
+
+  @override
+  String get name => _label;
+
+  @override
+  Converter<List<int>, String> get decoder =>
+      _EndianDecoder(_base, littleEndian);
+
+  @override
+  Converter<String, List<int>> get encoder => _base.encoder;
+}
+
+class _EndianDecoder extends Converter<List<int>, String> {
+  const _EndianDecoder(this._base, this.littleEndian);
+
+  final Encoding _base;
+  final bool littleEndian;
+
+  @override
+  String convert(List<int> input) {
+    if (_base == utf16) {
+      final decoder = _base.decoder as Utf16Decoder;
+      return littleEndian
+          ? decoder.decodeUtf16Le(input)
+          : decoder.decodeUtf16Be(input);
+    }
+    final decoder = _base.decoder as Utf32Decoder;
+    return littleEndian
+        ? decoder.decodeUtf32Le(input)
+        : decoder.decodeUtf32Be(input);
   }
 }

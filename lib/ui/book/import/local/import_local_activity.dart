@@ -171,11 +171,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   List<Widget> _buildMenuActions() {
     return [
       // 选择文件夹 - 对应原项目 menu_select_folder
-      IconButton(
-        icon: const Icon(Icons.folder_open),
-        onPressed: _pickDirectory,
-        tooltip: 'select_folder'.getString(context),
-      ),
+      // iOS 没有目录浏览，与「扫描文件夹」重复，隐藏入口
+      if (!Platform.isIOS)
+        IconButton(
+          icon: const Icon(Icons.folder_open),
+          onPressed: _pickDirectory,
+          tooltip: 'select_folder'.getString(context),
+        ),
       // 排序 - 对应原项目 menu_sort
       PopupMenuButton<int>(
         icon: const Icon(Icons.sort),

@@ -63,7 +63,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       final fontFolder = AppConfig.instance.fontFolder;
 
       if (fontFolder == null || fontFolder.isEmpty) {
-        if (mounted) {
+        // iOS 用「导入」按钮添加字体，不自动弹目录选择
+        if (mounted && !Platform.isIOS) {
           await _openFolder();
         }
         return;
@@ -343,11 +344,14 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
                   onPressed: _showSystemTypefaceMenu,
                   tooltip: 'system_typeface'.getString(context),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.folder_open),
-                  onPressed: _openFolder,
-                  tooltip: 'other'.getString(context),
-                ),
+                // iOS 没有目录浏览，folder_open 与 import 都会打开同一个
+                // 系统文件管理器，入口重复，故 iOS 只保留「导入」
+                if (!Platform.isIOS)
+                  IconButton(
+                    icon: const Icon(Icons.folder_open),
+                    onPressed: _openFolder,
+                    tooltip: 'other'.getString(context),
+                  ),
                 // 对应上游 menu_import：导入字体到应用字体目录
                 IconButton(
                   icon: const Icon(Icons.add_to_photos),
