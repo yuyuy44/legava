@@ -390,6 +390,19 @@ class JsPackages {
     ).millisecondsSinceEpoch;
   }
 
+  /// 给当前 runtime 绑定缺包归属书源 URL。
+  ///
+  /// 每个 JS runtime 都要显式注入，避免并发校验时全局槽位串源。
+  static void injectMissingOwner(dynamic engine, String? sourceUrl) {
+    try {
+      engine.evaluate(
+        'globalThis.__legavaCurrentSourceUrl = ${jsonEncode(sourceUrl ?? '')};',
+      );
+    } catch (_) {
+      // 注入失败只影响兼容缺口归属，不影响书源规则执行。
+    }
+  }
+
   /// 注册所有桥接方法
   static void registerTo(JsBridge bridge) {
     // 缺包同步上报：JS 兼容层检测到未实现的 Packages 路径时调用。

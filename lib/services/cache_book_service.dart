@@ -788,6 +788,7 @@ class CacheBookService {
       final bridge = JsBridge(engine, jsExt: jsExt);
       JsPackages.registerTo(bridge);
       engine.evaluate(JsPackages.jsSource);
+      JsPackages.injectMissingOwner(engine, bookSource.bookSourceUrl);
       engine.evaluate(kJavaObjectScript);
       registerSourceApiBindings(bridge, bookSource);
       engine.evaluate(buildSourceObjectScript(bookSource));

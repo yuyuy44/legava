@@ -1046,6 +1046,11 @@ class AnalyzeUrl {
       // 缺少兼容层时 jsLib 一加载就会失败。
       JsPackages.registerTo(bridge);
       engine.evaluate(JsPackages.jsSource);
+      String? ownerUrl;
+      try {
+        ownerUrl = source?.bookSourceUrl as String?;
+      } catch (_) {}
+      JsPackages.injectMissingOwner(engine, ownerUrl);
 
       // 注册 javaPut 桥接
       bridge.register('javaPut', (args) {

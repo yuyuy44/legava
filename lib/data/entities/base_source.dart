@@ -43,6 +43,19 @@ import 'rule/row_ui.dart';
 ///
 /// 可在 JS 里调用: source.xxx()
 mixin BaseSource on JsExtensions {
+  /// 兼容缺口归属 URL：书源有 URL 字段时用该字段，否则回退 Origin。
+  String _missingOwnerUrl(Object source) {
+    try {
+      final url = (source as dynamic).bookSourceUrl as String?;
+      if (url != null && url.isNotEmpty) return url;
+    } catch (_) {}
+    try {
+      return (source as dynamic).origin?.toString() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// 并发率
   String? get concurrentRate;
 
@@ -605,6 +618,7 @@ if(typeof login=='function'){
 
       // Packages.java.* 兼容层与 java 对象要先于 jsLib / 用户脚本注入。
       engine.evaluate(JsPackages.jsSource);
+      JsPackages.injectMissingOwner(engine, _missingOwnerUrl(this));
       engine.evaluate(kJavaObjectScript);
       injectSourceRuntimeGlobals(engine, this);
 

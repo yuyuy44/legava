@@ -111,6 +111,7 @@ class JsSourceEngine {
 
       // Packages.java.* 兼容层与 java 对象要先于 jsLib / mainJs 注入。
       engine.evaluate(JsPackages.jsSource);
+      JsPackages.injectMissingOwner(engine, source.bookSourceUrl);
       engine.evaluate(kJavaObjectScript);
       _injectRuntimeGlobals(engine);
 

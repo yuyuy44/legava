@@ -871,13 +871,8 @@ class CheckSourceService {
       // 只有「禁止网页跳转」开关打开 **且** 在校验流程中才抑制书源跳转，
       // 正常阅读时仍然允许。
       final domainUnchecked = await SourceNavigationPolicy.run(() async {
-        beginMissingPackageCollection(source.bookSourceUrl);
-        try {
-          await Future.delayed(Duration.zero);
-          return await _doCheckSource(source, task, token);
-        } finally {
-          endMissingPackageCollection();
-        }
+        await Future.delayed(Duration.zero);
+        return await _doCheckSource(source, task, token);
       }).timeout(timeoutDuration);
       // 超时后底层 Future 仍可能继续跑；代次已失效时不再写回结果。
       if (!isCurrent()) return;
@@ -1062,22 +1057,8 @@ class CheckSourceService {
   /// 跑完一批就能知道该补哪些类，无需逐个书源开控制台。
   static final Map<String, String> missingPackagesBySource = {};
 
-  /// 当前 JS 求值所属的书源 URL，供 JS 兼容层的缺包桥做归属判断。
-  static String? _currentMissingPackageUrl;
-
-  /// 设置当前缺包归属；worker 的桥回调在主 isolate 执行，槽位可跨 isolate 生效。
-  static void beginMissingPackageCollection(String url) {
-    _currentMissingPackageUrl = url;
-  }
-
-  static void endMissingPackageCollection() {
-    _currentMissingPackageUrl = null;
-  }
-
   /// JS 兼容层缺包回调：按路径计数并写入当前书源。
   static void recordMissingPackage(String path, {String? url}) {
-    // 空串来自未注入 __legavaCurrentSourceUrl 的旧 runtime，等同未提供。
-    if (url == null || url.isEmpty) url = _currentMissingPackageUrl;
     if (url == null || url.isEmpty) return;
     final report = missingPackagesBySource[url] ?? '';
     final lines = report.split('\n').where((line) => line.trim().isNotEmpty);

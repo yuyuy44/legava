@@ -481,9 +481,19 @@ void main() {
     final js = read('lib/helpers/js_packages.dart');
     expect(js.contains("bridge.register('pkgMissingNotify'"), isTrue);
     expect(js.contains('pkgMissingNotify(path'), isTrue);
+    expect(js.contains('injectMissingOwner'), isTrue);
 
     final parts = read('lib/models/analyze_rule/analyze_rule_tool_parts.dart');
     expect(parts.contains('__legavaCurrentSourceUrl'), isTrue);
+    for (final path in [
+      'lib/data/entities/base_source.dart',
+      'lib/models/js_source/js_source_engine.dart',
+      'lib/models/analyze_rule/analyze_url.dart',
+      'lib/services/cache_book_service.dart',
+    ]) {
+      expect(read(path).contains('injectMissingOwner('), isTrue, reason: path);
+    }
+    expect(service.contains('_currentMissingPackageUrl'), isFalse);
 
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
