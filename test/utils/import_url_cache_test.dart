@@ -67,5 +67,25 @@ void main() {
       unawaited(AppConfig.instance.prefs.setString(key, 'a,,  ,b'));
       expect(ImportUrlCache.getUrls(key), ['a', 'b']);
     });
+
+    test('默认记录搜索历史', () {
+      expect(AppConfig.instance.recordSearchHistory, isTrue);
+    });
+
+    test('关闭记录后不再写入新 URL，但已有历史仍可读', () {
+      ImportUrlCache.addUrl(key, 'old');
+      AppConfig.instance.recordSearchHistory = false;
+
+      ImportUrlCache.addUrl(key, 'new');
+
+      expect(ImportUrlCache.getUrls(key), ['old']);
+    });
+
+    test('显示开关与记录开关相互独立', () {
+      AppConfig.instance.showSearchHistory = false;
+      expect(AppConfig.instance.recordSearchHistory, isTrue);
+      AppConfig.instance.recordSearchHistory = false;
+      expect(AppConfig.instance.showSearchHistory, isFalse);
+    });
   });
 }

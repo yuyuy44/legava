@@ -1390,6 +1390,12 @@ class AppConfig {
   set showSearchHistory(bool value) =>
       prefs.setBool(PreferKey.showSearchHistory, value);
 
+  /// 是否记录搜索/输入历史（默认 true）；关闭后不再写入新历史
+  bool get recordSearchHistory =>
+      prefs.getBool(PreferKey.recordSearchHistory) ?? true;
+  set recordSearchHistory(bool value) =>
+      prefs.setBool(PreferKey.recordSearchHistory, value);
+
   /// 搜索结果过滤词（PreferKey.searchResultFilter）
   ///
   /// 一行一个词；命中书名/作者/分类（忽略大小写）的搜索结果会被剔除。

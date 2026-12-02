@@ -310,6 +310,9 @@ class PreferKey {
   /// 是否显示搜索/输入历史记录
   static const String showSearchHistory = 'showSearchHistory';
 
+  /// 是否记录搜索/输入历史（默认 true）
+  static const String recordSearchHistory = 'recordSearchHistory';
+
   /// 搜索结果过滤词（对应原项目 PreferKey.searchResultFilter）
   ///
   /// 一行一个词，命中书名/作者/分类即剔除该条结果。

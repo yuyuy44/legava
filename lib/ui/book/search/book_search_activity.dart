@@ -468,6 +468,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     onConfirm: onConfirm,
   );
   Future<void> _saveSearchHistory(String keyword) async {
+    if (!AppConfig.instance.recordSearchHistory) return;
     try {
       // 检查是否已存在
       final existingKeyword = await appDb.searchKeywordDao.get(keyword);
@@ -910,11 +911,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                   child: Text('clear'.getString(context)),
                 ),
                 HistoryToggle(
-                  value: AppConfig.instance.showSearchHistory,
-                  onChanged: (value) {
-                    AppConfig.instance.showSearchHistory = value;
-                    setState(() {});
-                  },
+                  onSettingsChanged: () => setState(() {}),
                 ),
               ],
             ),

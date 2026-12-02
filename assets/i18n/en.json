@@ -3421,6 +3421,8 @@
   "video_cache_cleared": "Video cache cleared",
   "video_cache_not_found": "No cache for this video",
   "show_search_history": "Show search history",
+  "search_history_settings": "Search history settings",
+  "record_search_history": "Record search history",
   "search_engine_suggestions": "Search engine suggestions",
   "search_suggestion_url": "Suggestion URL (%s = keyword)",
   "hide_keyboard": "Hide keyboard",

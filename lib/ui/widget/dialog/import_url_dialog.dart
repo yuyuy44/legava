@@ -91,7 +91,6 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
               valueListenable: _filteredUrlsNotifier,
               builder: (context, filteredUrls, _) {
                 if (_allUrls.isEmpty) return const SizedBox.shrink();
-                final showHistory = AppConfig.instance.showSearchHistory;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -106,16 +105,12 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
                           ),
                         ),
                         HistoryToggle(
-                          value: showHistory,
-                          onChanged: (value) {
-                            AppConfig.instance.showSearchHistory = value;
-                            setState(() {});
-                          },
+                          onSettingsChanged: () => setState(() {}),
                         ),
                       ],
                     ),
                     Visibility(
-                      visible: showHistory,
+                      visible: AppConfig.instance.showSearchHistory,
                       maintainSize: true,
                       maintainAnimation: true,
                       maintainState: true,

@@ -210,6 +210,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
 
   /// 追加一条搜索/地址栏历史（去重后置于最前，超出上限自动截断）
   void _addSearchHistory(String input) {
+    if (!AppConfig.instance.recordSearchHistory) return;
     final list = AppConfig.instance.browserSearchHistory.toList();
     list.removeWhere((e) => e == input);
     list.insert(0, input);
@@ -229,7 +230,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     final history = _searchHistory;
     if (!mounted) return;
 
-    bool showHistory = AppConfig.instance.showSearchHistory;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -242,11 +242,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               children: [
                 Expanded(child: Text('history'.getString(dialogContext))),
                 HistoryToggle(
-                  value: showHistory,
-                  onChanged: (value) {
-                    setDialogState(() => showHistory = value);
-                    AppConfig.instance.showSearchHistory = value;
-                  },
+                  onSettingsChanged: () => setDialogState(() {}),
                 ),
               ],
             ),
@@ -254,7 +250,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               width: double.maxFinite,
               height: historyHeight,
               child: Visibility(
-                visible: showHistory,
+                visible: AppConfig.instance.showSearchHistory,
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,

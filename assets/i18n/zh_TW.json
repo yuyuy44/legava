@@ -3421,6 +3421,8 @@
   "video_cache_cleared": "已清除视频缓存",
   "video_cache_not_found": "当前视频没有缓存",
   "show_search_history": "顯示搜尋歷史",
+  "search_history_settings": "搜尋歷史設定",
+  "record_search_history": "記錄搜尋歷史",
   "search_engine_suggestions": "搜尋引擎建議",
   "search_suggestion_url": "建議介面網址（%s 為關鍵詞）",
   "hide_keyboard": "收起鍵盤",

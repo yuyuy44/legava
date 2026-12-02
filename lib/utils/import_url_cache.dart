@@ -21,7 +21,7 @@ class ImportUrlCache {
 
   /// 添加 URL 到缓存（插入到头部，去重，最多保留20条）
   static void addUrl(String key, String url) {
-    if (url.isEmpty) return;
+    if (url.isEmpty || !AppConfig.instance.recordSearchHistory) return;
     final urls = getUrls(key);
     urls.remove(url);
     urls.insert(0, url);

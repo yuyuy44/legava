@@ -292,7 +292,6 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     final prefs = AppConfig.instance.prefs;
     final cachedUrls = prefs.getStringList(_ttsUrlKey) ?? <String>[];
 
-    bool showHistory = AppConfig.instance.showSearchHistory;
     unawaited(
       showDialog(
         context: context,
@@ -322,16 +321,12 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                         ),
                       ),
                       HistoryToggle(
-                        value: showHistory,
-                        onChanged: (value) {
-                          setDialogState(() => showHistory = value);
-                          AppConfig.instance.showSearchHistory = value;
-                        },
+                        onSettingsChanged: () => setDialogState(() {}),
                       ),
                     ],
                   ),
                   Visibility(
-                    visible: showHistory,
+                    visible: AppConfig.instance.showSearchHistory,
                     maintainSize: true,
                     maintainAnimation: true,
                     maintainState: true,
@@ -383,7 +378,8 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                 Navigator.of(dialogContext).pop();
                 if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
                   // 对应原项目: 缓存URL到 ACache
-                  if (!cachedUrls.contains(url)) {
+                  if (AppConfig.instance.recordSearchHistory &&
+                      !cachedUrls.contains(url)) {
                     cachedUrls.insert(0, url);
                     unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
                   }

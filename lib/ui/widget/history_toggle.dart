@@ -2,29 +2,63 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/config/app_config.dart';
 import '../../utils/app_i18n.dart';
 
-/// 搜索/输入历史显示开关。
+/// 搜索历史设置入口
 ///
-/// 统一放在历史记录展示区域的最右侧；只控制显示，不停止记录。
+/// 以设置按钮呈现，点击后分别控制「显示」与「记录」两个独立开关。
 class HistoryToggle extends StatelessWidget {
-  const HistoryToggle({super.key, required this.value, required this.onChanged});
+  const HistoryToggle({super.key, this.onSettingsChanged});
 
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  /// 设置弹窗关闭后回调（供调用方刷新本地显示状态）
+  final VoidCallback? onSettingsChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          AppI18n.t('show_search_history'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(width: 4),
-        Switch(value: value, onChanged: onChanged),
-      ],
+    return IconButton(
+      icon: const Icon(Icons.settings_outlined, size: 20),
+      tooltip: AppI18n.t('search_history_settings'),
+      onPressed: () => _showSettings(context),
     );
+  }
+
+  Future<void> _showSettings(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(AppI18n.t('search_history_settings')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                title: Text(AppI18n.t('show_search_history')),
+                value: AppConfig.instance.showSearchHistory,
+                onChanged: (value) {
+                  AppConfig.instance.showSearchHistory = value;
+                  setState(() {});
+                },
+              ),
+              SwitchListTile(
+                title: Text(AppI18n.t('record_search_history')),
+                value: AppConfig.instance.recordSearchHistory,
+                onChanged: (value) {
+                  AppConfig.instance.recordSearchHistory = value;
+                  setState(() {});
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(AppI18n.t('close')),
+            ),
+          ],
+        ),
+      ),
+    );
+    onSettingsChanged?.call();
   }
 }
