@@ -296,7 +296,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     return IconButton(
       icon: const Icon(Icons.fact_check_outlined),
       tooltip: 'recent_check_result'.getString(context),
-      onPressed: () => _showCheckResultDialog(context, missingReport: null),
+      onPressed: () => _showCheckResultDialog(context),
     );
   }
 
@@ -416,9 +416,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         ),
         title: TextField(
           controller: _searchController,
-          // 筛选结果视图**不自动聚焦**（避免一进来就冒光标、弹键盘），
-          // 但仍可编辑：用户要能把它改成别的筛选词，
-          // 否则筛选视图就被锁死在「失效」这一条上了。
+          // 进入搜索态即聚焦，符合原项目 SearchView 的交互。
           autofocus: true,
           // TextField 不会继承 AppBar 的 foregroundColor，默认用 onSurface；
           // 在主题 AppBar 背景上对比度不对（关键词看起来偏灰/发黑）。
@@ -522,7 +520,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       if (state.searchKey.isNotEmpty) {
         // 搜索/筛选无结果：给明确空态 + 退出入口。
         // 之前返回 SizedBox.shrink() 是彻底空白，看着像页面加载失败，
-        // 尤其在「校验完成后自动筛选失效源、但一个失效源都没有」时。
         final theme = Theme.of(context);
         return Center(
           child: Column(
@@ -1353,10 +1350,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   ///
   /// 原项目完成后只给一条 toast，看不出「哪个源失败、失败原因是什么」。
   /// 这里按书源列出状态与错误，完整的错误文本可长按复制。
-  Future<void> _showCheckResultDialog(
-    BuildContext context, {
-    String? missingReport,
-  }) async {
+  Future<void> _showCheckResultDialog(BuildContext context) async {
     // 上游 Debug 保留最近 4 个已完成会话；本端结果入口按会话查看，
     // 默认显示最新一次。无内存快照（冷启动）时才回退持久化状态。
     final sessions = Debug.recentFinishedCheckSnapshots.reversed.toList();
@@ -1504,18 +1498,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
               ),
             ),
             actions: [
-              if (missingReport != null)
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (context.mounted) {
-                        _showMissingPackagesDialog(context, missingReport);
-                      }
-                    });
-                  },
-                  child: Text('view_compat_gap'.getString(context)),
-                ),
+
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: Text('close'.getString(context)),
@@ -1786,67 +1769,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     );
   }
 
-  /// 展示本批检查收集到的 Packages 兼容缺口
-  ///
-  /// 书源常把 `Packages.xxx` 调用包在 try/catch 里，缺实现只表现为
-  /// 「列表为空」或某个字段取不到；这里把检查期间收集到的真实缺口按
-  /// 调用次数列出来，便于判断该优先补哪些 Java 类。
-  void _showMissingPackagesDialog(BuildContext context, String report) {
-    unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Packages 兼容缺口'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '以下 Java 类/方法被书源调用但本端尚未实现，按调用次数排序：',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(ctx).colorScheme.outlineVariant,
-                      ),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        report,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          height: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('close'.getString(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// 显示校验配置对话框（对应原项目 CheckSourceConfig Line 525-527）
   void _showCheckSourceConfigDialog() {
     unawaited(
@@ -1956,10 +1878,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       case 'checkInterval':
         // 区间选择（对应原项目 menu_check_selected_interval Line 493）
         notifier.checkSelectedInterval();
-        break;
-      case 'revert':
-        // 反选（对应原项目 revertSelection Line 425-427）
-        notifier.revertSelection();
         break;
       case 'delete':
         if (selectedSources.isEmpty) return;

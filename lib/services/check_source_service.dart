@@ -1236,8 +1236,9 @@ class CheckSourceService {
         }
       }
       final state = value.split('|').first;
-      lastCheckStatus[bookSourceUrl] = state;
-      return state;
+      final normalized = state.toUpperCase();
+      lastCheckStatus[bookSourceUrl] = normalized;
+      return normalized;
     } catch (_) {
       return null;
     }
@@ -1494,7 +1495,7 @@ class CheckSourceService {
               ),
               mode: InsertMode.insertOrReplace,
             );
-        lastCheckStatus[source.bookSourceUrl] = status.name;
+        lastCheckStatus[source.bookSourceUrl] = status.name.toUpperCase();
         return true;
       });
     } catch (_) {
@@ -1521,15 +1522,16 @@ class CheckSourceService {
     final resolvedState =
         state ??
         (passed == true ? CheckStatus.passed.name : CheckStatus.failed.name);
-    lastCheckStatus[bookSourceUrl] = resolvedState;
+    final normalizedState = resolvedState.toUpperCase();
+    lastCheckStatus[bookSourceUrl] = normalizedState;
     try {
       await appDb.cacheDao.insert(
         cache: CachesCompanion.insert(
           key: _checkStatusCacheKey(bookSourceUrl),
           value: Value(
             detail == null || detail.isEmpty
-                ? resolvedState
-                : '$resolvedState|$detail',
+                ? normalizedState
+                : '$normalizedState|$detail',
           ),
           deadline: 0,
         ),

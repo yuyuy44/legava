@@ -103,7 +103,8 @@ class BookSourceManageState {
           ? nextSelected.map((s) => s.bookSourceUrl).toSet()
           : selectedSourceUrls,
       isLoading: isLoading ?? this.isLoading,
-      error: error,
+      // copyWith 未显式传 error 时保留已有错误态；传空字符串即可清除。
+      error: error ?? this.error,
       searchKey: searchKey ?? this.searchKey,
       sortType: sortType ?? this.sortType,
       sortAscending: sortAscending ?? this.sortAscending,
@@ -277,10 +278,13 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
               : data.where((source) {
                   // 本端增强：未兼容按持久化的「兼容缺口」分组判断。
                   if (normalizedFilter == 'NOT_COMPATIBLE') {
-                    return source.bookSourceGroup?.contains(
-                          CheckSourceService.compatMissingGroup,
-                        ) ??
-                        false;
+                    final groups = source.bookSourceGroup
+                            ?.split(AppPattern.splitGroupRegex)
+                            .map((g) => g.trim()) ??
+                        const <String>[];
+                    return groups.contains(
+                      CheckSourceService.compatMissingGroup,
+                    );
                   }
                   // 上游 BookSourcePart.checkStatus 默认 NEEDS_CHECK，
                   // 未写入 cache 的新源也应落入「需要检验」。
@@ -601,16 +605,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     } catch (e) {
       AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
     }
-  }
-
-  /// 批量启用选中书源的发现功能（对应原项目 enableSelectExplore Line 92-96）
-  Future<void> enableSelectExplore(List<BookSourcePart> sources) async {
-    await enableExploreSources(true, sources);
-  }
-
-  /// 批量禁用选中书源的发现功能（对应原项目 disableSelectExplore Line 98-102）
-  Future<void> disableSelectExplore(List<BookSourcePart> sources) async {
-    await enableExploreSources(false, sources);
   }
 
   /// 添加到分组（对应原项目 selectionAddToGroups）

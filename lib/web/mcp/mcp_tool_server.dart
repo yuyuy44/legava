@@ -562,7 +562,7 @@ class McpToolServer {
   ///
   /// 对齐上游核心链路：debugMutex → Debug.tryStartCheckSession() →
   /// service.start(sessionId) → 等待 started（5 秒）→ 每 250ms 轮询
-  /// Debug.getCheckSnapshot() → Debug.takeCheckSnapshot() 一次消费并汇总 →
+  /// Debug.getCheckSnapshot() 轮询与最终汇总 →
   /// 失败/取消时 stop 或 finishChecking。
   ///
   /// 残留差异（Dart 架构限制，已用等价手段覆盖）：
@@ -677,8 +677,10 @@ class McpToolServer {
         throw const NoStackTraceException('校验超时，已停止当前会话');
       }
 
-      // 一次性消费结束会话快照并汇总（对应上游 takeCheckSnapshot）。
-      final snapshot = Debug.takeCheckSnapshot(session, urls);
+      // 只读汇总：上游用 takeCheckSnapshot 消费快照，但本端书源管理页
+      // 增加了“最近 4 次校验结果”入口；若在这里消费，MCP 发起的校验
+      // 会从 UI 历史中消失，因此改为只读快照。快照仍按 4 个 FIFO 保留。
+      final snapshot = Debug.getCheckSnapshot(session, urls);
       _sendCheckProgress(
         sourcesByUrl,
         snapshot.results,

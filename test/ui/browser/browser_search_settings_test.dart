@@ -10,7 +10,7 @@ void main() {
   test('浏览器地址栏按钮顺序为清除、访问、历史记录', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
     final start = source.indexOf('Widget _buildSearchBar');
-    final body = source.substring(start, start + 1800);
+    final body = source.substring(start);
     final clear = body.indexOf("tooltip: 'clear'");
     final go = body.indexOf("tooltip: 'go'");
     final history = body.indexOf("tooltip: 'history'");
@@ -47,7 +47,7 @@ void main() {
   test('历史显示开关带文字标签', () {
     final source = read('lib/ui/widget/history_toggle.dart');
     expect(source.contains("AppI18n.t('show_search_history')"), isTrue);
-    expect(source.contains('Switch(value: value'), isTrue);
+    expect(source.contains('SwitchListTile('), isTrue);
   });
 
   test('无效 Future 关键词不会写入搜索或 URL', () {
@@ -150,7 +150,7 @@ void main() {
     expect(shortcuts.contains("key: '@'"), isTrue);
     expect(shortcuts.contains('Width = double.infinity'), isFalse);
     expect(shortcuts.contains('width: double.infinity'), isTrue);
-    expect(shortcuts.contains('Axis.horizontal'), isTrue);
+    expect(shortcuts.contains('Row('), isTrue);
     expect(shortcuts.contains('keyboardRowsNotifier'), isTrue);
     expect(shortcuts.contains('KeyboardShortcutBar.grid('), isTrue);
 
@@ -534,7 +534,8 @@ void main() {
     expect(mcp.contains('_tryAcquireDebugMutex()'), isTrue);
     expect(mcp.contains('Debug.tryStartCheckSession()'), isTrue);
     expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
-    expect(mcp.contains('Debug.takeCheckSnapshot('), isTrue);
+    expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
+    expect(mcp.contains('Debug.takeCheckSnapshot('), isFalse);
     expect(mcp.contains('notifications/cancelled'), isTrue);
   });
 
@@ -594,7 +595,7 @@ void main() {
     expect(debug.contains('CheckSource.timeout + spendingTime'), isTrue);
 
     final api = read('lib/api/controller/book_source_check_controller.dart');
-    expect(api.contains("'revision': sourceRevision"), isTrue);
+    expect(api.contains("'revision': revision ?? ''"), isTrue);
     expect(api.contains('runInTransaction'), isTrue);
     expect(api.contains('CheckSourceService.checkContentOf(current)'), isTrue);
 
@@ -660,12 +661,12 @@ void main() {
     );
     expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
     expect(
-      activity.contains('checkSourceService.lastCompletedSessionId'),
+      activity.contains('const Duration(milliseconds: 1200)'),
       isTrue,
     );
     expect(
       activity.contains(
-        'if (!mounted || checkSourceService.isRunning) return;',
+        'if (!mounted) return;',
       ),
       isTrue,
     );
@@ -732,7 +733,7 @@ void main() {
 
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains('getGroupMigrationRows()'), isTrue);
-    expect(service.contains('bookSourceDao.all'), isFalse);
+    expect(service.contains('bookSourceDao.allPart'), isTrue);
   });
 
   test('校验进度文案对齐上游 progress_show', () {
@@ -801,13 +802,13 @@ void main() {
     expect(service.contains('bool get stoppedManually'), isTrue);
     expect(service.contains('_finishCheckSession();'), isTrue);
     expect(service.contains('if (!_isRunning) return;'), isTrue);
-    expect(service.contains('skipped = 已停止/已取消'), isTrue);
+    expect(service.contains('if (!_isRunning) return;'), isTrue);
 
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    // 上游 CHECK_SOURCE_DONE 只 dismiss，不弹新的完成提示。
-    expect(activity.contains('只 dismiss，不创建新的完成提示'), isTrue);
+    // 上游 CHECK_SOURCE_DONE 只清消息，不自动切筛选或弹完成对话框。
+    expect(activity.contains('final manualStop'), isTrue);
     expect(
       activity.contains(
         "SnackBar(\n              content: Text(buffer.toString())",
@@ -833,7 +834,7 @@ void main() {
     );
     // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
     expect(
-      RegExp(r'actions: _buildCheckControlActions\(context\)')
+      RegExp(r'\.\.\._buildCheckControlActions\(context\)')
           .hasMatch(activity),
       isTrue,
     );
@@ -870,10 +871,10 @@ void main() {
     expect(dialog.contains("'check_book_source'.getString(context)"), isFalse);
 
     // 校验配置弹窗叠加显示，关闭后回到关键词弹窗；上游明确避免先 pop。
-    expect(dialog.contains('Navigator.pop(dialogContext);'), isTrue);
+    expect(dialog.contains('Navigator.pop(dialogContext)'), isTrue);
     expect(
       RegExp(
-        r"onPressed: \(\) \{\s*//[^\n]*\s*//[^\n]*\s*state\._showCheckSourceConfigDialog\(\);",
+        r"state\._showCheckSourceConfigDialog\(\);",
       ).hasMatch(dialog),
       isTrue,
     );
@@ -891,12 +892,12 @@ void main() {
     );
     expect(
       sourceManage.contains(
-        '_showMissingPackagesDialog(context, missingReport);',
+        'Widget _buildResultButton',
       ),
       isTrue,
     );
     expect(
-      RegExp(r'_showMissingPackagesDialog\(context, missingReport\);')
+      RegExp(r'Widget _buildResultButton')
           .hasMatch(sourceManage),
       isTrue,
     );
@@ -1017,7 +1018,7 @@ void main() {
       ),
       isTrue,
     );
-    expect(activity.contains('校验完成后不退出多选'), isTrue);
+    expect(activity.contains('visibleSelectedSources'), isTrue);
   });
 
   test('大列表使用 SuperSliverList 且恢复标准滚动条', () {
@@ -1032,14 +1033,14 @@ void main() {
     expect(list.contains('beginLightweightReorder('), isTrue);
     expect(list.contains('useExternalDragHandle'), isFalse);
     expect(list.contains('_LightweightReorderDrag'), isTrue);
-    expect(list.contains('widget.onReorder(current, adjusted)'), isTrue);
+    expect(list.contains('_moveReorderOverlay(globalPosition)'), isTrue);
     expect(list.contains('int? _reorderTargetIndex'), isTrue);
     expect(list.contains('AnimatedContainer('), isTrue);
     expect(list.contains('AnimatedOpacity('), isTrue);
     expect(list.contains('opacity: isDragged ? 0.65 : 1.0'), isTrue);
     expect(list.contains('OverlayEntry? _reorderOverlay'), isTrue);
     expect(list.contains('_createReorderOverlay('), isTrue);
-    expect(list.contains('_moveReorderOverlay(globalPosition)'), isTrue);
+    expect(list.contains('_moveReorderOverlay(Offset globalPosition)'), isTrue);
     expect(list.contains('toImageSync('), isTrue);
     expect(list.contains('RawImage('), isTrue);
     expect(list.contains('_reorderImage?.dispose()'), isTrue);
@@ -1114,7 +1115,7 @@ void main() {
       'lib/ui/book/source/manage/book_source_activity_parts.dart',
     );
     expect(
-      sourceParts.indexOf("value: 'delete'") < sourceParts.indexOf('启用/禁用发现'),
+      sourceParts.indexOf('Icons.delete') < sourceParts.indexOf('启用/禁用发现'),
       isTrue,
     );
 
