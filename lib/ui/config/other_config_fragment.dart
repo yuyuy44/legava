@@ -22,7 +22,7 @@ import 'package:legava/helpers/http/custom_hosts.dart';
 import 'package:legava/helpers/event_loop_monitor.dart'; // EventLoopMonitor
 import 'package:legava/helpers/direct_link_upload.dart';
 import 'package:legava/helpers/download_path_helper.dart';
-import 'package:file_drop/file_selector.dart';
+import 'package:legava/ui/file/internal_directory_picker.dart';
 import 'package:legava/services/web_service.dart';
 import 'package:legava/utils/sync_http_rust.dart'; // RustSyncHttp.setCustomHosts
 import 'package:legava/ui/config/config_view_model.dart';
@@ -195,50 +195,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showDefaultHomePageDialog(),
-        ),
-
-        const Divider(),
-
-        // ==================== 自定义设置 ====================
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Text(
-            'custom_settings'.getString(context),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-
-        // 底部栏高度（本端增强：iPhone 等机型按原生习惯调矮）
-        ListTile(
-          title: Text('bottom_bar_height'.getString(context)),
-          subtitle: Text(
-            bottomBarHeightModeName(
-              AppConfig.instance.bottomBarHeightValue,
-              context,
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            final value = await showBottomBarHeightDialog(context);
-            if (value == null || !mounted) return;
-            setState(() => AppConfig.instance.bottomBarHeightValue = value);
-            postEvent(EventBus.notifyMain, true);
-          },
-        ),
-
-        // 底部栏图标大小
-        ListTile(
-          title: Text('bottom_bar_icon_size'.getString(context)),
-          subtitle: Text(
-            AppConfig.instance.bottomBarIconSize.toStringAsFixed(0),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            final value = await showBottomBarIconSizeDialog(context);
-            if (value == null || !mounted) return;
-            setState(() => AppConfig.instance.bottomBarIconSize = value);
-            postEvent(EventBus.notifyMain, true);
-          },
         ),
 
         const Divider(),
@@ -1296,7 +1252,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
           TextButton(
             onPressed: () async {
-              final path = await getDirectoryPath();
+              final path = await pickDirectory(dialogContext);
               if (dialogContext.mounted) Navigator.pop(dialogContext, path);
             },
             child: Text('select_folder_to_save'.getString(dialogContext)),

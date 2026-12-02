@@ -20,6 +20,7 @@ import 'package:legava/helpers/storage/import_old_data.dart';
 import 'package:legava/ui/config/lan_backup_dialog.dart'; // LanBackupFlow
 import 'package:legava/utils/app_i18n.dart';
 import 'package:file_drop/file_selector.dart';
+import 'package:legava/ui/file/internal_directory_picker.dart';
 
 import 'dart:io';
 import 'package:legava/utils/app_toast.dart';
@@ -135,7 +136,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
   /// 选择备份路径
   Future<void> _selectBackupPath() async {
-    final result = await getDirectoryPath();
+    final result = await pickDirectory(context);
     if (result != null && mounted) {
       setState(() {
         _backupPath = result;

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_drop/file_selector.dart';
+import 'package:legava/ui/file/internal_directory_picker.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/utils/string_extensions.dart';
@@ -62,9 +63,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       final fontFolder = AppConfig.instance.fontFolder;
 
       if (fontFolder == null || fontFolder.isEmpty) {
-        // iOS 不开放目录选择：系统返回的 security-scoped 路径重启后失效，
-        // 改用「导入字体」把文件复制进应用目录。
-        if (mounted && !Platform.isIOS) {
+        if (mounted) {
           await _openFolder();
         }
         return;
@@ -261,9 +260,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
   /// 打开文件夹选择器（对应原项目 Line 126-133）
   Future<void> _openFolder() async {
     try {
-      // 使用 file_selector 的 getDirectoryPath 选择文件夹
-      // 对应原项目 HandleFileContract.DIR
-      final String? selectedPath = await getDirectoryPath();
+      final String? selectedPath = await pickDirectory(context);
 
       if (!mounted) return;
 
@@ -346,12 +343,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
                   onPressed: _showSystemTypefaceMenu,
                   tooltip: 'system_typeface'.getString(context),
                 ),
-                if (!Platform.isIOS)
-                  IconButton(
-                    icon: const Icon(Icons.folder_open),
-                    onPressed: _openFolder,
-                    tooltip: 'other'.getString(context),
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.folder_open),
+                  onPressed: _openFolder,
+                  tooltip: 'other'.getString(context),
+                ),
                 // 对应上游 menu_import：导入字体到应用字体目录
                 IconButton(
                   icon: const Icon(Icons.add_to_photos),

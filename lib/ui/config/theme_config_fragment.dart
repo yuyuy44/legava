@@ -5,6 +5,7 @@ import 'package:legava/generated/i18n_keys.dart';
 
 import 'settings_anchor_list.dart';
 import 'bottom_bar_skin_activity.dart';
+import 'bottom_bar_dialogs.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -358,6 +359,48 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           subtitle: Text('save_night_theme_summary'.getString(context)),
           trailing: const Icon(Icons.save),
           onTap: () => _alertSaveTheme(true),
+        ),
+
+        const Divider(),
+
+        // ==================== 自定义设置 ====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'custom_settings'.getString(context),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+
+        ListTile(
+          title: Text('bottom_bar_height'.getString(context)),
+          subtitle: Text(
+            bottomBarHeightModeName(
+              AppConfig.instance.bottomBarHeightValue,
+              context,
+            ),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final value = await showBottomBarHeightDialog(context);
+            if (value == null || !mounted) return;
+            setState(() => AppConfig.instance.bottomBarHeightValue = value);
+            postEvent(EventBus.notifyMain, true);
+          },
+        ),
+
+        ListTile(
+          title: Text('bottom_bar_icon_size'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.bottomBarIconSize.toStringAsFixed(0),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final value = await showBottomBarIconSizeDialog(context);
+            if (value == null || !mounted) return;
+            setState(() => AppConfig.instance.bottomBarIconSize = value);
+            postEvent(EventBus.notifyMain, true);
+          },
         ),
 
         const Divider(),

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
@@ -142,8 +141,6 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // iOS 系统接管音量键，开关无效，隐藏而非置灰
-                        if (defaultTargetPlatform != TargetPlatform.iOS) ...[
                           SwitchListTile(
                             title: Text('volume_key_page'.getString(context)),
                             subtitle: Text(
@@ -169,8 +166,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                               setState(() => _volumeKeyPageOnPlay = value);
                               AppConfig.instance.volumeKeyPageOnPlay = value;
                             },
-                          ),
-                        ],
+                        ),
                         SwitchListTile(
                           title: Text(
                             'key_long_press_page_title'.getString(context),

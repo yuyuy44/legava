@@ -646,7 +646,7 @@ Future<void> _selectImageDirImpl({
   String? src,
 }) async {
   // 对应原项目 HandleFileContract: 使用 file_selector 选目录
-  final String? selectedPath = await getDirectoryPath();
+  final String? selectedPath = await pickDirectory(state.context);
   if (selectedPath == null) return;
   // 对应原项目: ACache.get().put(AppConst.imagePathKey, uri.toString())
   final cache = await ACache.get();

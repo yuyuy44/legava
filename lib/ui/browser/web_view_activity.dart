@@ -23,7 +23,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:file_drop/file_selector.dart';
+import 'package:legava/ui/file/internal_directory_picker.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -634,7 +634,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   Future<void> _selectFolderAndSave(String webPic) async {
     try {
       // 对应原项目 selectSaveFolder: 使用 file_selector 的 getDirectoryPath 选择文件夹
-      final String? selectedPath = await getDirectoryPath();
+      final String? selectedPath = await pickDirectory(context);
       if (selectedPath == null) return;
 
       // 对应原项目 viewModel.saveImage(webPic, path)

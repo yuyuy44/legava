@@ -2523,7 +2523,6 @@
   "select_file_failed_arg": "Select file failed: %s",
   "select_file_prompt": "ファイルを選択してください",
   "select_folder": "Select a folder",
-  "ios_no_folder_picker": "iOS does not support folder selection; use the multiple files option instead",
   "select_folder_failed_arg": "フォルダーの選択に失敗しました: %s",
   "select_folder_failed_format": "フォルダの選択に失敗しました: %s",
   "select_folder_save_image_failed_format": "画像保存フォルダの選択に失敗しました: %s",

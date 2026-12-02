@@ -178,8 +178,13 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   Future<void> _handleSelection(SelectItem item) async {
     switch (item.value) {
       case HandleFileContract.dir:
-        // 系统目录选择器（对应原项目 Line 104-114）
-        await _showSystemDirectoryPicker();
+        // iOS 系统目录选择器返回 security-scoped 路径，重启后失效，
+        // 改用 App 内部文件管理器选目录
+        if (Platform.isIOS) {
+          _showAppDirectoryPicker();
+        } else {
+          await _showSystemDirectoryPicker();
+        }
         break;
 
       case HandleFileContract.file:

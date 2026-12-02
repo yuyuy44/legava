@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:file_drop/file_selector.dart';
+import 'package:legava/ui/file/internal_directory_picker.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -690,16 +691,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   /// 选择文件夹 - 对应原项目 menu_select_folder
   Future<void> _pickDirectory() async {
-    // iOS 的 file_selector 没有实现 getDirectoryPath（会抛 UnimplementedError），
-    // 系统也不提供目录浏览，这里直接提示改用「选择多个文件」。
-    if (Platform.isIOS) {
-      if (mounted) {
-        AppToast.showMessage('ios_no_folder_picker'.getString(context));
-      }
-      return;
-    }
     try {
-      final directoryPath = await getDirectoryPath();
+      final directoryPath = await pickDirectory(context);
 
       if (directoryPath != null) {
         _rootPath = directoryPath;
