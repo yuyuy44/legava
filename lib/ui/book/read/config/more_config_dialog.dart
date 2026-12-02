@@ -8,6 +8,8 @@
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
 
+import 'dart:io';
+
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -465,29 +467,34 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
-                              // 13. volumeKeyPage
-                              _buildSwitchTile(
-                                title: 'volume_key_page'.getString(context),
-                                value: AppConfig.instance.volumeKeyPage,
-                                textColor: textColor,
-                                accentColor: accentColor,
-                                onChanged: (value) {
-                                  AppConfig.instance.volumeKeyPage = value;
-                                  setState(() {});
-                                },
+                            // 13. volumeKeyPage（iOS 不支持，保留入口并说明）
+                            _buildSwitchTile(
+                              title: 'volume_key_page'.getString(context),
+                              subtitle: Platform.isIOS
+                                  ? 'volume_key_android_only'.getString(context)
+                                  : null,
+                              value: AppConfig.instance.volumeKeyPage,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              enabled: !Platform.isIOS,
+                              onChanged: (value) {
+                                AppConfig.instance.volumeKeyPage = value;
+                                setState(() {});
+                              },
+                            ),
+                            // 14. volumeKeyPageOnPlay
+                            _buildSwitchTile(
+                              title: 'volume_key_page_on_play'.getString(
+                                context,
                               ),
-                              // 14. volumeKeyPageOnPlay
-                              _buildSwitchTile(
-                                title: 'volume_key_page_on_play'.getString(
-                                  context,
-                                ),
-                                value: AppConfig.instance.volumeKeyPageOnPlay,
-                                textColor: textColor,
-                                accentColor: accentColor,
-                                onChanged: (value) {
-                                  AppConfig.instance.volumeKeyPageOnPlay = value;
-                                  setState(() {});
-                                },
+                              value: AppConfig.instance.volumeKeyPageOnPlay,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              enabled: !Platform.isIOS,
+                              onChanged: (value) {
+                                AppConfig.instance.volumeKeyPageOnPlay = value;
+                                setState(() {});
+                              },
                             ),
                             // 15. keyPageOnLongPress
                             _buildSwitchTile(

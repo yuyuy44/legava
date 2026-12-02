@@ -173,7 +173,6 @@ dependencies:
   just_audio: ^0.10.6 # 音频播放器
   audio_service: ^0.18.19 # 后台音频服务（媒体按钮支持）
   audio_session: ^0.2.4 # 音频会话管理
-  volume_controller: ^3.7.1 # iOS 音量键翻页（系统音量变化监听）
 
   # 视频/音频播放（全平台）
   video_player: ^2.14.1 # 视频播放器API

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
@@ -141,31 +143,38 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                          SwitchListTile(
-                            title: Text('volume_key_page'.getString(context)),
-                            subtitle: Text(
-                              'volume_key_page_summary'.getString(context),
-                            ),
-                            value: _volumeKeyPage,
-                            onChanged: (value) {
-                              setState(() => _volumeKeyPage = value);
-                              AppConfig.instance.volumeKeyPage = value;
-                            },
+                        SwitchListTile(
+                          title: Text('volume_key_page'.getString(context)),
+                          subtitle: Text(
+                            Platform.isIOS
+                                ? 'volume_key_android_only'.getString(context)
+                                : 'volume_key_page_summary'.getString(context),
                           ),
-                          SwitchListTile(
-                            title: Text(
-                              'volume_key_page_on_play'.getString(context),
-                            ),
-                            subtitle: Text(
-                              'volume_key_page_on_play_summary'.getString(
-                                context,
-                              ),
-                            ),
-                            value: _volumeKeyPageOnPlay,
-                            onChanged: (value) {
-                              setState(() => _volumeKeyPageOnPlay = value);
-                              AppConfig.instance.volumeKeyPageOnPlay = value;
-                            },
+                          value: _volumeKeyPage,
+                          onChanged: Platform.isIOS
+                              ? null
+                              : (value) {
+                                  setState(() => _volumeKeyPage = value);
+                                  AppConfig.instance.volumeKeyPage = value;
+                                },
+                        ),
+                        SwitchListTile(
+                          title: Text(
+                            'volume_key_page_on_play'.getString(context),
+                          ),
+                          subtitle: Text(
+                            Platform.isIOS
+                                ? 'volume_key_android_only'.getString(context)
+                                : 'volume_key_page_on_play_summary'
+                                    .getString(context),
+                          ),
+                          value: _volumeKeyPageOnPlay,
+                          onChanged: Platform.isIOS
+                              ? null
+                              : (value) {
+                                  setState(() => _volumeKeyPageOnPlay = value);
+                                  AppConfig.instance.volumeKeyPageOnPlay = value;
+                                },
                         ),
                         SwitchListTile(
                           title: Text(

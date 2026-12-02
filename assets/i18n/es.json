@@ -3069,6 +3069,7 @@
   "volume_key_page_on_play": "Botones de volumen para pasar las páginas mientras lee",
   "volume_key_page_on_play_summary": "Usa los botones de volumen para pasar página al leer",
   "volume_key_page_summary": "Usa los botones de volumen para pasar página",
+  "volume_key_android_only": "Solo Android",
   "volume_start": "--Inicio del Volumen--",
   "volume_start_simple": "Inicio del Volumen",
   "wait_download": "待下载",

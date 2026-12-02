@@ -3074,6 +3074,7 @@
   "volume_key_page_on_play": "朗读时音量键翻页",
   "volume_key_page_on_play_summary": "朗读时使用音量键翻页",
   "volume_key_page_summary": "使用音量键翻页",
+  "volume_key_android_only": "仅 Android 支持",
   "volume_start": "--卷首--",
   "volume_start_simple": "卷首",
   "wait_download": "待下载",

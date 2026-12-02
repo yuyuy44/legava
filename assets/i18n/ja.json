@@ -3069,6 +3069,7 @@
   "volume_key_page_on_play": "Volume keys to turn page when reading",
   "volume_key_page_on_play_summary": "読み上げ中に音量キーでページをめくる",
   "volume_key_page_summary": "音量キーでページをめくる",
+  "volume_key_android_only": "Android のみ",
   "volume_start": "--巻頭--",
   "volume_start_simple": "巻頭",
   "wait_download": "待下载",

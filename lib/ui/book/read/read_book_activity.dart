@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:legava/ui/file/internal_directory_picker.dart';
-import 'package:volume_controller/volume_controller.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -185,9 +184,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   late final LeadingTrailingDebounce _nextPageDebounce;
   late final LeadingTrailingDebounce _prevPageDebounce;
 
-  /// iOS 音量键翻页：记录上次音量以判断按了音量+还是音量-
-  double? _lastVolume;
-
   String _readViewSelectedText() {
     try {
       return readViewState?.getSelectText() ?? '';
@@ -254,13 +250,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _nextPageDebounce = LeadingTrailingDebounce(leading: true);
     _prevPageDebounce = LeadingTrailingDebounce(leading: true);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
-    // iOS 音量键由系统接管，HardwareKeyboard 收不到；改用音量变化监听
-    if (Platform.isIOS) {
-      VolumeController.instance.addListener(
-        _onVolumeChanged,
-        fetchInitialVolume: false,
-      );
-    }
     // EventBus 监听注册（UP_CONFIG / 朗读状态 / TTS 进度 / 屏幕常亮 / 菜单栏 /
     // 进度条 / 目录 / 时间 / 电量）已抽到 `read_book_activity_parts.dart`，
     // 见 [_registerEventListenersImpl]。
@@ -328,9 +317,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
-    if (Platform.isIOS) {
-      unawaited(VolumeController.instance.removeListener());
-    }
     _nextPageDebounce.dispose();
     _prevPageDebounce.dispose();
     _focusNode.dispose();
@@ -1794,20 +1780,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 见 [_handleKeyEventImpl]。
   bool _handleKeyEvent(KeyEvent event) {
     return _handleKeyEventImpl(state: this, event: event);
-  }
-
-  /// iOS 音量键翻页：音量升高=上一页，降低=下一页
-  ///
-  /// 系统只上报音量变化，拿不到按下/松开与长按语义，故只做单次翻页。
-  void _onVolumeChanged(double volume) {
-    final last = _lastVolume;
-    _lastVolume = volume;
-    if (last == null || last == volume) return;
-    _volumeKeyPageImpl(
-      state: this,
-      direction: volume > last ? PageDirection.prev : PageDirection.next,
-      longPress: false,
-    );
   }
 
   /// 鼠标滚轮翻页（对应原项目 onGenericMotionEvent）
