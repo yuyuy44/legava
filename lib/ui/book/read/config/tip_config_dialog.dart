@@ -253,6 +253,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                             min: -20,
                             max: 30,
                             valueText: _titleLineSpacingDisplay(),
+                            formatValue: (v) => (v / 10).toStringAsFixed(1),
                             textColor: textColor,
                             onChanged: (value) {
                               setState(
@@ -273,7 +274,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                             onChanged: (value) {
                               setState(() => _titleSize = value.toInt());
                               ReadBookConfig.durConfig.titleSize = _titleSize;
-                              _saveConfig();
+                              _saveTitleConfig();
                             },
                           ),
                           _buildSliderRow(
@@ -287,7 +288,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                               setState(() => _titleTopSpacing = value.toInt());
                               ReadBookConfig.durConfig.titleTopSpacing =
                                   _titleTopSpacing;
-                              _saveConfig();
+                              _saveTitleConfig();
                             },
                           ),
                           _buildSliderRow(
@@ -303,7 +304,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                               );
                               ReadBookConfig.durConfig.titleBottomSpacing =
                                   _titleBottomSpacing;
-                              _saveConfig();
+                              _saveTitleConfig();
                             },
                           ),
                           // 章节编号样式：与上游 llTitleNumberStyle 一样，仅在
@@ -576,7 +577,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                 onTap: () {
                   setState(() => _titleMode = option.value);
                   ReadBookConfig.durConfig.titleMode = _titleMode;
-                  _saveConfig();
+                  _saveTitleConfig();
                 },
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -606,7 +607,10 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     );
   }
 
-  /// 构建滑块行（对应原项目 DetailSeekBar: dsbTitleSize, dsbTitleTop, dsbTitleBottom）
+  /// 构建滑块行（对应原项目 DetailSeekBar）
+  ///
+  /// 防误触：拖动过程只更新本地显示；松手（onChangeEnd）或点 ± 才提交配置。
+  /// 与上游 DetailSeekBar 一致：拖动实时预览数值、松手才 onChanged。
   Widget _buildSliderRow({
     required String label,
     required double value,
@@ -615,41 +619,80 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     required String valueText,
     required Color textColor,
     required ValueChanged<double> onChanged,
+    String Function(double)? formatValue,
   }) {
+    final displayValue = formatValue ?? (v) => v.toInt().toString();
+    final divisions = (max - min).toInt();
+    // 步长：有 divisions 时每格 1，否则按 0.1
+    const step = 1.0;
+    final initial = value.clamp(min, max);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: StatefulBuilder(
+        builder: (context, setRowState) {
+          var current = initial;
+          void commit(double v) {
+            final clamped = v.clamp(min, max);
+            setRowState(() => current = clamped);
+            onChanged(clamped);
+          }
+
+          return Row(
             children: [
               SizedBox(
                 width: 72,
                 child: Text(
                   label,
                   style: TextStyle(color: textColor, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: IconButton(
+                  icon: Icon(Icons.remove, size: 16, color: textColor),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'decrease'.getString(context),
+                  onPressed: () => commit(current - step),
                 ),
               ),
               Expanded(
                 child: Slider(
-                  value: value.clamp(min, max),
+                  value: current,
                   min: min,
                   max: max,
-                  divisions: (max - min).toInt(),
-                  onChanged: onChanged,
+                  divisions: divisions > 0 ? divisions : null,
+                  // 拖动只更新显示，松手才提交，避免轻触轨道即误改配置
+                  onChanged: (v) => setRowState(() => current = v),
+                  onChangeEnd: commit,
                 ),
               ),
               SizedBox(
-                width: 32,
+                width: 28,
+                height: 28,
+                child: IconButton(
+                  icon: Icon(Icons.add, size: 16, color: textColor),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'increase'.getString(context),
+                  onPressed: () => commit(current + step),
+                ),
+              ),
+              SizedBox(
+                width: 36,
                 child: Text(
-                  valueText,
+                  displayValue(current),
                   textAlign: TextAlign.end,
                   style: TextStyle(color: textColor, fontSize: 13),
                 ),
               ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

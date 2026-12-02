@@ -404,7 +404,7 @@ class TextLine {
   TextSpan _spanFor(String text) {
     final textPainter = effectivePaint;
     final textColor = resolvedTextColor(ReadBookConfig());
-    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
     return TextSpan(
       text: text,
       style: TextStyle(
@@ -440,7 +440,7 @@ class TextLine {
     // 绘制整行文本（对应原项目 Line 205: canvas.drawText(text, indentSize, text.length, startX + offsetX, lineBase - lineTop, paint)）
     final drawText = indentSize < text.length ? text.substring(indentSize) : '';
     if (drawText.isNotEmpty) {
-      final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+      final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
       final fontSize = effectivePaint?.text?.style?.fontSize ?? 16.0;
       final textBold = ReadBookConfig.instance.config.textBold;
       // 字重/字体统一走 ChapterProvider 的静态入口：排版侧（_calculateTextHeight）

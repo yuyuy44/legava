@@ -254,13 +254,13 @@ class ContentSearchAnchorException implements Exception {
   required String displayTitle,
   required bool isVolume,
 }) {
-  final share = ReadBookConfig.shareConfig;
+  final layoutConfig = ReadBookConfig.instance.config;
   return directionalContentSearchText(
     content: content,
     titleLength: titleLength,
     displayTitle: displayTitle,
-    splitTitle: share?.splitChapterTitle ?? false,
-    hideTitle: share?.titleMode == 2,
+    splitTitle: layoutConfig.splitChapterTitle,
+    hideTitle: layoutConfig.titleMode == 2,
     isVolume: isVolume,
   );
 }

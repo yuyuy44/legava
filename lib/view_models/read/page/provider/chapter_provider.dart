@@ -460,6 +460,16 @@ class ChapterProvider {
   // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
   static Timer? _upViewSizeTimer;
 
+  /// 配置主动变更（如状态栏开关）后调用：取消待执行的防抖，
+  /// 并让紧随其后的尺寸变化立即重排，避免「新占位 + 旧排版」中间帧抖动。
+  static void flushNextViewSize() {
+    _upViewSizeTimer?.cancel();
+    _upViewSizeTimer = null;
+    _flushNextViewSize = true;
+  }
+
+  static bool _flushNextViewSize = false;
+
   /// 更新样式（对应原项目 Line 853-882）
   static void upStyle() {
     // 递增样式版本号，触发 ContentTextPainter.shouldRepaint 返回 true
@@ -485,24 +495,21 @@ class ChapterProvider {
     // 创建 TextPainter
     _createTextPainters();
 
-    // 间距 - 从配置读取（对应原项目 Line 863-864）
-    // 注意：必须使用 shareConfig.lineSpacingExtra（默认12），不是 ReadBookConfig().lineSpacing（默认1.5）
+    // 间距 - 用共享排版感知的 config（shareLayout 关闭时为当前样式配置）
     // Android: lineSpacingExtra = ReadBookConfig.lineSpacingExtra / 10f = 12 / 10 = 1.2
-    lineSpacingExtra =
-        (ReadBookConfig.shareConfig?.lineSpacingExtra ?? 12) / 10.0;
-    // 同理：paragraphSpacing 使用 shareConfig（默认2），不是 ReadBookConfig().paragraphSpacing（默认12.0）
-    paragraphSpacing = ReadBookConfig.shareConfig?.paragraphSpacing ?? 2;
+    final config = ReadBookConfig.instance.config;
+    lineSpacingExtra = config.lineSpacingExtra / 10.0;
+    paragraphSpacing = config.paragraphSpacing;
 
     // 标题行距偏移（对应原项目 ChapterProvider.upStyle Line 309-310）：
     // titleLineSpacingExtra = (100 + extra.coerceIn(-20, 30)) / 100f
     titleLineSpacingFactor =
-        (100 + ReadBookConfig().titleLineSpacingExtra.clamp(-20, 30)) / 100.0;
+        (100 + config.titleLineSpacingExtra.clamp(-20, 30)) / 100.0;
 
     // 标题间距 - 从 Config 加载（对应原项目 Line 865-866）
-    final config = ReadBookConfig.shareConfig;
-    titleTopSpacing = config?.titleTopSpacing ?? 0;
-    titleBottomSpacing = config?.titleBottomSpacing ?? 0;
-    titleNumberSpacing = config?.titleNumberSpacing ?? 0;
+    titleTopSpacing = config.titleTopSpacing;
+    titleBottomSpacing = config.titleBottomSpacing;
+    titleNumberSpacing = config.titleNumberSpacing;
 
     final bodyIndent = ReadBookConfig().paragraphIndent;
     indentCharWidth = bodyIndent.isNotEmpty
@@ -708,8 +715,9 @@ class ChapterProvider {
 
   /// 计算文本高度
   static void _calculateTextHeight() {
-    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
-    final titleSize = ReadBookConfig.shareConfig?.titleSize ?? 0;
+    final layoutConfig = ReadBookConfig.instance.config;
+    final letterSpacing = layoutConfig.letterSpacing;
+    final titleSize = layoutConfig.titleSize;
     // 对应原项目 cPaint.textSize = ReadBookConfig.textSize.toFloat().spToPx()
     // spToPx() = sp * scaledDensity = sp * density * fontScale
     // Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），需手动补偿 fontScale
@@ -726,7 +734,7 @@ class ChapterProvider {
     // （相对正文字号的 sp 偏移），不是相对标题字号。
     final titleNumberFontSize =
         (textSize +
-                (ReadBookConfig.shareConfig?.titleNumberSize ?? 0) *
+                layoutConfig.titleNumberSize *
                     textScaleFactor *
                     _platformScaleFactor)
             .toInt()
@@ -845,7 +853,7 @@ class ChapterProvider {
 
   /// 测量缩进宽度
   static double _measureIndentWidth(String bodyIndent) {
-    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
     // 对应原项目 spToPx() 补偿 fontScale，桌面端额外补偿平台缩放
     final textSize =
         ReadBookConfig().textSize.toDouble() *
@@ -876,11 +884,11 @@ class ChapterProvider {
     }
 
     // 边距 - 先设置边距，后续双列判断需要用到（对应原项目 Line 1009-1012）
-    final shareConfig = ReadBookConfig.shareConfig;
-    paddingLeft = shareConfig?.paddingLeft ?? 16;
-    paddingTop = shareConfig?.paddingTop ?? 6;
-    paddingRight = shareConfig?.paddingRight ?? 16;
-    paddingBottom = shareConfig?.paddingBottom ?? 6;
+    final layoutConfig = ReadBookConfig.instance.config;
+    paddingLeft = layoutConfig.paddingLeft;
+    paddingTop = layoutConfig.paddingTop;
+    paddingRight = layoutConfig.paddingRight;
+    paddingBottom = layoutConfig.paddingBottom;
 
     // 判断是否双页（对应原项目 Line 991-1003）
     // Flutter 优化：原项目用 viewWidth > viewHeight 判断横屏，
@@ -991,7 +999,11 @@ class ChapterProvider {
     }
 
     if (width != viewWidth || height != viewHeight) {
-      if (width == viewWidth) {
+      // 配置主动变更后的首次尺寸变化立即重排，避免可见抖动
+      if (_flushNextViewSize) {
+        _flushNextViewSize = false;
+        notifyViewSizeChange(width, height);
+      } else if (width == viewWidth) {
         // 仅高度变化，延迟 300ms 更新（对应原项目 handler.postDelayed(300)）
         _upViewSizeTimer?.cancel();
         _upViewSizeTimer = Timer(const Duration(milliseconds: 300), () {
@@ -1080,10 +1092,11 @@ class ChapterProvider {
     //   0 = 居左，1 = 居中，2 = 隐藏
     //（居中判定见 isMiddleTitle：titleMode == 1）
     // 因此「排版标题」的条件是「非隐藏」，卷标题即使隐藏模式也要排版。
-    final titleMode = ReadBookConfig.shareConfig?.titleMode ?? 0;
+    final layoutConfig = ReadBookConfig.instance.config;
+    final titleMode = layoutConfig.titleMode;
     final splitTitle = ChapterTitleParser.split(
       displayTitle,
-      enabled: ReadBookConfig.shareConfig?.splitChapterTitle ?? false,
+      enabled: layoutConfig.splitChapterTitle,
       isVolume: bookChapter.isVolume,
     );
     // 正文在整章文本中的起点（标题及其后换行之后）。

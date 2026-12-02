@@ -525,65 +525,70 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     final buttonSize = large ? 48.0 : 28.0;
     final iconSize = large ? 26.0 : 16.0;
 
-    void step(int delta) {
-      final next = (value.toInt() + delta).clamp(0, max.toInt()).toDouble();
-      if (next == value) return;
-      onChanged(next);
-    }
-
-    Widget adjustButton(IconData icon, int delta) {
-      return IconButton(
-        onPressed: () => step(delta),
-        icon: Icon(icon, size: iconSize),
-        padding: EdgeInsets.zero,
-        visualDensity: VisualDensity.compact,
-        // 用紧凑 constraints 压住 48dp 最小点击区，避免每行被撑高
-        // 导致整个对话框超出屏幕高度上限（既有 UI 测试会失败）。
-        constraints: BoxConstraints.tightFor(
-          width: buttonSize,
-          height: buttonSize,
-        ),
-      );
-    }
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // 面板宽度收窄到 0.9 屏宽后，长标题要能省略而不是溢出
-              Flexible(
-                child: Text(
-                  title,
-                  style: TextStyle(color: textColor, fontSize: 13),
-                  overflow: TextOverflow.ellipsis,
-                ),
+      // 防误触：拖动只更新本地显示，松手/± 才提交配置（对齐上游 DetailSeekBar）
+      child: StatefulBuilder(
+        builder: (context, setRowState) {
+          var current = value.clamp(0, max.toInt()).toDouble();
+          void commit(double v) {
+            final next = v.clamp(0, max.toInt()).toDouble();
+            setRowState(() => current = next);
+            if (next != value) onChanged(next);
+          }
+
+          Widget adjustButton(IconData icon, int delta) {
+            return IconButton(
+              onPressed: () => commit(current + delta.toDouble()),
+              icon: Icon(icon, size: iconSize),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              // 用紧凑 constraints 压住 48dp 最小点击区，避免每行被撑高
+              // 导致整个对话框超出屏幕高度上限（既有 UI 测试会失败）。
+              constraints: BoxConstraints.tightFor(
+                width: buttonSize,
+                height: buttonSize,
               ),
-              const Spacer(),
-              Text(
-                value.toInt().toString(),
-                style: TextStyle(color: textColor, fontSize: 13),
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: TextStyle(color: textColor, fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    current.toInt().toString(),
+                    style: TextStyle(color: textColor, fontSize: 13),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  adjustButton(Icons.remove, -1),
+                  Expanded(
+                    child: Slider(
+                      value: current,
+                      max: max,
+                      divisions: max.toInt(),
+                      onChanged: (v) => setRowState(() => current = v),
+                      onChangeEnd: commit,
+                    ),
+                  ),
+                  adjustButton(Icons.add, 1),
+                ],
               ),
             ],
-          ),
-          // −/+ 与滑块同一行：不额外增加行高
-          Row(
-            children: [
-              adjustButton(Icons.remove, -1),
-              Expanded(
-                child: Slider(
-                  value: value.clamp(0, max),
-                  max: max,
-                  divisions: max.toInt(),
-                  onChanged: onChanged,
-                ),
-              ),
-              adjustButton(Icons.add, 1),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

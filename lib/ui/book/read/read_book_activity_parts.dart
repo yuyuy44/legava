@@ -2475,6 +2475,9 @@ void _registerEventListenersImpl({
       for (final value in data) {
         switch (value) {
           case 0: // state.upSystemUiVisibility
+            // 状态栏/导航栏显隐会改变正文可用高度；标记下一次尺寸变化立即
+            // 重排，消除「新占位 + 旧排版」的中间帧抖动。
+            ChapterProvider.flushNextViewSize();
             state.upSystemUiVisibility();
             break;
           case 1: // upBg

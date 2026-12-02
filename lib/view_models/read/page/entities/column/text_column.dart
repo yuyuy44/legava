@@ -80,7 +80,7 @@ class TextColumn extends BaseColumn {
 
     // 创建 TextSpan 并绘制
     // letterSpacing 必须与排版测量时一致，否则字符位置会偏移
-    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
     final span = TextSpan(
       text: charData,
       style: TextStyle(

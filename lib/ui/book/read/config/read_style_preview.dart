@@ -1,14 +1,15 @@
 /// 可复用的阅读样式预览
 ///
-/// 按当前 [ReadBookConfig.durConfig] 渲染一页示例文字，直观展示边距、
-/// 字号、字体、行距、颜色等配置效果。样式/布局设置页均可调用
-/// [showReadStylePreview] 弹出预览。
+/// 全屏铺满渲染一页示例文字，按当前 [ReadBookConfig.durConfig] 展示页眉、
+/// 标题、正文、页脚与屏幕边缘的真实距离，以及字号/字体/行距/颜色效果。
+/// 样式/布局设置页均可调用 [showReadStylePreview] 弹出预览。
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import '../../../../helpers/config/read_book_config.dart';
+import '../../../../helpers/ui/display_safety.dart';
 
 /// 弹出阅读样式预览对话框
 Future<void> showReadStylePreview(BuildContext context) {
@@ -18,22 +19,30 @@ Future<void> showReadStylePreview(BuildContext context) {
   );
 }
 
-/// 阅读样式预览对话框
+/// 阅读样式预览对话框：全屏铺满，仅右上角悬浮关闭按钮
 class ReadStylePreviewDialog extends StatelessWidget {
   const ReadStylePreviewDialog({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Dialog.fullscreen(
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('read_style_preview'.getString(context)),
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => Navigator.of(context).pop(),
+      backgroundColor: Colors.transparent,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: ReadStylePreview()),
+          Positioned(
+            right: 8,
+            top: 8,
+            child: CircleAvatar(
+              backgroundColor: Colors.black54,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                tooltip: 'close'.getString(context),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
           ),
-        ),
-        body: const ReadStylePreview(),
+        ],
       ),
     );
   }
@@ -47,6 +56,7 @@ class ReadStylePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = ReadBookConfig.durConfig;
     final sampleText = 'read_style_preview_sample'.getString(context);
+    final sampleTitle = 'read_style_preview_title'.getString(context);
     final exampleLabel = 'example'.getString(context);
 
     // 背景：优先用当前背景色，图片背景时退回平均色（预览只示意配色）
@@ -68,87 +78,131 @@ class ReadStylePreview extends StatelessWidget {
       height: lineHeight / fontSize,
     );
 
+    // 标题样式：字号/字重/字体/对齐/上下间距均跟随配置
+    final titleSize = fontSize + config.titleSize;
+    final titleStyle = TextStyle(
+      fontSize: titleSize.toDouble(),
+      color: textColor,
+      fontWeight: _fontWeightOf(config.titleBold == -1 ? config.textBold : config.titleBold),
+      fontFamily: config.titleFont.isEmpty ? fontFamily : config.titleFont,
+      letterSpacing: config.letterSpacing,
+      height: (titleSize + config.titleLineSpacingExtra / 10.0) / titleSize,
+    );
+    final titleAlign = _titleAlign(config.titleMode);
+
+    // 状态栏占位：与真实阅读页同源，才能看到页眉与屏幕顶端的真实距离
+    final statusBarHeight = DisplaySafety.readerStatusBarHeight(
+      context,
+      showHeader: true,
+    );
+
     return ColoredBox(
       color: bgColor,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 页眉（总是显示，才能直观看到页眉边距配置）
-            Container(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (statusBarHeight > 0) SizedBox(height: statusBarHeight),
+          // 页眉（总是显示，才能直观看到页眉边距配置）
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              config.headerPaddingLeft.toDouble(),
+              config.headerPaddingTop.toDouble(),
+              config.headerPaddingRight.toDouble(),
+              config.headerPaddingBottom.toDouble(),
+            ),
+            decoration: config.showHeaderLine
+                ? BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: textColor.withValues(alpha: 0.4),
+                        width: 0.5,
+                      ),
+                    ),
+                  )
+                : null,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('12:30', style: _tipStyle(textColor)),
+                Text(exampleLabel, style: _tipStyle(textColor)),
+              ],
+            ),
+          ),
+          // 正文（含章节标题）
+          Expanded(
+            child: Padding(
               padding: EdgeInsets.fromLTRB(
-                config.headerPaddingLeft.toDouble(),
-                config.headerPaddingTop.toDouble(),
-                config.headerPaddingRight.toDouble(),
-                config.headerPaddingBottom.toDouble(),
+                config.paddingLeft.toDouble(),
+                config.paddingTop.toDouble(),
+                config.paddingRight.toDouble(),
+                config.paddingBottom.toDouble(),
               ),
-              decoration: config.showHeaderLine
-                  ? BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: textColor.withValues(alpha: 0.4),
-                          width: 0.5,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (config.titleMode != 2)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: config.titleTopSpacing.toDouble(),
+                          bottom: config.titleBottomSpacing.toDouble(),
+                        ),
+                        child: Text(
+                          sampleTitle,
+                          style: titleStyle,
+                          textAlign: titleAlign,
                         ),
                       ),
-                    )
-                  : null,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('12:30', style: _tipStyle(textColor)),
-                  Text(exampleLabel, style: _tipStyle(textColor)),
-                ],
-              ),
-            ),
-            // 正文
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  config.paddingLeft.toDouble(),
-                  config.paddingTop.toDouble(),
-                  config.paddingRight.toDouble(),
-                  config.paddingBottom.toDouble(),
-                ),
-                child: SingleChildScrollView(
-                  child: Text(
-                    sampleText,
-                    style: textStyle,
-                    textAlign: TextAlign.justify,
-                  ),
+                    Text(
+                      sampleText,
+                      style: textStyle,
+                      textAlign: TextAlign.justify,
+                    ),
+                  ],
                 ),
               ),
             ),
-            // 页脚（总是显示，才能直观看到页脚边距配置）
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                config.footerPaddingLeft.toDouble(),
-                config.footerPaddingTop.toDouble(),
-                config.footerPaddingRight.toDouble(),
-                config.footerPaddingBottom.toDouble(),
-              ),
-              decoration: config.showFooterLine
-                  ? BoxDecoration(
-                      border: Border(
-                        top: BorderSide(
-                          color: textColor.withValues(alpha: 0.4),
-                          width: 0.5,
-                        ),
+          ),
+          // 页脚（总是显示，才能直观看到页脚边距配置）
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              config.footerPaddingLeft.toDouble(),
+              config.footerPaddingTop.toDouble(),
+              config.footerPaddingRight.toDouble(),
+              config.footerPaddingBottom.toDouble(),
+            ),
+            decoration: config.showFooterLine
+                ? BoxDecoration(
+                    border: Border(
+                      top: BorderSide(
+                        color: textColor.withValues(alpha: 0.4),
+                        width: 0.5,
                       ),
-                    )
-                  : null,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(exampleLabel, style: _tipStyle(textColor)),
-                  Text('1 / 100', style: _tipStyle(textColor)),
-                ],
-              ),
+                    ),
+                  )
+                : null,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(exampleLabel, style: _tipStyle(textColor)),
+                Text('1 / 100', style: _tipStyle(textColor)),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+  }
+
+  TextAlign _titleAlign(int mode) {
+    switch (mode) {
+      case 1:
+        return TextAlign.center;
+      case 3:
+        return TextAlign.right;
+      default:
+        return TextAlign.left;
+    }
   }
 
   TextStyle _tipStyle(Color textColor) {
