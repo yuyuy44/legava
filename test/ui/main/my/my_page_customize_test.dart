@@ -61,13 +61,10 @@ void main() {
     );
   });
 
-  test('默认值对齐上游 setDefaultValue(check_update, check_beta_update)', () async {
+  test('检查更新入口统一到关于页后，默认无入口移入更多页', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await AppConfig.instance.init();
-    expect(
-      AppConfig.instance.myMoreItems,
-      <String>{'check_update', 'check_beta_update'},
-    );
+    expect(AppConfig.instance.myMoreItems, isEmpty);
   });
 }

@@ -1358,17 +1358,19 @@ class _ReadViewState extends ConsumerState<ReadView>
         final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
         final padding = MediaQuery.paddingOf(context);
         // 与 PageView 共用同一个顶部占位高度（DisplaySafety.readerStatusBarHeight）：
-        // 隐藏状态栏且未开启「扩展到刘海」时仍要让出剪裁区，
-        // 否则这里算出的 contentHeight 会比实际可用高度多 44~59pt，
-        // 排版出来的正文会画到底部信息栏下面。
-        final statusBarHeight = DisplaySafety.readerStatusBarHeight(context);
-        final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
-        // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
-        // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）
+        // 显示页眉时页眉贴顶（高度 0），否则隐藏状态栏且不扩展刘海时
+        // 仍让出剪裁区，避免 contentHeight 多算导致正文压到底部信息栏。
         final config = ReadBookConfig.instance.config;
         final headerMode = ReadTipConfig.headerMode;
         final showHeader =
             headerMode == 1 || (!(headerMode == 2) && hideStatusBar);
+        final statusBarHeight = DisplaySafety.readerStatusBarHeight(
+          context,
+          showHeader: showHeader,
+        );
+        final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
+        // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
+        // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）
         final footerMode = ReadTipConfig.footerMode;
         final showFooter = footerMode != 1;
         // divider 高度仅在 showHeaderLine/showFooterLine 时为 0.5（与 PageView.build 一致）

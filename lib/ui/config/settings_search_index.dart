@@ -375,6 +375,7 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
   SettingsSearchEntry(titleKey: 'show_discovery_fast_scroller', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'js_error_detail', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'bottom_bar_height', configTag: ConfigTag.otherConfig),
+  SettingsSearchEntry(titleKey: 'bottom_bar_icon_size', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'web_service_token_required', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'allow_insecure_https', configTag: ConfigTag.otherConfig),
   SettingsSearchEntry(titleKey: 'download_path_title', configTag: ConfigTag.otherConfig),

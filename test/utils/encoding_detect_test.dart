@@ -9,9 +9,8 @@
 /// [EncodingDetect.getEncode]，其结果依赖原生通道是否可用，在本机测试里
 /// 不确定，所以不断言。
 ///
-/// **没有覆盖 `hasBom` / `removeUtf8Bom` / `addUtf8Bom`**：这三个（及其 5 个
-/// BOM 常量）在原项目 `EncodingDetect.kt`（97 行）里并不存在，是移植时加的，
-/// 且全库**零调用点**——按「先查调用点再决定测不测」，不为零调用的代码建测试。
+/// 另覆盖 [EncodingDetect.getEncode] 的 BOM 分支：本地 TXT 的 UTF-16 BOM
+/// 必须优先于 chardetng（它不识别 UTF-16），这是中文小说乱码的根因。
 library;
 
 import 'dart:typed_data';
@@ -100,6 +99,35 @@ void main() {
         await EncodingDetect.getHtmlEncode(
             bytesOf('<html><head><meta charset="utf-8"></head></html>')),
         'UTF-8',
+      );
+    });
+  });
+
+  group('getEncode —— BOM 优先于统计探测', () {
+    test('UTF-16 LE BOM（中文小说常见）', () async {
+      final bytes = Uint8List.fromList([
+        0xFF, 0xFE, // BOM
+        0x9C, 0x55, // 喜
+        0x22, 0x6B, // 欢
+      ]);
+      expect(await EncodingDetect.getEncode(bytes), 'UTF-16LE');
+    });
+
+    test('UTF-16 BE / UTF-8 / UTF-32 BOM', () async {
+      expect(
+        await EncodingDetect.getEncode(
+            Uint8List.fromList([0xFE, 0xFF, 0x55, 0x9C])),
+        'UTF-16BE',
+      );
+      expect(
+        await EncodingDetect.getEncode(
+            Uint8List.fromList([0xEF, 0xBB, 0xBF, 0x61])),
+        'UTF-8',
+      );
+      expect(
+        await EncodingDetect.getEncode(
+            Uint8List.fromList([0xFF, 0xFE, 0x00, 0x00, 0x61, 0x00])),
+        'UTF-32LE',
       );
     });
   });

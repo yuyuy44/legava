@@ -212,6 +212,9 @@ class PreferKey {
 
   /// 底部栏自定义高度（无极调节）；<=0 表示自动
   static const String bottomBarHeightValue = 'bottomBarHeightValue';
+
+  /// 底部栏图标大小（<=0 表示默认 24）
+  static const String bottomBarIconSize = 'bottomBarIconSize';
   static const String readBodyToLh = 'readBodyToLh';
   static const String useZhLayout = 'useZhLayout';
   static const String textFullJustify = 'textFullJustify';

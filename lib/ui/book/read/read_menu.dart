@@ -874,7 +874,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                 if (widget.isLocalBook)
                   IconButton(
                     icon: Icon(
-                      Icons.translate,
+                      Icons.text_fields,
                       color: isEInkMode ? Colors.black : _textColor,
                     ),
                     onPressed: widget.onSetCharset,

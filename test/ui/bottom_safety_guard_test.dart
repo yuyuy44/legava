@@ -8,9 +8,11 @@ void main() {
     final src = File('lib/helpers/ui/display_safety.dart').readAsStringSync();
     expect(src.contains('static double bottomInsetOf('), isTrue);
     expect(src.contains('static double bottomContentInsetOf('), isTrue);
-    // 下移量必须是动态安全区的比例，不能写死数值
+    // 留白必须是完整动态安全区（iOS 原生 TabBar 行为），不能写死数值
     final m = src.substring(src.indexOf('bottomContentInsetOf'));
-    expect(m.contains('bottomInsetOf(context) * 0.4'), isTrue);
+    expect(m.contains('bottomInsetOf(context)'), isTrue);
+    expect(m.contains('* 0.4'), isFalse,
+        reason: '底部栏不应只留部分安全区，图标会压进手势条');
   });
 
   test('SelectActionBar 不再重复计算底部安全区', () {

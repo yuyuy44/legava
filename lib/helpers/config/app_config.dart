@@ -284,6 +284,21 @@ class AppConfig {
   static const double minBottomBarHeight = 40;
   static const double maxBottomBarHeight = 80;
 
+  /// 底部栏图标大小（<=0 走默认 24）
+  double get bottomBarIconSize {
+    final value = prefs.getDouble(PreferKey.bottomBarIconSize);
+    return resolveBottomBarIconSize(value ?? 0);
+  }
+
+  set bottomBarIconSize(double value) =>
+      prefs.setDouble(PreferKey.bottomBarIconSize, value);
+
+  static double resolveBottomBarIconSize(double value) =>
+      value <= 0 ? 24 : value.clamp(minBottomBarIconSize, maxBottomBarIconSize);
+
+  static const double minBottomBarIconSize = 16;
+  static const double maxBottomBarIconSize = 36;
+
   /// 刘海屏适配（AppConfig.paddingDisplayCutouts）
   bool get paddingDisplayCutouts =>
       prefs.getBool(PreferKey.paddingDisplayCutouts) ?? false;
@@ -2344,11 +2359,11 @@ class AppConfig {
 
   /// 我的页面移入「更多」的入口 key 集合（对应PreferKey.myMoreItems）
   ///
-  /// 默认 {check_update, check_beta_update}：检查更新类入口默认在更多页。
+  /// 检查更新入口已统一到「关于」页，默认无入口需要移入更多页。
   /// 以逗号分隔字符串存储，随配置备份（config.xml）自动保存/恢复。
   Set<String> get myMoreItems {
     final raw = prefs.getString(PreferKey.myMoreItems);
-    if (raw == null) return const {'check_update', 'check_beta_update'};
+    if (raw == null) return const {};
     return raw.split(',').where((key) => key.isNotEmpty).toSet();
   }
 

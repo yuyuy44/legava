@@ -1222,6 +1222,8 @@ void _setCharsetImpl({
   // 编码选项列表（对应原项目 CharsetDialog）
   final charsetOptions = [
     'UTF-8',
+    'UTF-16',
+    'UTF-16LE',
     'GBK',
     'GB18030',
     'GB2312',

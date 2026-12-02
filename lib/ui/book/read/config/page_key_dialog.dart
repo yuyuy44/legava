@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/services.dart';
@@ -141,32 +142,35 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SwitchListTile(
-                          title: Text('volume_key_page'.getString(context)),
-                          subtitle: Text(
-                            'volume_key_page_summary'.getString(context),
-                          ),
-                          value: _volumeKeyPage,
-                          onChanged: (value) {
-                            setState(() => _volumeKeyPage = value);
-                            AppConfig.instance.volumeKeyPage = value;
-                          },
-                        ),
-                        SwitchListTile(
-                          title: Text(
-                            'volume_key_page_on_play'.getString(context),
-                          ),
-                          subtitle: Text(
-                            'volume_key_page_on_play_summary'.getString(
-                              context,
+                        // iOS 系统接管音量键，开关无效，隐藏而非置灰
+                        if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+                          SwitchListTile(
+                            title: Text('volume_key_page'.getString(context)),
+                            subtitle: Text(
+                              'volume_key_page_summary'.getString(context),
                             ),
+                            value: _volumeKeyPage,
+                            onChanged: (value) {
+                              setState(() => _volumeKeyPage = value);
+                              AppConfig.instance.volumeKeyPage = value;
+                            },
                           ),
-                          value: _volumeKeyPageOnPlay,
-                          onChanged: (value) {
-                            setState(() => _volumeKeyPageOnPlay = value);
-                            AppConfig.instance.volumeKeyPageOnPlay = value;
-                          },
-                        ),
+                          SwitchListTile(
+                            title: Text(
+                              'volume_key_page_on_play'.getString(context),
+                            ),
+                            subtitle: Text(
+                              'volume_key_page_on_play_summary'.getString(
+                                context,
+                              ),
+                            ),
+                            value: _volumeKeyPageOnPlay,
+                            onChanged: (value) {
+                              setState(() => _volumeKeyPageOnPlay = value);
+                              AppConfig.instance.volumeKeyPageOnPlay = value;
+                            },
+                          ),
+                        ],
                         SwitchListTile(
                           title: Text(
                             'key_long_press_page_title'.getString(context),

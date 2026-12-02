@@ -707,3 +707,42 @@ Future<void> _showCustomHostsDialogImpl({
     controller.dispose();
   }
 }
+
+/// 底部栏图标大小对话框
+Future<double?> showBottomBarIconSizeDialog(BuildContext context) {
+  var value = AppConfig.instance.bottomBarIconSize;
+  return showDialog<double>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('bottom_bar_icon_size'.getString(context)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Slider(
+              value: value,
+              min: AppConfig.minBottomBarIconSize,
+              max: AppConfig.maxBottomBarIconSize,
+              divisions: (AppConfig.maxBottomBarIconSize -
+                      AppConfig.minBottomBarIconSize)
+                  .toInt(),
+              label: value.toStringAsFixed(0),
+              onChanged: (v) => setState(() => value = v),
+            ),
+            Text('${value.toStringAsFixed(0)} dp'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, value),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    ),
+  );
+}

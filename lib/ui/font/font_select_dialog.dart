@@ -62,8 +62,9 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       final fontFolder = AppConfig.instance.fontFolder;
 
       if (fontFolder == null || fontFolder.isEmpty) {
-        // 如果没有配置，打开文件夹选择器
-        if (mounted) {
+        // iOS 不开放目录选择：系统返回的 security-scoped 路径重启后失效，
+        // 改用「导入字体」把文件复制进应用目录。
+        if (mounted && !Platform.isIOS) {
           await _openFolder();
         }
         return;
@@ -345,11 +346,12 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
                   onPressed: _showSystemTypefaceMenu,
                   tooltip: 'system_typeface'.getString(context),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.folder_open),
-                  onPressed: _openFolder,
-                  tooltip: 'other'.getString(context),
-                ),
+                if (!Platform.isIOS)
+                  IconButton(
+                    icon: const Icon(Icons.folder_open),
+                    onPressed: _openFolder,
+                    tooltip: 'other'.getString(context),
+                  ),
                 // 对应上游 menu_import：导入字体到应用字体目录
                 IconButton(
                   icon: const Icon(Icons.add_to_photos),

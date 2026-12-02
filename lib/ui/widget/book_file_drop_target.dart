@@ -43,15 +43,9 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
   bool _isDragOver = false;
   bool _isImporting = false;
 
-  /// 待导入的路径队列
-  ///
-  /// getValue 的回调逐个异步到达，需先累积再批量导入，避免漏掉多文件中的后续文件。
-  final List<String> _pendingPaths = <String>[];
-
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
-
 
     return DropTarget(
       onDragEntered: (_) {
@@ -61,7 +55,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       onDragExited: (_) {
         if (mounted) setState(() => _isDragOver = false);
       },
-      onDragDone: _handleDrop,
+      onDrop: _handleDrop,
       child: Stack(
         children: <Widget>[
           widget.child,
@@ -97,29 +91,13 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
 
   /// 处理拖入
   ///
-  /// onDragDone 是同步回调，这里只把路径入队，实际导入放到异步执行。
-  void _handleDrop(DropDoneDetails details) {
-    for (final file in details.files) {
-      final filePath = file.path;
-      if (filePath.isEmpty) continue;
-      unawaited(_enqueueImport(filePath));
-    }
-  }
-
-  /// 将路径加入待导入队列；若当前没有导入在进行则启动处理
-  ///
-  /// 多文件时回调会逐个到达，用队列确保所有文件都被处理。
-  Future<void> _enqueueImport(String filePath) async {
-    _pendingPaths.add(filePath);
-    if (_isImporting) return; // 已有导入在跑，路径已入队，由后续批次处理
-
+  /// 必须在 onDrop 内 await 完成落盘：回调返回后插件会释放会话并删除
+  /// 暂存文件（iOS/Android 皆是），异步脱离回调会导致 File 复制失败。
+  Future<void> _handleDrop(DropDetails details) async {
+    if (_isImporting) return;
     setState(() => _isImporting = true);
     try {
-      while (_pendingPaths.isNotEmpty) {
-        final batch = List<String>.from(_pendingPaths);
-        _pendingPaths.clear();
-        await _importDropped(batch);
-      }
+      await _importDropped(details.files);
     } finally {
       if (mounted) {
         setState(() {
@@ -130,28 +108,25 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     }
   }
 
-  /// 导入一批文件并刷新书架
-  Future<void> _importDropped(List<String> paths) async {
+  /// 导入一批拖入项并刷新书架
+  Future<void> _importDropped(List<FileDropItem> items) async {
     final unsupported = <String>[];
     final imported = <String>[];
 
     // 导入期间暂停数据库 watch 监听，避免读写锁竞争
-    // （与文件选择器导入流程保持一致）
     ref.read(bookshelfViewModelProvider.notifier).stopListening();
 
     var failCount = 0;
-    for (final filePath in paths) {
-      if (!isSupportedBookFile(filePath)) {
-        unsupported.add(filePath);
-        continue;
-      }
+    for (final item in items) {
       try {
-        await importBookFile(filePath);
-        imported.add(filePath);
-      } catch (e) {
-        // 单本失败不中断其余文件
+        final saved = await importDroppedItem(item);
+        if (saved == null) {
+          unsupported.add(item.name);
+        } else {
+          imported.add(saved);
+        }
+      } catch (_) {
         failCount++;
-        continue;
       }
     }
 
@@ -159,16 +134,11 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
 
     if (!mounted) return;
-
-    // 注意：_isImporting / _isDragOver 的复位统一在 _enqueueImport 的 finally 中处理，
-    // 否则多文件导入时第二批会因状态被提前复位而异常。
     _showResultSnackBar(
       imported: imported,
       unsupported: unsupported,
       failCount: failCount,
     );
-
-    // 通知页面刷新自身列表（如导入页需重新加载目录）
     if (imported.isNotEmpty) {
       await widget.onImported?.call(imported);
     }

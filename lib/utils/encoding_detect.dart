@@ -101,6 +101,14 @@ class EncodingDetect {
   static Future<String> getEncode(Uint8List bytes) async {
     if (bytes.isEmpty) return 'UTF-8';
 
+    // BOM 是确定性的，优先于任何统计探测器（chardetng 不识别 UTF-16/32）。
+    // UTF-32 LE 前两字节与 UTF-16 LE 相同，必须先判 UTF-32。
+    if (_hasBom(bytes, utf32BeBom)) return 'UTF-32BE';
+    if (_hasBom(bytes, utf32LeBom)) return 'UTF-32LE';
+    if (_hasBom(bytes, utf16LeBom)) return 'UTF-16LE';
+    if (_hasBom(bytes, utf16BeBom)) return 'UTF-16BE';
+    if (_hasBom(bytes, utf8Bom)) return 'UTF-8';
+
     // Rust（chardetng）优先：三端同一份探测器，结果一致。
     final detected = RustEncoding.detect(bytes);
     if (detected != null) return detected;

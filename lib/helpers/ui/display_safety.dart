@@ -50,12 +50,12 @@ class DisplaySafety {
   /// 底部手势区原始高度（键盘不影响，异形屏稳健值）
   static double bottomInsetOf(BuildContext context) => insetsOf(context).bottom;
 
-  /// 底部栏内容下移量：只让出安全区的一部分。
+  /// 底部栏内容的完整安全区留白。
   ///
-  /// 背景铺满整个安全区，内容仅下移 40%，既避免底部出现整条空白，
-  /// 又留 60% 给手势条不误触。主页底栏与阅读菜单已按此比例验证。
+  /// 背景铺满到屏幕底，图标停在圆角起始线以上——与 iOS 原生 TabBar
+  /// 一致。不能只留一部分：图标会压进 Home Indicator 手势区。
   static double bottomContentInsetOf(BuildContext context) =>
-      bottomInsetOf(context) * 0.4;
+      bottomInsetOf(context);
 
   /// 阅读页顶部占位高度（状态栏 / 剪裁区）
   ///
@@ -66,12 +66,18 @@ class DisplaySafety {
   /// - 状态栏隐藏且「扩展到刘海」关闭：仍让出剪裁区高度
   ///   （`viewPadding.top`，iOS 隐藏状态栏后仍是 44~59）；
   /// - 状态栏隐藏且「扩展到刘海」开启：0（正文真正延伸进剪裁区）。
-  static double readerStatusBarHeight(BuildContext context) {
+  ///
+  /// [showHeader] 为真且状态栏隐藏时返回 0：此时页眉自己占据顶部，
+  /// 不应再在其上方留一条刘海高度的空白（与原生阅读器一致）。
+  static double readerStatusBarHeight(
+    BuildContext context, {
+    bool showHeader = false,
+  }) {
     final config = ReadBookConfig.instance;
     if (!config.hideStatusBar) {
       return MediaQuery.paddingOf(context).top;
     }
-    if (config.readBodyToLh) return 0;
+    if (config.readBodyToLh || showHeader) return 0;
     return insetsOf(context).top;
   }
 

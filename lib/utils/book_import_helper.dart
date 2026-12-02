@@ -6,6 +6,7 @@ library;
 
 import 'dart:io';
 
+import 'package:file_drop/file_drop.dart' show FileDropItem;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -76,6 +77,35 @@ Future<String> importBookFile(String filePath) async {
   }
 
   await File(filePath).copy(finalInternalPath);
+  await LocalBookUtils.importFile(finalInternalPath);
+  return finalInternalPath;
+}
+
+/// 导入拖入的文件项
+///
+/// 与 [importBookFile] 的区别：来源可能是 content:// URI 或暂存文件，
+/// 必须在拖放回调结束前用 saveTo 落盘（回调返回后插件会删除暂存目录）。
+/// 文件名取 item.name，避免 URI 路径没有扩展名时判定失败。
+Future<String?> importDroppedItem(FileDropItem item) async {
+  final name = item.name;
+  final extension = path.extension(name).toLowerCase();
+  if (!kSupportedBookExtensions.contains(extension.replaceFirst('.', ''))) {
+    return null;
+  }
+  final fileName = path.basenameWithoutExtension(name);
+
+  final internalDir = await getInternalBooksDir();
+  var finalInternalPath = path.join(internalDir.path, '$fileName$extension');
+  var index = 1;
+  while (await File(finalInternalPath).exists()) {
+    finalInternalPath = path.join(
+      internalDir.path,
+      '$fileName($index)$extension',
+    );
+    index++;
+  }
+
+  await item.saveTo(finalInternalPath);
   await LocalBookUtils.importFile(finalInternalPath);
   return finalInternalPath;
 }

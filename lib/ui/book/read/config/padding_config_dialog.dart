@@ -112,22 +112,29 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
             child: SafeArea(
               top: false,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 标题 + 关闭（上游靠点击外部关闭，但无可见入口不易发现）
-                    _buildTitleBar(textColor),
-                    // 页眉边距（对应原项目 ll_header_padding）
-                    _buildHeaderPaddingSection(textColor),
-                    _buildDivider(),
-                    // 正文边距（对应原项目 tv_body_padding + dsbPadding*）
-                    _buildBodyPaddingSection(textColor),
-                    _buildDivider(),
-                    // 页脚边距（对应原项目 footer 区域）
-                    _buildFooterPaddingSection(textColor),
-                  ],
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 标题栏固定，不随内容滚动
+                  _buildTitleBar(textColor),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // 页眉边距
+                          _buildHeaderPaddingSection(textColor),
+                          _buildDivider(),
+                          // 正文边距
+                          _buildBodyPaddingSection(textColor),
+                          _buildDivider(),
+                          // 页脚边距
+                          _buildFooterPaddingSection(textColor),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

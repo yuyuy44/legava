@@ -1073,6 +1073,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 屏幕底，内部 SafeArea 会二次吃掉 34pt 把图标挤扁。
     final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
     final iconAreaHeight = AppConfig.instance.bottomBarHeight;
+    final iconSize = AppConfig.instance.bottomBarIconSize;
     final barHeight = iconAreaHeight + bottomSafeArea;
     final bottomBg =
         theme.bottomNavigationBarTheme.backgroundColor ??
@@ -1155,8 +1156,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
                   if (skinIcon != null) {
                     Widget image = Image.file(
                       skinIcon.file,
-                      width: 24,
-                      height: 24,
+                      width: iconSize,
+                      height: iconSize,
                       fit: BoxFit.contain,
                     );
                     if (skinIcon.faded) {
@@ -1164,7 +1165,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                     }
                     iconWidget = image;
                   } else {
-                    iconWidget = Icon(tab.icon, color: iconColor);
+                    iconWidget = Icon(tab.icon, color: iconColor, size: iconSize);
                   }
                   // 书架 Tab 显示更新数量角标（BadgeView）
                   if (tab == MainTab.bookshelf && upBooksCount > 0) {

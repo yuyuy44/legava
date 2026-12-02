@@ -189,6 +189,25 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 默认首页（对应原项目 XML Line 45-52）
+        ListTile(
+          title: Text('default_home_page'.getString(context)),
+          subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showDefaultHomePageDialog(),
+        ),
+
+        const Divider(),
+
+        // ==================== 自定义设置 ====================
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'custom_settings'.getString(context),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+
         // 底部栏高度（本端增强：iPhone 等机型按原生习惯调矮）
         ListTile(
           title: Text('bottom_bar_height'.getString(context)),
@@ -203,17 +222,23 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             final value = await showBottomBarHeightDialog(context);
             if (value == null || !mounted) return;
             setState(() => AppConfig.instance.bottomBarHeightValue = value);
-            // 主界面底部导航需要立即重建
             postEvent(EventBus.notifyMain, true);
           },
         ),
 
-        // 默认首页（对应原项目 XML Line 45-52）
+        // 底部栏图标大小
         ListTile(
-          title: Text('default_home_page'.getString(context)),
-          subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
+          title: Text('bottom_bar_icon_size'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.bottomBarIconSize.toStringAsFixed(0),
+          ),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showDefaultHomePageDialog(),
+          onTap: () async {
+            final value = await showBottomBarIconSizeDialog(context);
+            if (value == null || !mounted) return;
+            setState(() => AppConfig.instance.bottomBarIconSize = value);
+            postEvent(EventBus.notifyMain, true);
+          },
         ),
 
         const Divider(),

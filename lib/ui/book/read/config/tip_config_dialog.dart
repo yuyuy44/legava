@@ -721,7 +721,10 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           ),
           ...options.map((option) {
             final isSelected = option.value == currentValue;
-            return Expanded(
+            // 长文案（如「状态栏显示时隐藏」）需要更多宽度，避免被省略号截断
+            final flex = option.key == 'hide_when_status_bar_show' ? 3 : 1;
+            return Flexible(
+              flex: flex,
               child: GestureDetector(
                 onTap: () => onChanged(option.value),
                 child: Container(
@@ -742,7 +745,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                     option.key.getString(context),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: textColor, fontSize: 12),
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                   ),
                 ),
               ),

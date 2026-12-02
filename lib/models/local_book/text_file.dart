@@ -70,6 +70,9 @@ class TextFile implements BaseLocalBookParse {
   // 编码
   Encoding _charset = utf8;
 
+  /// 创建时的 charset 名；切换编码后需重建解析器，否则 _charset 仍是旧值
+  String _charsetName = '';
+
   // getContent 缓冲区
   Uint8List? _txtBuffer;
   int _bufferStart = -1;
@@ -85,6 +88,8 @@ class TextFile implements BaseLocalBookParse {
   static Future<TextFile> _getTextFile(Book book) async {
     if (_instance == null ||
         _instance!._book.bookUrl != book.bookUrl ||
+        (_instance!._charsetName.isNotEmpty &&
+            _instance!._charsetName != (book.charset ?? '')) ||
         await book.isLocalModified()) {
       _instance = TextFile._(book);
       return _instance!;
@@ -163,6 +168,7 @@ class TextFile implements BaseLocalBookParse {
           _book.charset = charsetName;
         }
         _charset = _book.fileCharset();
+        _charsetName = _book.charset ?? '';
         if (_book.tocUrl.isEmpty || modified) {
           final blockContent = _decodeBytes(
             Uint8List.sublistView(buffer, 0, length),
@@ -182,6 +188,7 @@ class TextFile implements BaseLocalBookParse {
     }
 
     _charset = _book.fileCharset();
+    _charsetName = _book.charset ?? '';
 
     // 按规则解析目录：第 0 段是正则，第 1 段是标题净化脚本（可缺省）
     final ruleParts = _book.tocUrl.split(_spaceChars);

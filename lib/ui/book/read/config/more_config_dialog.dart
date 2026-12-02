@@ -9,6 +9,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
@@ -465,30 +466,34 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
-                            // 13. volumeKeyPage
-                            _buildSwitchTile(
-                              title: 'volume_key_page'.getString(context),
-                              value: AppConfig.instance.volumeKeyPage,
-                              textColor: textColor,
-                              accentColor: accentColor,
-                              onChanged: (value) {
-                                AppConfig.instance.volumeKeyPage = value;
-                                setState(() {});
-                              },
-                            ),
-                            // 14. volumeKeyPageOnPlay
-                            _buildSwitchTile(
-                              title: 'volume_key_page_on_play'.getString(
-                                context,
+                            // iOS 音量键由系统接管，Flutter 收不到按键事件，
+                            // 隐藏开关而不是留一个无效的入口。
+                            if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+                              // 13. volumeKeyPage
+                              _buildSwitchTile(
+                                title: 'volume_key_page'.getString(context),
+                                value: AppConfig.instance.volumeKeyPage,
+                                textColor: textColor,
+                                accentColor: accentColor,
+                                onChanged: (value) {
+                                  AppConfig.instance.volumeKeyPage = value;
+                                  setState(() {});
+                                },
                               ),
-                              value: AppConfig.instance.volumeKeyPageOnPlay,
-                              textColor: textColor,
-                              accentColor: accentColor,
-                              onChanged: (value) {
-                                AppConfig.instance.volumeKeyPageOnPlay = value;
-                                setState(() {});
-                              },
-                            ),
+                              // 14. volumeKeyPageOnPlay
+                              _buildSwitchTile(
+                                title: 'volume_key_page_on_play'.getString(
+                                  context,
+                                ),
+                                value: AppConfig.instance.volumeKeyPageOnPlay,
+                                textColor: textColor,
+                                accentColor: accentColor,
+                                onChanged: (value) {
+                                  AppConfig.instance.volumeKeyPageOnPlay = value;
+                                  setState(() {});
+                                },
+                              ),
+                            ],
                             // 15. keyPageOnLongPress
                             _buildSwitchTile(
                               // 对应原项目 R.string.key_page_on_long_press = "按键长按翻页"

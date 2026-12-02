@@ -23,8 +23,6 @@ import 'package:legava/ui/file/file_manage_activity.dart'; // FileManageActivity
 import 'package:legava/ui/download/download_activity.dart'; // DownloadActivity
 import 'package:legava/ui/about/read_record_activity.dart'; // ReadRecordActivity
 import 'package:legava/ui/about/about_activity.dart'; // AboutActivity
-import 'package:legava/ui/about/update_dialog.dart'; // UpdateDialog
-import 'package:legava/helpers/update/app_update.dart'; // AppUpdate, UpdateInfo
 import 'package:legava/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/theme_config.dart'
@@ -480,19 +478,6 @@ class _MyPageState extends ConsumerState<MyPage> {
               .push(MaterialPageRoute(builder: (_) => const AboutActivity()));
         },
       ),
-      // 检查更新类入口（默认移入更多页，对应上游默认值）
-      _MyPageItem(
-        key: 'check_update',
-        icon: Icons.system_update_alt,
-        titleKey: 'check_update',
-        onTap: () => _checkUpdate(false),
-      ),
-      _MyPageItem(
-        key: 'check_beta_update',
-        icon: Icons.new_releases_outlined,
-        titleKey: 'check_beta_update',
-        onTap: () => _checkUpdate(true),
-      ),
     ];
   }
 
@@ -556,63 +541,6 @@ class _MyPageState extends ConsumerState<MyPage> {
         );
       },
     );
-  }
-
-  /// 检查更新 / 检查测试版更新（对应上游 check_update / check_beta_update）
-  Future<void> _checkUpdate(bool beta) async {
-    unawaited(
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          content: Row(
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(width: 16),
-              Text('checking_update'.getString(context)),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    try {
-      final gitHubUpdate = AppUpdate.gitHubUpdate;
-      if (gitHubUpdate == null) {
-        if (!mounted) return;
-        Navigator.of(context).pop();
-        _showToast(context, 'is_latest_version'.getString(context));
-        return;
-      }
-
-      final updateInfo = beta
-          ? await gitHubUpdate.checkBeta()
-          : await gitHubUpdate.check();
-
-      if (!mounted) return;
-      Navigator.of(context).pop();
-
-      unawaited(
-        showDialog(
-          context: context,
-          builder: (context) => UpdateDialog(updateInfo: updateInfo),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      final msg = e.toString();
-      if (msg.contains('已是最新版本')) {
-        _showToast(context, 'is_latest_version'.getString(context));
-      } else {
-        _showToast(context, I18nFmt.checkUpdateFailedFormat(msg));
-      }
-    }
-  }
-
-  void _showToast(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ==================== Web 服务相关 ====================

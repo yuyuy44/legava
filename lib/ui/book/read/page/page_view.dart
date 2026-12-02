@@ -386,7 +386,8 @@ class PageViewState extends ConsumerState<PageView> {
     // 顶部占位高度：与 ReadView 排版用的高度**必须同源**，
     // 否则正文会比实际区域高，画到底部信息栏下面
     // （见 DisplaySafety.readerStatusBarHeight）。
-    final statusBarHeight = DisplaySafety.readerStatusBarHeight(context);
+    final statusBarHeight =
+        DisplaySafety.readerStatusBarHeight(context, showHeader: showHeader);
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -482,7 +483,7 @@ class PageViewState extends ConsumerState<PageView> {
                 // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
                 // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
                 // 多出约 20px（row+padding+divider），翻页动画移交瞬间产生抖动
-                // 隐藏状态栏 + 不扩展到刘海时，这里仍保留刘海高度（见上方说明）
+                // 隐藏状态栏 + 显示页眉时高度为 0，页眉贴顶不再留空白
                 if (statusBarHeight > 0) SizedBox(height: statusBarHeight),
 
                 // Header 区域（对应原项目 llHeader）
