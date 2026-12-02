@@ -5,6 +5,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'read_style_preview.dart';
 
@@ -169,9 +170,20 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             tooltip: 'read_style_preview'.getString(context),
             onPressed: () => showReadStylePreview(context),
           ),
+          // 关闭按钮用强调色 + 圆形底色，便于快速定位
           IconButton(
-            icon: const Icon(Icons.close),
-            color: textColor,
+            icon: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.close,
+                size: 18,
+                color: Color(ThemeConfig.getAccentColor()),
+              ),
+            ),
             tooltip: 'close'.getString(context),
             onPressed: () => Navigator.of(context).pop(),
           ),

@@ -358,9 +358,17 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
-          // 关闭按钮
+          const SizedBox(width: 4),
+          // 关闭按钮（强调色 + 圆形底色，便于快速定位）
           IconButton(
-            icon: Icon(Icons.close, color: textColor, size: 20),
+            icon: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: _getAccentColor().withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.close, size: 16, color: _getAccentColor()),
+            ),
             onPressed: () => Navigator.pop(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),

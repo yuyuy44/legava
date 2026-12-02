@@ -833,8 +833,16 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
           ),
+          const SizedBox(width: 8),
           IconButton(
-            icon: Icon(Icons.close, color: textColor, size: 20),
+            icon: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.close, size: 16, color: accentColor),
+            ),
             onPressed: () => Navigator.pop(context),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
