@@ -171,13 +171,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   List<Widget> _buildMenuActions() {
     return [
       // 选择文件夹 - 对应原项目 menu_select_folder
-      // iOS 没有目录浏览，与「扫描文件夹」重复，隐藏入口
-      if (!Platform.isIOS)
-        IconButton(
-          icon: const Icon(Icons.folder_open),
-          onPressed: _pickDirectory,
-          tooltip: 'select_folder'.getString(context),
-        ),
+      // iOS 走应用内文件管理器（系统文件管理器不支持选文件夹）
+      IconButton(
+        icon: const Icon(Icons.folder_open),
+        onPressed: _pickDirectory,
+        tooltip: 'select_folder'.getString(context),
+      ),
       // 排序 - 对应原项目 menu_sort
       PopupMenuButton<int>(
         icon: const Icon(Icons.sort),
@@ -355,21 +354,19 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            // 选择文件夹（iOS 没有目录浏览，隐藏）
-            if (!Platform.isIOS) ...[
-              ElevatedButton.icon(
-                onPressed: _pickDirectory,
-                icon: const Icon(Icons.folder_open),
-                label: Text('select_folder'.getString(context)),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 16,
-                  ),
+            // 选择文件夹（iOS 走应用内文件管理器）
+            ElevatedButton.icon(
+              onPressed: _pickDirectory,
+              icon: const Icon(Icons.folder_open),
+              label: Text('select_folder'.getString(context)),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
                 ),
               ),
-              const SizedBox(height: 16),
-            ],
+            ),
+            const SizedBox(height: 16),
             // 选择多个文件（备选方式）
             OutlinedButton.icon(
               onPressed: _pickMultipleFiles,
