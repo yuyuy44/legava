@@ -91,7 +91,7 @@ void main() {
           isFalse);
       // 锁定与 SDK 配套的主/次版本，patch 升级无需改断言。
       expect(
-        RegExp(r'^  material_ui: \^1\.11\.\d+', multiLine: true).hasMatch(src),
+        RegExp(r'^  material_ui: \^1\.12\.\d+', multiLine: true).hasMatch(src),
         isTrue,
       );
       expect(

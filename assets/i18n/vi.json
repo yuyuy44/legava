@@ -3424,7 +3424,7 @@
   "search_history_settings": "Cài đặt lịch sử tìm kiếm",
   "record_search_history": "Ghi lịch sử tìm kiếm",
   "search_engine_suggestions": "Gợi ý công cụ tìm kiếm",
-  "search_suggestion_url": "URL gợi ý (%s = từ khóa)",
+  "search_suggestion_url": "URL gợi ý",
   "hide_keyboard": "Ẩn bàn phím",
   "setting_show_line_number": "Số hàng hiển thị phím phụ",
   "show_line_number": "%1$d hàng",

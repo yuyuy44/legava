@@ -18,6 +18,7 @@ import 'package:legava/ui/browser/browser_page.dart';
 import 'package:legava/ui/widget/history_toggle.dart';
 import 'package:legava/ui/widget/keyboard/keyboard_shortcut_bar.dart';
 import 'package:legava/utils/app_charset.dart';
+import 'package:legava/utils/app_i18n.dart';
 
 /// 地址栏候选项
 class _SuggestionItem {
@@ -131,7 +132,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
   Future<void> _loadEngineSuggestions(String query, int generation) async {
     final template = AppConfig.instance.searchSuggestionUrl;
     final uri = Uri.parse(
-      template.replaceAll('%s', Uri.encodeComponent(query)),
+      AppI18n.format(template, [Uri.encodeComponent(query)]),
     );
     if (!uri.isAbsolute || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return;

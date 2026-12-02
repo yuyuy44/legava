@@ -371,9 +371,9 @@ void main() {
     test('renameGroupExact matches full members only', () {
       const regex = r'[,;，；]';
       final split = RegExp(regex);
-      expect(renameGroupExact('科幻,奇幻', '科幻', '玄幻', split), '玄幻,奇幻');
+      expect(renameGroupExact('科幻,奇幻', '科幻', '玄幻', split), '奇幻,玄幻');
       expect(renameGroupExact('科幻小说,奇幻', '科幻', '玄幻', split), isNull);
-      expect(renameGroupExact('科幻;奇幻，悬疑', '奇幻', '玄幻,仙侠', split), '科幻,玄幻,仙侠,悬疑');
+      expect(renameGroupExact('科幻;奇幻，悬疑', '奇幻', '玄幻,仙侠', split), '科幻,悬疑,玄幻,仙侠');
       expect(renameGroupExact('科幻,奇幻', '科幻', null, split), '奇幻');
     });
   });

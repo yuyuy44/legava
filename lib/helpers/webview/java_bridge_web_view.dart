@@ -1,4 +1,3 @@
-// ignore_for_file: deprecated_member_use
 /// 统一简介页 WebView：
 /// - iOS / Android：DSBridge，支持 `java.*` 同步返回 Dart 结果；
 /// - Windows / 其它平台：webview_all + WebJsRpcBridge Promise 回退。
@@ -11,7 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dsbridge_flutter/dsbridge_flutter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart' as wf;
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart'

@@ -3424,7 +3424,7 @@
   "search_history_settings": "Search history settings",
   "record_search_history": "Record search history",
   "search_engine_suggestions": "Search engine suggestions",
-  "search_suggestion_url": "Suggestion URL (%s = keyword)",
+  "search_suggestion_url": "Suggestion URL",
   "hide_keyboard": "Hide keyboard",
   "setting_show_line_number": "Number of secondary button rows",
   "show_line_number": "%1$d rows",

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：509
+// 格式模板数：508
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -1555,10 +1555,6 @@ class I18nFmt {
   /// `搜索结果: %d`
   static String searchResultCountArg(Object? arg0) =>
       AppI18n.tFormat('search_result_count_arg', [arg0]);
-
-  /// `建议接口地址（%s 为关键词）`
-  static String searchSuggestionUrl(Object? arg0) =>
-      AppI18n.tFormat('search_suggestion_url', [arg0]);
 
   /// `搜索中 %d/%d 章...`
   static String searchingChaptersArg(Object? arg0, Object? arg1) =>
