@@ -38,6 +38,17 @@ void main() {
     expect(find.byIcon(Icons.close), findsOneWidget);
   });
 
+  testWidgets('有预览按钮，点击弹出样式预览', (tester) async {
+    await pump(tester, const Size(400, 800));
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('夜色渐深'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsWidgets);
+  });
+
   testWidgets('内容高度不超过屏幕的 85%（不再占满整页）', (tester) async {
     const surface = Size(400, 800);
     await pump(tester, surface);

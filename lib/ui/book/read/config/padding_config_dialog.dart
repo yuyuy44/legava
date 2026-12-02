@@ -6,6 +6,7 @@ import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/utils/color_utils.dart';
+import 'read_style_preview.dart';
 
 /// 边距配置对话框 - 对应原 Android 项目的 PaddingConfigDialog.kt
 ///
@@ -161,6 +162,12 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.visibility_outlined),
+            color: textColor,
+            tooltip: 'read_style_preview'.getString(context),
+            onPressed: () => showReadStylePreview(context),
           ),
           IconButton(
             icon: const Icon(Icons.close),

@@ -13,6 +13,7 @@ import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/font/font_select_dialog.dart';
 
 import 'draggable_sheet.dart';
+import 'read_style_preview.dart';
 
 /// 提示配置对话框 - 对应原 Android 项目的 TipConfigDialog.kt / dialog_tip_config.xml
 ///
@@ -500,6 +501,13 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
             ),
           ),
           const Spacer(),
+          IconButton(
+            icon: Icon(Icons.visibility_outlined, color: textColor, size: 20),
+            tooltip: 'read_style_preview'.getString(context),
+            onPressed: () => showReadStylePreview(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
           IconButton(
             icon: Icon(Icons.close, color: textColor, size: 20),
             onPressed: () => Navigator.pop(context),

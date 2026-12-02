@@ -28,6 +28,7 @@ import 'package:legava/utils/app_paths.dart'; // AppPaths
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 
 import 'bg_adapter.dart';
+import 'read_style_preview.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt
 ///
@@ -349,6 +350,14 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
       child: Row(
         children: [
+          // 样式预览
+          IconButton(
+            icon: Icon(Icons.visibility_outlined, color: textColor, size: 20),
+            tooltip: 'read_style_preview'.getString(context),
+            onPressed: () => showReadStylePreview(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          ),
           // 关闭按钮
           IconButton(
             icon: Icon(Icons.close, color: textColor, size: 20),
