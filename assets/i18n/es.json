@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "Número de filas de teclas auxiliares",
   "show_line_number": "%1$d filas",
   "check_keyword_hint": "Nombre del libro o autor usado para validar la regla de búsqueda",
-  "source_changed_skip_check_result": "La fuente cambió o se eliminó; no se guardó el resultado"
+  "source_changed_skip_check_result": "La fuente cambió o se eliminó; no se guardó el resultado",
+  "check_result_total": "%d en total",
+  "check_result_not_written": "%d no escritos",
+  "check_detail_status": "Estado",
+  "check_detail_last_check": "Última verificación",
+  "check_detail_url": "URL",
+  "check_detail_invalid_groups": "Elementos inválidos",
+  "check_detail_full_log": "Registro completo",
+  "check_detail_check_message": "Mensaje de verificación",
+  "check_detail_error": "Detalles del error",
+  "check_detail_compat_gap": "Lagunas de compatibilidad"
 }

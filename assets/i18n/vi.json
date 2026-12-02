@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "Số hàng hiển thị phím phụ",
   "show_line_number": "%1$d hàng",
   "check_keyword_hint": "Nhập tên sách hoặc tác giả để kiểm tra quy tắc tìm kiếm",
-  "source_changed_skip_check_result": "Nguồn đã thay đổi hoặc bị xóa; không ghi kết quả kiểm tra"
+  "source_changed_skip_check_result": "Nguồn đã thay đổi hoặc bị xóa; không ghi kết quả kiểm tra",
+  "check_result_total": "Tổng %d",
+  "check_result_not_written": "%d chưa ghi",
+  "check_detail_status": "Trạng thái",
+  "check_detail_last_check": "Lần kiểm tra trước",
+  "check_detail_url": "URL",
+  "check_detail_invalid_groups": "Mục không hợp lệ",
+  "check_detail_full_log": "Nhật ký đầy đủ",
+  "check_detail_check_message": "Thông báo kiểm tra",
+  "check_detail_error": "Chi tiết lỗi",
+  "check_detail_compat_gap": "Thiếu tương thích"
 }

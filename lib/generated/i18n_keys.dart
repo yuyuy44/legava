@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：508
+// 格式模板数：510
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -345,6 +345,14 @@ class I18nFmt {
   /// `是否将《%s》加入书架？`
   static String checkAddToBookshelf(Object? arg0) =>
       AppI18n.tFormat('check_add_to_bookshelf', [arg0]);
+
+  /// `未写回 %d`
+  static String checkResultNotWritten(Object? arg0) =>
+      AppI18n.tFormat('check_result_not_written', [arg0]);
+
+  /// `共 %d 个`
+  static String checkResultTotal(Object? arg0) =>
+      AppI18n.tFormat('check_result_total', [arg0]);
 
   /// `正在校验：%s`
   static String checkSourceCheckingProgressArg(Object? arg0) =>

@@ -1076,7 +1076,8 @@ class CheckSourceService {
 
   /// JS 兼容层缺包回调：按路径计数并写入当前书源。
   static void recordMissingPackage(String path, {String? url}) {
-    url ??= _currentMissingPackageUrl;
+    // 空串来自未注入 __legavaCurrentSourceUrl 的旧 runtime，等同未提供。
+    if (url == null || url.isEmpty) url = _currentMissingPackageUrl;
     if (url == null || url.isEmpty) return;
     final report = missingPackagesBySource[url] ?? '';
     final lines = report.split('\n').where((line) => line.trim().isNotEmpty);

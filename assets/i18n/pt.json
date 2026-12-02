@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "Número de linhas de teclas auxiliares",
   "show_line_number": "%1$d linhas",
   "check_keyword_hint": "Nome do livro ou autor usado para validar a regra de busca",
-  "source_changed_skip_check_result": "A fonte foi alterada ou excluída; o resultado não foi salvo"
+  "source_changed_skip_check_result": "A fonte foi alterada ou excluída; o resultado não foi salvo",
+  "check_result_total": "%d no total",
+  "check_result_not_written": "%d não gravados",
+  "check_detail_status": "Status",
+  "check_detail_last_check": "Última verificação",
+  "check_detail_url": "URL",
+  "check_detail_invalid_groups": "Itens inválidos",
+  "check_detail_full_log": "Log completo",
+  "check_detail_check_message": "Mensagem da verificação",
+  "check_detail_error": "Detalhes do erro",
+  "check_detail_compat_gap": "Lacunas de compatibilidade"
 }

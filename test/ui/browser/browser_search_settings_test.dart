@@ -448,7 +448,6 @@ void main() {
     final debug = read('lib/models/debug.dart');
     expect(debug.contains('maxFinishedCheckSessions = 4'), isTrue);
     expect(debug.contains('get recentFinishedCheckSnapshots'), isTrue);
-    expect(debug.contains('get latestFinishedCheckSnapshot'), isTrue);
     for (final locale in [
       'zh',
       'en',

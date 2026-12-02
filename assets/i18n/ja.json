@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "補助キーの表示行数",
   "show_line_number": "%1$d 行",
   "check_keyword_hint": "検索ルール検証用の書名または著者を入力",
-  "source_changed_skip_check_result": "書源が変更または削除されたため、検証結果を保存しませんでした"
+  "source_changed_skip_check_result": "書源が変更または削除されたため、検証結果を保存しませんでした",
+  "check_result_total": "合計 %d 件",
+  "check_result_not_written": "未書き込み %d",
+  "check_detail_status": "状態",
+  "check_detail_last_check": "最終チェック",
+  "check_detail_url": "URL",
+  "check_detail_invalid_groups": "無効項目",
+  "check_detail_full_log": "完全ログ",
+  "check_detail_check_message": "チェックメッセージ",
+  "check_detail_error": "エラー詳細",
+  "check_detail_compat_gap": "互換性の不足"
 }

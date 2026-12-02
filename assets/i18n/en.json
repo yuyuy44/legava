@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "Number of secondary button rows",
   "show_line_number": "%1$d rows",
   "check_keyword_hint": "Book name or author, used to verify the search rule",
-  "source_changed_skip_check_result": "Source changed or deleted; validation result was not written back"
+  "source_changed_skip_check_result": "Source changed or deleted; validation result was not written back",
+  "check_result_total": "%d total",
+  "check_result_not_written": "%d not written back",
+  "check_detail_status": "Status",
+  "check_detail_last_check": "Last checked",
+  "check_detail_url": "URL",
+  "check_detail_invalid_groups": "Invalid items",
+  "check_detail_full_log": "Full log",
+  "check_detail_check_message": "Check message",
+  "check_detail_error": "Error details",
+  "check_detail_compat_gap": "Compatibility gaps"
 }

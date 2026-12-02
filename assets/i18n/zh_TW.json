@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "設定輔助按鍵顯示的行數",
   "show_line_number": "%1$d 行",
   "check_keyword_hint": "輸入書名或作者，作為校驗搜索規則的關鍵詞",
-  "source_changed_skip_check_result": "書源已變更或刪除，本次校驗結果未寫回"
+  "source_changed_skip_check_result": "書源已變更或刪除，本次校驗結果未寫回",
+  "check_result_total": "共 %d 個",
+  "check_result_not_written": "未寫回 %d",
+  "check_detail_status": "狀態",
+  "check_detail_last_check": "上次校驗",
+  "check_detail_url": "地址",
+  "check_detail_invalid_groups": "失效項",
+  "check_detail_full_log": "完整日誌",
+  "check_detail_check_message": "校驗訊息",
+  "check_detail_error": "錯誤詳情",
+  "check_detail_compat_gap": "相容缺口"
 }

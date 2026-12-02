@@ -3431,5 +3431,15 @@
   "setting_show_line_number": "设置辅助按键展示的行数",
   "show_line_number": "%1 行",
   "check_keyword_hint": "输入书名或作者，作为校验搜索规则的关键词",
-  "source_changed_skip_check_result": "书源已变更或删除，本次校验结果未写回"
+  "source_changed_skip_check_result": "书源已变更或删除，本次校验结果未写回",
+  "check_result_total": "共 %d 个",
+  "check_result_not_written": "未写回 %d",
+  "check_detail_status": "状态",
+  "check_detail_last_check": "上次校验",
+  "check_detail_url": "地址",
+  "check_detail_invalid_groups": "失效项",
+  "check_detail_full_log": "完整日志",
+  "check_detail_check_message": "校验消息",
+  "check_detail_error": "错误详情",
+  "check_detail_compat_gap": "兼容缺口"
 }

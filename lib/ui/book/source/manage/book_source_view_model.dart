@@ -497,7 +497,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
 
   /// 设置检验状态筛选并重新订阅（对应上游 checkStatusFilter）
   void setCheckStatusFilter(String value) {
-    state = state.copyWith(checkStatusFilter: value);
+    // 对齐上游：隐藏检验状态时强制“全部”，setter 自身也要守住该约束。
+    final effective = AppConfig.instance.showSourceCheckStatus ? value : '';
+    state = state.copyWith(checkStatusFilter: effective);
     _subscribeToSources();
   }
 

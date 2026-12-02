@@ -667,7 +667,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                 source.bookSourceUrl,
               );
               if (!context.mounted) return;
-              _showSingleCheckDetail(context, {
+              unawaited(_showSingleCheckDetail(context, {
                 'name': source.bookSourceName,
                 'url': source.bookSourceUrl,
                 'status': state.checkStatuses[source.bookSourceUrl] ?? '',
@@ -677,7 +677,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                     : _formatCheckTime(checkedAt),
                 // 重启后从书源分组反推命中的失效项
                 'groups': _invalidGroupsOf(source.bookSourceGroup),
-              });
+              }));
             },
             onEnabledChanged: (value) {
               unawaited(notifier.enableSources(value, [source]));
@@ -1426,12 +1426,12 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                     ),
                   Text(
                     <String>[
-                      '共 ${results.length} 个',
+                      I18nFmt.checkResultTotal(results.length),
                       '${AppI18n.t('source_check_passed')} $passed',
                       '${AppI18n.t('source_check_failed')} $failed',
                       if (uncheckable > 0)
                         '${AppI18n.t('source_check_uncheckable')} $uncheckable',
-                      if (notCompleted > 0) '未写回 $notCompleted',
+                      if (notCompleted > 0) I18nFmt.checkResultNotWritten(notCompleted),
                     ].join(' · '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -1489,7 +1489,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                             );
                           }(),
                           trailing: const Icon(Icons.chevron_right, size: 18),
-                          onTap: () => _showSingleCheckDetail(context, r),
+                          onTap: () => unawaited(
+                            _showSingleCheckDetail(context, r),
+                          ),
                         );
                       },
                     ),
@@ -1585,16 +1587,22 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         '${p(dt.hour)}:${p(dt.minute)}';
   }
 
-  void _showSingleCheckDetail(
+  Future<void> _showSingleCheckDetail(
     BuildContext context,
     Map<String, String> result,
-  ) {
+  ) async {
     final theme = Theme.of(context);
     final passed = result['status']?.toUpperCase() == 'PASSED';
     final error = result['error'] ?? '';
     // 该源本批收集到的兼容缺口（可能为空）
     final missing =
         CheckSourceService.missingPackagesBySource[result['url'] ?? ''];
+    final url = result['url'] ?? '';
+    var fullLog = Debug.checkLogOf(url);
+    if (fullLog.isEmpty) {
+      fullLog = await CheckSourceService.getCheckLog(url) ?? '';
+    }
+    if (!context.mounted) return;
 
     unawaited(
       showDialog<void>(
@@ -1624,23 +1632,28 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _detailRow(context, '状态', result['status'] ?? ''),
+                  _detailRow(context, AppI18n.t('check_detail_status'), result['status'] ?? ''),
                   // 上次校验时间（对应上游 BookSourceCheckState.checkedAt）；
                   // 老数据没有时间戳时不显示该行
                   if ((result['checkedAt'] ?? '').isNotEmpty)
-                    _detailRow(context, '上次校验', result['checkedAt']!),
-                  _detailRow(context, '地址', result['url'] ?? ''),
+                    if (int.tryParse(result['checkedAt']!) case final ms?)
+                      _detailRow(
+                        context,
+                        AppI18n.t('check_detail_last_check'),
+                        _formatCheckTime(ms),
+                      ),
+                  _detailRow(context, AppI18n.t('check_detail_url'), result['url'] ?? ''),
                   // 一次校验可能同时命中多项（搜索失效 + 发现失效 …），
                   // 逐行列出，避免被当成「只有一个错误」
                   if ((result['groups'] ?? '').isNotEmpty)
-                    _detailRow(context, '失效项', result['groups']!),
+                    _detailRow(context, AppI18n.t('check_detail_invalid_groups'), result['groups']!),
 
                   // 完整调试日志：本次运行的每一步（请求/响应/解析结果）。
                   // debugMessageMap 只留最后一行，完整过程此前在界面上无处可看。
-                  if (Debug.checkLogOf(result['url'] ?? '').isNotEmpty) ...[
+                  if (fullLog.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      '完整日志',
+                      AppI18n.t('check_detail_full_log'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1659,7 +1672,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                       ),
                       child: SingleChildScrollView(
                         child: SelectableText(
-                          Debug.checkLogOf(result['url'] ?? ''),
+                          fullLog,
                           style: const TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 11,
@@ -1674,7 +1687,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                     Text(
                       // 通过时这条常常就是「校验成功」，标成「错误详情」
                       // 并着红色会自相矛盾
-                      passed ? '校验消息' : '错误详情',
+                      passed
+                          ? AppI18n.t('check_detail_check_message')
+                          : AppI18n.t('check_detail_error'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1714,7 +1729,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
                   if (missing != null) ...[
                     const SizedBox(height: 12),
                     Text(
-                      '兼容缺口',
+                      AppI18n.t('check_detail_compat_gap'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
