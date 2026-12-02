@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/ui/book/read/config/padding_config_dialog.dart';
+import 'package:legava/ui/book/read/config/read_style_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 阅读菜单 → 界面 → 边距 面板
@@ -45,7 +46,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.visibility_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('夜色渐深'), findsOneWidget);
+    expect(find.byType(ReadStylePreview), findsOneWidget);
     expect(find.byIcon(Icons.close), findsWidgets);
   });
 

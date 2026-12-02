@@ -10,13 +10,6 @@ import 'package:flutter_localization/flutter_localization.dart';
 
 import '../../../../helpers/config/read_book_config.dart';
 
-/// 示例正文：固定文本，用于展示排版效果，无需本地化
-const String _kSampleText =
-    '夜色渐深，窗外的灯火一盏盏亮起。他翻开书页，墨香扑面而来。'
-    '那些藏在字里行间的故事，仿佛在静谧中缓缓展开。\n'
-    '　　\'读书百遍，其义自见。\' 每一次重读，都会有新的感悟。'
-    '文字是沉默的挚友，陪伴人们度过无数个安静的夜晚。';
-
 /// 弹出阅读样式预览对话框
 Future<void> showReadStylePreview(BuildContext context) {
   return showDialog<void>(
@@ -53,6 +46,8 @@ class ReadStylePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final config = ReadBookConfig.durConfig;
+    final sampleText = 'read_style_preview_sample'.getString(context);
+    final exampleLabel = 'example'.getString(context);
 
     // 背景：优先用当前背景色，图片背景时退回平均色（预览只示意配色）
     final bgInfo = config.curBgDrawable();
@@ -102,7 +97,7 @@ class ReadStylePreview extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('12:30', style: _tipStyle(textColor)),
-                  Text('示例章节', style: _tipStyle(textColor)),
+                  Text(exampleLabel, style: _tipStyle(textColor)),
                 ],
               ),
             ),
@@ -117,7 +112,7 @@ class ReadStylePreview extends StatelessWidget {
                 ),
                 child: SingleChildScrollView(
                   child: Text(
-                    _kSampleText,
+                    sampleText,
                     style: textStyle,
                     textAlign: TextAlign.justify,
                   ),
@@ -145,7 +140,7 @@ class ReadStylePreview extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('示例书名', style: _tipStyle(textColor)),
+                  Text(exampleLabel, style: _tipStyle(textColor)),
                   Text('1 / 100', style: _tipStyle(textColor)),
                 ],
               ),

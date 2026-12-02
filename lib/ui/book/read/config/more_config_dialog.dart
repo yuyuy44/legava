@@ -26,6 +26,7 @@ import 'click_action_config_dialog.dart';
 import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
 import 'reader_menu_config_dialog.dart';
+import 'read_style_preview.dart';
 import 'text_select_menu_config_dialog.dart';
 
 import 'dart:async';
@@ -825,6 +826,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             ),
           ),
           const Spacer(),
+          IconButton(
+            icon: Icon(Icons.visibility_outlined, color: textColor, size: 20),
+            tooltip: 'read_style_preview'.getString(context),
+            onPressed: () => showReadStylePreview(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
           IconButton(
             icon: Icon(Icons.close, color: textColor, size: 20),
             onPressed: () => Navigator.pop(context),

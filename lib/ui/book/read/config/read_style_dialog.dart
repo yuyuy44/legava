@@ -12,6 +12,7 @@ import 'package:legava/ui/book/read/config/bg_text_config_dialog.dart';
 import 'package:legava/ui/book/read/config/draggable_sheet.dart';
 import 'package:legava/ui/book/read/config/padding_config_dialog.dart';
 import 'package:legava/ui/book/read/config/tip_config_dialog.dart';
+import 'package:legava/ui/book/read/config/read_style_preview.dart';
 import 'package:legava/ui/font/font_select_dialog.dart';
 import 'package:legava/utils/chinese_utils.dart';
 import 'package:legava/utils/color_utils.dart';
@@ -265,6 +266,16 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showTipConfig,
+          ),
+          const Spacer(),
+          // 样式预览（紧凑图标，避免顶部按钮行溢出）
+          IconButton(
+            icon: Icon(Icons.visibility_outlined,
+                color: textColor, size: 20),
+            tooltip: 'read_style_preview'.getString(context),
+            onPressed: () => showReadStylePreview(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
           ),
         ],
       ),
