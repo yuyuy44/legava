@@ -23,7 +23,8 @@ class LegavaApp extends StatefulWidget {
   State<LegavaApp> createState() => _LegavaAppState();
 }
 
-class _LegavaAppState extends State<LegavaApp> {
+class _LegavaAppState extends State<LegavaApp>
+    with WidgetsBindingObserver {
   /// 订阅原项目 RECREATE 事件（对应 Activity.recreate()）
   void Function()? _recreateSubscription;
   void Function()? _reLoginSubscription;
@@ -32,6 +33,7 @@ class _LegavaAppState extends State<LegavaApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // 设置语言切换回调（对应原项目语言变更后的重启逻辑）
     // 当调用 translate() 切换语言时，会触发此回调
     // 必须调用 setState() 重建 Widget 树，才能看到新的翻译
@@ -95,7 +97,19 @@ class _LegavaAppState extends State<LegavaApp> {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    // 跟随系统模式下，系统亮度变化需要重建 MaterialApp：
+    // ThemeAdapter.lightTheme/darkTheme 的 accent 是构建时确定的，
+    // 且阅读页等依赖 isNightTheme 实时取色也需要重建。
+    if (mounted && ThemeAdapter.themeMode == ThemeMode.system) {
+      setState(() {});
+    }
+    super.didChangePlatformBrightness();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     FlutterLocalization.instance.removeListener(_onTranslatedLanguage);
     AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
     AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);

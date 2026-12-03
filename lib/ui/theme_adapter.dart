@@ -11,7 +11,6 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/config/app_config.dart'; // AppConfig
-import '../helpers/config/theme_config.dart'; // ThemeConfig
 import '../utils/color_utils.dart'; // ColorUtils
 
 /// 主题适配器
@@ -23,7 +22,9 @@ class ThemeAdapter {
     final isEInk = config.isEInkMode;
     return _buildTheme(
       primaryColor: Color(isEInk ? 0xFFFFFFFF : config.colorPrimary),
-      accentColor: Color(ThemeConfig.getAccentColor()),
+      // 用固定的日间强调色：两套 ThemeData 在构建时同时存在，
+      // 若用动态的 getAccentColor()，切主题后 darkTheme 里仍是旧值
+      accentColor: Color(isEInk ? 0xFF000000 : config.colorAccent),
       backgroundColor: Color(isEInk ? 0xFFFFFFFF : config.colorBackground),
       bottomBackground: Color(
         isEInk ? 0xFFFFFFFF : config.colorBottomBackground,
@@ -37,7 +38,8 @@ class ThemeAdapter {
     final config = AppConfig.instance;
     return _buildTheme(
       primaryColor: Color(config.colorPrimaryNight),
-      accentColor: Color(ThemeConfig.getAccentColor()),
+      // 用固定的夜间强调色（理由同 lightTheme）
+      accentColor: Color(config.isEInkMode ? 0xFF000000 : config.colorAccentNight),
       backgroundColor: Color(config.colorBackgroundNight),
       bottomBackground: Color(config.colorBottomBackgroundNight),
       brightness: Brightness.dark,

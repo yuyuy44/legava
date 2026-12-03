@@ -25,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../helpers/config/app_config.dart';
+import '../../utils/color_utils.dart';
 import '../book/source/edit/js_source_edit_page.dart'; // JsSourceEditPage
 import '../replace/replace_rule_activity.dart'; // 替换规则管理
 import 'import_book_source_view_model.dart';
@@ -624,25 +625,32 @@ class _ImportBookSourceDialogState
         mainAxisSize: MainAxisSize.min,
         children: [
           // 状态标签
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: item.isNew
-                  ? Colors.green
-                  : item.isUpdate
-                  ? Colors.blue
-                  : Colors.grey,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              item.isNew
-                  ? 'status_new'.getString(context)
-                  : item.isUpdate
-                  ? 'status_update'.getString(context)
-                  : 'status_existing'.getString(context),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-          ),
+          () {
+            final chipColor = item.isNew
+                ? Colors.green
+                : item.isUpdate
+                ? Colors.blue
+                : Colors.grey;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: chipColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                item.isNew
+                    ? 'status_new'.getString(context)
+                    : item.isUpdate
+                    ? 'status_update'.getString(context)
+                    : 'status_existing'.getString(context),
+                // 按标签底色选前景，grey+白字对比度不足
+                style: TextStyle(
+                  color: ColorUtils.getContrastColor(chipColor),
+                  fontSize: 12,
+                ),
+              ),
+            );
+          }(),
           const SizedBox(width: 8),
 
           // 替换状态：已应用规则 / 替换失败（点击看明细）

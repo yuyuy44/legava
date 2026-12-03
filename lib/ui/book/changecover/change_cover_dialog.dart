@@ -104,7 +104,7 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
           // 对应原项目 Toolbar backgroundColor=primaryColor, elevation=5dp
           appBar: AppBar(
             backgroundColor: primaryColor,
-            foregroundColor: Colors.white,
+            // 前景色交给 AppBar 按 primary 亮度自动选，浅色主色下白字看不清
             elevation: 5,
             // 对应原项目 R.string.change_cover_source
             title: Text('change_cover_source'.getString(context)),

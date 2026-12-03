@@ -622,7 +622,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                       value: bufferProgress / 100.0,
                                       backgroundColor: Colors.transparent,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white.withValues(alpha: 0.3),
+                                        Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.3),
                                       ),
                                     ),
                                   ),
@@ -663,9 +666,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                         ),
                                         child: Text(
                                           '${timeMinute}m',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                          ),
+                                          // 与同一行其它时间文字一致，继承主题色
                                         ),
                                       ),
                                     Text(_toDurationTime(durAudioSize)),
