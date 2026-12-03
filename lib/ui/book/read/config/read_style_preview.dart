@@ -5,13 +5,17 @@
 /// 所有显隐与内容均读当前配置，与阅读页保持同源。
 library;
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
+import '../../../../helpers/config/app_config.dart';
 import '../../../../helpers/config/read_book_config.dart';
 import '../../../../helpers/config/read_tip_config.dart';
 import '../../../../helpers/ui/display_safety.dart';
 import '../../../../view_models/read/page/provider/chapter_provider.dart';
+import '../../../../view_models/read/page/provider/chapter_title_parser.dart';
 
 /// 弹出阅读样式预览对话框
 Future<void> showReadStylePreview(BuildContext context) {
@@ -62,8 +66,12 @@ class ReadStylePreview extends StatelessWidget {
     final sampleTitle = 'read_style_preview_title'.getString(context);
     final exampleLabel = 'example'.getString(context);
 
-    final bgInfo = config.curBgDrawable();
-    final bgColor = Color(bgInfo.color ?? ReadBookConfig.bgMeanColor);
+    // 背景与真实阅读页一致：底层主色 + 上层图片（asset/文件/网络）
+    final bgDrawable = config.curBgDrawable();
+    final bgColor = ReadBookConfig.bgMeanColor != 0
+        ? Color(ReadBookConfig.bgMeanColor)
+        : const Color(0xFFFFFFFF);
+    final bgDecoration = _backgroundDecoration(context, bgDrawable, bgColor);
     final textColor = Color(config.curTextColor());
     final tipColor = ReadTipConfig.tipColor == 0
         ? textColor
@@ -127,9 +135,15 @@ class ReadStylePreview extends StatelessWidget {
       context,
       showHeader: showHeader,
     );
+    // 刘海/挖孔避让：与 page_view 同源，左右/底部由「刘海适配」开关控制
+    final cutoutInsets = DisplaySafety.contentInsetsOf(
+      context,
+      extendToCutout: true,
+      paddingCutouts: AppConfig.instance.paddingDisplayCutouts,
+    );
 
-    return ColoredBox(
-      color: bgColor,
+    return DecoratedBox(
+      decoration: bgDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -138,12 +152,13 @@ class ReadStylePreview extends StatelessWidget {
             Padding(
               key: const Key('read_style_preview_header'),
               padding: EdgeInsets.fromLTRB(
-                config.headerPaddingLeft.toDouble(),
+                config.headerPaddingLeft.toDouble() + cutoutInsets.left,
                 config.headerPaddingTop.toDouble(),
-                config.headerPaddingRight.toDouble(),
+                config.headerPaddingRight.toDouble() + cutoutInsets.right,
                 config.headerPaddingBottom.toDouble(),
               ),
               child: _buildTipRow(
+                context: context,
                 left: ReadTipConfig.tipHeaderLeft,
                 middle: ReadTipConfig.tipHeaderMiddle,
                 right: ReadTipConfig.tipHeaderRight,
@@ -154,6 +169,7 @@ class ReadStylePreview extends StatelessWidget {
                 bold: tipBoldText,
                 exampleLabel: exampleLabel,
                 sampleTitle: sampleTitle,
+                isHeader: true,
               ),
             ),
           if (showHeader && config.showHeaderLine)
@@ -161,10 +177,13 @@ class ReadStylePreview extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                config.paddingLeft.toDouble(),
+                config.paddingLeft.toDouble() + cutoutInsets.left,
                 config.paddingTop.toDouble(),
-                config.paddingRight.toDouble(),
-                config.paddingBottom.toDouble(),
+                config.paddingRight.toDouble() + cutoutInsets.right,
+                config.paddingBottom.toDouble() +
+                    (ReadBookConfig.instance.hideNavigationBar
+                        ? cutoutInsets.bottom
+                        : 0),
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -176,18 +195,25 @@ class ReadStylePreview extends StatelessWidget {
                           top: config.titleTopSpacing.toDouble(),
                           bottom: config.titleBottomSpacing.toDouble(),
                         ),
-                        child: Text(
+                        child: _buildTitle(
                           sampleTitle,
-                          key: const Key('read_style_preview_title'),
-                          style: titleStyle,
+                          config,
+                          scale,
+                          textColor,
+                          titleStyle,
+                          fontSize,
                           textAlign: _titleAlign(config.titleMode),
                         ),
                       ),
-                    Text(
+                    // 段落：按配置缩进 + 段距，两端对齐开关跟随配置
+                    ..._buildParagraphs(
                       sampleText,
-                      key: const Key('read_style_preview_body'),
-                      style: textStyle,
-                      textAlign: TextAlign.justify,
+                      config.paragraphIndent,
+                      config.paragraphSpacing / 10.0,
+                      fontSize,
+                      bodyHeight,
+                      ReadBookConfig.instance.textFullJustify,
+                      textStyle,
                     ),
                   ],
                 ),
@@ -200,12 +226,13 @@ class ReadStylePreview extends StatelessWidget {
             Padding(
               key: const Key('read_style_preview_footer'),
               padding: EdgeInsets.fromLTRB(
-                config.footerPaddingLeft.toDouble(),
+                config.footerPaddingLeft.toDouble() + cutoutInsets.left,
                 config.footerPaddingTop.toDouble(),
-                config.footerPaddingRight.toDouble(),
+                config.footerPaddingRight.toDouble() + cutoutInsets.right,
                 config.footerPaddingBottom.toDouble(),
               ),
               child: _buildTipRow(
+                context: context,
                 left: ReadTipConfig.tipFooterLeft,
                 middle: ReadTipConfig.tipFooterMiddle,
                 right: ReadTipConfig.tipFooterRight,
@@ -216,6 +243,7 @@ class ReadStylePreview extends StatelessWidget {
                 bold: tipBoldText,
                 exampleLabel: exampleLabel,
                 sampleTitle: sampleTitle,
+                isHeader: false,
               ),
             ),
         ],
@@ -226,6 +254,7 @@ class ReadStylePreview extends StatelessWidget {
   /// 按提示类型渲染一行的左/中/右三栏，与真实阅读页一致。
   /// 用固定示例值代替阅读进度等运行时数据，避免依赖阅读页状态。
   Widget _buildTipRow({
+    required BuildContext context,
     required int left,
     required int middle,
     required int right,
@@ -236,31 +265,61 @@ class ReadStylePreview extends StatelessWidget {
     required bool bold,
     required String exampleLabel,
     required String sampleTitle,
+    required bool isHeader,
   }) {
+    final leftVisible = left != ReadTipConfig.none;
+    final middleVisible = middle != ReadTipConfig.none;
+    final rightVisible = right != ReadTipConfig.none;
+    // 上游 footerLeft 用 invisible 保留空间，其它位置 gone
+    final leftMaintainSpace = !isHeader;
+
+    Widget tip(int type, String? tmpl) => _tipWidget(
+      context, type, tmpl, tipColor, bold, exampleLabel, sampleTitle,
+    );
+
     return SizedBox(
       height: 20,
       child: Stack(
         children: [
-          if (left != ReadTipConfig.none)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _tipWidget(left, leftTemplate, tipColor, bold, exampleLabel, sampleTitle),
-            ),
-          if (middle != ReadTipConfig.none)
-            Center(
-              child: _tipWidget(middle, middleTemplate, tipColor, bold, exampleLabel, sampleTitle),
-            ),
-          if (right != ReadTipConfig.none)
-            Align(
-              alignment: Alignment.centerRight,
-              child: _tipWidget(right, rightTemplate, tipColor, bold, exampleLabel, sampleTitle),
-            ),
+          Row(
+            children: [
+              if (leftMaintainSpace)
+                Expanded(
+                  child: Visibility(
+                    visible: leftVisible,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: tip(left, leftTemplate),
+                    ),
+                  ),
+                )
+              else if (leftVisible)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: tip(left, leftTemplate),
+                  ),
+                )
+              else
+                const Expanded(child: SizedBox.shrink()),
+              if (rightVisible)
+                Padding(
+                  padding: const EdgeInsets.only(left: 3),
+                  child: tip(right, rightTemplate),
+                ),
+            ],
+          ),
+          if (middleVisible) Center(child: tip(middle, middleTemplate)),
         ],
       ),
     );
   }
 
   Widget _tipWidget(
+    BuildContext context,
     int type,
     String? template,
     Color tipColor,
@@ -268,9 +327,12 @@ class ReadStylePreview extends StatelessWidget {
     String exampleLabel,
     String sampleTitle,
   ) {
-    var style = TextStyle(
-      fontSize: ReadTipConfig.tipTextSize.toDouble(),
-      color: tipColor,
+    // 与真实阅读页一致：继承 DefaultTextStyle 的字体族/字距/行高基准
+    var style = DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        fontSize: ReadTipConfig.tipTextSize.toDouble(),
+        color: tipColor,
+      ),
     );
     if (bold) style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
 
@@ -325,6 +387,122 @@ class ReadStylePreview extends StatelessWidget {
     if (value == -1) return const Color(0x1F000000);
     if (value == 0) return textColor;
     return Color(value);
+  }
+
+  /// 标题：按 splitChapterTitle 拆成编号行 + 名称行，编号用独立样式与间距
+  Widget _buildTitle(
+    String title,
+    Config config,
+    double scale,
+    Color textColor,
+    TextStyle titleStyle,
+    double fontSize, {
+    required TextAlign textAlign,
+  }) {
+    final split = ChapterTitleParser.split(
+      title,
+      enabled: config.splitChapterTitle,
+      isVolume: false,
+    );
+    if (split == null) {
+      return Text(
+        title,
+        key: const Key('read_style_preview_title'),
+        style: titleStyle,
+        textAlign: textAlign,
+      );
+    }
+
+    final numberFontSize =
+        (fontSize + config.titleNumberSize * scale).toInt().toDouble();
+    final numberColor = config.titleNumberColor == 0
+        ? textColor
+        : Color(config.titleNumberColor);
+    final numberStyle = titleStyle.copyWith(
+      fontSize: numberFontSize,
+      color: numberColor,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          split.prefix,
+          key: const Key('read_style_preview_title'),
+          style: numberStyle,
+          textAlign: textAlign,
+        ),
+        SizedBox(height: config.titleNumberSpacing.toDouble()),
+        Text(split.name, style: titleStyle, textAlign: textAlign),
+      ],
+    );
+  }
+
+  /// 按真实排版渲染段落：首行缩进用配置字符串，段距 = 行高 × 系数，
+  /// 两端对齐跟随 textFullJustify。示例文案里的全角空格先剥掉避免双重缩进。
+  List<Widget> _buildParagraphs(
+    String text,
+    String indent,
+    double spacingFactor,
+    double fontSize,
+    double bodyHeightFactor,
+    bool fullJustify,
+    TextStyle style,
+  ) {
+    final paragraphs = text.split('\n').where((p) => p.trim().isNotEmpty).toList();
+    final lineHeight = fontSize * bodyHeightFactor;
+    final widgets = <Widget>[];
+    for (var i = 0; i < paragraphs.length; i++) {
+      if (i > 0) {
+        widgets.add(SizedBox(height: lineHeight * spacingFactor));
+      }
+      final body = paragraphs[i].replaceFirst(RegExp(r'^[\u3000\s]+'), '');
+      widgets.add(
+        RichText(
+          key: i == 0 ? const Key('read_style_preview_body') : null,
+          text: TextSpan(
+            children: [
+              if (indent.isNotEmpty) TextSpan(text: indent, style: style),
+              TextSpan(text: body, style: style),
+            ],
+          ),
+          textAlign: fullJustify ? TextAlign.justify : TextAlign.left,
+        ),
+      );
+    }
+    return widgets;
+  }
+
+  /// 背景装饰：与 page_view 一致，主色打底 + 图片按屏宽降采样 cover 铺满
+  BoxDecoration _backgroundDecoration(
+    BuildContext context,
+    BgDrawableInfo drawable,
+    Color bgColor,
+  ) {
+    final targetWidth = (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context))
+        .round();
+    DecorationImage? image;
+    if (drawable.isAsset) {
+      image = DecorationImage(
+        image: ResizeImage(
+          AssetImage('assets/${drawable.assetPath}'),
+          width: targetWidth,
+        ),
+        fit: BoxFit.cover,
+      );
+    } else if (drawable.isImage && drawable.imagePath != null) {
+      image = DecorationImage(
+        image: ResizeImage(FileImage(File(drawable.imagePath!)), width: targetWidth),
+        fit: BoxFit.cover,
+      );
+    } else if (drawable.isNetwork && drawable.networkUrl != null) {
+      image = DecorationImage(
+        image: ResizeImage(NetworkImage(drawable.networkUrl!), width: targetWidth),
+        fit: BoxFit.cover,
+      );
+    }
+    return BoxDecoration(color: bgColor, image: image);
   }
 
   /// 测出字体的默认行高，换算成 TextStyle.height 倍数（相对 fontSize）。

@@ -65,15 +65,26 @@ void main() {
     expect(find.byKey(const Key('read_style_preview_header')), findsOneWidget);
   });
 
+  testWidgets('splitChapterTitle 开启时标题可拆分且正常渲染', (tester) async {
+    ReadBookConfig.durConfig.splitChapterTitle = true;
+    await pump(tester);
+
+    // 拆分模式下标题区渲染为编号 + 名称两行，且无异常
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('read_style_preview_title')), findsOneWidget);
+  });
+
   testWidgets('正文字号含平台缩放，与真实排版同源', (tester) async {
     final config = ReadBookConfig.durConfig;
     config.textSize = 24;
     await pump(tester);
 
-    final body = tester.widget<Text>(
+    final body = tester.widget<RichText>(
       find.byKey(const Key('read_style_preview_body')),
     );
     final expected = 24.0 * ChapterProvider.platformScaleFactor;
-    expect(body.style?.fontSize, closeTo(expected, 0.01));
+    final spans = (body.text as TextSpan).children!;
+    final span = spans.last as TextSpan;
+    expect(span.style?.fontSize, closeTo(expected, 0.01));
   });
 }
