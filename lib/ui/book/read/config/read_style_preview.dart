@@ -11,6 +11,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import '../../../../helpers/config/read_book_config.dart';
 import '../../../../helpers/config/read_tip_config.dart';
 import '../../../../helpers/ui/display_safety.dart';
+import '../../../../view_models/read/page/provider/chapter_provider.dart';
 
 /// 弹出阅读样式预览对话框
 Future<void> showReadStylePreview(BuildContext context) {
@@ -77,29 +78,50 @@ class ReadStylePreview extends StatelessWidget {
         headerMode == 1 || (headerMode != 2 && hideStatusBar);
     final showFooter = ReadTipConfig.footerMode != 1;
 
-    final fontSize = config.textSize.toDouble();
-    final lineHeight = fontSize + config.lineSpacingExtra / 10.0;
-    final textStyle = TextStyle(
+    // 字号与真实排版同源：系统 fontScale × 平台缩放（桌面 0.8）
+    // 不读 ChapterProvider 运行时字段——设置页弹预览时排版可能未初始化。
+    final scale = MediaQuery.textScalerOf(context).scale(1.0) *
+        ChapterProvider.platformScaleFactor;
+    final fontSize = config.textSize.toDouble() * scale;
+    final titleFontSize = (fontSize + config.titleSize * scale).toInt().toDouble();
+
+    final bodyFamily = config.textFont.isEmpty ? null : config.textFont;
+    final titleFamily =
+        config.titleFont.isEmpty ? bodyFamily : config.titleFont;
+
+    final bodyStyle = TextStyle(
       fontSize: fontSize,
       color: textColor,
-      fontWeight: _fontWeightOf(config.textBold),
-      fontFamily: config.textFont.isEmpty ? null : config.textFont,
+      fontWeight: ChapterProvider.textFontWeightOf(config.textBold),
+      fontFamily: bodyFamily,
       letterSpacing: config.letterSpacing,
-      height: lineHeight / fontSize,
+    );
+    final titleBaseStyle = TextStyle(
+      fontSize: titleFontSize,
+      color: config.titleColor == 0 ? textColor : Color(config.titleColor),
+      fontWeight: ChapterProvider.titleFontWeightOf(
+        config.titleBold,
+        config.textBold,
+      ),
+      fontFamily: titleFamily,
+      letterSpacing: config.letterSpacing,
     );
 
-    // 标题样式：字号/字重/字体/对齐/上下间距均跟随配置
-    final titleSize = fontSize + config.titleSize;
-    final titleStyle = TextStyle(
-      fontSize: titleSize.toDouble(),
-      color: config.titleColor == 0 ? textColor : Color(config.titleColor),
-      fontWeight: _fontWeightOf(
-        config.titleBold == -1 ? config.textBold : config.titleBold,
-      ),
-      fontFamily: config.titleFont.isEmpty ? config.textFont : config.titleFont,
-      letterSpacing: config.letterSpacing,
-      height: (titleSize + config.titleLineSpacingExtra / 10.0) / titleSize,
+    // 真实排版行高 = 字体默认 preferredLineHeight × 行距系数。
+    // TextPainter 先测出不带 height 的默认行高，再换成 TextStyle.height 倍数，
+    // 这样预览与排版用的行高完全一致（默认 1.2 × 1.2 ≈ 1.44）。
+    final bodyHeight = _lineHeightFactor(
+      bodyStyle,
+      fontSize,
+      config.lineSpacingExtra / 10.0,
     );
+    final titleHeight = _lineHeightFactor(
+      titleBaseStyle,
+      titleFontSize,
+      (100 + config.titleLineSpacingExtra.clamp(-20, 30)) / 100.0,
+    );
+    final textStyle = bodyStyle.copyWith(height: bodyHeight);
+    final titleStyle = titleBaseStyle.copyWith(height: titleHeight);
 
     final statusBarHeight = DisplaySafety.readerStatusBarHeight(
       context,
@@ -156,12 +178,14 @@ class ReadStylePreview extends StatelessWidget {
                         ),
                         child: Text(
                           sampleTitle,
+                          key: const Key('read_style_preview_title'),
                           style: titleStyle,
                           textAlign: _titleAlign(config.titleMode),
                         ),
                       ),
                     Text(
                       sampleText,
+                      key: const Key('read_style_preview_body'),
                       style: textStyle,
                       textAlign: TextAlign.justify,
                     ),
@@ -303,6 +327,16 @@ class ReadStylePreview extends StatelessWidget {
     return Color(value);
   }
 
+  /// 测出字体的默认行高，换算成 TextStyle.height 倍数（相对 fontSize）。
+  /// 真实排版用 preferredLineHeight × 行距系数推进 y，这里保持同一公式。
+  double _lineHeightFactor(TextStyle style, double fontSize, double spacing) {
+    final painter = TextPainter(
+      text: TextSpan(text: '字', style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return painter.preferredLineHeight * spacing / fontSize;
+  }
+
   TextAlign _titleAlign(int mode) {
     switch (mode) {
       case 1:
@@ -314,14 +348,4 @@ class ReadStylePreview extends StatelessWidget {
     }
   }
 
-  FontWeight _fontWeightOf(int bold) {
-    switch (bold) {
-      case 1:
-        return FontWeight.bold;
-      case 2:
-        return FontWeight.w200;
-      default:
-        return FontWeight.normal;
-    }
-  }
 }

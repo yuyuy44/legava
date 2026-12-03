@@ -7,6 +7,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/read_tip_config.dart';
 import 'package:legava/ui/book/read/config/read_style_preview.dart';
+import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -62,5 +63,17 @@ void main() {
     ReadBookConfig.instance.hideStatusBar = true;
     await pump(tester);
     expect(find.byKey(const Key('read_style_preview_header')), findsOneWidget);
+  });
+
+  testWidgets('正文字号含平台缩放，与真实排版同源', (tester) async {
+    final config = ReadBookConfig.durConfig;
+    config.textSize = 24;
+    await pump(tester);
+
+    final body = tester.widget<Text>(
+      find.byKey(const Key('read_style_preview_body')),
+    );
+    final expected = 24.0 * ChapterProvider.platformScaleFactor;
+    expect(body.style?.fontSize, closeTo(expected, 0.01));
   });
 }

@@ -143,7 +143,8 @@ class ChapterProvider {
   /// 但 0.6 实测偏小（桌面端 textScaleFactor 可能 >1，且窗口物理尺寸与手机不同）
   /// 0.8 为经验折中值：补偿桌面端逻辑像素偏大，同时不至于过小
   /// 移动端（Android/iOS）Flutter 与原生 density 处理一致，因子为 1.0
-  static final double _platformScaleFactor = SystemUtils.isMobile ? 1.0 : 0.8;
+  /// 供阅读样式预览等 UI 复用，保证字号与排版同源
+  static final double platformScaleFactor = SystemUtils.isMobile ? 1.0 : 0.8;
 
   /// 样式版本号（用于触发 ContentTextPainter 重绘）
   /// 每次 upStyle() 递增，shouldRepaint 检查此值判断是否需要重绘
@@ -721,13 +722,13 @@ class ChapterProvider {
     // 对应原项目 cPaint.textSize = ReadBookConfig.textSize.toFloat().spToPx()
     // spToPx() = sp * scaledDensity = sp * density * fontScale
     // Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），需手动补偿 fontScale
-    // 桌面端额外乘 _platformScaleFactor (96/160)，使字号物理尺寸与 Android 一致
+    // 桌面端额外乘 platformScaleFactor (96/160)，使字号物理尺寸与 Android 一致
     final textSize =
         ReadBookConfig().textSize.toDouble() *
         textScaleFactor *
-        _platformScaleFactor;
+        platformScaleFactor;
     final titleFontSize =
-        (textSize + titleSize * textScaleFactor * _platformScaleFactor)
+        (textSize + titleSize * textScaleFactor * platformScaleFactor)
             .toInt()
             .toDouble();
     // 章节编号字号：上游 titleNumberPaint.textSize = textSize + titleNumberSize
@@ -736,7 +737,7 @@ class ChapterProvider {
         (textSize +
                 layoutConfig.titleNumberSize *
                     textScaleFactor *
-                    _platformScaleFactor)
+                    platformScaleFactor)
             .toInt()
             .toDouble();
 
@@ -858,7 +859,7 @@ class ChapterProvider {
     final textSize =
         ReadBookConfig().textSize.toDouble() *
         textScaleFactor *
-        _platformScaleFactor;
+        platformScaleFactor;
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,
