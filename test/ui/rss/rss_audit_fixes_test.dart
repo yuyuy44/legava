@@ -14,7 +14,8 @@ void main() {
       source.indexOf('actions: [') + 1200,
     );
     expect(actions.contains('Icons.history'), isTrue);
-    expect(actions.contains('ReadRecordDialog()'), isTrue);
+    // 对话框现在带 onRecordTap 参数，不再是空参构造
+    expect(actions.contains('ReadRecordDialog('), isTrue);
   });
 
   test('主阅读页有阅读记录/编辑源/日志三项 MenuItem', () {
@@ -31,10 +32,13 @@ void main() {
   test('阅读记录对话框按源筛选且记录项可点打开阅读页', () {
     final sort = read('lib/ui/rss/article/rss_sort_activity.dart');
     final start = sort.indexOf("case 'read_record':");
-    final body = sort.substring(start, start + 900);
+    // 阅读记录分支现在还传 sourceLookup，片段变长
+    final body = sort.substring(start, (start + 1500).clamp(0, sort.length));
     expect(body.contains('origin: state.rssSource?.sourceUrl'), isTrue);
     expect(body.contains('onRecordTap:'), isTrue);
-    expect(body.contains('ReadRssActivity('), isTrue);
+    // 打开阅读页已抽到 navigator（由 rss_video_stage2_test 覆盖）
+    final navigator = read('lib/ui/rss/article/rss_read_record_navigator.dart');
+    expect(navigator.contains('ReadRssActivity('), isTrue);
   });
 
   test('RSS 导入接入替换规则且改为批量查询', () {

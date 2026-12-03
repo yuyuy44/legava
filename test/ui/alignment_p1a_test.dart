@@ -8,7 +8,8 @@ void main() {
   test('定时任务编辑页保存全部 8 个上游字段', () {
     final src = File('lib/ui/auto_task/auto_task_edit_page.dart')
         .readAsStringSync();
-    final save = src.substring(src.indexOf('Future<void> _save()'));
+    // 字段映射已抽到 _buildDraftRule（保存/复制共用）
+    final save = src.substring(src.indexOf('AutoTaskRule _buildDraftRule()'));
     for (final field in [
       'header:',
       'jsLib:',

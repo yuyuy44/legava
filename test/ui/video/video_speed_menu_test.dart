@@ -25,7 +25,7 @@ void main() {
     expect(source.contains('_config.autoPlay'), isTrue);
     // 不能与默认小窗同时生效，否则启动即被 PiP 接管
     expect(
-      source.contains('_config.startFull && !_config.defaultFloatWindow'),
+      source.contains('_config.startFull &&\n            !_config.defaultFloatWindow &&\n            !_isFullscreen'),
       isTrue,
     );
     expect(source.contains('unawaited(_toggleFullscreen())'), isTrue);

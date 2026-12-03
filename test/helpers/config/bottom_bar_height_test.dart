@@ -56,18 +56,21 @@ void main() {
   });
 
   test('设置页使用无极 Slider 而非固定档位', () {
-    final src = File('lib/ui/config/other_config_fragment_parts.dart')
+    // 底部栏对话框已拆到独立文件（原 other_config_fragment_parts.dart）
+    final dialog = File('lib/ui/config/bottom_bar_dialogs.dart')
         .readAsStringSync();
-    final start = src.indexOf('Future<double?> showBottomBarHeightDialog');
-    final end = src.indexOf('/// 自定义 Hosts 编辑', start);
-    final dialog = src.substring(start, end);
 
     // 布局：自动 [开关] 自定义（左自动、右自定义）
-    final autoLabel = dialog.indexOf(
+    // 文件顶部有 _describeValue helper 也用了这两个文案键，
+    // 从 Switch 之后开始找 UI 里的标签位置。
+    final switchPos = dialog.indexOf('Switch(');
+    final autoLabel = dialog.substring(0, switchPos).lastIndexOf(
       "'bottom_bar_height_auto'.getString(context)",
     );
-    final switchPos = dialog.indexOf('Switch(');
-    final customLabel = dialog.indexOf("'custom_label'.getString(context)");
+    final customLabel = dialog.indexOf(
+      "'custom_label'.getString(context)",
+      switchPos,
+    );
     expect(autoLabel, greaterThan(0));
     expect(switchPos, greaterThan(autoLabel));
     expect(customLabel, greaterThan(switchPos));
@@ -97,9 +100,10 @@ void main() {
     );
     expect(dialog.contains('SimpleDialogOption('), isFalse);
 
-    final setting = File('lib/ui/config/other_config_fragment.dart')
+    // 底部栏设置入口已从「其它」页移到「主题」页
+    final setting = File('lib/ui/config/theme_config_fragment.dart')
         .readAsStringSync();
-    expect(setting.contains('bottomBarHeightValue'), isTrue);
+    expect(setting.contains('showBottomBarHeightDialog'), isTrue);
   });
 
   test('iOS 底栏 extendBody + 无二次 SafeArea，图标不再被挤扁', _safeAreaGuard);
@@ -125,7 +129,10 @@ void _safeAreaGuard() {
   // 不能有内部 SafeArea（之前二次吃安全区导致图标被压扁）
   expect(nav.contains('child: SafeArea('), isFalse);
   // 用部分安全区 padding 让图标避让并填充空白，背景仍画满
-  expect(nav.contains('EdgeInsets.only(bottom: bottomSafeArea * 0.4)'), isTrue);
+  expect(
+    nav.contains('padding: EdgeInsets.only(\n              bottom: DisplaySafety.bottomContentInsetOf(context),'),
+    isTrue,
+  );
   expect(nav.contains('height: barHeight'), isTrue);
   // 图标区必须定高，否则 Row 被拉伸到 barHeight-padding 显得过高
   expect(nav.contains('height: iconAreaHeight'), isTrue);

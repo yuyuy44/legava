@@ -27,7 +27,8 @@ void main() {
   });
 
   test('登录/编辑源复用现成页面，日志复用 AppLogDialog', () {
-    expect(source.contains('SourceLoginV2Dialog('), isTrue);
+    // 登录统一走 SourceLoginActivity 分派 v1/v2/WebView
+    expect(source.contains('SourceLoginActivity('), isTrue);
     expect(source.contains('BookSourceEditActivity('), isTrue);
     expect(source.contains('const AppLogDialog()'), isTrue);
     expect(source.contains('bookSourceDao.getBookSource(book.origin)'), isTrue);

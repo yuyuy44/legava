@@ -21,7 +21,8 @@ void main() {
     expect(src.contains('_headerController.text = task?.header'), isTrue);
     expect(src.contains('_enabledCookieJar = task?.enabledCookieJar'), isTrue);
     // 保存映射（缺任一项都会导致导入的规则编辑后丢字段）
-    final save = src.substring(src.indexOf('Future<void> _save()'));
+    // 保存映射已抽到 _buildDraftRule（保存/复制共用）
+    final save = src.substring(src.indexOf('AutoTaskRule _buildDraftRule()'));
     for (final k in [
       'header: _emptyToNull(_headerController.text)',
       'jsLib: _emptyToNull(_jsLibController.text)',

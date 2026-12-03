@@ -36,7 +36,7 @@ void main() {
     );
 
     expect(source.contains('const RssSourceActivity()'), isTrue);
-    expect(source.contains("titleKey: 'rss_source'"), isTrue);
+    expect(source.contains("titleKey: 'rss_source_manage'"), isTrue);
     expect(source.contains("subtitleKey: 'rss_source_manage_desc'"), isTrue);
     expect(source.contains('Icons.rss_feed'), isTrue);
   });

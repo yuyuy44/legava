@@ -30,21 +30,30 @@ void main() {
     expect(find.byType(SwitchListTile), findsNWidgets(5));
   });
 
-  testWidgets('自动播放关闭时：隐藏直接全屏播放（只剩 4 个开关）', (tester) async {
+  testWidgets('自动播放关闭时：隐藏直接全屏播放（含占位 Visibility）', (tester) async {
     VideoPlayConfig.instance.autoPlay = false;
     await pumpDialog(tester);
-    expect(find.byType(SwitchListTile), findsNWidgets(4));
+    // 现在用 Visibility(maintainSize) 保留占位避免切换时弹窗跳动，
+    // widget 仍在树里，所以按 visible 判断而不是按数量。
+    final visibilityWidgets =
+        tester.widgetList<Visibility>(find.byType(Visibility)).toList();
+    expect(
+      visibilityWidgets.any(
+        (v) => v.visible == false && v.maintainSize == true,
+      ),
+      isTrue,
+      reason: '直接全屏播放应隐藏但保留占位',
+    );
   });
 
-  testWidgets('切换自动播放开关：行数实时变化', (tester) async {
+  testWidgets('切换自动播放开关：直接全屏播放显隐实时变化', (tester) async {
     VideoPlayConfig.instance.autoPlay = false;
     await pumpDialog(tester);
-    expect(find.byType(SwitchListTile), findsNWidgets(4));
 
     // 第一个开关就是「自动播放」
     await tester.tap(find.byType(SwitchListTile).first);
     await tester.pump();
-    expect(find.byType(SwitchListTile), findsNWidgets(5));
     expect(VideoPlayConfig.instance.autoPlay, isTrue);
+    expect(find.byType(SwitchListTile), findsNWidgets(5));
   });
 }

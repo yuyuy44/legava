@@ -11,9 +11,10 @@ void main() {
     expect(resolver.contains('static Future<String?> resolveWithContent('), isTrue);
     expect(resolver.contains('RssNotifier.getContentAwait('), isTrue);
 
-    final sort = read('lib/ui/rss/article/rss_sort_activity.dart');
-    expect(sort.contains('article.type == 2'), isTrue);
-    expect(sort.contains('RssVideoUrlResolver.resolveWithContent('), isTrue);
+    // 历史项解析已抽到独立 navigator
+    final navigator = read('lib/ui/rss/article/rss_read_record_navigator.dart');
+    expect(navigator.contains('article.type == 2'), isTrue);
+    expect(navigator.contains('RssVideoUrlResolver.resolveWithContent('), isTrue);
   });
 
   test('RssReadRecord.toStar 供收藏切换使用', () {
