@@ -45,7 +45,7 @@ void main() {
     expect(pageView.isMainView, isFalse);
   });
 
-  testWidgets('预览弹窗右上角有预览模式标签和关闭按钮', (tester) async {
+  testWidgets('预览浮层有预览模式标签和关闭按钮', (tester) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: makeReadBookContainer(),
@@ -59,6 +59,37 @@ void main() {
       'lib/ui/book/read/config/read_style_preview.dart',
     ).readAsStringSync();
     expect(source.contains("'preview_mode'.getString(context)"), isTrue);
+    // 浮层随深浅主题取色，不能写死黑白
+    expect(source.contains('Theme.of(context).brightness'), isTrue);
+  });
+
+  test('预览模式页脚用示例值，不泄漏真实书名/章节/进度', () {
+    final source = File(
+      'lib/ui/book/read/page/page_view.dart',
+    ).readAsStringSync();
+    // _buildTipWidget 有 previewMode 分支，且章节标题/书名取示例文案
+    expect(source.contains('if (widget.previewMode) {'), isTrue);
+    expect(
+      source.contains("'read_style_preview_title'.getString(context)"),
+      isTrue,
+    );
+    expect(source.contains("'example'.getString(context)"), isTrue);
+    // 模板替换同样按 previewMode 切换
+    expect(source.contains('final preview = widget.previewMode;'), isTrue);
+  });
+
+  test('阅读页背景优先用当前 drawable 色，不依赖静态缓存', () {
+    final pageView = File(
+      'lib/ui/book/read/page/page_view.dart',
+    ).readAsStringSync();
+    final paragraph = File(
+      'lib/ui/book/read/paragraph/paragraph_read_view.dart',
+    ).readAsStringSync();
+    expect(pageView.contains('bgDrawable.color != null'), isTrue);
+    expect(paragraph.contains('bg.color != null'), isTrue);
+    for (final source in [pageView, paragraph]) {
+      expect(source.contains('MediaQuery.platformBrightnessOf(context)'), isTrue);
+    }
   });
 
   testWidgets('预览的 ContentTextView 允许上报内容区尺寸', (tester) async {

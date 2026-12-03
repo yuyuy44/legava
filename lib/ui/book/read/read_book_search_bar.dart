@@ -25,8 +25,14 @@ class ReadBookSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final info = total > 0 ? '${currentIndex + 1}/$total' : '0/0';
+    // 跟随系统深浅主题，避免深色栏在浅色界面突兀
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final barColor = isDark
+        ? const Color(0xFF2C2C2C)
+        : Theme.of(context).colorScheme.surface;
+    final iconColor = isDark ? Colors.white : Theme.of(context).colorScheme.onSurface;
     return Material(
-      color: const Color(0xFF2C2C2C),
+      color: barColor,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -34,7 +40,7 @@ class ReadBookSearchBar extends StatelessWidget {
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left, color: Colors.white),
+                icon: Icon(Icons.chevron_left, color: iconColor),
                 onPressed: currentIndex > 0 ? onPrevious : null,
                 tooltip: 'skip_previous'.getString(context),
               ),
@@ -44,15 +50,15 @@ class ReadBookSearchBar extends StatelessWidget {
                   children: [
                     Text(
                       info,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: TextStyle(color: iconColor, fontSize: 14),
                     ),
                     if (query.isNotEmpty)
                       Text(
                         query,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: iconColor.withValues(alpha: 0.7),
                           fontSize: 12,
                         ),
                       ),
@@ -60,7 +66,7 @@ class ReadBookSearchBar extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right, color: Colors.white),
+                icon: Icon(Icons.chevron_right, color: iconColor),
                 onPressed: currentIndex < total - 1 ? onNext : null,
                 tooltip: 'skip_next'.getString(context),
               ),
@@ -68,14 +74,14 @@ class ReadBookSearchBar extends StatelessWidget {
                 onPressed: onOpenSearch,
                 child: Text(
                   'action_search'.getString(context),
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: iconColor),
                 ),
               ),
               TextButton(
                 onPressed: onExit,
                 child: Text(
                   'exit'.getString(context),
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: iconColor),
                 ),
               ),
             ],

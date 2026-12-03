@@ -290,7 +290,8 @@ class ReadMenu extends StatefulWidget {
   State<ReadMenu> createState() => _ReadMenuState();
 }
 
-class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
+class _ReadMenuState extends State<ReadMenu>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   // 亮度值用 ValueNotifier，拖动亮度滑块时仅局部重建 Slider，避免整页 setState
   // （SeekBar.onProgressChanged 仅更新 SeekBar 自身，不 recreate 菜单）
   final ValueNotifier<double> _brightnessNotifier = ValueNotifier<double>(0.5);
@@ -341,6 +342,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadBrightness());
     _loadBrightnessAuto();
     _initAnimations();
@@ -363,7 +365,17 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    // 跟随系统夜间模式时，重算沉浸式菜单配色（原只在 initState 算一次）
+    if (mounted) {
+      setState(() => _updateImmersiveColors());
+    }
+    super.didChangePlatformBrightness();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_systemBrightnessSubscription?.cancel());
     _brightnessNotifier.dispose();
     _draggingProgressNotifier.dispose();

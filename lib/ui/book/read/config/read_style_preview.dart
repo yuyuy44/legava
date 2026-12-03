@@ -17,15 +17,20 @@ import '../../../../view_models/read/page/entities/text_page.dart';
 import '../../../../view_models/read/page/provider/chapter_provider.dart';
 import '../page/page_view.dart' as read_page;
 
-/// 弹出阅读样式预览对话框
+/// 弹出阅读样式预览：全屏页面（不用 Dialog，避免 iOS safeArea 留空）
 Future<void> showReadStylePreview(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => const ReadStylePreviewDialog(),
+  return Navigator.of(context).push<void>(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierDismissible: false,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, _, _) => const ReadStylePreviewDialog(),
+    ),
   );
 }
 
-/// 阅读样式预览对话框：全屏铺满，右上角悬浮关闭按钮
+/// 阅读样式预览页：全屏铺满，底部悬浮标签 + 关闭按钮
 class ReadStylePreviewDialog extends StatefulWidget {
   const ReadStylePreviewDialog({super.key});
 
@@ -96,14 +101,24 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog.fullscreen(
+    // 悬浮控件颜色随深浅主题切换（避免深色下黑底黑字/浅色下白底白字）
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final chipBg = isDark
+        ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.9)
+        : Colors.black54;
+    final chipFg = isDark
+        ? Theme.of(context).colorScheme.onSurface
+        : Colors.white;
+
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: Colors.transparent,
-      child: Stack(
+      body: Stack(
         children: [
           Positioned.fill(
             child: _error != null
                 ? Center(
-                    child: Text(_error!, style: const TextStyle(color: Colors.white)),
+                    child: Text(_error!, style: TextStyle(color: chipFg)),
                   )
                 : read_page.PageView(
                     key: _pageKey,
@@ -111,9 +126,9 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
                     previewMode: true,
                   ),
           ),
-          Positioned(
-            right: 8,
-            top: 8,
+          // 屏幕靠下 3/4 处悬浮标签 + 关闭按钮（避开顶部页眉与底部页脚）
+          Align(
+            alignment: const Alignment(0, 0.5),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -123,19 +138,19 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
+                    color: chipBg,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
                     'preview_mode'.getString(context),
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: chipFg, fontSize: 13),
                   ),
                 ),
                 const SizedBox(width: 8),
                 CircleAvatar(
-                  backgroundColor: Colors.black54,
+                  backgroundColor: chipBg,
                   child: IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
+                    icon: Icon(Icons.close, color: chipFg),
                     tooltip: 'close'.getString(context),
                     onPressed: () => Navigator.of(context).pop(),
                   ),

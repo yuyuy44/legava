@@ -362,6 +362,9 @@ class PageViewState extends ConsumerState<PageView> {
 
   @override
   Widget build(BuildContext context) {
+    // 跟随系统夜间模式时，亮度变化需触发重建以重新解析昼夜背景/文字色
+    MediaQuery.platformBrightnessOf(context);
+
     // 对应原项目 upTipStyle 中 headerMode/footerMode 逻辑
     // 使用 instance.config 尊重 shareLayout 配置（与 read_view.dart / delegate 保持一致）
     final config = ReadBookConfig.instance.config;
@@ -442,9 +445,13 @@ class PageViewState extends ConsumerState<PageView> {
     tipBoldText = MediaQuery.boldTextOf(context);
 
     // 背景信息（对应原项目 PageView.upBg 的 LayerDrawable）
-    // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
+    // 纯色背景直接用当前 drawable 的颜色——系统夜间切换后 curBgStr() 立即变，
+    // 不依赖 bgMeanColor 静态缓存（那个只有 upBg() 才重算，切换时不会调）。
+    // 图片背景的可视主色用缓存（需异步取色），图片层单独叠在上面。
     final bgDrawable = ReadBookConfig.instance.config.curBgDrawable();
-    final bgColor = _getBackgroundColor();
+    final bgColor = bgDrawable.color != null
+        ? Color(bgDrawable.color!)
+        : _getBackgroundColor();
     // 背景图按屏幕宽度降采样（对应原项目 Glide 自动降采样到 View 尺寸）
     final bgTargetWidth =
         (MediaQuery.sizeOf(context).width *
@@ -726,27 +733,34 @@ class PageViewState extends ConsumerState<PageView> {
   /// 两套都支持以免升级后旧模板失效。模板为空返回 null（走类型渲染）。
   String? _resolveTipTemplate(String? template) {
     if (template == null || template.isEmpty) return null;
+    final preview = widget.previewMode;
     final time = _formatTime(DateTime.now());
-    final pageText = _getPageText();
-    final bookName = ref.read(readBookProvider).book?.name ?? '';
-    final chapterNo = '${textPage.chapterIndex + 1}';
-    final chapterTotal = '${textPage.chapterSize}';
+    final pageText = preview ? '1/10' : _getPageText();
+    final bookName = preview
+        ? 'example'.getString(context)
+        : ref.read(readBookProvider).book?.name ?? '';
+    final chapterTitle = preview
+        ? 'read_style_preview_title'.getString(context)
+        : textPage.title;
+    final chapterNo = preview ? '1' : '${textPage.chapterIndex + 1}';
+    final chapterTotal = preview ? '10' : '${textPage.chapterSize}';
+    final progress = preview ? '10%' : textPage.readProgress;
     final replacements = <String, String>{
       // 上游中文占位符
       '{书名}': bookName,
-      '{章节}': textPage.title,
+      '{章节}': chapterTitle,
       '{时间}': time,
-      '{电量}': '$battery%',
-      '{电量图标数值}': '$battery%',
+      '{电量}': preview ? '80%' : '$battery%',
+      '{电量图标数值}': preview ? '80%' : '$battery%',
       '{页码}': pageText,
       '{总页数}': pageText,
-      '{阅读进度}': textPage.readProgress,
+      '{阅读进度}': progress,
       '{章节序号}': chapterNo,
       '{章节总数}': chapterTotal,
       // 本端既有英文占位符
       '{time}': time,
-      '{battery}': '$battery%',
-      '{chapterTitle}': textPage.title,
+      '{battery}': preview ? '80%' : '$battery%',
+      '{chapterTitle}': chapterTitle,
       '{page}': pageText,
     };
     var result = template;
@@ -779,6 +793,49 @@ class PageViewState extends ConsumerState<PageView> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );
+    }
+
+    // 预览模式：页眉页脚显示示例值，不泄漏正在读的书的标题/进度/书名
+    if (widget.previewMode) {
+      switch (tipType) {
+        case ReadTipConfig.chapterTitle:
+          return Text(
+            'read_style_preview_title'.getString(context),
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          );
+        case ReadTipConfig.battery:
+          return BatteryView(battery: 80, isBattery: true, color: tipColor);
+        case ReadTipConfig.page:
+          return Text('1/10', style: style, maxLines: 1);
+        case ReadTipConfig.totalProgress:
+          return Text('10%', style: style, maxLines: 1);
+        case ReadTipConfig.pageAndTotal:
+          return Text('1/10  10%', style: style, maxLines: 1);
+        case ReadTipConfig.bookName:
+          return Text(
+            'example'.getString(context),
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          );
+        case ReadTipConfig.timeBattery:
+          return BatteryView(
+            battery: 80,
+            isBattery: true,
+            text: '12:30',
+            color: tipColor,
+          );
+        case ReadTipConfig.totalProgress1:
+          return Text('1/10', style: style, maxLines: 1);
+        case ReadTipConfig.timeBatteryPercentage:
+          return Text('12:30 80%', style: style, maxLines: 1);
+        case ReadTipConfig.batteryPercentage:
+          return Text('80%', style: style, maxLines: 1);
+        default:
+          break;
+      }
     }
 
     switch (tipType) {

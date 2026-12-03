@@ -430,9 +430,14 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
 
   BoxDecoration _backgroundDecoration(double screenWidth) {
     final bg = ReadBookConfig.instance.config.curBgDrawable();
-    final baseColor = Color(
-      ReadBookConfig.bgMeanColor != 0 ? ReadBookConfig.bgMeanColor : 0xFFFFFFFF,
-    );
+    // 纯色背景用当前 drawable 色，系统夜间切换后无需 upBg() 即可正确
+    final baseColor = bg.color != null
+        ? Color(bg.color!)
+        : Color(
+            ReadBookConfig.bgMeanColor != 0
+                ? ReadBookConfig.bgMeanColor
+                : 0xFFFFFFFF,
+          );
     // 上游 ParagraphReadView.upBackground() 给背景 drawable 设置
     // alpha = bgAlpha/100*255，再叠在 bgMeanColor 上；底色不透明、图片层透明。
     // DecorationImage 没有 opacity，用 dstIn 的 ColorFilter 做等价合成。
@@ -471,6 +476,8 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
 
   @override
   Widget build(BuildContext context) {
+    // 跟随系统夜间模式时，亮度变化需触发重建以重新解析昼夜背景/文字色
+    MediaQuery.platformBrightnessOf(context);
     final config = ReadBookConfig();
     final textColor = Color(config.textColor);
     final enabled = AppConfig.instance.paragraphReadMode;
