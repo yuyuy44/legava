@@ -38,6 +38,9 @@ class ContentTextView extends StatefulWidget {
   final bool isScroll;
   final CallBack callBack;
 
+  /// 样式预览模式：不写全局排版状态、不预载图片、不响应选择/点击
+  final bool previewMode;
+
   const ContentTextView({
     super.key,
     required this.textPage,
@@ -45,6 +48,7 @@ class ContentTextView extends StatefulWidget {
     this.longScreenshot = false,
     this.isScroll = false,
     required this.callBack,
+    this.previewMode = false,
   });
 
   @override
@@ -121,6 +125,8 @@ class _ContentTextViewState extends State<ContentTextView>
   /// Referer 取书源域名：很多图床有防盗链（例如图集站点会校验 Referer），
   /// 不带就是 403、图片永远空白。
   void _preloadImages() {
+    // 预览模式：不按正在读的书的 Referer 下载图片，也不预载段评图标
+    if (widget.previewMode) return;
     // 段评 SVG 图标与书籍无关，先单独预载（下面 book 为空时会提前 return）。
     _preloadReviewIcons(textPage);
     final book = ReadBookNotifier.instance?.book;
@@ -1170,8 +1176,11 @@ class _ContentTextViewState extends State<ContentTextView>
   Widget build(BuildContext context) {
     // 对应原项目 spToPx() 中的 fontScale 补偿
     // Flutter 中 TextPainter 不自动应用 MediaQuery.textScaler，需手动设置
-    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
-        .scale(1.0);
+    // 预览模式绝不写全局静态值——正在读的书依赖它保持排版一致
+    if (!widget.previewMode) {
+      ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
+          .scale(1.0);
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -2109,6 +2109,7 @@
   "read_aloud": "Speech",
   "read_padding": "Margins",
   "read_style_preview": "Style preview",
+  "read_style_preview_unavailable": "Open a book first to preview",
   "read_style_preview_title": "Chapter One: Reading at Night",
   "read_style_preview_sample": "As night falls, the lights outside flicker on one by one. He opened the book, and the scent of ink greeted him. The stories hidden between the lines seemed to unfold slowly in the quiet.\n    \"Read a book a hundred times, and its meaning becomes clear.\" Every rereading brings new insight. Words are silent friends, accompanying people through countless quiet nights.",
   "read_aloud_by_media_button_summary": "通过耳机按键来启动朗读",

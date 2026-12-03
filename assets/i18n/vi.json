@@ -2109,6 +2109,7 @@
   "read_aloud": "Đọc thành tiếng",
   "read_padding": "Lề",
   "read_style_preview": "Xem trước kiểu",
+  "read_style_preview_unavailable": "Hãy mở một cuốn sách trước khi xem trước",
   "read_style_preview_title": "Chương Một: Đọc sách đêm khuya",
   "read_style_preview_sample": "Khi đêm đã xuống, những ánh đèn ngoài cửa sổ lần lượt sáng lên. Anh mở trang sách, mùi mực thoảng đến. Những câu chuyện ẩn giữa các dòng chữ dường như từ từ mở ra trong tĩnh lặng.\n    \"Đọc sách trăm lần, nghĩa sẽ tự hiện ra.\" Mỗi lần đọc lại lại mang đến cảm nhận mới. Chữ là người bạn im lặng, đồng hành cùng con người qua vô số đêm yên tĩnh.",
   "read_aloud_by_media_button_summary": "Bắt đầu đọc bằng nút tai nghe",

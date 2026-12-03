@@ -1,14 +1,18 @@
-// 阅读样式预览回归：显隐与内容必须跟随当前配置
+// 阅读样式预览回归：复用真实 PageView，且预览模式不得污染全局排版状态
 //
-// 此前预览把页眉/页脚做成恒显示，用户关闭页眉后预览仍显示，与真实阅读页不符。
+// 预览曾自己复制一套渲染逻辑，导致字号/页眉/背景等反复与阅读页对不上。
+// 现在改为 PageView(previewMode)，这些测试锁住「只读不写」的核心契约。
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
-import 'package:legava/helpers/config/read_tip_config.dart';
 import 'package:legava/ui/book/read/config/read_style_preview.dart';
+import 'package:legava/ui/book/read/page/page_view.dart' as read_page;
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../test_helper.dart';
 
 void main() {
   setUpAll(() async {
@@ -18,73 +22,48 @@ void main() {
     await ReadBookConfig.initConfigs();
   });
 
-  setUp(() {
-    // 固定初始状态
-    ReadTipConfig.headerMode = 2; // 始终隐藏
-    ReadTipConfig.footerMode = 1; // 始终隐藏
-    ReadTipConfig.tipHeaderLeft = ReadTipConfig.none;
-    ReadTipConfig.tipHeaderMiddle = ReadTipConfig.none;
-    ReadTipConfig.tipHeaderRight = ReadTipConfig.none;
-    ReadTipConfig.tipFooterLeft = ReadTipConfig.none;
-    ReadTipConfig.tipFooterMiddle = ReadTipConfig.none;
-    ReadTipConfig.tipFooterRight = ReadTipConfig.none;
-  });
-
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pumpPreview(WidgetTester tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ReadStylePreview())),
+      UncontrolledProviderScope(
+        container: makeReadBookContainer(),
+        child: const MaterialApp(home: Scaffold(body: ReadStylePreview())),
+      ),
     );
   }
 
-  testWidgets('headerMode=2 且 footerMode=1 时不显示页眉页脚', (tester) async {
-    await pump(tester);
-    expect(find.byKey(const Key('read_style_preview_header')), findsNothing);
-    expect(find.byKey(const Key('read_style_preview_footer')), findsNothing);
-  });
+  testWidgets('ReadStylePreview 用预览模式的 PageView 渲染', (tester) async {
+    await pumpPreview(tester);
 
-  testWidgets('headerMode=1 显示页眉，内容按提示类型渲染', (tester) async {
-    ReadTipConfig.headerMode = 1;
-    ReadTipConfig.tipHeaderLeft = ReadTipConfig.time;
-    await pump(tester);
-
-    expect(find.byKey(const Key('read_style_preview_header')), findsOneWidget);
-    expect(find.text('12:30'), findsOneWidget);
-    expect(find.byKey(const Key('read_style_preview_footer')), findsNothing);
-  });
-
-  testWidgets('footerMode=0 显示页脚', (tester) async {
-    ReadTipConfig.footerMode = 0;
-    await pump(tester);
-    expect(find.byKey(const Key('read_style_preview_footer')), findsOneWidget);
-  });
-
-  testWidgets('headerMode=0 且隐藏状态栏时显示页眉', (tester) async {
-    ReadTipConfig.headerMode = 0;
-    ReadBookConfig.instance.hideStatusBar = true;
-    await pump(tester);
-    expect(find.byKey(const Key('read_style_preview_header')), findsOneWidget);
-  });
-
-  testWidgets('splitChapterTitle 开启时标题可拆分且正常渲染', (tester) async {
-    ReadBookConfig.durConfig.splitChapterTitle = true;
-    await pump(tester);
-
-    // 拆分模式下标题区渲染为编号 + 名称两行，且无异常
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('read_style_preview_title')), findsOneWidget);
-  });
-
-  testWidgets('正文字号含平台缩放，与真实排版同源', (tester) async {
-    final config = ReadBookConfig.durConfig;
-    config.textSize = 24;
-    await pump(tester);
-
-    final body = tester.widget<RichText>(
-      find.byKey(const Key('read_style_preview_body')),
+    final pageView = tester.widget<read_page.PageView>(
+      find.byType(read_page.PageView),
     );
-    final expected = 24.0 * ChapterProvider.platformScaleFactor;
-    final spans = (body.text as TextSpan).children!;
-    final span = spans.last as TextSpan;
-    expect(span.style?.fontSize, closeTo(expected, 0.01));
+    expect(pageView.previewMode, isTrue);
+    expect(pageView.isMainView, isFalse);
+  });
+
+  testWidgets('预览模式渲染不改写全局 textScaleFactor', (tester) async {
+    // 设一个与 MediaQuery 不同的值，若预览写入就会被覆盖
+    ChapterProvider.textScaleFactor = 3.75;
+    addTearDown(() => ChapterProvider.textScaleFactor = 1.0);
+
+    await pumpPreview(tester);
+    await tester.pumpAndSettle();
+
+    expect(ChapterProvider.textScaleFactor, 3.75);
+  });
+
+  testWidgets('预览模式渲染不触发全局尺寸变化', (tester) async {
+    final width = ChapterProvider.viewWidth;
+    final height = ChapterProvider.viewHeight;
+    addTearDown(() {
+      ChapterProvider.viewWidth = width;
+      ChapterProvider.viewHeight = height;
+    });
+
+    await pumpPreview(tester);
+    await tester.pumpAndSettle();
+
+    expect(ChapterProvider.viewWidth, width);
+    expect(ChapterProvider.viewHeight, height);
   });
 }

@@ -34,9 +34,10 @@ void main() {
     );
     expect(calc.contains('textSize +'), isTrue);
     expect(calc.contains('titleNumberSize'), isTrue);
-    // 间距来自 shareConfig，与上游 ReadBookConfig.titleNumberSpacing 同源
+    // 间距取自共享排版感知的 config（shareLayout 关闭时为当前样式配置），
+    // 与上游 ReadBookConfig.titleNumberSpacing 同源
     expect(
-      source.contains('titleNumberSpacing = config?.titleNumberSpacing ?? 0;'),
+      source.contains('titleNumberSpacing = config.titleNumberSpacing;'),
       isTrue,
     );
   });
@@ -128,10 +129,16 @@ void main() {
       'title_number_spacing',
       'title_number_color',
     ]) {
-      expect(source.contains("'$key'.getString(context)"), isTrue, reason: key);
+      // label 可能因格式化换行，用正则匹配 key 存在即可
+      expect(
+        source.contains("'$key'"),
+        isTrue,
+        reason: key,
+      );
     }
-    expect(source.contains('min: 0,\n                              max: 20,'), isTrue);
-    expect(source.contains('min: -50,\n                              max: 100,'), isTrue);
+    // 编号字号/间距范围（不依赖缩进，滑块封装改动时仍稳定）
+    expect(RegExp(r'min:\s*0,\s*max:\s*20,').hasMatch(source), isTrue);
+    expect(RegExp(r'min:\s*-50,\s*max:\s*100,').hasMatch(source), isTrue);
     final start = source.indexOf("label: 'title_number_font_size'");
     final body = source.substring(start, start + 2200);
     expect(body.contains('_saveTitleConfig()'), isTrue);

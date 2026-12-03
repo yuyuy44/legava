@@ -55,6 +55,10 @@ final bookmarksProvider = StreamProvider.autoDispose
 class PageView extends ConsumerStatefulWidget {
   final bool isMainView;
   final bool isScroll;
+
+  /// 样式预览模式：复用真实排版与渲染，但禁用进度写回、书签、
+  /// 图片预载等副作用，避免污染正在阅读的书。
+  final bool previewMode;
   final VoidCallback? onSizeChanged;
   final void Function(double x, double y, double top)? onSelectedStartChanged;
   final void Function(double x, double y)? onSelectedEndChanged;
@@ -66,6 +70,7 @@ class PageView extends ConsumerStatefulWidget {
     super.key,
     this.isMainView = false,
     this.isScroll = false,
+    this.previewMode = false,
     this.onSizeChanged,
     this.onSelectedStartChanged,
     this.onSelectedEndChanged,
@@ -156,11 +161,13 @@ class PageViewState extends ConsumerState<PageView> {
     setState(() {
       textPage = page;
 
-      if (widget.isMainView && !widget.isScroll) {
+      if (widget.previewMode) {
+        // 预览页不刷新进度，也不写回阅读状态
+      } else if (widget.isMainView && !widget.isScroll) {
         setProgress(page);
       } else {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          setProgress(page);
+          if (mounted) setProgress(page);
         });
       }
 
@@ -528,6 +535,7 @@ class PageViewState extends ConsumerState<PageView> {
                       isMainView: widget.isMainView,
                       isScroll: widget.isScroll,
                       callBack: _buildCallBack(),
+                      previewMode: widget.previewMode,
                     ),
                   ),
                 ),
@@ -562,7 +570,8 @@ class PageViewState extends ConsumerState<PageView> {
             ),
             // 书签标志（对应原项目 pageBookmarkIndicator）：开关开启、非滚动模式
             // 且**当前页有书签**时才显示。之前只判断开关，导致标志在所有页面常驻。
-            if (AppConfig.instance.pullToToggleBookmark &&
+            if (!widget.previewMode &&
+                AppConfig.instance.pullToToggleBookmark &&
                 !widget.isScroll &&
                 hasBookmark)
               _buildBookmarkIndicator(
@@ -1296,6 +1305,8 @@ class _ReadBookDataSource implements DataSource {
 
   @override
   void setPageIndex(int index) {
+    // 预览模式：绝不改动正在读的书的页码/记录器
+    if (pageViewState.widget.previewMode) return;
     // 回收页面记录器（对应原项目 ReadBook.recycleRecorders Line 437-450）
     _recycleRecorders(pageViewState.textPage.index, index);
 
