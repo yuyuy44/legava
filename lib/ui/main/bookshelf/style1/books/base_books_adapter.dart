@@ -11,7 +11,11 @@ class BookItem {
   final String author;
   final String? coverUrl;
   final int durChapterIndex;
+  final int durChapterPos;
   final int totalChapterNum;
+
+  /// 模拟阅读时的已解锁章数（对应 Book.simulatedTotalChapterNum）
+  final int simulatedTotalChapterNum;
   final bool isLocal;
   final String? durChapterTitle; // 当前阅读章节标题
   final String? latestChapterTitle; // 最新章节标题
@@ -28,7 +32,9 @@ class BookItem {
     required this.author,
     this.coverUrl,
     this.durChapterIndex = 0,
+    this.durChapterPos = 0,
     this.totalChapterNum = 0,
+    this.simulatedTotalChapterNum = 0,
     this.isLocal = false,
     this.durChapterTitle,
     this.latestChapterTitle,

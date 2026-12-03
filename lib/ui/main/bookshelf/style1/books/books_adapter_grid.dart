@@ -165,19 +165,12 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                   ),
                 // 阅读进度条（对应上游 BookshelfReadProgress：封面底部）
                 if (AppConfig.instance.bookshelfReadProgressMode != 0 &&
-                    BookshelfReadProgress.progressFraction(
-                          book.durChapterIndex,
-                          book.totalChapterNum,
-                        ) !=
-                        null)
+                    BookshelfReadProgress.progressFraction(book) != null)
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: BookshelfReadProgress(
-                      durChapterIndex: book.durChapterIndex,
-                      totalChapterNum: book.totalChapterNum,
-                    ),
+                    child: BookshelfReadProgress(book: book),
                   ),
                 // 文件缺失标识（本地书籍文件被删除或移动时显示）
                 if (book.fileMissing)

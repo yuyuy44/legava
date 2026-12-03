@@ -288,16 +288,11 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                     ),
                   // 阅读进度条（对应上游 BookshelfReadProgress：列表档位+百分比）
                   if (AppConfig.instance.bookshelfReadProgressMode != 0 &&
-                      BookshelfReadProgress.progressFraction(
-                            book.durChapterIndex,
-                            book.totalChapterNum,
-                          ) !=
-                          null)
+                      BookshelfReadProgress.progressFraction(book) != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: BookshelfReadProgress(
-                        durChapterIndex: book.durChapterIndex,
-                        totalChapterNum: book.totalChapterNum,
+                        book: book,
                         showPercent:
                             AppConfig.instance.bookshelfReadProgressMode == 2,
                       ),
