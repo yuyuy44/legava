@@ -49,17 +49,13 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
       final sampleText = 'read_style_preview_sample'.getString(context);
       final bookName = 'example'.getString(context);
       final unavailable = 'read_style_preview_unavailable'.getString(context);
-      final size = MediaQuery.sizeOf(context);
-      final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-      unawaited(_buildPage(
-        sampleTitle,
-        sampleText,
-        bookName,
-        unavailable,
-        size.width.toInt(),
-        size.height.toInt(),
-        textScale,
-      ));
+      // 再等一帧：让 PageView 内的 ContentTextView 用 LayoutBuilder 上报
+      // 内容区尺寸（走与阅读页完全相同的 upViewSize 初始化路径）。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_buildPage(sampleTitle, sampleText, bookName, unavailable));
+        }
+      });
     });
   }
 
@@ -69,17 +65,11 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
     String sampleText,
     String bookName,
     String unavailable,
-    int width,
-    int height,
-    double textScale,
   ) async {
     try {
-      // 没打开过书时排版引擎尚未初始化——静默初始化（不发事件、不污染阅读）
-      ChapterProvider.ensureInitializedForPreview(
-        width,
-        height,
-        textScaleFactor: textScale,
-      );
+      // 排版引擎的初始化完全交给 PageView 内的 ContentTextView：
+      // 它的 LayoutBuilder 拿到内容区尺寸后走 upViewSize（与阅读页同一路径），
+      // 内部会在 contentPaint 为空时自动 upStyle。这里只管排版。
       final chapter = await ChapterProvider.getTextChapter(
         book: Book(bookUrl: 'preview://style', name: bookName),
         bookChapter: BookChapter(index: 0, title: sampleTitle),

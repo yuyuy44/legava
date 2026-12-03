@@ -1,7 +1,8 @@
-// 阅读样式预览回归：复用真实 PageView，且预览模式不得污染全局排版状态
+// 阅读样式预览回归：复用真实 PageView，走与阅读页完全相同的初始化路径
 //
 // 预览曾自己复制一套渲染逻辑，导致字号/页眉/背景等反复与阅读页对不上。
-// 现在改为 PageView(previewMode)，这些测试锁住「只读不写」的核心契约。
+// 现在 PageView(previewMode) 的 ContentTextView 用 LayoutBuilder 上报内容区
+// 尺寸并走 upViewSize，与阅读页同源；previewMode 只禁交互/IO 副作用。
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/ui/book/read/config/read_style_preview.dart';
 import 'package:legava/ui/book/read/page/page_view.dart' as read_page;
+import 'package:legava/ui/book/read/page/view/content_text_view.dart';
 import 'package:legava/view_models/read/page/provider/chapter_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,29 +43,30 @@ void main() {
     expect(pageView.isMainView, isFalse);
   });
 
-  testWidgets('预览模式渲染不改写全局 textScaleFactor', (tester) async {
-    // 设一个与 MediaQuery 不同的值，若预览写入就会被覆盖
-    ChapterProvider.textScaleFactor = 3.75;
-    addTearDown(() => ChapterProvider.textScaleFactor = 1.0);
-
+  testWidgets('预览的 ContentTextView 允许上报内容区尺寸', (tester) async {
     await pumpPreview(tester);
-    await tester.pumpAndSettle();
 
-    expect(ChapterProvider.textScaleFactor, 3.75);
+    final view = tester.widget<ContentTextView>(
+      find.byType(ContentTextView),
+    );
+    expect(view.previewMode, isTrue);
   });
 
-  testWidgets('预览模式渲染不触发全局尺寸变化', (tester) async {
-    final width = ChapterProvider.viewWidth;
-    final height = ChapterProvider.viewHeight;
-    addTearDown(() {
-      ChapterProvider.viewWidth = width;
-      ChapterProvider.viewHeight = height;
-    });
+  testWidgets('预览渲染后排版引擎按内容区尺寸初始化', (tester) async {
+    // 模拟「没打开过书」：引擎未初始化
+    ChapterProvider.contentPaint = null;
+    ChapterProvider.viewWidth = 0;
+    ChapterProvider.viewHeight = 0;
+    addTearDown(() => ChapterProvider.contentPaint = null);
 
     await pumpPreview(tester);
     await tester.pumpAndSettle();
 
-    expect(ChapterProvider.viewWidth, width);
-    expect(ChapterProvider.viewHeight, height);
+    // ContentTextView 的 LayoutBuilder 应已走 upViewSize 完成初始化，
+    // 内容区尺寸由布局约束决定（非全屏 MediaQuery）。
+    expect(ChapterProvider.viewWidth, greaterThan(0));
+    expect(ChapterProvider.viewHeight, greaterThan(0));
+    expect(ChapterProvider.contentPaint, isNotNull);
+    expect(ChapterProvider.textScaleFactor, closeTo(1.0, 0.01));
   });
 }

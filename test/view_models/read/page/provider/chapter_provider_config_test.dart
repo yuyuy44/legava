@@ -35,41 +35,6 @@ void main() {
     expect(ChapterProvider.lineSpacingExtra, 1.5);
   });
 
-  test('预览静默初始化：未打开书时也能准备好排版且尺寸生效', () async {
-    // 模拟「没打开过任何书」：引擎未初始化
-    ChapterProvider.contentPaint = null;
-    ChapterProvider.viewWidth = 0;
-    ChapterProvider.viewHeight = 0;
-
-    ChapterProvider.ensureInitializedForPreview(
-      360,
-      720,
-      textScaleFactor: 1.25,
-    );
-
-    expect(ChapterProvider.contentPaint, isNotNull);
-    expect(ChapterProvider.contentPaintTextHeight, greaterThan(0));
-    expect(ChapterProvider.viewWidth, 360);
-    expect(ChapterProvider.viewHeight, 720);
-    expect(ChapterProvider.textScaleFactor, 1.25);
-  });
-
-  test('预览静默初始化不覆盖已初始化状态', () async {
-    ChapterProvider.upStyle();
-    ChapterProvider.upViewSize(400, 800);
-    final width = ChapterProvider.viewWidth;
-    final scale = ChapterProvider.textScaleFactor;
-
-    ChapterProvider.ensureInitializedForPreview(
-      999,
-      999,
-      textScaleFactor: 4.0,
-    );
-
-    expect(ChapterProvider.viewWidth, width);
-    expect(ChapterProvider.textScaleFactor, scale);
-  });
-
   test('shareLayout=true 时排版读 shareConfig', () async {
     final shared = Config(titleTopSpacing: 44, paddingLeft: 12);
     ReadBookConfig.shareConfig = shared;

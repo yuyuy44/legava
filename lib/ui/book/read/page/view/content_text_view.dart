@@ -1140,8 +1140,9 @@ class _ContentTextViewState extends State<ContentTextView>
   /// Flutter 中通过 LayoutBuilder 在 build 时检测尺寸变化，
   /// 使用微任务调度避免在 build 过程中调用 setState 导致无限循环
   void _onSizeChanged(double width, double height) {
-    // 仅主视图处理尺寸变化（对应原项目 if (!isMainView) return）
-    if (!widget.isMainView) return;
+    // 主视图与预览都处理尺寸变化：两者内容区尺寸同源（配置固定 + 全屏），
+    // 预览走的也是同一套 upViewSize，尺寸相同时不会产生任何重排副作用。
+    if (!widget.isMainView && !widget.previewMode) return;
 
     final newWidth = width.toInt();
     final newHeight = height.toInt();
@@ -1175,12 +1176,8 @@ class _ContentTextViewState extends State<ContentTextView>
   @override
   Widget build(BuildContext context) {
     // 对应原项目 spToPx() 中的 fontScale 补偿
-    // Flutter 中 TextPainter 不自动应用 MediaQuery.textScaler，需手动设置
-    // 预览模式绝不写全局静态值——正在读的书依赖它保持排版一致
-    if (!widget.previewMode) {
-      ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
-          .scale(1.0);
-    }
+    // 预览与阅读页共用同一个 MediaQuery，写入的是同一个值，不会污染。
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {

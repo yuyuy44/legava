@@ -532,24 +532,6 @@ class ChapterProvider {
     _calculateTextHeight();
   }
 
-  /// 为样式预览做静默初始化：只在排版引擎尚未初始化时执行。
-  ///
-  /// 与 upStyle 的区别：不发事件、不加载字体、不做异步墨迹预热，
-  /// 也不触碰正在阅读的书的排版状态（已初始化时直接返回）。
-  static void ensureInitializedForPreview(
-    int width,
-    int height, {
-    required double textScaleFactor,
-  }) {
-    if (contentPaint != null && viewWidth > 0 && viewHeight > 0) return;
-    if (width <= 0 || height <= 0) return;
-    ChapterProvider.textScaleFactor = textScaleFactor;
-    viewWidth = width;
-    viewHeight = height;
-    _applyStyleSync();
-    upLayout();
-  }
-
   /// 异步测量标点的墨迹边界并在就绪后重排
   ///
   /// 排版是同步的、拿不到异步测量结果，所以走"预热 + 重排"：首次排版时缓存
