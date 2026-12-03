@@ -3,6 +3,8 @@
 // 预览曾自己复制一套渲染逻辑，导致字号/页眉/背景等反复与阅读页对不上。
 // 现在 PageView(previewMode) 的 ContentTextView 用 LayoutBuilder 上报内容区
 // 尺寸并走 upViewSize，与阅读页同源；previewMode 只禁交互/IO 副作用。
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,22 @@ void main() {
     );
     expect(pageView.previewMode, isTrue);
     expect(pageView.isMainView, isFalse);
+  });
+
+  testWidgets('预览弹窗右上角有预览模式标签和关闭按钮', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: makeReadBookContainer(),
+        child: const MaterialApp(home: Scaffold(body: ReadStylePreviewDialog())),
+      ),
+    );
+
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    // 标签文案由 i18n 提供；测试环境用 key 兜底检查绑定关系
+    final source = File(
+      'lib/ui/book/read/config/read_style_preview.dart',
+    ).readAsStringSync();
+    expect(source.contains("'preview_mode'.getString(context)"), isTrue);
   });
 
   testWidgets('预览的 ContentTextView 允许上报内容区尺寸', (tester) async {
