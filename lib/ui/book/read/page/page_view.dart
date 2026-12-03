@@ -713,15 +713,38 @@ class PageViewState extends ConsumerState<PageView> {
   /// 根据提示类型构建对应的 Widget（对应原项目 upTipStyle 中各 tipView 赋值逻辑）
   /// 解析页眉页脚自定义模板（对应上游 Config.tip*Template）
   ///
-  /// 支持 {time} / {battery} / {chapterTitle} / {page} 占位符；
-  /// 模板为空返回 null（走类型渲染）。
+  /// 中文占位符与上游 ReaderInfoTemplate 一致；英文占位符为本端既有格式，
+  /// 两套都支持以免升级后旧模板失效。模板为空返回 null（走类型渲染）。
   String? _resolveTipTemplate(String? template) {
     if (template == null || template.isEmpty) return null;
-    return template
-        .replaceAll('{time}', _formatTime(DateTime.now()))
-        .replaceAll('{battery}', '$battery%')
-        .replaceAll('{chapterTitle}', textPage.title)
-        .replaceAll('{page}', _getPageText());
+    final time = _formatTime(DateTime.now());
+    final pageText = _getPageText();
+    final bookName = ref.read(readBookProvider).book?.name ?? '';
+    final chapterNo = '${textPage.chapterIndex + 1}';
+    final chapterTotal = '${textPage.chapterSize}';
+    final replacements = <String, String>{
+      // 上游中文占位符
+      '{书名}': bookName,
+      '{章节}': textPage.title,
+      '{时间}': time,
+      '{电量}': '$battery%',
+      '{电量图标数值}': '$battery%',
+      '{页码}': pageText,
+      '{总页数}': pageText,
+      '{阅读进度}': textPage.readProgress,
+      '{章节序号}': chapterNo,
+      '{章节总数}': chapterTotal,
+      // 本端既有英文占位符
+      '{time}': time,
+      '{battery}': '$battery%',
+      '{chapterTitle}': textPage.title,
+      '{page}': pageText,
+    };
+    var result = template;
+    replacements.forEach((key, value) {
+      result = result.replaceAll(key, value);
+    });
+    return result;
   }
 
   Widget _buildTipWidget(int tipType, Color tipColor, {String? template}) {

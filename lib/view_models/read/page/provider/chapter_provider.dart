@@ -1731,14 +1731,13 @@ class ChapterProvider {
         // 最后一行（对应原项目 Line 558-574）
         textLine.text = lineText;
 
-        // 标题x轴居中
-        final startX =
-            isTitle &&
-                (ReadBookConfig().isMiddleTitle ||
-                    emptyContent ||
-                    isVolumeTitle)
-            ? (visibleWidth - desiredWidth) / 2
-            : 0.0;
+        // 标题 x 轴：右对齐 > 居中 > 左对齐（对应上游 isRightTitle/isMiddleTitle）
+        final startX = _titleStartX(
+          isTitle: isTitle,
+          desiredWidth: desiredWidth,
+          emptyContent: emptyContent,
+          isVolumeTitle: isVolumeTitle,
+        );
 
         _addCharsToLineNatural(
           book: book,
@@ -1756,9 +1755,16 @@ class ChapterProvider {
       } else {
         // 中间行（对应原项目 Line 576-595）
         if (isTitle &&
-            (ReadBookConfig().isMiddleTitle || emptyContent || isVolumeTitle)) {
-          // 标题居中
-          final startX = (visibleWidth - desiredWidth) / 2;
+            (ReadBookConfig().isMiddleTitle ||
+                ReadBookConfig().isRightTitle ||
+                emptyContent ||
+                isVolumeTitle)) {
+          final startX = _titleStartX(
+            isTitle: isTitle,
+            desiredWidth: desiredWidth,
+            emptyContent: emptyContent,
+            isVolumeTitle: isVolumeTitle,
+          );
           _addCharsToLineNatural(
             book: book,
             absStartX: absStartX,
@@ -2040,6 +2046,24 @@ class ChapterProvider {
     }
 
     return (absStartX, durY + textHeight * paragraphSpacing / 10);
+  }
+
+  /// 标题起始 x：右对齐 > 居中 > 左对齐
+  /// 空内容/卷标题沿用原项目的居中规则，不受 titleMode 影响。
+  static double _titleStartX({
+    required bool isTitle,
+    required double desiredWidth,
+    required bool emptyContent,
+    required bool isVolumeTitle,
+  }) {
+    if (!isTitle) return 0.0;
+    if (ReadBookConfig().isRightTitle && !emptyContent && !isVolumeTitle) {
+      return (visibleWidth - desiredWidth).clamp(0.0, visibleWidth).toDouble();
+    }
+    if (ReadBookConfig().isMiddleTitle || emptyContent || isVolumeTitle) {
+      return (visibleWidth - desiredWidth) / 2;
+    }
+    return 0.0;
   }
 
   /// 自然排列（对应原项目 Line 742-765）

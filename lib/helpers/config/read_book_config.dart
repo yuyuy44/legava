@@ -764,6 +764,9 @@ class ReadBookConfig {
   /// 标题是否居中（对应原项目 ReadBookConfig.isMiddleTitle Line 310）
   bool get isMiddleTitle => titleMode == 1;
 
+  /// 标题是否右对齐（对应原项目 ReadBookConfig.isRightTitle）
+  bool get isRightTitle => titleMode == 3;
+
   /// 文本两端对齐（对应原项目 ReadBookConfig.textFullJustify Line 233）
   bool get textFullJustify =>
       _prefs.getBool(PreferKey.textFullJustify) ?? true;

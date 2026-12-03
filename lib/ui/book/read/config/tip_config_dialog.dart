@@ -35,6 +35,8 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   late int _titleSize;
   late int _titleTopSpacing;
   late int _titleBottomSpacing;
+  /// 章节名颜色，0 = 跟随正文（对应原项目 titleColor）
+  late int _titleColor;
 
   /// 标题字体路径（空 = 跟随正文字体，对应原项目 ReadBookConfig.titleFont）
   late String _titleFont;
@@ -127,6 +129,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     MapEntry('align_left', 0),
     MapEntry('title_center', 1),
     MapEntry('hide', 2),
+    MapEntry('right', 3),
   ];
 
   // ==================== 页眉显示模式 ====================
@@ -169,6 +172,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _titleSize = config.titleSize;
     _titleTopSpacing = config.titleTopSpacing;
     _titleBottomSpacing = config.titleBottomSpacing;
+    _titleColor = config.titleColor;
     _titleFont = ReadBookConfig().titleFont;
     _titleBold = ReadBookConfig().titleBold;
     _titleLineSpacingExtra = ReadBookConfig().titleLineSpacingExtra;
@@ -245,6 +249,18 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                             value: _titleFontWeightOptions()[_titleBold + 1],
                             textColor: textColor,
                             onTap: _showTitleFontWeightSelect,
+                          ),
+                          // 章节名颜色（对应原项目 llTitleColor）
+                          _buildColorRow(
+                            label: 'title_color'.getString(context),
+                            presets: _tipColorPresets,
+                            currentValue: _titleColor,
+                            textColor: textColor,
+                            onChanged: (value) {
+                              setState(() => _titleColor = value);
+                              ReadBookConfig.durConfig.titleColor = value;
+                              _saveTitleConfig();
+                            },
                           ),
                           // 标题行距（对应原项目 dsbTitleLineSpacing）
                           _buildSliderRow(
@@ -394,18 +410,33 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                             currentValue: _tipHeaderLeft,
                             textColor: textColor,
                             onChanged: (value) => _setHeaderTip(0, value),
+                            template: ReadBookConfig.durConfig.tipHeaderLeftTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipHeaderLeftTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildTipContentRow(
                             label: 'align_middle'.getString(context),
                             currentValue: _tipHeaderMiddle,
                             textColor: textColor,
                             onChanged: (value) => _setHeaderTip(1, value),
+                            template: ReadBookConfig.durConfig.tipHeaderMiddleTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipHeaderMiddleTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildTipContentRow(
                             label: 'right_side'.getString(context),
                             currentValue: _tipHeaderRight,
                             textColor: textColor,
                             onChanged: (value) => _setHeaderTip(2, value),
+                            template: ReadBookConfig.durConfig.tipHeaderRightTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipHeaderRightTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildDivider(),
                           // 页脚设置
@@ -429,18 +460,33 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                             currentValue: _tipFooterLeft,
                             textColor: textColor,
                             onChanged: (value) => _setFooterTip(0, value),
+                            template: ReadBookConfig.durConfig.tipFooterLeftTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipFooterLeftTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildTipContentRow(
                             label: 'align_middle'.getString(context),
                             currentValue: _tipFooterMiddle,
                             textColor: textColor,
                             onChanged: (value) => _setFooterTip(1, value),
+                            template: ReadBookConfig.durConfig.tipFooterMiddleTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipFooterMiddleTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildTipContentRow(
                             label: 'right_side'.getString(context),
                             currentValue: _tipFooterRight,
                             textColor: textColor,
                             onChanged: (value) => _setFooterTip(2, value),
+                            template: ReadBookConfig.durConfig.tipFooterRightTemplate,
+                            onTemplateChanged: (v) {
+                              ReadBookConfig.durConfig.tipFooterRightTemplate = v;
+                              _saveConfig();
+                            },
                           ),
                           _buildDivider(),
                           // 颜色设置
@@ -864,33 +910,51 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     required int currentValue,
     required Color textColor,
     required ValueChanged<int> onChanged,
+    String? template,
+    ValueChanged<String?>? onTemplateChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: GestureDetector(
-        onTap: () => _showTipContentSelector(label, currentValue, onChanged),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 72,
-              child: Text(
-                label,
-                style: TextStyle(color: textColor, fontSize: 13),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () => _showTipContentSelector(label, currentValue, onChanged),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(
+                      label,
+                      style: TextStyle(color: textColor, fontSize: 13),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      (_tipNameKeys[currentValue] ?? 'none_value')
+                          .getString(context),
+                      style: TextStyle(color: textColor, fontSize: 13),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: textColor.withValues(alpha: 0.5),
+                    size: 18,
+                  ),
+                ],
               ),
             ),
-            Expanded(
-              child: Text(
-                (_tipNameKeys[currentValue] ?? 'none_value').getString(context),
-                style: TextStyle(color: textColor, fontSize: 13),
-              ),
+          ),
+          // 模板编辑入口（对应上游 editTemplate）
+          if (onTemplateChanged != null)
+            IconButton(
+              icon: Icon(Icons.edit_outlined, size: 16, color: textColor),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              tooltip: 'reader_info_template'.getString(context),
+              onPressed: () => _showTemplateEditor(label, template, onTemplateChanged),
             ),
-            Icon(
-              Icons.chevron_right,
-              color: textColor.withValues(alpha: 0.5),
-              size: 18,
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -1211,6 +1275,80 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
       _tipFooterRight = ReadTipConfig.none;
       ReadBookConfig.durConfig.tipFooterRight = ReadTipConfig.none;
     }
+  }
+
+  /// 编辑页眉页脚模板（对应上游 editTemplate）
+  ///
+  /// 占位符与 page_view._resolveTipTemplate 一致：中文占位符对齐上游，
+  /// 英文占位符为本端既有格式。空串表示清除模板，回退到类型渲染。
+  void _showTemplateEditor(
+    String label,
+    String? template,
+    ValueChanged<String?> onSave,
+  ) {
+    final controller = TextEditingController(text: template ?? '');
+    const placeholders = <String>[
+      '{书名}', '{章节}', '{时间}', '{电量}', '{页码}',
+      '{总页数}', '{阅读进度}', '{章节序号}', '{章节总数}',
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('reader_info_template'.getString(context)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: placeholders.join(' '),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: placeholders
+                    .map(
+                      (p) => ActionChip(
+                        label: Text(p, style: const TextStyle(fontSize: 11)),
+                        onPressed: () {
+                          final pos = controller.selection.baseOffset;
+                          final insertPos = pos < 0 ? controller.text.length : pos;
+                          controller.text = controller.text.substring(0, insertPos) +
+                              p +
+                              controller.text.substring(insertPos);
+                          controller.selection = TextSelection.collapsed(
+                            offset: insertPos + p.length,
+                          );
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('cancel'.getString(context)),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              onSave(value.isEmpty ? null : value);
+              Navigator.pop(ctx);
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 显示提示内容选择器（对应原项目选择提示类型的弹窗）
