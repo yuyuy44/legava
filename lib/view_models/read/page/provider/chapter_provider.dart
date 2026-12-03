@@ -493,7 +493,19 @@ class ChapterProvider {
       ),
     );
 
-    // 创建 TextPainter
+    _applyStyleSync();
+
+    // 标点挤压依赖真实墨迹边界：异步预热缓存，完成后会再触发一次重排。
+    // 必须走 ensureInkBounds 以和排版侧共享同一次测量——否则两边各起一轮、
+    // 互相覆盖测量器，既慢又可能反复触发重排。
+    unawaited(ensureInkBounds());
+
+    upLayout();
+  }
+
+  /// 样式的同步部分：创建 painters、算间距/字号/缩进。
+  /// 供 upStyle 与预览的静默初始化共用。
+  static void _applyStyleSync() {
     _createTextPainters();
 
     // 间距 - 用共享排版感知的 config（shareLayout 关闭时为当前样式配置）
@@ -517,14 +529,24 @@ class ChapterProvider {
         ? _measureIndentWidth(bodyIndent)
         : 0.0;
 
-    // 计算文本高度
     _calculateTextHeight();
+  }
 
-    // 标点挤压依赖真实墨迹边界：异步预热缓存，完成后会再触发一次重排。
-    // 必须走 ensureInkBounds 以和排版侧共享同一次测量——否则两边各起一轮、
-    // 互相覆盖测量器，既慢又可能反复触发重排。
-    unawaited(ensureInkBounds());
-
+  /// 为样式预览做静默初始化：只在排版引擎尚未初始化时执行。
+  ///
+  /// 与 upStyle 的区别：不发事件、不加载字体、不做异步墨迹预热，
+  /// 也不触碰正在阅读的书的排版状态（已初始化时直接返回）。
+  static void ensureInitializedForPreview(
+    int width,
+    int height, {
+    required double textScaleFactor,
+  }) {
+    if (contentPaint != null && viewWidth > 0 && viewHeight > 0) return;
+    if (width <= 0 || height <= 0) return;
+    ChapterProvider.textScaleFactor = textScaleFactor;
+    viewWidth = width;
+    viewHeight = height;
+    _applyStyleSync();
     upLayout();
   }
 

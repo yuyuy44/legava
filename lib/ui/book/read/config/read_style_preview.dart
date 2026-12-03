@@ -49,7 +49,17 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
       final sampleText = 'read_style_preview_sample'.getString(context);
       final bookName = 'example'.getString(context);
       final unavailable = 'read_style_preview_unavailable'.getString(context);
-      unawaited(_buildPage(sampleTitle, sampleText, bookName, unavailable));
+      final size = MediaQuery.sizeOf(context);
+      final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+      unawaited(_buildPage(
+        sampleTitle,
+        sampleText,
+        bookName,
+        unavailable,
+        size.width.toInt(),
+        size.height.toInt(),
+        textScale,
+      ));
     });
   }
 
@@ -59,13 +69,17 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
     String sampleText,
     String bookName,
     String unavailable,
+    int width,
+    int height,
+    double textScale,
   ) async {
-    // 排版引擎未初始化（阅读页从未打开）时不能硬跑，否则 contentPaint 为 null
-    if (ChapterProvider.contentPaintTextHeight <= 0) {
-      if (mounted) setState(() => _error = unavailable);
-      return;
-    }
     try {
+      // 没打开过书时排版引擎尚未初始化——静默初始化（不发事件、不污染阅读）
+      ChapterProvider.ensureInitializedForPreview(
+        width,
+        height,
+        textScaleFactor: textScale,
+      );
       final chapter = await ChapterProvider.getTextChapter(
         book: Book(bookUrl: 'preview://style', name: bookName),
         bookChapter: BookChapter(index: 0, title: sampleTitle),
