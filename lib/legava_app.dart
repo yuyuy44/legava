@@ -169,11 +169,23 @@ class _LegavaAppState extends State<LegavaApp>
                 // iOS 系统画中画：pip_kit 要求 PipHost 挂在 Navigator 之上，
                 // 用于承载浮窗内容（Android 走自己的原生 PiP，不需要）
                 builder: (context, child) {
-                  final content = child ?? const SizedBox.shrink();
+                  var content = child ?? const SizedBox.shrink();
                   if (defaultTargetPlatform == TargetPlatform.iOS) {
-                    return PipHost(child: content);
+                    content = PipHost(child: content);
                   }
-                  return content;
+                  // 全局字体大小（对应原项目 AppContextWrapper.fontScale）：
+                  // fontScale 存 0~16（÷10），0 或超出 0.8~1.6 时跟随系统。
+                  // 阅读页也从 MediaQuery 读这个值，与上游 spToPx 一致。
+                  final configured = AppConfig.instance.fontScale / 10.0;
+                  final scale = configured >= 0.8 && configured <= 1.6
+                      ? configured
+                      : MediaQuery.textScalerOf(context).scale(1.0);
+                  return MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(scale),
+                    ),
+                    child: content,
+                  );
                 },
                 routerConfig: appRouter,
                 theme: ThemeAdapter.lightTheme,

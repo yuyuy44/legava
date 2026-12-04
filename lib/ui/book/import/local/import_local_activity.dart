@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_drop/file_selector.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
+import 'package:legava/ui/file/file_picker_dialog.dart';
+import 'package:legava/ui/file/handle_file_contract.dart';
 import 'package:legava/ui/widget/shared_file_drop_target.dart'
     show handleNonBookDropToSharedFiles;
 import 'package:flutter_localization/flutter_localization.dart';
@@ -178,8 +180,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       // iOS 走应用内文件管理器（系统文件管理器不支持选文件夹）
       IconButton(
         icon: const Icon(Icons.folder_open),
-        onPressed: _pickDirectory,
-        tooltip: 'select_folder'.getString(context),
+        onPressed: _showImportSourceDialog,
+        tooltip: 'select_file'.getString(context),
       ),
       // 排序 - 对应原项目 menu_sort
       PopupMenuButton<int>(
@@ -358,25 +360,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            // 选择文件夹（iOS 走应用内文件管理器）
+            // 导入文件（对齐原项目：单入口弹出来源选择窗口，
+            // 可选系统文件管理器 / 内部文件管理器，目录同理）
             ElevatedButton.icon(
-              onPressed: _pickDirectory,
-              icon: const Icon(Icons.folder_open),
-              label: Text('select_folder'.getString(context)),
+              onPressed: _showImportSourceDialog,
+              icon: const Icon(Icons.file_open),
+              label: Text('select_file'.getString(context)),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 16,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // 选择多个文件（备选方式）
-            OutlinedButton.icon(
-              onPressed: _pickMultipleFiles,
-              icon: const Icon(Icons.library_books),
-              label: Text('select_multiple_files'.getString(context)),
-              style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
                   vertical: 16,
@@ -692,25 +682,101 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     }
   }
 
+  /// 导入来源选择窗口（对齐原项目 HandleFileActivity）
+  ///
+  /// 单入口：系统/内部文件管理器选文件，或系统/内部文件管理器选文件夹。
+  /// 文件走多文件导入，文件夹走目录浏览。
+  Future<void> _showImportSourceDialog() async {
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('select_file'.getString(context)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.folder_open),
+              title: Text('sys_file_picker'.getString(context)),
+              onTap: () => Navigator.pop(context, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.storage),
+              title: Text('app_file_picker'.getString(context)),
+              onTap: () => Navigator.pop(context, 1),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder),
+              title: Text('sys_folder_picker'.getString(context)),
+              onTap: () => Navigator.pop(context, 2),
+            ),
+            ListTile(
+              leading: const Icon(Icons.folder_special),
+              title: Text('app_folder_picker'.getString(context)),
+              onTap: () => Navigator.pop(context, 3),
+            ),
+          ],
+        ),
+      ),
+    );
+    switch (choice) {
+      case 0:
+        await _pickMultipleFiles();
+      case 1:
+        await _pickInternalFiles();
+      case 2:
+        await _pickDirectory();
+      case 3:
+        await _pickInternalDirectory();
+    }
+  }
+
+  /// 内部文件管理器选目录（对应原项目 App 文件夹选择器）
+  Future<void> _pickInternalDirectory() async {
+    final path = await showDialog<String>(
+      context: context,
+      builder: (context) => FilePickerDialog(
+        mode: HandleFileContract.dir,
+        callback: _FilePickerCallback((p) => Navigator.pop(context, p)),
+      ),
+    );
+    if (path != null) await _openDirectory(path);
+  }
+
+  /// 内部文件管理器选文件（对应原项目 App 文件选择器）
+  Future<void> _pickInternalFiles() async {
+    final path = await showDialog<String>(
+      context: context,
+      builder: (context) => FilePickerDialog(
+        mode: HandleFileContract.file,
+        allowExtensions: _supportedExtensions,
+        callback: _FilePickerCallback((p) => Navigator.pop(context, p)),
+      ),
+    );
+    if (path != null) await _importFile(path);
+  }
+
   /// 选择文件夹 - 对应原项目 menu_select_folder
   Future<void> _pickDirectory() async {
     try {
       final directoryPath = await pickDirectory(context);
 
-      if (directoryPath != null) {
-        _rootPath = directoryPath;
-        _currentDirPath = directoryPath;
-        _pathStack.clear();
-        _currentPathText = path.basename(directoryPath) + path.separator;
-        _selectedItems.clear();
-        _isEmpty = false;
-        await _loadDirectory(directoryPath);
-      }
+      if (directoryPath != null) await _openDirectory(directoryPath);
     } catch (e) {
       if (mounted) {
         AppToast.showMessage(I18nFmt.selectFolderFailedArg(e));
       }
     }
+  }
+
+  /// 打开目录作为浏览根（系统/内部选择器共用）
+  Future<void> _openDirectory(String directoryPath) async {
+    _rootPath = directoryPath;
+    _currentDirPath = directoryPath;
+    _pathStack.clear();
+    _currentPathText = path.basename(directoryPath) + path.separator;
+    _selectedItems.clear();
+    _isEmpty = false;
+    await _loadDirectory(directoryPath);
   }
 
   /// 选择多个文件（备选方式）
@@ -1194,4 +1260,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     }
     return booksDir;
   }
+}
+
+/// 内部文件选择器回调（对齐原项目 FilePickerCallbackImpl）
+class _FilePickerCallback implements FilePickerCallback {
+  final void Function(String?) _callback;
+
+  _FilePickerCallback(this._callback);
+
+  @override
+  void onResult(String? path) => _callback(path);
 }
