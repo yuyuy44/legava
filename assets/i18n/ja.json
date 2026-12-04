@@ -1386,8 +1386,6 @@
   "imm_navigation_bar": "immersion navigation bar",
   "imm_navigation_bar_s": "The navigation bar becomes transparent",
   "immersion_status_bar": "Immersive status bar",
-  "immersive_navigation_bar": "没入型ナビゲーションバー",
-  "immersive_status_bar": "没入型ステータスバー",
   "import_book_failed_format": "書籍のインポートに失敗しました\n%s",
   "import_book_per": "Import local books requires storage permission",
   "import_book_source": "Import book sources",

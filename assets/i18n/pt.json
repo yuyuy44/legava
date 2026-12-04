@@ -1386,8 +1386,6 @@
   "imm_navigation_bar": "barra de navegação de imersão",
   "imm_navigation_bar_s": "A barra de navegação fica transparente",
   "immersion_status_bar": "Barra de status imersiva",
-  "immersive_navigation_bar": "Barra de navegação imersiva",
-  "immersive_status_bar": "Barra de status imersiva",
   "import_book_failed_format": "Falha ao importar livro\n%s",
   "import_book_per": "Importação de livros locais requer permissão de armazenamento",
   "import_book_source": "Importar as fontes de livro",

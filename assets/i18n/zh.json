@@ -1383,8 +1383,6 @@
   "imm_navigation_bar": "沉浸式导航栏",
   "imm_navigation_bar_s": "导航栏颜色透明",
   "immersion_status_bar": "沉浸式状态栏",
-  "immersive_navigation_bar": "沉浸式导航栏",
-  "immersive_status_bar": "沉浸式状态栏",
   "import_book_failed_format": "导入书籍失败\n%s",
   "import_book_per": "导入本地书籍需要存储权限",
   "import_book_source": "导入书源",
