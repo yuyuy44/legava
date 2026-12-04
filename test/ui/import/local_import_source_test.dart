@@ -11,15 +11,12 @@ void main() {
       'lib/ui/book/import/local/import_local_activity.dart',
     );
     expect(src.contains('_showImportSourceDialog'), isTrue);
-    // 四个来源：系统/内部文件、系统/内部文件夹
-    for (final key in [
-      'sys_file_picker',
-      'app_file_picker',
-      'sys_folder_picker',
-      'app_folder_picker',
-    ]) {
+    // 只两项：系统文件管理器 / 内部文件管理器
+    for (final key in ['sys_file_picker', 'app_file_picker']) {
       expect(src.contains("'$key'"), isTrue, reason: key);
     }
+    // 单入口：AppBar folder 图标与空态按钮共用同一个弹窗
+    expect(src.contains('_showFolderSourceDialog'), isFalse);
     // 空态不再有独立的「选择文件夹」「选择多个文件」两个按钮
     expect(src.contains("label: Text('select_multiple_files'"), isFalse);
   });
@@ -28,7 +25,6 @@ void main() {
     final src = read(
       'lib/ui/book/import/local/import_local_activity.dart',
     );
-    expect(src.contains('mode: HandleFileContract.dir'), isTrue);
     expect(src.contains('mode: HandleFileContract.file'), isTrue);
     expect(src.contains('implements FilePickerCallback'), isTrue);
   });

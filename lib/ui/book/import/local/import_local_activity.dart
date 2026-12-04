@@ -704,16 +704,6 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               title: Text('app_file_picker'.getString(context)),
               onTap: () => Navigator.pop(context, 1),
             ),
-            ListTile(
-              leading: const Icon(Icons.folder),
-              title: Text('sys_folder_picker'.getString(context)),
-              onTap: () => Navigator.pop(context, 2),
-            ),
-            ListTile(
-              leading: const Icon(Icons.folder_special),
-              title: Text('app_folder_picker'.getString(context)),
-              onTap: () => Navigator.pop(context, 3),
-            ),
           ],
         ),
       ),
@@ -723,23 +713,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         await _pickMultipleFiles();
       case 1:
         await _pickInternalFiles();
-      case 2:
-        await _pickDirectory();
-      case 3:
-        await _pickInternalDirectory();
     }
-  }
-
-  /// 内部文件管理器选目录（对应原项目 App 文件夹选择器）
-  Future<void> _pickInternalDirectory() async {
-    final path = await showDialog<String>(
-      context: context,
-      builder: (context) => FilePickerDialog(
-        mode: HandleFileContract.dir,
-        callback: _FilePickerCallback((p) => Navigator.pop(context, p)),
-      ),
-    );
-    if (path != null) await _openDirectory(path);
   }
 
   /// 内部文件管理器选文件（对应原项目 App 文件选择器）
