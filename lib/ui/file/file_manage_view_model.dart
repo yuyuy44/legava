@@ -12,6 +12,8 @@ import 'dart:async';
 import 'dart:io';
 import 'package:legava/helpers/file/storage_root.dart'; // resolveAppFilesRoot（仅应用内部目录）
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/archive_utils.dart';
+import 'package:legava/utils/file_utils.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'file_manage_view_model.g.dart';
@@ -224,6 +226,141 @@ class FileManageViewModel extends _$FileManageViewModel {
       return e.toString();
     }
   }
+
+  /// 在当前目录新建空文件（对齐主流文件管理器）
+  Future<String?> createFile(String name) async {
+    final trimmed = name.trim();
+    final parent = lastDir;
+    if (parent == null ||
+        trimmed.isEmpty ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\') ||
+        trimmed.contains(Platform.pathSeparator)) {
+      return AppI18n.t('invalid_folder_name');
+    }
+    final target = File(p.join(parent.path, trimmed));
+    try {
+      if (await target.exists() || await Directory(target.path).exists()) {
+        return AppI18n.t('invalid_folder_name');
+      }
+      await target.create(recursive: false);
+      await upLastDir();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// 重命名（目录与文件共用）
+  Future<String?> rename(FileSystemEntity entity, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty ||
+        trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\') ||
+        trimmed.contains(Platform.pathSeparator)) {
+      return AppI18n.t('invalid_folder_name');
+    }
+    final target = p.join(p.dirname(entity.path), trimmed);
+    try {
+      if (target == entity.path) return null;
+      if (await FileSystemEntity.type(target) != FileSystemEntityType.notFound) {
+        return AppI18n.t('invalid_folder_name');
+      }
+      if (!await FileUtils.rename(entity, FileSystemEntity.isDirectorySync(entity.path)
+          ? Directory(target)
+          : File(target))) {
+        return AppI18n.t('error_read_file');
+      }
+      await upLastDir();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// 复制/剪切若干项到当前目录；返回第一个错误文本。
+  /// [cut] 为 true 时先复制再删源（跨目录安全）。
+  Future<String?> pasteItems(List<String> sourcePaths, {required bool cut}) async {
+    final parent = lastDir;
+    if (parent == null) return AppI18n.t('error_read_file');
+    String? firstError;
+    for (final src in sourcePaths) {
+      try {
+        final name = p.basename(src);
+        var target = p.join(parent.path, name);
+        // 同名时生成一个唯一名，避免覆盖
+        if (await FileSystemEntity.type(target) != FileSystemEntityType.notFound) {
+          final dot = name.lastIndexOf('.');
+          final base = dot > 0 ? name.substring(0, dot) : name;
+          final ext = dot > 0 ? name.substring(dot) : '';
+          var i = 1;
+          while (await FileSystemEntity.type(target) !=
+              FileSystemEntityType.notFound) {
+            target = p.join(parent.path, '$base ($i)$ext');
+            i++;
+          }
+        }
+        final isDir = await FileSystemEntity.isDirectory(src);
+        final ok = isDir
+            ? await FileUtils.copyDirectory(Directory(src), Directory(target))
+            : await FileUtils.copyFile(src, target);
+        if (!ok) {
+          firstError ??= AppI18n.t('error_read_file');
+          continue;
+        }
+        if (cut) {
+          await (isDir ? Directory(src) : File(src)).delete(recursive: true);
+        }
+      } catch (e) {
+        firstError ??= e.toString();
+      }
+    }
+    await upLastDir();
+    return firstError;
+  }
+
+  /// 压缩若干项到当前目录（zip）
+  Future<String?> zipItems(List<String> sourcePaths, String zipName) async {
+    final parent = lastDir;
+    if (parent == null) return AppI18n.t('error_read_file');
+    final name = zipName.trim().isEmpty ? 'archive' : zipName.trim();
+    final target = p.join(parent.path, name.endsWith('.zip') ? name : '$name.zip');
+    try {
+      if (sourcePaths.length == 1) {
+        await ArchiveUtils.zip(sourcePaths.first, target);
+      } else {
+        await ArchiveUtils.zipFiles(sourcePaths, target);
+      }
+      await upLastDir();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// 解压 zip 到当前目录
+  Future<String?> unzipFile(File file) async {
+    final parent = lastDir;
+    if (parent == null) return AppI18n.t('error_read_file');
+    try {
+      final dest = p.join(parent.path, p.basenameWithoutExtension(file.path));
+      await ArchiveUtils.unzip(file.path, dest);
+      await upLastDir();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// 导入系统文件到当前目录（返回错误文本）
+  Future<String?> importFiles(List<String> sourcePaths) => pasteItems(
+    sourcePaths,
+    cut: false,
+  );
 }
 
 

@@ -45,6 +45,7 @@ import 'ui/rss/read/rss_js_actions_impl.dart'; // RssJsActionsImpl
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'receivers/shared_receiver_activity.dart'; // SharedReceiverActivity
 import 'receivers/ios_file_receiver.dart'; // iOS 外部文件打开
+import 'receivers/android_share_receiver.dart'; // Android 外部文件分享
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
 import 'services/tts_read_aloud_service.dart'; // 系统TTS朗读服务
@@ -203,6 +204,8 @@ void main() async {
   });
   // iOS 文件 URL 不走 app_links，需要单独从 AppDelegate 接收
   IosFileReceiver.register();
+  // Android ACTION_SEND/SEND_MULTIPLE 文件分享（与文本 deep link 分开处理）
+  AndroidShareReceiver.register();
 
   runApp(
     // 将外部创建的容器注入 widget 树；该容器不会被自动 dispose，

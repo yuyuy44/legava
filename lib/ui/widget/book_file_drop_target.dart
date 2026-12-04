@@ -14,6 +14,7 @@ import 'package:flutter_localization/flutter_localization.dart'; // getString �
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_drop/desktop_drop.dart';
 
+import 'package:legava/constants/app_log.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/utils/book_import_helper.dart';
 
@@ -24,6 +25,7 @@ class BookFileDropTarget extends ConsumerStatefulWidget {
     required this.child,
     this.onImported,
     this.enabled = true,
+    this.onNonBookFiles,
   });
 
   /// 被包裹的页面内容
@@ -34,6 +36,11 @@ class BookFileDropTarget extends ConsumerStatefulWidget {
 
   /// 是否启用拖放
   final bool enabled;
+
+  /// 非书籍文件（源/字体/文本等）的处理器。
+  /// 书架等页面传它把文件交给「接收分享」窗口；
+  /// 为 null 时沿用旧的「不支持的文件类型」提示。
+  final Future<void> Function(List<FileDropItem> items)? onNonBookFiles;
 
   @override
   ConsumerState<BookFileDropTarget> createState() => _BookFileDropTargetState();
@@ -112,35 +119,61 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
   Future<void> _importDropped(List<FileDropItem> items) async {
     final unsupported = <String>[];
     final imported = <String>[];
+    final nonBooks = <FileDropItem>[];
+
+    // 先按扩展名分流：书籍走导入；其余交给宿主（接收分享窗口）
+    for (final item in items) {
+      if (!isSupportedBookFile(item.name)) nonBooks.add(item);
+    }
 
     // 导入期间暂停数据库 watch 监听，避免读写锁竞争
-    ref.read(bookshelfViewModelProvider.notifier).stopListening();
+    final notifier = ref.read(bookshelfViewModelProvider.notifier);
+    notifier.stopListening();
 
     var failCount = 0;
-    for (final item in items) {
-      try {
-        final saved = await importDroppedItem(item);
-        if (saved == null) {
-          unsupported.add(item.name);
-        } else {
-          imported.add(saved);
+    try {
+      for (final item in items) {
+        if (!isSupportedBookFile(item.name)) continue;
+        try {
+          final saved = await importDroppedItem(item);
+          if (saved == null) {
+            unsupported.add(item.name);
+          } else {
+            imported.add(saved);
+          }
+        } catch (_) {
+          failCount++;
         }
-      } catch (_) {
-        failCount++;
+      }
+    } finally {
+      // stopListening 后必须恢复，否则拖入失败也会让书架永久停止刷新
+      notifier.startListening();
+    }
+
+    // 非书籍文件交给宿主处理（如接收分享窗口）
+    if (nonBooks.isNotEmpty) {
+      try {
+        await widget.onNonBookFiles?.call(nonBooks);
+      } catch (e) {
+        AppLog().put('非书籍拖入处理失败', error: e);
       }
     }
 
-    ref.read(bookshelfViewModelProvider.notifier).startListening();
-    await ref.read(bookshelfViewModelProvider.notifier).loadBooks();
-
-    if (!mounted) return;
-    _showResultSnackBar(
-      imported: imported,
-      unsupported: unsupported,
-      failCount: failCount,
-    );
-    if (imported.isNotEmpty) {
-      await widget.onImported?.call(imported);
+    try {
+      await notifier.loadBooks();
+      if (!mounted) return;
+      _showResultSnackBar(
+        imported: imported,
+        unsupported: unsupported,
+        failCount: failCount,
+      );
+      if (imported.isNotEmpty) {
+        await widget.onImported?.call(imported);
+      }
+    } catch (e) {
+      // 刷新/回调失败不应冒泡到插件的 onDrop（会导致 releaseDropSession
+      // 抛错甚至闪退），记日志即可。
+      AppLog().put('拖入后刷新书架失败', error: e);
     }
   }
 

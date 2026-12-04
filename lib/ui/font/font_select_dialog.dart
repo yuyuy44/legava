@@ -11,6 +11,7 @@ import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态�
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_paths.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_drop/file_selector.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
@@ -63,8 +64,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       final fontFolder = AppConfig.instance.fontFolder;
 
       if (fontFolder == null || fontFolder.isEmpty) {
+        // 刻意偏离上游 FontSelectDialog.kt:182-192：上游自动 openFolder()，
+        // 本端不自动弹（避免打开设置就被文件管理器打断），由标题栏按钮手动选。
+        // 对齐审查请勿改回。
         if (mounted) {
-          await _openFolder();
+          setState(() => _fontItems = []);
         }
         return;
       }
@@ -199,15 +203,11 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       );
       if (files.isEmpty || !mounted) return;
 
-      Directory? fontDir;
-      final externalDir = await getExternalStorageDirectory();
-      if (externalDir != null) {
-        fontDir = Directory('${externalDir.path}/font');
-      } else {
-        // 桌面端无 external 目录，回退到文档目录
-        final docs = await getApplicationDocumentsDirectory();
-        fontDir = Directory('${docs.path}/font');
-      }
+      // 与 _loadFonts 用同一目录，否则导入成功但列表里看不到
+      final folder = AppConfig.instance.fontFolder;
+      final fontDir = Directory(
+        folder != null && folder.isNotEmpty ? folder : await AppPaths.fontDir,
+      );
       if (!await fontDir.exists()) {
         await fontDir.create(recursive: true);
       }
@@ -226,7 +226,13 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
         var target = File('${fontDir.path}${Platform.pathSeparator}$name');
         if (await target.exists()) {
           // 内容相同则复用，否则生成 name (1).ttf 这样的唯一名
-          if (await target.readAsBytes() == bytes) continue;
+          // Uint8List 的 == 是引用比较，必须逐字节比对
+          final existing = await target.readAsBytes();
+          var same = existing.length == bytes.length;
+          for (var i = 0; same && i < existing.length; i++) {
+            same = existing[i] == bytes[i];
+          }
+          if (same) continue;
           final dot = name.lastIndexOf('.');
           final base = name.substring(0, dot);
           final ext = name.substring(dot);

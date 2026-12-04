@@ -1,0 +1,106 @@
+/// 通用文件拖放区域：拖入的任何文件都交给「接收分享」窗口处理
+///
+/// 用于书架/文件管理器之外的页面（发现/RSS/我的等）。
+/// 基于 desktop_drop，与 BookFileDropTarget 同一套插件，行为一致。
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_drop/desktop_drop.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app_router.dart' show appRouter;
+import '../../constants/app_log.dart';
+import '../../utils/app_paths.dart';
+
+class SharedFileDropTarget extends StatefulWidget {
+  const SharedFileDropTarget({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SharedFileDropTarget> createState() => _SharedFileDropTargetState();
+}
+
+class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
+  bool _dragOver = false;
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropTarget(
+      onDragEntered: (_) {
+        if (_busy || !mounted) return;
+        setState(() => _dragOver = true);
+      },
+      onDragExited: (_) {
+        if (mounted) setState(() => _dragOver = false);
+      },
+      onDrop: _handleDrop,
+      child: Stack(
+        children: [
+          widget.child,
+          if (_dragOver)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: Theme.of(context).colorScheme.primary.withValues(
+                    alpha: 0.12,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.file_upload_outlined, size: 48),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleDrop(DropDetails details) async {
+    if (_busy || details.files.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      // 回调返回后插件会删暂存文件，必须先落盘
+      final dir = Directory(
+        '${await AppPaths.root}${Platform.pathSeparator}import',
+      );
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final paths = <String>[];
+      for (final item in details.files) {
+        var target = File('${dir.path}${Platform.pathSeparator}${item.name}');
+        if (await target.exists()) {
+          final dot = item.name.lastIndexOf('.');
+          final base = dot > 0 ? item.name.substring(0, dot) : item.name;
+          final ext = dot > 0 ? item.name.substring(dot) : '';
+          var i = 1;
+          while (await target.exists()) {
+            target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
+            i++;
+          }
+        }
+        await item.saveTo(target.path);
+        paths.add(target.path);
+      }
+      if (paths.isEmpty) return;
+      unawaited(
+        appRouter.push<void>(
+          Uri(
+            path: '/sharedFiles',
+            queryParameters: {'uris': paths.join('\n')},
+          ).toString(),
+        ),
+      );
+    } catch (e) {
+      AppLog().put('拖入文件处理失败', error: e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _dragOver = false;
+        });
+      }
+    }
+  }
+}

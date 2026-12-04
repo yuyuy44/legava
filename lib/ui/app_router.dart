@@ -44,6 +44,7 @@ import 'file/file_manage_activity.dart'; // 文件管理页面
 import 'download/download_activity.dart'; // 下载管理页面
 import 'login/source_login_activity.dart'; // 登录页面
 import 'association/file_association_activity.dart'; // 文件关联导入页面
+import 'association/shared_files_activity.dart'; // 外部分享文件接收页面
 import 'qrcode/qrcode_activity.dart'; // 二维码页面
 import 'welcome/welcome_activity.dart'; // 欢迎页面
 
@@ -135,6 +136,20 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final filePath = state.uri.queryParameters['path'] ?? '';
         return FileAssociationActivity(filePath: filePath);
+      },
+    ),
+
+    // 外部应用分享文件（ACTION_SEND/SEND_MULTIPLE）：弹接收窗口，
+    // 让用户选择「导入源/书/字体」或「保存到内部文件管理器」
+    GoRoute(
+      path: '/sharedFiles',
+      name: 'sharedFiles',
+      builder: (context, state) {
+        final raw = state.uri.queryParameters['uris'] ?? '';
+        final uris = raw.isEmpty
+            ? const <String>[]
+            : raw.split('\n').where((u) => u.isNotEmpty).toList();
+        return SharedFilesActivity(uris: uris);
       },
     ),
 

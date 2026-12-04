@@ -52,6 +52,10 @@ const List<SettingsSearchEntry> settingsSearchIndex = [
     configTag: ConfigTag.otherConfig,
   ),
   SettingsSearchEntry(
+    titleKey: 'edit_theme_auto',
+    configTag: ConfigTag.otherConfig,
+  ),
+  SettingsSearchEntry(
     titleKey: 'edit_theme_light',
     configTag: ConfigTag.otherConfig,
   ),

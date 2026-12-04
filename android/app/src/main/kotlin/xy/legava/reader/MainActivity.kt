@@ -33,6 +33,12 @@ class MainActivity : FlutterActivity() {
     private val PIP_CHANNEL = "legava/pip"
     private val PIP_EVENT_CHANNEL = "legava/pip/events"
     private val SAF_CHANNEL = "com.legava.app/saf"
+    private val SHARE_CHANNEL = "legava/share_receive"
+    private val SHARE_EVENT_CHANNEL = "legava/share_receive/events"
+
+    /// 外部应用分享进来的文件 URI（content://），等 Dart 侧取走
+    private val pendingSharedUris = mutableListOf<String>()
+    private var shareEventSink: EventChannel.EventSink? = null
 
     /// 剪贴板变化计数（任何应用写入剪贴板都会 +1）
     private var clipboardChangeCount = 0
@@ -67,8 +73,59 @@ class MainActivity : FlutterActivity() {
     private var screenReceiver: BroadcastReceiver? = null
     private var screenEventSink: EventChannel.EventSink? = null
 
+    /// 应用已运行时收到分享：Activity 复用时走 onNewIntent
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedIntent(intent)
+    }
+
+    /// 从 Intent 提取 ACTION_SEND / SEND_MULTIPLE 携带的文件 URI
+    private fun handleSharedIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        val uris = mutableListOf<String>()
+        if (action == Intent.ACTION_SEND) {
+            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.add(it.toString()) }
+        } else {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.forEach {
+                uris.add(it.toString())
+            }
+        }
+        if (uris.isEmpty()) return
+        pendingSharedUris.addAll(uris)
+        shareEventSink?.success(pendingSharedUris.size)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // 外部文件分享接收：原生只缓存 URI，Dart 侧主动取走并弹接收窗口
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getPendingSharedFiles" -> {
+                        val files = pendingSharedUris.toList()
+                        pendingSharedUris.clear()
+                        result.success(files)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    shareEventSink = events
+                    if (pendingSharedUris.isNotEmpty()) {
+                        events?.success(pendingSharedUris.size)
+                    }
+                }
+                override fun onCancel(arguments: Any?) { shareEventSink = null }
+            })
+        // 冷启动：Intent 在 onCreate 就到位，但此时 sink 还没注册，
+        // 只缓存 URI；Dart 侧 register() 时会主动 getPendingSharedFiles 取走
+        handleSharedIntent(intent)
 
         // MethodChannel: 平台方法调用
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)

@@ -822,7 +822,7 @@ class I18nFmt {
   /// `分组：%s`
   static String groupS(Object? arg0) => AppI18n.tFormat('group_s', [arg0]);
 
-  /// `弧度 %d%%`
+  /// `边距 %1$d%%`
   static String highlightPillPaddingValue(Object? arg0) =>
       AppI18n.tFormat('highlight_pill_padding_value', [arg0]);
 
@@ -1691,7 +1691,7 @@ class I18nFmt {
   static String sharePassphraseDaysArg(Object? arg0) =>
       AppI18n.tFormat('share_passphrase_days_arg', [arg0]);
 
-  /// `%1 行`
+  /// `%1$d 行`
   static String showLineNumber(Object? arg0) =>
       AppI18n.tFormat('show_line_number', [arg0]);
 

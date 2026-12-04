@@ -19,6 +19,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_drop/file_selector.dart';
+import 'package:file_drop/desktop_drop.dart' show DropTarget, DropDetails;
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/convert_extensions.dart';
@@ -51,6 +53,17 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   /// 会重建，但路径不变，选中态不会丢。
   final Set<String> _selectedPaths = {};
   bool _isSelectionMode = false;
+
+  /// 复制/剪切剪贴板（路径 + 是否剪切），粘贴到目标目录时由 VM 执行
+  List<String> _clipboardPaths = [];
+  bool _clipboardCut = false;
+
+  /// 单选且为 zip 时提供解压入口
+  String? get _selectedZipPath {
+    if (_selectedPaths.length != 1) return null;
+    final path = _selectedPaths.single;
+    return path.toLowerCase().endsWith('.zip') ? path : null;
+  }
 
   /// 文件 stat 缓存：ListView 滚动会反复 build item，缓存后每个文件
   /// 在同一次目录列表里只 stat 一次。
@@ -226,7 +239,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     // 对应原项目 onBackPressedDispatcher.addCallback: 子目录中按返回键返回上级。
     // 多选模式优先级更高：先退出选择，再处理目录返回。
     final isInSubDir = viewModel.subDocs.isNotEmpty;
-    return PopScope(
+    // 拖入文件直接保存到当前目录（对齐主流文件管理器的行为）
+    return DropTarget(
+      onDrop: _handleDrop,
+      child: PopScope(
       canPop: !isInSubDir && !_isSelectionMode,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
@@ -343,6 +359,39 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                     ),
               actions: _isSelectionMode
                   ? <Widget>[
+                      PopupMenuButton<String>(
+                        tooltip: AppI18n.t('more'),
+                        onSelected: _onSelectionAction,
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'copy',
+                            child: Text(AppI18n.t('copy')),
+                          ),
+                          PopupMenuItem(
+                            value: 'cut',
+                            child: Text(AppI18n.t('cut')),
+                          ),
+                          PopupMenuItem(
+                            value: 'compress',
+                            child: Text(AppI18n.t('compress')),
+                          ),
+                          if (_selectedPaths.length == 1) ...[
+                            PopupMenuItem(
+                              value: 'rename',
+                              child: Text(AppI18n.t('rename')),
+                            ),
+                            if (_selectedZipPath != null)
+                              PopupMenuItem(
+                                value: 'unzip',
+                                child: Text(AppI18n.t('extract')),
+                              ),
+                            PopupMenuItem(
+                              value: 'share',
+                              child: Text(AppI18n.t('share')),
+                            ),
+                          ],
+                        ],
+                      ),
                       IconButton(
                         icon: Icon(
                           allSelected ? Icons.deselect : Icons.select_all,
@@ -354,6 +403,27 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                         onPressed: selectable.isEmpty
                             ? null
                             : () => _toggleSelectAll(selectable, allSelected),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.copy_outlined),
+                        tooltip: AppI18n.t('copy'),
+                        onPressed: _selectedPaths.isEmpty
+                            ? null
+                            : () => _copySelection(cut: false),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.content_cut_outlined),
+                        tooltip: AppI18n.t('cut'),
+                        onPressed: _selectedPaths.isEmpty
+                            ? null
+                            : () => _copySelection(cut: true),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.folder_zip_outlined),
+                        tooltip: AppI18n.t('compress'),
+                        onPressed: _selectedPaths.isEmpty
+                            ? null
+                            : _compressSelection,
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
@@ -368,6 +438,43 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                         icon: const Icon(Icons.create_new_folder_outlined),
                         tooltip: AppI18n.t('create_folder'),
                         onPressed: _showCreateFolderDialog,
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: AppI18n.t('more'),
+                        onSelected: _onMenuAction,
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'create_file',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.note_add_outlined),
+                                const SizedBox(width: 12),
+                                Text(AppI18n.t('create_file')),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'import_system',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.file_upload_outlined),
+                                const SizedBox(width: 12),
+                                Text(AppI18n.t('import_from_system')),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'paste',
+                            enabled: _clipboardPaths.isNotEmpty,
+                            child: Row(
+                              children: [
+                                const Icon(Icons.content_paste_outlined),
+                                const SizedBox(width: 12),
+                                Text(AppI18n.t('paste')),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
             ),
@@ -403,7 +510,36 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           );
         },
       ),
+      ),
     );
+  }
+
+  /// 拖入文件直接保存到当前目录
+  Future<void> _handleDrop(DropDetails details) async {
+    if (details.files.isEmpty || !mounted) return;
+    // 必须在 onDrop 内完成落盘：回调返回后插件会删除暂存文件
+    final paths = <String>[];
+    final current = ref.read(fileManageViewModelProvider.notifier).lastDir;
+    if (current == null) return;
+    for (final item in details.files) {
+      var target = File('${current.path}${Platform.pathSeparator}${item.name}');
+      if (await target.exists()) {
+        final dot = item.name.lastIndexOf('.');
+        final base = dot > 0 ? item.name.substring(0, dot) : item.name;
+        final ext = dot > 0 ? item.name.substring(dot) : '';
+        var i = 1;
+        while (await target.exists()) {
+          target = File('${current.path}${Platform.pathSeparator}$base ($i)$ext');
+          i++;
+        }
+      }
+      await item.saveTo(target.path);
+      paths.add(target.path);
+    }
+    if (!mounted) return;
+    // saveTo 已直接落到当前目录，只需刷新列表
+    await ref.read(fileManageViewModelProvider.notifier).upLastDir();
+    if (mounted) _showSnack(AppI18n.t('save_success'));
   }
 
   /// 构建路径导航栏（对应原项目 PathAdapter + headerView "root"）
@@ -508,13 +644,77 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       title: Text(isLastDir ? '..' : fileName),
       subtitle: isLastDir ? null : _buildFileSubtitle(file),
       onTap: () => _onItemTap(file, isLastDir),
-      // 长按进入多选并选中（上游是弹单文件删除菜单，本端改为标准选择交互）
+      // 长按进入多选并选中（保持既有交互；单文件操作在多选栏的「更多」里）
       onLongPress: isLastDir
           ? null
           : () => _isSelectionMode
                 ? _toggleSelection(file.path)
                 : _enterSelectionMode(file),
     );
+  }
+
+  /// 多选栏「更多」菜单：作用于当前选中项
+  Future<void> _onSelectionAction(String action) async {
+    if (_selectedPaths.isEmpty) return;
+    final notifier = ref.read(fileManageViewModelProvider.notifier);
+    final paths = _selectedPaths.toList();
+    switch (action) {
+      case 'copy':
+      case 'cut':
+        setState(() {
+          _clipboardPaths = paths;
+          _clipboardCut = action == 'cut';
+        });
+        _showSnack(AppI18n.t('copy_success'));
+      case 'compress':
+        await _compressSelection();
+      case 'rename':
+        if (paths.length == 1) {
+          await _showRenameDialog(File(paths.single));
+        }
+      case 'unzip':
+        final zip = _selectedZipPath;
+        if (zip != null) {
+          final error = await notifier.unzipFile(File(zip));
+          if (mounted) _showSnack(error ?? AppI18n.t('extract_success'));
+        }
+      case 'share':
+        if (paths.length == 1) {
+          await _openFile(File(paths.single));
+        }
+    }
+  }
+
+  Future<void> _showRenameDialog(FileSystemEntity file) async {
+    final controller = TextEditingController(text: _getFileName(file));
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('rename')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: Text(AppI18n.t('rename')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+    final error = await ref
+        .read(fileManageViewModelProvider.notifier)
+        .rename(file, name);
+    if (mounted) _showSnack(error ?? AppI18n.t('rename_success'));
   }
 
   void _onItemTap(FileSystemEntity file, bool isLastDir) {
@@ -619,6 +819,119 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           ? AppI18n.t('delete_success')
           : I18nFmt.deleteFailed(error),
     );
+  }
+
+  /// 普通态菜单动作
+  Future<void> _onMenuAction(String action) async {
+    switch (action) {
+      case 'create_file':
+        await _showCreateFileDialog();
+      case 'import_system':
+        await _importFromSystem();
+      case 'paste':
+        final error = await ref
+            .read(fileManageViewModelProvider.notifier)
+            .pasteItems(_clipboardPaths, cut: _clipboardCut);
+        if (error == null) {
+          setState(() {
+            _clipboardPaths = [];
+            _clipboardCut = false;
+          });
+        }
+        if (mounted) _showSnack(error ?? AppI18n.t('paste_success'));
+    }
+  }
+
+  /// 新建空文件
+  Future<void> _showCreateFileDialog() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('create_file')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: Text(AppI18n.t('create')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+    final error = await ref
+        .read(fileManageViewModelProvider.notifier)
+        .createFile(name);
+    if (mounted) _showSnack(error ?? AppI18n.t('create_success'));
+  }
+
+  /// 从系统文件管理器导入文件到当前目录
+  Future<void> _importFromSystem() async {
+    try {
+      final files = await openFiles();
+      if (files.isEmpty || !mounted) return;
+      final error = await ref
+          .read(fileManageViewModelProvider.notifier)
+          .importFiles(files.map((f) => f.path).toList());
+      if (mounted) {
+        _showSnack(error ?? AppI18n.t('import_success'));
+      }
+    } catch (e) {
+      if (mounted) _showSnack(e.toString());
+    }
+  }
+
+  void _copySelection({required bool cut}) {
+    setState(() {
+      _clipboardPaths = _selectedPaths.toList();
+      _clipboardCut = cut;
+      _exitSelectionMode();
+    });
+  }
+
+  Future<void> _compressSelection() async {
+    final paths = _selectedPaths.toList();
+    final controller = TextEditingController(text: 'archive');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('compress')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(hintText: AppI18n.t('archive_name_hint')),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(AppI18n.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: Text(AppI18n.t('create')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+    final error = await ref
+        .read(fileManageViewModelProvider.notifier)
+        .zipItems(paths, name);
+    if (!mounted) return;
+    _showSnack(error ?? AppI18n.t('compress_success'));
+    _exitSelectionMode();
   }
 
   /// 新建文件夹
