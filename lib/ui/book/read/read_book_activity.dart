@@ -389,6 +389,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         );
         _justInitData = true;
       }
+      // 对应原项目 onResume Line 333: 恢复时按持久化开关重设系统栏可见性
+      // （系统可能在后台改了 overlay 状态，不重设会导致隐藏状态栏失效）
+      upSystemUiVisibility();
       // 对应原项目 onResume Line 352-359: 网络监听，当从无网切换到网络环境时同步进度
       _networkChangedListener.register();
       _networkChangedListener.onNetworkChanged = () async {

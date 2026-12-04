@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持屏幕常亮
-import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava/helpers/ui/reader_orientation.dart';
 import 'package:legava/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legava/receivers/time_battery_receiver.dart'; // TimeBatteryReceiver
 import 'package:legava/utils/color_utils.dart'; // ColorUtils
@@ -66,50 +66,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
   }
 
   /// 设置屏幕方向（对应原项目 Line 148-156）
-  void setOrientation() {
-    switch (AppConfig.instance.screenOrientation) {
-      case '0':
-        // 不锁定（跟随系统）
-        unawaited(
-          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
-        );
-        break;
-      case '1':
-        // 竖屏
-        unawaited(
-          SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
-        );
-        break;
-      case '2':
-        // 横屏
-        unawaited(
-          SystemChrome.setPreferredOrientations([
-            DeviceOrientation.landscapeLeft,
-          ]),
-        );
-        break;
-      case '3':
-        // 传感器（自动旋转）
-        unawaited(
-          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
-        );
-        break;
-      case '4':
-        // 反向竖屏
-        unawaited(
-          SystemChrome.setPreferredOrientations([
-            DeviceOrientation.portraitDown,
-          ]),
-        );
-        break;
-      default:
-        // 默认不锁定
-        unawaited(
-          SystemChrome.setPreferredOrientations(DeviceOrientation.values),
-        );
-        break;
-    }
-  }
+  void setOrientation() => applyReaderOrientation();
 
   /// 更新系统 UI 可见性（对应原项目 Line 161-195）
   void upSystemUiVisibility({
@@ -191,24 +148,18 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
   ///
   /// 根据 ReadBookConfig.readBodyToLh 配置项控制是否允许内容延伸到刘海区域
   void upLayoutInDisplayCutoutMode() {
-    // Flutter 中使用 SystemChrome 控制刘海屏适配
+    // Flutter 的 setEnabledSystemUIMode 会同时改 overlay 可见性；
+    // edgeToEdge 强制显示状态栏/导航栏，若在此结束会覆盖持久化的
+    // hideStatusBar/hideNavigationBar（升级后冷启动尤其明显）。
+    // 因此设完 cutout 模式后必须立刻按设置重设可见性。
     if (ReadBookConfig.instance.readBodyToLh) {
-      // 允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES）
       unawaited(
-        SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.edgeToEdge,
-          overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-        ),
-      );
-    } else {
-      // 不允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER）
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.manual,
-          overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-        ),
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
       );
     }
+    // 两种 cutout 模式都要按持久化开关恢复可见性；
+    // 上游只改 window 属性、不动 overlay，本端这里显式补偿。
+    upSystemUiVisibility();
   }
 
   @override

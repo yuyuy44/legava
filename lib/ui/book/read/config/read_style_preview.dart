@@ -7,12 +7,16 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import '../../../../data/entities/book.dart';
 import '../../../../data/entities/book_chapter.dart';
 import '../../../../helpers/book/book_content.dart';
+import '../../../../helpers/config/app_config.dart';
+import '../../../../helpers/config/read_book_config.dart';
+import '../../../../helpers/ui/reader_orientation.dart';
 import '../../../../view_models/read/page/entities/text_page.dart';
 import '../../../../view_models/read/page/provider/chapter_provider.dart';
 import '../page/page_view.dart' as read_page;
@@ -46,6 +50,9 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
   @override
   void initState() {
     super.initState();
+    // 预览是独立路由，需自行施加方向锁定（与真实阅读页同源）
+    applyReaderOrientation();
+    _applyPreviewSystemUi();
     // getString 依赖 Localizations，须等 initState 完成后再取；
     // 先把文案取成纯字符串，异步期间不再触碰 context。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -62,6 +69,52 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
         }
       });
     });
+  }
+
+  /// 预览要所见即所得：按真实阅读态的工具栏隐藏状态施加系统栏可见性
+  /// （从设置页进入时菜单是展开的，状态栏可见，不施加就会与阅读页不一致）
+  void _applyPreviewSystemUi() {
+    final config = ReadBookConfig.instance;
+    final hideStatus = config.hideStatusBar;
+    final hideNav = config.hideNavigationBar;
+    final overlays = <SystemUiOverlay>[
+      if (!hideStatus) SystemUiOverlay.top,
+      if (!hideNav) SystemUiOverlay.bottom,
+    ];
+    if (overlays.isEmpty) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+    } else {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: overlays,
+        ),
+      );
+    }
+    // 与真实阅读页 AnnotatedRegion 同源：按系统夜间模式决定图标亮度
+    final isNight = AppConfig.instance.isNightTheme;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isNight ? Brightness.light : Brightness.dark,
+      ),
+    );
+  }
+
+  /// 退出预览回到设置页：菜单展开态，系统栏应可见
+  void _restorePreviewSystemUi() {
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _restorePreviewSystemUi();
+    super.dispose();
   }
 
   /// 用合成示例内容跑真实排版，拿到第一页
@@ -110,7 +163,17 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
         ? Theme.of(context).colorScheme.onSurface
         : Colors.white;
 
-    return Scaffold(
+    // widget 级覆盖状态栏样式，与真实阅读页 AnnotatedRegion 同源，
+    // 避免单独改 darkStatusIcon 时图标亮度反向
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: AppConfig.instance.isNightTheme
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarColor: Theme.of(context).colorScheme.surface,
+      ),
+      child: Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.transparent,
       body: Stack(
@@ -159,6 +222,7 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
