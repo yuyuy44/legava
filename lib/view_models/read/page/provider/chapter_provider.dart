@@ -1819,7 +1819,15 @@ class ChapterProvider {
       stringBuilder.write(lineText);
 
       // 设置行的上下位置（对应原项目 Line 602）
-      textLine.upTopBottom(durY, effectiveTextHeight, effectiveFontMetrics);
+      // 额外行距的一半放到行盒上方：字形不再贴着上一行底，
+      // 另一半仍在下方，durY 推进量不变 → 分页不变
+      textLine.upTopBottom(
+        durY,
+        effectiveTextHeight,
+        effectiveFontMetrics,
+        halfLeading:
+            effectiveTextHeight * (effectiveLineSpacing - 1.0) / 2.0,
+      );
 
       // 添加到页面（对应原项目 Line 603-604）
       final textPage = textPages.last;

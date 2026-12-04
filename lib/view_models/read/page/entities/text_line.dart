@@ -177,17 +177,23 @@ class TextLine {
   int getColumnsCount() => textColumns.length;
 
   /// 更新顶部和底部位置（对应原项目 TextLine.upTopBottom Line 93-97）
-  void upTopBottom(double durY, double textHeight, dynamic fontMetrics) {
-    // 对应原项目 Line 94-96
+  void upTopBottom(
+    double durY,
+    double textHeight,
+    dynamic fontMetrics, {
+    double halfLeading = 0.0,
+  }) {
+    // 原项目 Line 94-96：行盒只包住字形（ascent+descent），
+    // 额外行距全部堆在行盒下方 → 顶部字形（引号等）贴到上一行。
+    // Flutter 侧把行盒扩到完整行距、baseline 下移半份，上下均分 leading。
     lineTop = ChapterProvider.paddingTop.toDouble() + durY;
-    lineBottom = lineTop + textHeight;
+    lineBottom = lineTop + textHeight + halfLeading * 2;
 
     // 对应原项目 Line 96: lineBase = lineBottom - fontMetrics.descent
-    // fontMetrics 是 FontMetrics 对象
     if (fontMetrics is FontMetrics) {
-      lineBase = lineBottom - fontMetrics.descent;
+      lineBase = lineBottom - fontMetrics.descent - halfLeading;
     } else {
-      lineBase = lineBottom;
+      lineBase = lineBottom - halfLeading;
     }
   }
 

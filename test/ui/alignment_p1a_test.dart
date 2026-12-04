@@ -25,8 +25,6 @@ void main() {
   });
 
   test('关联导入识别上游 10 种类型', () {
-    final src = File('lib/ui/association/base_association_view_model.dart')
-        .readAsStringSync();
     // 类型判定已提取到 helper，与接收窗口共用同一份规则
     final helper = File('lib/ui/association/association_import_helper.dart')
         .readAsStringSync();
