@@ -64,4 +64,20 @@ void main() {
     expect(chapters.length, 2,
         reason: '实际章节：${chapters.map((c) => c.title).toList()}');
   });
+
+  test('数据库里存了错误 charset 时，BOM 无条件纠正（重装后不乱码）', () async {
+    final bytes = (utf16.encoder as Utf16Encoder).encodeUtf16Le(text, true);
+    final book = await writeBook(Uint8List.fromList(bytes));
+    // 模拟升级/重装后数据库残留的误检值；文件 mtime 没变，
+    // 旧逻辑「charset 非空 && 未修改」会跳过检测，乱码被永久锁定。
+    book.charset = 'GBK';
+
+    final chapters = await TextFile.parseChapterList(book);
+
+    expect(book.charset, 'UTF-16LE', reason: 'BOM 必须纠正持久化的错误编码');
+    // 纠正编码后会重跑目录规则，切分方式与预置规则可能不同；
+    // 关键是能解析出章节且内容不乱码，而不是严格等于预置规则的 2 章。
+    expect(chapters.length, greaterThan(0),
+        reason: '实际章节：${chapters.map((c) => c.title).toList()}');
+  });
 }

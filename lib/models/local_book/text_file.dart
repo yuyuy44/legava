@@ -14,6 +14,7 @@ import 'package:charset/charset.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/data/entities/txt_toc_rule.dart';
+import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/default_data.dart';
 import 'package:legava/utils/encoding_detect.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
@@ -146,11 +147,43 @@ class TextFile implements BaseLocalBookParse {
 
     final modified = await _book.isLocalModified();
 
+    // 有 BOM 时无条件纠正持久化的 charset：数据库里可能存着升级前
+    // chardetng 误检的结果，而 mtime 不变导致旧逻辑永不重测，乱码被锁死。
+    // BOM 是文件自身的铁证，优先级必须高于缓存值。
+    String? bomCharset;
+    final bomRaf = await file.open();
+    try {
+      final bomBuf = Uint8List(4);
+      final bomLen = await bomRaf.readInto(bomBuf);
+      if (bomLen > 0) {
+        bomCharset = EncodingDetect.detectBom(
+          Uint8List.sublistView(bomBuf, 0, bomLen),
+        );
+      }
+    } finally {
+      await bomRaf.close();
+    }
+    // 仅当数据库里已有「非空的错误编码」时才算纠正：charset 为空是
+    // 正常的首次打开，走原有检测分支即可，不应触发清缓存/强制重检。
+    final storedCharset = _book.charset;
+    final charsetCorrected =
+        bomCharset != null &&
+        storedCharset != null &&
+        storedCharset.isNotEmpty &&
+        bomCharset.toLowerCase() != storedCharset.toLowerCase();
+    if (charsetCorrected) {
+      _book.charset = bomCharset;
+      // 旧正文缓存是按错误编码解码出来的，必须清掉，否则 getContent
+      // 命中缓存直接返回乱码，永远看不到修正效果。
+      await BookHelp.clearCacheByBook(_book);
+    }
+
     // 如果 charset、tocUrl 为空或文件被修改，重新检测
     if (_book.charset == null ||
         _book.charset!.isEmpty ||
         _book.tocUrl.isEmpty ||
-        modified) {
+        modified ||
+        charsetCorrected) {
       final raf = await file.open();
       try {
         final buffer = Uint8List(_bufferSize);
@@ -161,15 +194,18 @@ class TextFile implements BaseLocalBookParse {
           // 用专用异常而非通用 Exception，调用方可据此区分"空文件"
           throw const EmptyFileException('Unexpected Empty Txt File');
         }
-        if (_book.charset == null || _book.charset!.isEmpty || modified) {
-          final charsetName = await EncodingDetect.getEncode(
+        if (_book.charset == null ||
+            _book.charset!.isEmpty ||
+            modified ||
+            charsetCorrected) {
+          final charsetName = bomCharset ?? await EncodingDetect.getEncode(
             Uint8List.sublistView(buffer, 0, length),
           );
           _book.charset = charsetName;
         }
         _charset = _book.fileCharset();
         _charsetName = _book.charset ?? '';
-        if (_book.tocUrl.isEmpty || modified) {
+        if (_book.tocUrl.isEmpty || modified || charsetCorrected) {
           final blockContent = _decodeBytes(
             Uint8List.sublistView(buffer, 0, length),
             _charset,
@@ -213,6 +249,12 @@ class TextFile implements BaseLocalBookParse {
   /// 使用字节偏移量精确读取内容，支持跨缓冲区章节
   Future<String?> _getContent(BookChapter chapter) async {
     try {
+      // 单例可能在 charset 修正后重建，此时 _charset 还是默认 utf8；
+      // 读内容前同步一次，避免直接进 parseContent 时用错编码。
+      if (_charsetName != (_book.charset ?? '')) {
+        _charset = _book.fileCharset();
+        _charsetName = _book.charset ?? '';
+      }
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
         return null;

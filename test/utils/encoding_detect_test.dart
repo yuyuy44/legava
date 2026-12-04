@@ -131,4 +131,42 @@ void main() {
       );
     });
   });
+
+  group('detectBom —— 同步纠正已持久化的错误 charset', () {
+    test('按 BOM 返回编码，无 BOM 返回 null', () {
+      expect(
+        EncodingDetect.detectBom(Uint8List.fromList([0xFF, 0xFE, 0x41, 0x00])),
+        'UTF-16LE',
+      );
+      expect(
+        EncodingDetect.detectBom(Uint8List.fromList([0xFE, 0xFF, 0x00, 0x41])),
+        'UTF-16BE',
+      );
+      // UTF-32LE 前缀与 UTF-16LE 重叠，必须先判 UTF-32
+      expect(
+        EncodingDetect.detectBom(
+          Uint8List.fromList([0xFF, 0xFE, 0x00, 0x00, 0x41]),
+        ),
+        'UTF-32LE',
+      );
+      expect(
+        EncodingDetect.detectBom(Uint8List.fromList([0x41, 0x42, 0x43])),
+        isNull,
+      );
+      expect(EncodingDetect.detectBom(Uint8List.fromList([])), isNull);
+    });
+
+    test('与 getEncode 的 BOM 分支结果一致', () async {
+      for (final bytes in [
+        Uint8List.fromList([0xEF, 0xBB, 0xBF, 0x61]),
+        Uint8List.fromList([0xFF, 0xFE, 0x41, 0x00]),
+        Uint8List.fromList([0x00, 0x00, 0xFE, 0xFF, 0x00, 0x41]),
+      ]) {
+        expect(
+          EncodingDetect.detectBom(bytes),
+          await EncodingDetect.getEncode(bytes),
+        );
+      }
+    });
+  });
 }
