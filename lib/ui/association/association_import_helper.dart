@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:file_drop/file_selector.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/entities/highlight_rule.dart';
 import '../../helpers/http/http_helper.dart';
 import '../../utils/string_extensions.dart'; // isAbsUrl
 
@@ -250,5 +251,35 @@ class AssociationImportHelper {
     return text.startsWith('file://') ||
         text.startsWith('content://') ||
         looksLikePath;
+  }
+
+  /// 检测导入类型（对齐上游 jsonImportType 的判定顺序，不能调换）
+  static String? detectType(Map<String, dynamic> map) {
+    bool has(String camel, String snake) =>
+        map.containsKey(camel) || map.containsKey(snake);
+    if (map['type'] == HighlightRuleFile.typeValue) return 'highlightRule';
+    if (has('bookSourceUrl', 'book_source_url')) return 'bookSource';
+    if (has('sourceUrl', 'source_url')) return 'rssSource';
+    if (map.containsKey('pattern') &&
+        map.containsKey('style') &&
+        map.containsKey('uuid') &&
+        !map.containsKey('replacement')) {
+      return 'highlightRule';
+    }
+    if (map.containsKey('pattern') &&
+        (map.containsKey('style') || map.containsKey('uuid'))) {
+      return null;
+    }
+    if (map.containsKey('pattern')) return 'replaceRule';
+    if (has('themeName', 'theme_name')) return 'theme';
+    if (has('showRule', 'show_rule')) return 'dictRule';
+    if (map.containsKey('name') &&
+        (map.containsKey('rule') || map.containsKey('rulePattern'))) {
+      return 'txtRule';
+    }
+    if (map.containsKey('cron') && map.containsKey('script')) return 'autoTask';
+    if (map.containsKey('name') && map.containsKey('url')) return 'httpTTS';
+    if (map.containsKey('name') && map.containsKey('author')) return 'bookshelf';
+    return null;
   }
 }

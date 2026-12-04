@@ -3468,5 +3468,9 @@
   "shared_file_timeout": "タイムアウトしました。共有ファイルを開けませんでした",
   "shortcut_last_read_subtitle": "前回の続きから読む",
   "shortcut_read_aloud_subtitle": "読み上げを開始",
-  "shortcut_bookshelf_subtitle": "書棚を開く"
+  "shortcut_bookshelf_subtitle": "書棚を開く",
+  "restore_backup": "バックアップを復元",
+  "import_font": "フォントを読み込む",
+  "import_book": "書籍を読み込む",
+  "import_highlight_rule": "ハイライトルールを読み込む"
 }

@@ -67,9 +67,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
         // 刻意偏离上游 FontSelectDialog.kt:182-192：上游自动 openFolder()，
         // 本端不自动弹（避免打开设置就被文件管理器打断），由标题栏按钮手动选。
         // 对齐审查请勿改回。
-        if (mounted) {
-          setState(() => _fontItems = []);
-        }
+        // 但导入的字体在 AppPaths.fontDir，这里必须加载，否则导入后列表为空。
+        await _loadFontFiles(await AppPaths.fontDir);
         return;
       }
 
@@ -95,23 +94,19 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
     try {
       final dir = Directory(folderPath);
 
-      if (!await dir.exists()) {
-        throw Exception('字体文件夹不存在: $folderPath');
-      }
-
-      // 列出所有字体文件（.ttf 和 .otf）
-      final fontFiles = await dir
-          .list()
-          .where((entity) => entity is File)
-          .map((entity) => entity as File)
-          .where((file) => _fontRegex.hasMatch(file.path))
-          .map(
-            (file) => FontItem(
-              name: file.path.split(Platform.pathSeparator).last,
-              path: file.path,
+      // 目录不存在时视为空（首次使用/导入前），不应弹错误提示
+      final fontFiles = <FontItem>[];
+      if (await dir.exists()) {
+        await for (final entity in dir.list()) {
+          if (entity is! File || !_fontRegex.hasMatch(entity.path)) continue;
+          fontFiles.add(
+            FontItem(
+              name: entity.path.split(Platform.pathSeparator).last,
+              path: entity.path,
             ),
-          )
-          .toList();
+          );
+        }
+      }
 
       // 获取本地字体（应用内部字体目录）
       final localFonts = await _getLocalFonts();

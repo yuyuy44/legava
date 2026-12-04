@@ -5,6 +5,8 @@
 /// 「保存到内部文件管理器」（默认 legava/import，可改子目录）。
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,8 @@ import '../../constants/app_log.dart';
 import '../../helpers/config/app_config.dart';
 import '../../ui/app_router.dart';
 import 'import_data_dialog.dart' show showImportDataDialog;
+import 'association_import_helper.dart';
+import '../../utils/book_import_helper.dart' show isSupportedBookFile;
 import '../../ui/widget/empty_view.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/app_paths.dart';
@@ -36,11 +40,70 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
   bool _busy = false;
   String? _error;
 
+  /// 检测到的可导入类型对应的按钮文案（null = 无可导入内容，隐藏按钮）
+  String? _importLabel;
+
   @override
   void initState() {
     super.initState();
     _folderController.text = 'import';
+    unawaited(_detectImportType());
   }
+
+  /// 根据文件内容检测导入类型，决定按钮文案。
+  /// 不能只按扩展名：.txt 可能是书也可能是纯文本书源。
+  Future<void> _detectImportType() async {
+    String? label;
+    try {
+      for (final uri in widget.uris) {
+        final name = _displayName(uri).toLowerCase();
+        if (name.endsWith('.zip')) {
+          label = AppI18n.t('restore_backup');
+          break;
+        }
+        if (name.endsWith('.ttf') || name.endsWith('.otf')) {
+          label = AppI18n.t('import_font');
+          continue;
+        }
+        final bytes = await _readBytes(uri);
+        final trimmed = utf8.decode(bytes, allowMalformed: true).trimLeft();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          final decoded = jsonDecode(trimmed);
+          final type = decoded is Map<String, dynamic>
+              ? AssociationImportHelper.detectType(decoded)
+              : decoded is List && decoded.isNotEmpty
+                  ? AssociationImportHelper.detectType(
+                      decoded.first as Map<String, dynamic>,
+                    )
+                  : null;
+          label = type == null ? null : _labelForType(type);
+          break;
+        }
+        if (isSupportedBookFile(name)) {
+          label = AppI18n.t('import_book');
+          break;
+        }
+      }
+    } catch (_) {
+      label = null;
+    }
+    if (mounted) setState(() => _importLabel = label);
+  }
+
+  /// 类型 → 按钮文案（复用各类导入对话框已有的 i18n key）
+  String _labelForType(String type) => switch (type) {
+    'bookSource' => AppI18n.t('import_book_source'),
+    'rssSource' => AppI18n.t('import_rss_source'),
+    'replaceRule' => AppI18n.t('import_replace_rule'),
+    'theme' => AppI18n.t('import_theme'),
+    'dictRule' => AppI18n.t('import_dict_rule'),
+    'txtRule' => AppI18n.t('import_txt_toc_rule'),
+    'httpTTS' => AppI18n.t('import_http_tts'),
+    'highlightRule' => AppI18n.t('import_highlight_rule'),
+    'autoTask' => AppI18n.t('import_auto_task'),
+    'bookshelf' => AppI18n.t('import_bookshelf'),
+    _ => AppI18n.t('import'),
+  };
 
   @override
   void dispose() {
@@ -265,12 +328,13 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _onImportPressed,
-                    icon: const Icon(Icons.file_upload_outlined),
-                    label: Text(AppI18n.t('import_and_close')),
-                  ),
-                  const SizedBox(height: 8),
+                  if (_importLabel != null)
+                    FilledButton.icon(
+                      onPressed: _onImportPressed,
+                      icon: const Icon(Icons.file_upload_outlined),
+                      label: Text(_importLabel!),
+                    ),
+                  if (_importLabel != null) const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _saveToInternalFolder,
                     icon: const Icon(Icons.save_outlined),

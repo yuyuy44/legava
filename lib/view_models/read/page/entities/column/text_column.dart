@@ -81,11 +81,17 @@ class TextColumn extends BaseColumn {
     // 创建 TextSpan 并绘制
     // letterSpacing 必须与排版测量时一致，否则字符位置会偏移
     final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
+    // 字体系列必须与整行一致，否则挤压/悬挂的标点会回退系统字体，
+    // 与相邻正文的字形和基线不同，看起来“引号特别靠上”
+    final baseStyle = textPainter.text?.style;
     final span = TextSpan(
       text: charData,
       style: TextStyle(
-        fontSize: textPainter.text?.style?.fontSize ?? 16.0,
-        fontWeight: textPainter.text?.style?.fontWeight,
+        fontSize: baseStyle?.fontSize ?? 16.0,
+        fontWeight: baseStyle?.fontWeight,
+        fontFamily: baseStyle?.fontFamily,
+        fontFamilyFallback: baseStyle?.fontFamilyFallback,
+        wordSpacing: baseStyle?.wordSpacing,
         color: Color(textColor),
         letterSpacing: letterSpacing,
       ),

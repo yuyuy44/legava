@@ -3468,5 +3468,9 @@
   "shared_file_timeout": "Hết thời gian; không thể mở tệp được chia sẻ",
   "shortcut_last_read_subtitle": "Đọc tiếp lần trước",
   "shortcut_read_aloud_subtitle": "Bắt đầu đọc thành tiếng",
-  "shortcut_bookshelf_subtitle": "Mở kệ sách"
+  "shortcut_bookshelf_subtitle": "Mở kệ sách",
+  "restore_backup": "Khôi phục sao lưu",
+  "import_font": "Nhập phông chữ",
+  "import_book": "Nhập sách",
+  "import_highlight_rule": "Nhập quy tắc đánh dấu"
 }

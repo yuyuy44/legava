@@ -8,9 +8,9 @@ library;
 import 'dart:io';
 
 import 'package:legava/constants/app_log.dart'; // AppLog
-import 'package:legava/data/entities/highlight_rule.dart'; // HighlightRuleFile.typeValue
 
 import '../../utils/json_extensions.dart'; // JsonExtensions
+import 'association_import_helper.dart' show AssociationImportHelper;
 
 /// 基础关联 Notifier
 ///
@@ -80,49 +80,9 @@ mixin BaseAssociationViewModel {
   /// 检测导入类型
   ///
   /// 对应原项目: BaseAssociationViewModel.importJson() L22-44
-  String? detectImportType(Map<String, dynamic> map) {
-    // 本端 toJson() 用 snake_case，上游 Gson 用 camelCase；
-    // 两种键名都必须认，否则自己导出的文件再从系统「打开方式」导入
-    // 会被判成「格式不对」。
-    bool has(String camel, String snake) =>
-        map.containsKey(camel) || map.containsKey(snake);
-
-    // 对应上游 jsonImportType() L29-66 的判定顺序，不能调换：
-    // 批注规则与替换规则都含 pattern，靠 style/uuid 区分。
-    if (map['type'] == HighlightRuleFile.typeValue) {
-      return 'highlightRule';
-    } else if (has('bookSourceUrl', 'book_source_url')) {
-      return 'bookSource';
-    } else if (has('sourceUrl', 'source_url')) {
-      return 'rssSource';
-    } else if (map.containsKey('pattern') &&
-        map.containsKey('style') &&
-        map.containsKey('uuid') &&
-        !map.containsKey('replacement')) {
-      return 'highlightRule';
-    } else if (map.containsKey('pattern') &&
-        (map.containsKey('style') || map.containsKey('uuid'))) {
-      // 上游明确返回 null：风格不完整的批注规则不误判为替换规则
-      return null;
-    } else if (map.containsKey('pattern')) {
-      return 'replaceRule';
-    } else if (has('themeName', 'theme_name')) {
-      return 'theme';
-    } else if (has('showRule', 'show_rule')) {
-      return 'dictRule';
-    } else if (map.containsKey('name') &&
-        (map.containsKey('rule') || map.containsKey('rulePattern'))) {
-      return 'txtRule';
-    } else if (map.containsKey('cron') && map.containsKey('script')) {
-      return 'autoTask';
-    } else if (map.containsKey('name') && map.containsKey('url')) {
-      return 'httpTTS';
-    } else if (map.containsKey('name') && map.containsKey('author')) {
-      return 'bookshelf';
-    } else {
-      return null;
-    }
-  }
+  /// 与接收窗口共用同一份类型判定，避免两处规则分叉
+  String? detectImportType(Map<String, dynamic> map) =>
+      AssociationImportHelper.detectType(map);
 
   /// 导入成功回调（子类必须实现）
   ///

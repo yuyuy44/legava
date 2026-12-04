@@ -3468,5 +3468,9 @@
   "shared_file_timeout": "Timed out; the shared file could not be opened",
   "shortcut_last_read_subtitle": "Continue reading",
   "shortcut_read_aloud_subtitle": "Start read-aloud",
-  "shortcut_bookshelf_subtitle": "Open bookshelf"
+  "shortcut_bookshelf_subtitle": "Open bookshelf",
+  "restore_backup": "Restore backup",
+  "import_font": "Import font",
+  "import_book": "Import book",
+  "import_highlight_rule": "Import highlight rules"
 }

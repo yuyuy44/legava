@@ -3468,5 +3468,9 @@
   "shared_file_timeout": "等待超时，分享的文件未能打开",
   "shortcut_last_read_subtitle": "继续上次阅读",
   "shortcut_read_aloud_subtitle": "一键开始朗读",
-  "shortcut_bookshelf_subtitle": "打开我的书架"
+  "shortcut_bookshelf_subtitle": "打开我的书架",
+  "restore_backup": "恢复备份",
+  "import_font": "导入字体",
+  "import_book": "导入书籍",
+  "import_highlight_rule": "导入批注规则"
 }

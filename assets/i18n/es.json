@@ -3468,5 +3468,9 @@
   "shared_file_timeout": "Tiempo de espera agotado; no se pudo abrir el archivo compartido",
   "shortcut_last_read_subtitle": "Continuar leyendo",
   "shortcut_read_aloud_subtitle": "Iniciar lectura en voz alta",
-  "shortcut_bookshelf_subtitle": "Abrir estantería"
+  "shortcut_bookshelf_subtitle": "Abrir estantería",
+  "restore_backup": "Restaurar copia",
+  "import_font": "Importar fuente",
+  "import_book": "Importar libro",
+  "import_highlight_rule": "Importar reglas de resaltado"
 }
