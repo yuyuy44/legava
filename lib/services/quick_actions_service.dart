@@ -38,14 +38,17 @@ class QuickActionsService {
         ShortcutItem(
           type: lastRead,
           localizedTitle: AppI18n.t('last_read'),
+          localizedSubtitle: AppI18n.t('shortcut_last_read_subtitle'),
         ),
         ShortcutItem(
           type: readAloud,
           localizedTitle: AppI18n.t('read_aloud'),
+          localizedSubtitle: AppI18n.t('shortcut_read_aloud_subtitle'),
         ),
         ShortcutItem(
           type: bookshelf,
           localizedTitle: AppI18n.t('bookshelf'),
+          localizedSubtitle: AppI18n.t('shortcut_bookshelf_subtitle'),
         ),
       ]);
     } catch (e) {

@@ -20,6 +20,16 @@ const List<String> kSupportedBookExtensions = <String>[
   'umd',
   'mobi',
   'azw3',
+  // 以下与 file_association 的 AppPattern.bookFileRegex 对齐：
+  // 之前只有 6 种，拖入 fb2/azw/html 等被当未知文件
+  'azw',
+  'fb2',
+  'html',
+  'htm',
+  'xml',
+  'xhtml',
+  'mht',
+  'mhtml',
 ];
 
 /// 判断扩展名是否为受支持的书籍格式

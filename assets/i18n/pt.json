@@ -3464,5 +3464,9 @@
   "shared_files_count": "Arquivos recebidos:",
   "save_folder": "Salvar na pasta interna (relativo a legava)",
   "import_and_close": "Importar e fechar",
-  "save_to_internal_folder": "Salvar no gerenciador interno"
+  "save_to_internal_folder": "Salvar no gerenciador interno",
+  "shared_file_timeout": "Tempo esgotado; não foi possível abrir o arquivo compartilhado",
+  "shortcut_last_read_subtitle": "Continuar a leitura",
+  "shortcut_read_aloud_subtitle": "Iniciar leitura em voz alta",
+  "shortcut_bookshelf_subtitle": "Abrir estante"
 }

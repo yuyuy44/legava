@@ -3464,5 +3464,9 @@
   "shared_files_count": "以下のファイルを受信しました：",
   "save_folder": "内部フォルダに保存（legava 基準）",
   "import_and_close": "読み込んで閉じる",
-  "save_to_internal_folder": "内部ファイルマネージャーに保存"
+  "save_to_internal_folder": "内部ファイルマネージャーに保存",
+  "shared_file_timeout": "タイムアウトしました。共有ファイルを開けませんでした",
+  "shortcut_last_read_subtitle": "前回の続きから読む",
+  "shortcut_read_aloud_subtitle": "読み上げを開始",
+  "shortcut_bookshelf_subtitle": "書棚を開く"
 }

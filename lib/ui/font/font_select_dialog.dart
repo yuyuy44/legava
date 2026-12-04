@@ -136,30 +136,26 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
   /// 获取本地字体（应用内部字体目录）
   Future<List<FontItem>> _getLocalFonts() async {
     try {
-      // 获取应用外部文件目录下的 font 子目录（对应原项目 Line 136）
-      // FileUtils.getPath(requireContext().externalFiles, "font")
+      // 同时扫两处：external/font（对应上游）与 AppPaths.fontDir
+      // （外部分享/拖入导入的落点），否则导入成功却不在列表里。
+      final dirs = <Directory>[Directory(await AppPaths.fontDir)];
       final externalDir = await getExternalStorageDirectory();
-      if (externalDir == null) return [];
-
-      final fontDir = Directory('${externalDir.path}/font');
-
-      if (!await fontDir.exists()) {
-        return [];
+      if (externalDir != null) {
+        dirs.add(Directory('${externalDir.path}/font'));
       }
 
-      final fontFiles = await fontDir
-          .list()
-          .where((entity) => entity is File)
-          .map((entity) => entity as File)
-          .where((file) => _fontRegex.hasMatch(file.path))
-          .map(
-            (file) => FontItem(
-              name: file.path.split(Platform.pathSeparator).last,
-              path: file.path,
-            ),
-          )
-          .toList();
-
+      final fontFiles = <FontItem>[];
+      final seen = <String>{};
+      for (final dir in dirs) {
+        if (!await dir.exists()) continue;
+        await for (final entity in dir.list()) {
+          if (entity is! File || !_fontRegex.hasMatch(entity.path)) continue;
+          final name = entity.path.split(Platform.pathSeparator).last;
+          if (seen.add(name)) {
+            fontFiles.add(FontItem(name: name, path: entity.path));
+          }
+        }
+      }
       return fontFiles;
     } catch (e) {
       // 获取本地字体失败（原项目无日志）

@@ -84,7 +84,19 @@
 				<string>pdf</string>
 				<string>epub</string>
 				<string>mobi</string>
+				<string>azw</string>
 				<string>azw3</string>
+				<string>umd</string>
+				<string>fb2</string>
+				<string>html</string>
+				<string>htm</string>
+				<string>xml</string>
+				<string>xhtml</string>
+				<string>mht</string>
+				<string>mhtml</string>
+				<string>ttf</string>
+				<string>otf</string>
+				<string>zip</string>
 			</array>
 		</dict>
 	</array>

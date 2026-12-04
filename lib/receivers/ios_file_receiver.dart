@@ -17,6 +17,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../constants/app_log.dart';
+import '../utils/app_i18n.dart';
+import '../utils/app_toast.dart';
 import '../ui/app_router.dart';
 
 class IosFileReceiver {
@@ -86,6 +88,7 @@ class IosFileReceiver {
           _waitAttempts = 0;
           _pending.clear();
           AppLog().put('等待 Navigator context 超时，外部文件已丢弃');
+          AppToast.showMessage(AppI18n.t('shared_file_timeout'));
         }
       });
       return;

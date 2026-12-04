@@ -13,8 +13,12 @@ void main() {
     expect(drop.contains('isSupportedBookFile(item.name)'), isTrue);
 
     final main = read('lib/ui/main/main_activity.dart');
-    expect(main.contains('onNonBookFiles: _handleNonBookDrop'), isTrue);
-    expect(main.contains("path: '/sharedFiles'"), isTrue);
+    expect(
+      main.contains('onNonBookFiles: handleNonBookDropToSharedFiles'),
+      isTrue,
+    );
+    final helper = read('lib/ui/widget/shared_file_drop_target.dart');
+    expect(helper.contains("path: '/sharedFiles'"), isTrue);
   });
 
   test('书架拖入异常不冒泡到 onDrop，且 stopListening 必定恢复', () {
@@ -56,7 +60,9 @@ void main() {
     final src = File(
       'lib/ui/association/shared_files_activity.dart',
     ).readAsStringSync();
-    expect(src.contains('isSupportedBookFile(name)'), isTrue);
+    // 不再按扩展名猜：统一交 fileAssociation 按内容判定
+    expect(src.contains("name.endsWith('.zip')"), isTrue);
+    expect(src.contains('按**内容**判定'), isTrue);
     expect(src.contains('_importByAssociation('), isTrue);
     final fontSection = src.substring(src.indexOf('Future<void> _saveFont'));
     expect(fontSection.contains('while (await target.exists())'), isTrue);

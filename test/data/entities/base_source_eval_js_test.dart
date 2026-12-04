@@ -61,7 +61,7 @@ void main() {
       })
     ''');
 
-    expect(result, contains('"cached":""'));
+    expect(result, contains('"cached":null'));
     expect(result, contains('"refreshed"'));
     expect(result, contains('"relogin"'));
   });

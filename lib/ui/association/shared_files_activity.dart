@@ -11,13 +11,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants/app_log.dart';
+import '../../helpers/config/app_config.dart';
 import '../../ui/app_router.dart';
+import 'import_data_dialog.dart' show showImportDataDialog;
 import '../../ui/widget/empty_view.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/app_paths.dart';
 import '../../utils/app_toast.dart';
-import '../../utils/book_import_helper.dart';
-import '../../view_models/local_book.dart';
 
 /// 分享文件接收页
 class SharedFilesActivity extends ConsumerStatefulWidget {
@@ -58,16 +58,32 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
     return File(Uri.decodeComponent(uri)).readAsBytes();
   }
 
+  /// 从 URI 提取安全文件名。content:// 可能没有可读名字，
+  /// 此时用 content 的 document id 兜底，保证不落空名。
   String _displayName(String uri) {
+    String raw;
     if (uri.startsWith('content://')) {
-      // Android content URI 通常带 : 或 / 分隔的文件名段
-      final segments = uri.split(RegExp(r'[/:]'));
-      for (var i = segments.length - 1; i >= 0; i--) {
-        if (segments[i].contains('.')) return segments[i];
+      final parsed = Uri.tryParse(uri);
+      raw = parsed?.queryParameters['display_name'] ?? '';
+      if (raw.isEmpty) {
+        final segments = uri.split(RegExp(r'[/:]'));
+        for (var i = segments.length - 1; i >= 0; i--) {
+          if (segments[i].contains('.')) {
+            raw = segments[i];
+            break;
+          }
+        }
       }
-      return uri.split('/').last;
+      if (raw.isEmpty) {
+        final parts = parsed?.pathSegments.where((s) => s.isNotEmpty).toList();
+        raw = (parts != null && parts.isNotEmpty) ? parts.last : 'shared_file';
+      }
+    } else {
+      raw = uri.split(Platform.pathSeparator).last;
     }
-    return uri.split(Platform.pathSeparator).last;
+    // 去掉路径分隔符与 Windows 非法字符，避免写盘失败
+    final safe = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_').trim();
+    return safe.isEmpty ? 'shared_file' : safe;
   }
 
   /// 保存到内部文件管理器（默认 legava/import，可改子目录）
@@ -84,21 +100,31 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
       final root = await AppPaths.root;
       final dir = Directory('$root${Platform.pathSeparator}$sub');
       if (!await dir.exists()) await dir.create(recursive: true);
+      var saved = 0;
       for (final uri in widget.uris) {
-        final name = _displayName(uri);
-        var target = File('${dir.path}${Platform.pathSeparator}$name');
-        if (await target.exists()) {
-          final dot = name.lastIndexOf('.');
-          final base = dot > 0 ? name.substring(0, dot) : name;
-          final ext = dot > 0 ? name.substring(dot) : '';
-          var i = 1;
-          while (await target.exists()) {
-            target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
-            i++;
+        try {
+          final name = _displayName(uri);
+          var target = File('${dir.path}${Platform.pathSeparator}$name');
+          if (await target.exists()) {
+            final dot = name.lastIndexOf('.');
+            final base = dot > 0 ? name.substring(0, dot) : name;
+            final ext = dot > 0 ? name.substring(dot) : '';
+            var i = 1;
+            while (await target.exists()) {
+              target = File(
+                '${dir.path}${Platform.pathSeparator}$base ($i)$ext',
+              );
+              i++;
+            }
           }
+          await target.writeAsBytes(await _readBytes(uri));
+          saved++;
+        } catch (e) {
+          // 单个文件失败不影响其余文件
+          AppLog().put('保存单个分享文件失败: $uri', error: e);
         }
-        await target.writeAsBytes(await _readBytes(uri));
       }
+      if (saved == 0) throw StateError('没有文件保存成功');
       if (mounted) {
         AppToast.showMessage(AppI18n.t('save_success'));
         Navigator.of(context).pop();
@@ -116,34 +142,34 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
     for (final uri in widget.uris) {
       final name = _displayName(uri).toLowerCase();
       final bytes = await _readBytes(uri);
-      if (name.endsWith('.json') || name.endsWith('.url')) {
-        // 书源/订阅源等 JSON：交给文件关联页的完整类型判定与对话框
-        final text = String.fromCharCodes(bytes);
-        if (!await _importJson(text)) return false;
+      if (name.endsWith('.zip')) {
+        // 备份 zip：落临时文件后直接弹恢复确认框
+        if (!await _importBackup(bytes, _displayName(uri))) return false;
       } else if (name.endsWith('.ttf') || name.endsWith('.otf')) {
         await _saveFont(bytes, _displayName(uri));
-      } else if (isSupportedBookFile(name)) {
-        // TXT/EPUB 等书籍：先落临时文件再走 LocalBookUtils.importFile
-        if (!await _importBook(bytes, _displayName(uri))) return false;
       } else {
-        // 其它可解析格式（umd/fb2/备份 zip 等）：复用文件关联页能力
+        // 其余一律交给文件关联页按**内容**判定：
+        // .txt 可能是书也可能是纯文本书源，按扩展名猜会判错。
+        // fileAssociation 已覆盖 14 种书籍格式 + 9 类 JSON 源。
         if (!await _importByAssociation(bytes, _displayName(uri))) return false;
       }
     }
     return true;
   }
 
-  Future<bool> _importJson(String text) async {
-    // 复用文件关联页的完整类型判定与导入对话框，避免重复实现
-    final dir = await Directory.systemTemp.createTemp('legava_shared_json_');
-    final file = File('${dir.path}${Platform.pathSeparator}shared.json');
-    await file.writeAsString(text);
-    final location = Uri(
-      path: '/fileAssociation',
-      queryParameters: {'path': file.path},
-    ).toString();
-    final result = await appRouter.push<bool>(location);
-    return result ?? false;
+  /// 备份 zip：直接弹恢复确认框（fileAssociation 不处理二进制 zip）
+  Future<bool> _importBackup(Uint8List bytes, String name) async {
+    final dir = await Directory.systemTemp.createTemp('legava_shared_zip_');
+    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final file = File('${dir.path}${Platform.pathSeparator}$safeName');
+    await file.writeAsBytes(bytes);
+    if (!mounted) return false;
+    await showImportDataDialog(
+      context,
+      type: 'backup',
+      source: file.path,
+    );
+    return true;
   }
 
   Future<bool> _importByAssociation(Uint8List bytes, String name) async {
@@ -159,7 +185,11 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
   }
 
   Future<void> _saveFont(Uint8List bytes, String name) async {
-    final dir = Directory(await AppPaths.fontDir);
+    // 与字体设置页 _importFont 用同一目录，导入后列表可见
+    final folder = AppConfig.instance.fontFolder;
+    final dir = Directory(
+      folder != null && folder.isNotEmpty ? folder : await AppPaths.fontDir,
+    );
     if (!await dir.exists()) await dir.create(recursive: true);
     var target = File('${dir.path}${Platform.pathSeparator}$name');
     if (await target.exists()) {
@@ -173,20 +203,6 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
       }
     }
     await target.writeAsBytes(bytes);
-  }
-
-  Future<bool> _importBook(Uint8List bytes, String name) async {
-    try {
-      final dir = await Directory.systemTemp.createTemp('legava_shared_book_');
-      final temp = File('${dir.path}${Platform.pathSeparator}$name');
-      await temp.writeAsBytes(bytes);
-      // 避免与已有书籍 URL 冲突
-      await LocalBookUtils.importFile(temp.path);
-      return true;
-    } catch (e) {
-      AppLog().put('分享书籍导入失败', error: e);
-      return false;
-    }
   }
 
   Future<void> _onImportPressed() async {

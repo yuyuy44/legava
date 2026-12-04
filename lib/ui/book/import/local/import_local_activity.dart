@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_drop/file_selector.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
+import 'package:legava/ui/widget/shared_file_drop_target.dart'
+    show handleNonBookDropToSharedFiles;
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,6 +144,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     // 支持从外部（文件管理器 / 其他 App）拖入文件导入，桌面与移动端均可用。
     // 与书架页共用 BookFileDropTarget，保证两处拖放行为一致。
     return BookFileDropTarget(
+      // 非书籍文件（源/字体/zip 等）不能静默丢弃，统一走接收窗口
+      onNonBookFiles: handleNonBookDropToSharedFiles,
       // 导入完成后重载当前目录，使新导入的文件立即可见
       // （修复：此前拖入成功后列表不刷新）
       onImported: (_) async {

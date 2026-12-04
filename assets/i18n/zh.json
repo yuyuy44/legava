@@ -3464,5 +3464,9 @@
   "shared_files_count": "已收到以下文件：",
   "save_folder": "保存到内部文件夹（相对 legava）",
   "import_and_close": "导入并关闭",
-  "save_to_internal_folder": "保存到内部文件管理器"
+  "save_to_internal_folder": "保存到内部文件管理器",
+  "shared_file_timeout": "等待超时，分享的文件未能打开",
+  "shortcut_last_read_subtitle": "继续上次阅读",
+  "shortcut_read_aloud_subtitle": "一键开始朗读",
+  "shortcut_bookshelf_subtitle": "打开我的书架"
 }

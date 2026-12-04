@@ -14,6 +14,41 @@ import '../app_router.dart' show appRouter;
 import '../../constants/app_log.dart';
 import '../../utils/app_paths.dart';
 
+/// 把非书籍拖入项落盘到 legava/import，再弹统一接收窗口。
+/// 书架页与本地导入页共用，避免两处行为分叉。
+Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) async {
+  final dir = Directory(
+    '${await AppPaths.root}${Platform.pathSeparator}import',
+  );
+  if (!await dir.exists()) await dir.create(recursive: true);
+  final paths = <String>[];
+  for (final item in items) {
+    final safeName = item.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    var target = File('${dir.path}${Platform.pathSeparator}$safeName');
+    if (await target.exists()) {
+      final dot = safeName.lastIndexOf('.');
+      final base = dot > 0 ? safeName.substring(0, dot) : safeName;
+      final ext = dot > 0 ? safeName.substring(dot) : '';
+      var i = 1;
+      while (await target.exists()) {
+        target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
+        i++;
+      }
+    }
+    await item.saveTo(target.path);
+    paths.add(target.path);
+  }
+  if (paths.isEmpty) return;
+  unawaited(
+    appRouter.push<void>(
+      Uri(
+        path: '/sharedFiles',
+        queryParameters: {'uris': paths.join('\n')},
+      ).toString(),
+    ),
+  );
+}
+
 class SharedFileDropTarget extends StatefulWidget {
   const SharedFileDropTarget({super.key, required this.child});
 

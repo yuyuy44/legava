@@ -55,10 +55,8 @@ import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
 
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 拖放导入
-import 'package:legava/ui/widget/shared_file_drop_target.dart'; // 通用拖放
-import 'package:file_drop/file_drop.dart' show FileDropItem;
-import 'package:legava/ui/app_router.dart' show appRouter;
-import 'package:legava/utils/app_paths.dart';
+import 'package:legava/ui/widget/shared_file_drop_target.dart'
+    show handleNonBookDropToSharedFiles, SharedFileDropTarget; // 通用拖放
 
 import 'explore/explore_page.dart';
 import 'rss/rss_page.dart';
@@ -571,39 +569,6 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 书架页面根据 AppConfig.bookGroupStyle 选择样式（getFragmentId）
   /// bookGroupStyle == 1 使用 style2，否则使用 style1
   /// BookshelfPageWidget 内部已根据 bookGroupStyle 处理样式切换
-  /// 书架拖入非书籍文件：先落盘到 legava/import，再交给接收分享窗口
-  Future<void> _handleNonBookDrop(List<FileDropItem> items) async {
-    final dir = Directory(
-      '${await AppPaths.root}${Platform.pathSeparator}import',
-    );
-    if (!await dir.exists()) await dir.create(recursive: true);
-    final paths = <String>[];
-    for (final item in items) {
-      var target = File('${dir.path}${Platform.pathSeparator}${item.name}');
-      if (await target.exists()) {
-        final dot = item.name.lastIndexOf('.');
-        final base = dot > 0 ? item.name.substring(0, dot) : item.name;
-        final ext = dot > 0 ? item.name.substring(dot) : '';
-        var i = 1;
-        while (await target.exists()) {
-          target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
-          i++;
-        }
-      }
-      await item.saveTo(target.path);
-      paths.add(target.path);
-    }
-    if (paths.isEmpty) return;
-    unawaited(
-      appRouter.push<void>(
-        Uri(
-          path: '/sharedFiles',
-          queryParameters: {'uris': paths.join('\n')},
-        ).toString(),
-      ),
-    );
-  }
-
   ///
   /// 注意：不能使用 const 构造，因为 BookshelfPageWidget 需要传入 GlobalKey
   List<Widget> get _visiblePages {
@@ -613,7 +578,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       BookFileDropTarget(
         // 非书籍文件（源/字体/文本等）交给接收分享窗口，
         // 必须在 onDrop 内先 saveTo 落盘：回调返回后插件会删暂存文件。
-        onNonBookFiles: _handleNonBookDrop,
+        onNonBookFiles: handleNonBookDropToSharedFiles,
         child: BookshelfPageWidget(key: _bookshelfKey),
       ),
     ];

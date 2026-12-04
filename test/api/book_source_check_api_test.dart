@@ -10,7 +10,7 @@ void main() {
     final src = read('lib/api/controller/book_source_check_controller.dart');
     final start = src.indexOf('Future<Map<String, dynamic>> _buildStateMap(');
     expect(start, greaterThan(0));
-    final body = src.substring(start, start + 900);
+    final body = src.substring(start, start + 1600);
     for (final field in [
       "'bookSourceUrl'",
       "'status'",

@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'association_import_helper.dart';
+import '../../utils/book_import_helper.dart' show kSupportedBookExtensions;
 
 import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';
@@ -198,24 +199,10 @@ class _FileAssociationActivityState
 
   /// 判断是否为书籍文件
   bool _isBookFile(String fileName) {
-    // 支持的书籍文件扩展名（AppPattern.bookFileRegex）
-    final bookExtensions = [
-      '.epub',
-      '.pdf',
-      '.txt',
-      '.mobi',
-      '.umd',
-      '.azw3',
-      '.azw',
-      '.fb2',
-      '.html',
-      '.htm',
-      '.xml',
-      '.xhtml',
-      '.mht',
-      '.mhtml',
-    ];
-    return bookExtensions.any((ext) => fileName.toLowerCase().endsWith(ext));
+    // 与拖拽导入共用同一份扩展名集合，避免两处列表割裂
+    return kSupportedBookExtensions.any(
+      (ext) => fileName.toLowerCase().endsWith('.$ext'),
+    );
   }
 
   /// 导入已读取的 JSON 文本

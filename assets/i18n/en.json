@@ -3464,5 +3464,9 @@
   "shared_files_count": "Received files:",
   "save_folder": "Save to internal folder (relative to legava)",
   "import_and_close": "Import and close",
-  "save_to_internal_folder": "Save to internal file manager"
+  "save_to_internal_folder": "Save to internal file manager",
+  "shared_file_timeout": "Timed out; the shared file could not be opened",
+  "shortcut_last_read_subtitle": "Continue reading",
+  "shortcut_read_aloud_subtitle": "Start read-aloud",
+  "shortcut_bookshelf_subtitle": "Open bookshelf"
 }

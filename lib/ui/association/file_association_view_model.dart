@@ -13,6 +13,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/entities/book.dart';
 import '../../view_models/local_book.dart';
 import 'association_import_helper.dart';
+import '../../utils/book_import_helper.dart' show kSupportedBookExtensions;
 import 'base_association_view_model.dart';
 
 part 'file_association_view_model.g.dart';
@@ -155,24 +156,10 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
   ///
   /// 对应原项目: AppPattern.bookFileRegex
   bool _isBookFile(String fileName) {
-    // 支持的书籍文件扩展名（对齐原项目）
-    final bookExtensions = [
-      '.epub',
-      '.pdf',
-      '.txt',
-      '.mobi',
-      '.umd',
-      '.azw3',
-      '.azw',
-      '.fb2',
-      '.html',
-      '.htm',
-      '.xml',
-      '.xhtml',
-      '.mht',
-      '.mhtml',
-    ];
-    return bookExtensions.any((ext) => fileName.toLowerCase().endsWith(ext));
+    // 与拖拽导入共用同一份扩展名集合，避免两处列表割裂
+    return kSupportedBookExtensions.any(
+      (ext) => fileName.toLowerCase().endsWith('.$ext'),
+    );
   }
 
   /// 导入书籍
