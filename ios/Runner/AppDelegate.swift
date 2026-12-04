@@ -43,7 +43,8 @@ import UserNotifications
     return super.application(application, open: url, options: options)
   }
 
-  private func handleIncomingFile(_ url: URL) -> Bool {
+  /// 供 SceneDelegate 转发 iOS 13+ 的 file URL（同一份 inbox/通道逻辑）
+  func handleIncomingFile(_ url: URL) -> Bool {
     let scoped = url.startAccessingSecurityScopedResource()
     defer {
       if scoped { url.stopAccessingSecurityScopedResource() }

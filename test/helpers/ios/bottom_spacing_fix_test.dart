@@ -12,8 +12,9 @@ void main() {
     final bar = src.substring(start, end);
 
     expect(bar.contains('ColoredBox('), isTrue);
+    // 安全区计算已收口到 DisplaySafety（与主页底栏同源）
     expect(
-      bar.contains('MediaQuery.viewPaddingOf(context).bottom * 0.4'),
+      bar.contains('DisplaySafety.bottomContentInsetOf(context)'),
       isTrue,
     );
     // 不应再有 SafeArea 吃掉完整安全区

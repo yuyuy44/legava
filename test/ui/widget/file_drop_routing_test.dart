@@ -37,6 +37,31 @@ void main() {
     expect(body.contains('upLastDir()'), isTrue);
   });
 
+  test('iOS 外部文件接收统一走接收分享窗口', () {
+    final ios = File(
+      'lib/receivers/ios_file_receiver.dart',
+    ).readAsStringSync();
+    expect(ios.contains("path: '/sharedFiles'"), isTrue);
+    expect(ios.contains("path: '/fileAssociation'"), isFalse);
+    // iOS 13+ 文件 URL 由 Scene 回调送达，必须转发
+    final scene = File('ios/Runner/SceneDelegate.swift').readAsStringSync();
+    expect(scene.contains('openURLContexts'), isTrue);
+    expect(scene.contains('handleIncomingFile'), isTrue);
+    final appDelegate = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+    // 不能被 private 挡住 SceneDelegate 调用
+    expect(appDelegate.contains('private func handleIncomingFile'), isFalse);
+  });
+
+  test('接收窗口按类型分流且不覆盖已有字体', () {
+    final src = File(
+      'lib/ui/association/shared_files_activity.dart',
+    ).readAsStringSync();
+    expect(src.contains('isSupportedBookFile(name)'), isTrue);
+    expect(src.contains('_importByAssociation('), isTrue);
+    final fontSection = src.substring(src.indexOf('Future<void> _saveFont'));
+    expect(fontSection.contains('while (await target.exists())'), isTrue);
+  });
+
   test('其它页面拖入：统一走接收分享窗口', () {
     final src = read('lib/ui/main/main_activity.dart');
     expect(src.contains('SharedFileDropTarget(child: ExplorePage())'), isTrue);

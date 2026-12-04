@@ -15,11 +15,11 @@ void main() {
   });
 
   test('语法错误报告准确行号', () async {
-    // 第 3 行的数组解构参数缺括号
+    // 第 3 行缺少变量名（数组解构 `([a,b])=>` 本身是合法 ES6，不能用来造错）
     const code =
         'var sort=[];\n'
         'var push=(t,u)=>sort.push(t);\n'
-        '[[1,2]].map([a,b]=>push(a));\n';
+        'var = 5;\n';
     final issue = await JsSyntaxChecker.check(code);
     expect(issue, isNotNull);
     expect(issue!.line, 3);

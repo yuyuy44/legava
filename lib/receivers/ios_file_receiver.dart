@@ -7,8 +7,8 @@
 /// 通道设计（避免冷启动竞态）：
 /// - 原生侧只缓存路径并广播 `onFilesAvailable` 信号
 /// - Dart 侧收到信号或启动时主动调 `getPendingFiles` 取走并清空
-/// - 拿到路径后走已有的 `/fileAssociation?path=...` 路由，
-///   复用 Android 侧的文件关联导入流程
+/// - 拿到路径后走 `/sharedFiles?uris=...` 统一接收窗口，
+///   与 Android 分享接收行为一致（可保存/按类型导入）
 library;
 
 import 'dart:async';
@@ -93,12 +93,12 @@ class IosFileReceiver {
 
     final paths = List<String>.from(_pending);
     _pending.clear();
-    for (final path in paths) {
-      final location = Uri(
-        path: '/fileAssociation',
-        queryParameters: {'path': path},
-      ).toString();
-      unawaited(appRouter.push<void>(location));
-    }
+    // 与 Android 分享接收统一走 /sharedFiles：可自定义保存位置、
+    // 按类型导入源/书/字体。多文件也只弹一个接收窗口。
+    final location = Uri(
+      path: '/sharedFiles',
+      queryParameters: {'uris': paths.join('\n')},
+    ).toString();
+    unawaited(appRouter.push<void>(location));
   }
 }

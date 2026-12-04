@@ -2,6 +2,8 @@
 /// 「其它、主题、备份、封面和启动页设置支持按标题、摘要和分类搜索」
 library;
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/ui/widget/empty_view.dart'; // EmptyView（统一空态）
 
@@ -53,6 +55,12 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return const [];
     return settingsSearchIndex.where((entry) {
+      // 桌面端主题页隐藏了更换图标入口，搜索结果也要同步过滤，
+      // 否则点进去滚动定位找不到目标项
+      if (entry.titleKey == 'change_app_icon' &&
+          !(Platform.isAndroid || Platform.isIOS)) {
+        return false;
+      }
       final title = AppI18n.t(entry.titleKey).toLowerCase();
       final subtitle = entry.subtitleKey == null
           ? ''

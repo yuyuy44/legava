@@ -25,7 +25,9 @@ void main() {
   test('拖拽索引定位跳过已 detach 的 child', () {
     final helper = File('lib/ui/widget/recycler/drag_select_touch_helper.dart')
         .readAsStringSync();
-    final count = '!child.attached'.allMatches(helper).length;
-    expect(count, greaterThanOrEqualTo(2), reason: '两处索引定位都要有防护');
+    // 防护分散在三处：child 索引定位、sliver 清理、复合条件里的 child
+    expect(helper.contains('if (child.hasSize && child.attached)'), isTrue);
+    expect(helper.contains('!sliver.attached'), isTrue);
+    expect(helper.contains('!child.hasSize || !child.attached'), isTrue);
   });
 }

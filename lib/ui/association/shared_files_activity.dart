@@ -16,6 +16,7 @@ import '../../ui/widget/empty_view.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/app_paths.dart';
 import '../../utils/app_toast.dart';
+import '../../utils/book_import_helper.dart';
 import '../../view_models/local_book.dart';
 
 /// 分享文件接收页
@@ -115,16 +116,18 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
     for (final uri in widget.uris) {
       final name = _displayName(uri).toLowerCase();
       final bytes = await _readBytes(uri);
-      if (name.endsWith('.json') || name.endsWith('.txt')) {
-        // JSON/TXT 源：交给文件关联页的自动类型判定
+      if (name.endsWith('.json') || name.endsWith('.url')) {
+        // 书源/订阅源等 JSON：交给文件关联页的完整类型判定与对话框
         final text = String.fromCharCodes(bytes);
-        final handled = await _importJson(text);
-        if (!handled) return false;
+        if (!await _importJson(text)) return false;
       } else if (name.endsWith('.ttf') || name.endsWith('.otf')) {
         await _saveFont(bytes, _displayName(uri));
-      } else {
-        // 书籍：先落临时文件再走 LocalBookUtils.importFile
+      } else if (isSupportedBookFile(name)) {
+        // TXT/EPUB 等书籍：先落临时文件再走 LocalBookUtils.importFile
         if (!await _importBook(bytes, _displayName(uri))) return false;
+      } else {
+        // 其它可解析格式（umd/fb2/备份 zip 等）：复用文件关联页能力
+        if (!await _importByAssociation(bytes, _displayName(uri))) return false;
       }
     }
     return true;
@@ -143,10 +146,33 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
     return result ?? false;
   }
 
+  Future<bool> _importByAssociation(Uint8List bytes, String name) async {
+    final dir = await Directory.systemTemp.createTemp('legava_shared_other_');
+    final file = File('${dir.path}${Platform.pathSeparator}$name');
+    await file.writeAsBytes(bytes);
+    final location = Uri(
+      path: '/fileAssociation',
+      queryParameters: {'path': file.path},
+    ).toString();
+    final result = await appRouter.push<bool>(location);
+    return result ?? false;
+  }
+
   Future<void> _saveFont(Uint8List bytes, String name) async {
     final dir = Directory(await AppPaths.fontDir);
     if (!await dir.exists()) await dir.create(recursive: true);
-    await File('${dir.path}${Platform.pathSeparator}$name').writeAsBytes(bytes);
+    var target = File('${dir.path}${Platform.pathSeparator}$name');
+    if (await target.exists()) {
+      final dot = name.lastIndexOf('.');
+      final base = dot > 0 ? name.substring(0, dot) : name;
+      final ext = dot > 0 ? name.substring(dot) : '';
+      var i = 1;
+      while (await target.exists()) {
+        target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
+        i++;
+      }
+    }
+    await target.writeAsBytes(bytes);
   }
 
   Future<bool> _importBook(Uint8List bytes, String name) async {
