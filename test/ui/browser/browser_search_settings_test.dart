@@ -507,6 +507,16 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('校验登记失败保留日志', () {
+    final service = read('lib/services/check_source_service.dart');
+    final start = service.indexOf('static Future<String?> beginCheck(');
+    final end = service.indexOf('/// 原子写回单源校验结果', start);
+    final body = service.substring(start, end);
+    expect(body.contains('catch (e)'), isTrue);
+    expect(body.contains('AppLog().put('), isTrue);
+    expect(body.contains("'校验登记失败"), isTrue);
+  });
+
   test('会话快照读取不做全量 Map 拷贝', () {
     final debug = read('lib/models/debug.dart');
     final start = debug.indexOf('static CheckSourceSnapshot getCheckSnapshot(');

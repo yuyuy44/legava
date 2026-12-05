@@ -1391,7 +1391,8 @@ class CheckSourceService {
             );
         return revision;
       });
-    } catch (_) {
+    } catch (e) {
+      AppLog().put('校验登记失败 ${selected.bookSourceUrl}: $e', error: e);
       return null;
     }
   }
