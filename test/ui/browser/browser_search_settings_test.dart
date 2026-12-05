@@ -507,6 +507,14 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('管理页状态不再副本保存检验状态', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains('final Map<String, String> checkStatuses;'), isFalse);
+    expect(vm.contains('this.checkStatuses'), isFalse);
+    expect(vm.contains('state.copyWith(checkStatuses:'), isFalse);
+    expect(vm.contains('Future<void> loadCheckStatuses()'), isTrue);
+  });
+
   test('校验登记失败保留日志', () {
     final service = read('lib/services/check_source_service.dart');
     final start = service.indexOf('static Future<String?> beginCheck(');
@@ -581,7 +589,7 @@ void main() {
   test('关闭书架数量开关时取消监听', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     final start = vm.indexOf('Future<void> _loadBookshelfCounts()');
-    final end = vm.indexOf('/// 加载检验状态', start);
+    final end = vm.indexOf('/// 填充服务层的持久化校验状态入口', start);
     final body = vm.substring(start, end);
     expect(body.contains('_cancelBookshelfCountListener?.call();'), isTrue);
     expect(body.contains('_cancelBookshelfCountListener = null;'), isTrue);

@@ -46,9 +46,6 @@ class BookSourceManageState {
   /// 书架使用数量（url -> 数量，对应上游 bookshelfCounts）
   final Map<String, int> bookshelfCounts;
 
-  /// 检验状态（url -> 'passed' | 'failed'，对应上游 showSourceCheckStatus）
-  final Map<String, String> checkStatuses;
-
   /// 检验状态筛选（'' / needs / passed / failed / uncheckable）
   final String checkStatusFilter;
 
@@ -77,7 +74,6 @@ class BookSourceManageState {
     this.showSourceHost = false,
     this.groups = const [],
     this.bookshelfCounts = const {},
-    this.checkStatuses = const {},
     this.checkStatusFilter = '',
   });
 
@@ -92,7 +88,6 @@ class BookSourceManageState {
     bool? showSourceHost,
     List<String>? groups,
     Map<String, int>? bookshelfCounts,
-    Map<String, String>? checkStatuses,
     String? checkStatusFilter,
   }) {
     final nextSelected = selectedSources ?? this.selectedSources;
@@ -111,7 +106,6 @@ class BookSourceManageState {
       showSourceHost: showSourceHost ?? this.showSourceHost,
       groups: groups ?? this.groups,
       bookshelfCounts: bookshelfCounts ?? this.bookshelfCounts,
-      checkStatuses: checkStatuses ?? this.checkStatuses,
       checkStatusFilter: checkStatusFilter ?? this.checkStatusFilter,
     );
   }
@@ -211,28 +205,18 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     );
   }
 
-  /// 加载检验状态（对应上游 showSourceCheckStatus 开关）
+  /// 填充服务层的持久化校验状态入口。
+  ///
+  /// 列表显示/筛选已直接使用 BookSourcePart.checkStatus；这里只负责让
+  /// “最近校验结果”在冷启动后也能找到持久化状态。
   Future<void> _loadCheckStatuses() async {
-    // 即使“显示检验状态”关闭，也要填充服务层的持久化结果入口。
-    // 一次批量读，避免逐个 getCheckStatus（书源多时是上千次查询）
-    final statuses = await CheckSourceService.getCheckStatuses(
+    await CheckSourceService.getCheckStatuses(
       state.sources.map((s) => s.bookSourceUrl).toList(),
     );
-    if (!ref.mounted) return;
-    if (!AppConfig.instance.showSourceCheckStatus) return;
-    // 合并内存中的最新校验结果（刚校验完尚未持久化读取的条目）
-    statuses.addAll(CheckSourceService.lastCheckStatus);
-    state = state.copyWith(checkStatuses: statuses);
   }
 
-  /// 重新加载检验状态（开关切换后由 UI 调用）
-  Future<void> loadCheckStatuses() async {
-    if (!AppConfig.instance.showSourceCheckStatus) {
-      if (ref.mounted) state = state.copyWith(checkStatuses: const {});
-      return;
-    }
-    await _loadCheckStatuses();
-  }
+  /// UI 开关切换后重新加载持久化状态。
+  Future<void> loadCheckStatuses() => _loadCheckStatuses();
 
   /// 重新加载书架使用数量（开关切换后由 UI 调用）
   Future<void> loadBookshelfCounts() async {
