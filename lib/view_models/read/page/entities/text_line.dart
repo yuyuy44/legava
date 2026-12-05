@@ -408,14 +408,19 @@ class TextLine {
 
   /// 与 TextColumn.draw 完全一致的文本样式，保证宽度与位置对得上
   TextSpan _spanFor(String text) {
-    final textPainter = effectivePaint;
+    final base = effectivePaint?.text?.style;
     final textColor = resolvedTextColor(ReadBookConfig());
     final letterSpacing = ReadBookConfig.instance.config.letterSpacing;
     return TextSpan(
       text: text,
       style: TextStyle(
-        fontSize: textPainter?.text?.style?.fontSize ?? 16.0,
-        fontWeight: textPainter?.text?.style?.fontWeight,
+        fontSize: base?.fontSize ?? 16.0,
+        fontWeight: base?.fontWeight,
+        // 字体必须与逐列路径一致：漏传会让挤压行回退系统字体，
+        // 与相邻标点字形/基线不同（iOS 真机表现为标点错位重叠）
+        fontFamily: base?.fontFamily,
+        fontFamilyFallback: base?.fontFamilyFallback,
+        wordSpacing: base?.wordSpacing,
         color: Color(textColor),
         letterSpacing: letterSpacing,
       ),
