@@ -88,8 +88,25 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-native-assets-
 
+      - name: Check i18n generated API is fresh
+        shell: pwsh
+        run: |
+          dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart
+          git diff --exit-code -- lib/generated/i18n_keys.dart
+
       - name: Analyze
-        run: flutter analyze lib
+        # 让测试与工具代码同样接受静态检查，避免静态断言漂移无法被 analyze 发现。
+        run: flutter analyze lib test tool
+
+      - name: Check changed Dart files are formatted
+        shell: pwsh
+        run: |
+          $changed = git diff --name-only --diff-filter=ACMR HEAD^ HEAD -- '*.dart'
+          if (-not $changed) {
+            Write-Host '没有需要检查格式的 Dart 文件。'
+            exit 0
+          }
+          dart format --output=none --set-exit-if-changed $changed
 
       - name: Run tests
         # --concurrency=1 串行执行：规避仓库内遗留「文件库」DAO 测试在并行下争抢同一

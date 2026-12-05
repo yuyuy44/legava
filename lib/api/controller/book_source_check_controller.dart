@@ -117,8 +117,9 @@ class BookSourceCheckController {
     int respondTime,
   ) async {
     // 由 states()/sources() 在事务内预取；直接调用时回退到逐条读取。
-    final snapshots = Zone.current[_stateSnapshotZoneKey]
-        as Map<String, CheckStatusSnapshot>?;
+    final snapshots =
+        Zone.current[_stateSnapshotZoneKey]
+            as Map<String, CheckStatusSnapshot>?;
     final cached = snapshots?[bookSourceUrl];
     final checkedAt = cached != null
         ? cached.checkedAt
@@ -152,22 +153,24 @@ class BookSourceCheckController {
     final snapshots = await appDb.runInTransaction(
       () => _loadStateSnapshots(sources),
     );
-    final states = await runZoned(
-      () async {
-        final result = <Map<String, dynamic>>[];
-        for (final source in sources) {
-          final cached = snapshots[source.bookSourceUrl];
-          final status = cached?.status ??
-              await CheckSourceService.getCheckStatus(source.bookSourceUrl);
-          if (status == null || status.isEmpty) continue;
-          result.add(
-            await _buildStateMap(source.bookSourceUrl, status, source.respondTime),
-          );
-        }
-        return result;
-      },
-      zoneValues: {_stateSnapshotZoneKey: snapshots},
-    );
+    final states = await runZoned(() async {
+      final result = <Map<String, dynamic>>[];
+      for (final source in sources) {
+        final cached = snapshots[source.bookSourceUrl];
+        final status =
+            cached?.status ??
+            await CheckSourceService.getCheckStatus(source.bookSourceUrl);
+        if (status == null || status.isEmpty) continue;
+        result.add(
+          await _buildStateMap(
+            source.bookSourceUrl,
+            status,
+            source.respondTime,
+          ),
+        );
+      }
+      return result;
+    }, zoneValues: {_stateSnapshotZoneKey: snapshots});
     return ReturnData().setData({
       'states': states,
       'sessionToken': sessionToken(),
@@ -207,22 +210,24 @@ class BookSourceCheckController {
     });
     final sourceList = snapshot.sources;
     final stateSnapshots = snapshot.states;
-    final states = await runZoned(
-      () async {
-        final result = <Map<String, dynamic>>[];
-        for (final source in sourceList) {
-          final cached = stateSnapshots[source.bookSourceUrl];
-          final status = cached?.status ??
-              await CheckSourceService.getCheckStatus(source.bookSourceUrl);
-          if (status == null || status.isEmpty) continue;
-          result.add(
-            await _buildStateMap(source.bookSourceUrl, status, source.respondTime),
-          );
-        }
-        return result;
-      },
-      zoneValues: {_stateSnapshotZoneKey: stateSnapshots},
-    );
+    final states = await runZoned(() async {
+      final result = <Map<String, dynamic>>[];
+      for (final source in sourceList) {
+        final cached = stateSnapshots[source.bookSourceUrl];
+        final status =
+            cached?.status ??
+            await CheckSourceService.getCheckStatus(source.bookSourceUrl);
+        if (status == null || status.isEmpty) continue;
+        result.add(
+          await _buildStateMap(
+            source.bookSourceUrl,
+            status,
+            source.respondTime,
+          ),
+        );
+      }
+      return result;
+    }, zoneValues: {_stateSnapshotZoneKey: stateSnapshots});
 
     return returnData.setData({'sources': sourceList, 'states': states});
   }
@@ -270,7 +275,8 @@ class BookSourceCheckController {
         source.bookSourceUrl: source,
     };
     final partMap = {
-      for (final p in await _getBookSourcePartsChunked(urls)) p.bookSourceUrl: p,
+      for (final p in await _getBookSourcePartsChunked(urls))
+        p.bookSourceUrl: p,
     };
 
     final parts = <BookSourcePart>[];

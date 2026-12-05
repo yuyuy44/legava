@@ -419,14 +419,10 @@ class CheckSourceService {
             .where((part) => part.isNotEmpty)
             .toList(growable: false);
         final groups = detailParts
-            .where(
-              (part) => part.contains('失效') || part == '校验超时',
-            )
+            .where((part) => part.contains('失效') || part == '校验超时')
             .join('\n');
         final error = detailParts
-            .where(
-              (part) => !(part.contains('失效') || part == '校验超时'),
-            )
+            .where((part) => !(part.contains('失效') || part == '校验超时'))
             .join(' | ');
         final checkedAt = snapshot.checkedAt?.toString();
         rows.add({
@@ -451,10 +447,11 @@ class CheckSourceService {
   static Future<List<Map<String, String>>> resultsFromSnapshot(
     CheckSourceSnapshot snapshot,
   ) async {
-    final urls = (snapshot.messages.isNotEmpty
-            ? snapshot.messages.keys
-            : snapshot.results.keys)
-        .toList(growable: false);
+    final urls =
+        (snapshot.messages.isNotEmpty
+                ? snapshot.messages.keys
+                : snapshot.results.keys)
+            .toList(growable: false);
     if (urls.isEmpty) return <Map<String, String>>[];
 
     // 单次 IN 查询在书源很多时会超 SQLite 变量上限；
@@ -464,36 +461,38 @@ class CheckSourceService {
       for (final part in parts) part.bookSourceUrl: part.bookSourceName,
     };
 
-    return urls.map((url) {
-      final result = snapshot.results[url];
-      final status = result?.status.upperName ?? 'NOT_COMPLETED';
-      final pieces = (result?.detail ?? '')
-          .split('|')
-          .map((part) => part.trim())
-          .where((part) => part.isNotEmpty)
-          .toList(growable: false);
-      final groups = pieces
-          .where((part) => part.contains('失效') || part == '校验超时')
-          .join('\n');
-      var error = pieces
-          .where((part) => !(part.contains('失效') || part == '校验超时'))
-          .join(' | ');
-      if (error.isEmpty) {
-        final message = snapshot.messages[url] ?? '';
-        error = message.replaceFirst(
-          RegExp(r'^\[\d{2}:\d{2}\.\d{3}\]\s*'),
-          '',
-        );
-      }
-      return <String, String>{
-        'name': nameByUrl[url] ?? url,
-        'url': url,
-        'status': status,
-        'error': error,
-        'groups': groups,
-        'checkedAt': '',
-      };
-    }).toList(growable: false);
+    return urls
+        .map((url) {
+          final result = snapshot.results[url];
+          final status = result?.status.upperName ?? 'NOT_COMPLETED';
+          final pieces = (result?.detail ?? '')
+              .split('|')
+              .map((part) => part.trim())
+              .where((part) => part.isNotEmpty)
+              .toList(growable: false);
+          final groups = pieces
+              .where((part) => part.contains('失效') || part == '校验超时')
+              .join('\n');
+          var error = pieces
+              .where((part) => !(part.contains('失效') || part == '校验超时'))
+              .join(' | ');
+          if (error.isEmpty) {
+            final message = snapshot.messages[url] ?? '';
+            error = message.replaceFirst(
+              RegExp(r'^\[\d{2}:\d{2}\.\d{3}\]\s*'),
+              '',
+            );
+          }
+          return <String, String>{
+            'name': nameByUrl[url] ?? url,
+            'url': url,
+            'status': status,
+            'error': error,
+            'groups': groups,
+            'checkedAt': '',
+          };
+        })
+        .toList(growable: false);
   }
 
   /// 本批校验通过的数量（供完成提示展示统计）
@@ -1698,9 +1697,7 @@ class CheckSourceService {
         }
       } else {
         // 对齐上游：规则为空只抛异常，不写入分组。
-        throw const NoStackTraceException(
-          BookSource.checkGroupSearchRuleEmpty,
-        );
+        throw const NoStackTraceException(BookSource.checkGroupSearchRuleEmpty);
       }
     }
 

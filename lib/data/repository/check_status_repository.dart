@@ -65,9 +65,7 @@ class CheckStatusRepository {
   static List<List<String>> chunkUrls(List<String> urls) {
     final chunks = <List<String>>[];
     for (var i = 0; i < urls.length; i += urlsPerQuery) {
-      chunks.add(
-        urls.sublist(i, (i + urlsPerQuery).clamp(0, urls.length)),
-      );
+      chunks.add(urls.sublist(i, (i + urlsPerQuery).clamp(0, urls.length)));
     }
     return chunks;
   }
@@ -100,9 +98,7 @@ class CheckStatusRepository {
   static String? _cleanDetail(String raw) {
     var detail = raw.trim();
     detail = detail.replaceAllMapped(
-      RegExp(
-        r'(^|\|\s*)(Exception|Bad state|FormatException|StateError):\s*',
-      ),
+      RegExp(r'(^|\|\s*)(Exception|Bad state|FormatException|StateError):\s*'),
       (match) => match.group(1) ?? '',
     );
     return detail.isEmpty ? null : detail;
@@ -151,9 +147,7 @@ class CheckStatusRepository {
       CachesCompanion.insert(
         key: statusKey(url),
         value: Value(
-          detail == null || detail.isEmpty
-              ? normalized
-              : '$normalized|$detail',
+          detail == null || detail.isEmpty ? normalized : '$normalized|$detail',
         ),
         deadline: 0,
       ),

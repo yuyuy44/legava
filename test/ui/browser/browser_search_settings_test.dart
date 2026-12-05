@@ -21,8 +21,14 @@ void main() {
   test('浏览器设置使用下拉框选择引擎、建议来源与搜索框位置', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
     expect(source.contains('DropdownButtonFormField<T>'), isTrue);
-    expect(source.contains("'suggestion_follow_engine'.getString(context)"), isTrue);
-    expect(source.contains("'suggestion_custom_endpoint'.getString(context)"), isTrue);
+    expect(
+      source.contains("'suggestion_follow_engine'.getString(context)"),
+      isTrue,
+    );
+    expect(
+      source.contains("'suggestion_custom_endpoint'.getString(context)"),
+      isTrue,
+    );
     expect(source.contains("value: 'follow'"), isTrue);
     expect(source.contains("value: 'custom'"), isTrue);
     expect(source.contains("value: 'top'"), isTrue);
@@ -443,7 +449,10 @@ void main() {
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
     expect(activity.contains("'NOT_COMPATIBLE'"), isTrue);
-    expect(activity.contains("'source_check_not_compatible'.getString(context)"), isTrue);
+    expect(
+      activity.contains("'source_check_not_compatible'.getString(context)"),
+      isTrue,
+    );
 
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains("normalizedFilter == 'NOT_COMPATIBLE'"), isTrue);
@@ -462,7 +471,11 @@ void main() {
       final data = jsonDecode(
         File('assets/i18n/$locale.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      expect(data['source_check_not_compatible'], isA<String>(), reason: locale);
+      expect(
+        data['source_check_not_compatible'],
+        isA<String>(),
+        reason: locale,
+      );
     }
   });
 
@@ -526,7 +539,10 @@ void main() {
       activity.indexOf('rawFilter = _restoredCheckStatusFilter.value'),
       activity.indexOf('final current = ref.read'),
     );
-    expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
+    expect(
+      restore.contains('AppConfig.instance.showSourceCheckStatus'),
+      isTrue,
+    );
   });
 
   test('校验状态读取写入统一到仓储', () {
@@ -587,7 +603,10 @@ void main() {
 
     final api = read('lib/api/controller/book_source_check_controller.dart');
     expect(api.contains('CheckSessionCoordinator.currentToken()'), isTrue);
-    expect(api.contains('CheckSessionCoordinator.sessionFromToken(token)'), isTrue);
+    expect(
+      api.contains('CheckSessionCoordinator.sessionFromToken(token)'),
+      isTrue,
+    );
     expect(api.contains('CheckSessionCoordinator.stop(session)'), isTrue);
     expect(api.contains('static final String _processToken'), isFalse);
 
@@ -661,7 +680,10 @@ void main() {
       'lib/helpers/notification/check_source_notification.dart',
     );
     expect(notification.contains('_progressThrottle'), isTrue);
-    expect(notification.contains('isFinal = total > 0 && completed >= total'), isTrue);
+    expect(
+      notification.contains('isFinal = total > 0 && completed >= total'),
+      isTrue,
+    );
     expect(notification.contains('if (!isFinal &&'), isTrue);
     expect(notification.contains('CheckSourceNotification.finish('), isFalse);
   });
@@ -670,10 +692,15 @@ void main() {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    final start = activity.indexOf('final started = CheckSessionCoordinator.start(');
+    final start = activity.indexOf(
+      'final started = CheckSessionCoordinator.start(',
+    );
     final end = activity.indexOf('if (!context.mounted) return;', start);
     final body = activity.substring(start, end);
-    expect(body.indexOf('_clearCheckSnackBars()'), greaterThan(body.indexOf('if (!started)')));
+    expect(
+      body.indexOf('_clearCheckSnackBars()'),
+      greaterThan(body.indexOf('if (!started)')),
+    );
   });
 
   test('关闭书架数量开关时取消监听', () {
@@ -683,7 +710,10 @@ void main() {
     final body = vm.substring(start, end);
     expect(body.contains('_cancelBookshelfCountListener?.call();'), isTrue);
     expect(body.contains('_cancelBookshelfCountListener = null;'), isTrue);
-    expect(body.contains('_cancelBookshelfCountListener ??= observeEvent('), isTrue);
+    expect(
+      body.contains('_cancelBookshelfCountListener ??= observeEvent('),
+      isTrue,
+    );
   });
 
   test('校验中列表项按 300ms 刷新', () {
@@ -717,9 +747,14 @@ void main() {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    expect(activity.contains('final pendingUrls = checkSourceService.pendingUrls;'), isTrue);
     expect(
-      activity.contains('isPendingCheck: pendingUrls.contains(source.bookSourceUrl)'),
+      activity.contains('final pendingUrls = checkSourceService.pendingUrls;'),
+      isTrue,
+    );
+    expect(
+      activity.contains(
+        'isPendingCheck: pendingUrls.contains(source.bookSourceUrl)',
+      ),
       isTrue,
     );
   });
@@ -803,10 +838,7 @@ void main() {
     expect(service.contains('void _emitComplete('), isTrue);
     expect(service.contains('static Function(String message'), isFalse);
     expect(service.contains('_stoppedManually = true'), isTrue);
-    expect(
-      service.contains('notifyCurrentProgress();'),
-      isTrue,
-    );
+    expect(service.contains('notifyCurrentProgress();'), isTrue);
     expect(service.contains('bool start(List<BookSourcePart> sources'), isTrue);
 
     final activity = read(
@@ -916,16 +948,8 @@ void main() {
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
     expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
-    expect(
-      activity.contains('const Duration(milliseconds: 1200)'),
-      isTrue,
-    );
-    expect(
-      activity.contains(
-        'if (!mounted) return;',
-      ),
-      isTrue,
-    );
+    expect(activity.contains('const Duration(milliseconds: 1200)'), isTrue);
+    expect(activity.contains('if (!mounted) return;'), isTrue);
     expect(activity.contains('final manualStop'), isTrue);
   });
 
@@ -1090,8 +1114,7 @@ void main() {
     );
     // 搜索/筛选态与普通态共用校验控制按钮，不应只在普通态出现。
     expect(
-      RegExp(r'\.\.\._buildCheckControlActions\(context\)')
-          .hasMatch(activity),
+      RegExp(r'\.\.\._buildCheckControlActions\(context\)').hasMatch(activity),
       isTrue,
     );
     expect(activity.contains('..._buildCheckControlActions(context)'), isTrue);
@@ -1129,9 +1152,7 @@ void main() {
     // 校验配置弹窗叠加显示，关闭后回到关键词弹窗；上游明确避免先 pop。
     expect(dialog.contains('Navigator.pop(dialogContext)'), isTrue);
     expect(
-      RegExp(
-        r"state\._showCheckSourceConfigDialog\(\);",
-      ).hasMatch(dialog),
+      RegExp(r"state\._showCheckSourceConfigDialog\(\);").hasMatch(dialog),
       isTrue,
     );
 
@@ -1146,17 +1167,8 @@ void main() {
     final sourceManage = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    expect(
-      sourceManage.contains(
-        'Widget _buildResultButton',
-      ),
-      isTrue,
-    );
-    expect(
-      RegExp(r'Widget _buildResultButton')
-          .hasMatch(sourceManage),
-      isTrue,
-    );
+    expect(sourceManage.contains('Widget _buildResultButton'), isTrue);
+    expect(RegExp(r'Widget _buildResultButton').hasMatch(sourceManage), isTrue);
     expect(
       !sourceManage.contains(
         'Navigator.pop(ctx);\n                  _showMissingPackagesDialog',
