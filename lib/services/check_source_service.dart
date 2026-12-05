@@ -39,6 +39,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart' show appDb, driftDb;
 import '../../data/repository/check_status_repository.dart';
+import 'check_source_event_hub.dart';
 import 'missing_package_collector.dart';
 import '../../data/app_database_schema.dart'
     show BookSourceCheckStatesCompanion;
@@ -209,55 +210,42 @@ class CheckSourceService {
   /// 这里用它阻止孤立任务继续发请求/执行 JS/写结果。
   final Map<CheckTask, Object> _taskTokens = <CheckTask, Object>{};
 
-  /// 校验事件监听器。
-  ///
-  /// 上游用带 sessionId 的 EventBus；本端改为监听器表，避免页面与 MCP
-  /// 争抢单个 static 回调，同时按当前会话过滤迟到事件。
-  static final Map<Object, _CheckSourceListeners> _listeners =
-      <Object, _CheckSourceListeners>{};
-
+  /// 校验事件监听器（兼容门面，实际分发在 CheckSourceEventHub）。
   static void addListener(
     Object owner, {
     void Function(String message, int current, int total)? onProgress,
     void Function()? onComplete,
     int? sessionId,
   }) {
-    _listeners[owner] = _CheckSourceListeners(
+    CheckSourceEventHub.addListener(
+      owner,
       onProgress: onProgress,
       onComplete: onComplete,
       sessionId: sessionId,
     );
   }
 
-  static void removeListener(Object owner) => _listeners.remove(owner);
+  static void removeListener(Object owner) =>
+      CheckSourceEventHub.removeListener(owner);
 
   void _emitProgress(String message, int current, int total) {
     // 上游取消后不再刷新进度；否则停止后孤立任务会重新弹出 Snackbar。
     if (!_isRunning) return;
-    final session = _sessionId;
-    for (final listener in _listeners.values) {
-      if (listener.sessionId != null &&
-          session != null &&
-          listener.sessionId != session) {
-        continue;
-      }
-      listener.onProgress?.call(message, current, total);
-    }
+    CheckSourceEventHub.emitProgress(
+      message,
+      current,
+      total,
+      sessionId: _sessionId,
+    );
   }
 
   void _emitComplete() {
     // 正常完成、手动停止、调度异常三条路径都会到达，必须幂等。
     if (_completedNotified) return;
     _completedNotified = true;
-    final session = _sessionId ?? _lastCompletedSessionId;
-    for (final listener in _listeners.values.toList(growable: false)) {
-      if (listener.sessionId != null &&
-          session != null &&
-          listener.sessionId != session) {
-        continue;
-      }
-      listener.onComplete?.call();
-    }
+    CheckSourceEventHub.emitComplete(
+      sessionId: _sessionId ?? _lastCompletedSessionId,
+    );
   }
 
   /// 所有任务
@@ -1793,14 +1781,6 @@ class CheckSourceService {
 
 /// 全局书源校验服务实例
 final checkSourceService = CheckSourceService();
-
-class _CheckSourceListeners {
-  _CheckSourceListeners({this.onProgress, this.onComplete, this.sessionId});
-
-  final void Function(String message, int current, int total)? onProgress;
-  final void Function()? onComplete;
-  final int? sessionId;
-}
 
 class _CheckPausedException implements Exception {
   const _CheckPausedException();

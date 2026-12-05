@@ -150,6 +150,7 @@ void main() {
   test('校验对齐：会话监听器、配置联动与通知动作', () {
     final service = read('lib/services/check_source_service.dart');
     expect(service.contains('static void addListener('), isTrue);
+    expect(service.contains('CheckSourceEventHub.addListener('), isTrue);
     expect(service.contains('static void removeListener('), isTrue);
     expect(service.contains('void _emitProgress('), isTrue);
     expect(service.contains('void _emitComplete('), isTrue);
