@@ -265,12 +265,12 @@ class WorkerJsEvaluator {
   /// 共享内存是否已释放；迟到的桥回调不得再写入。
   bool _gateReleased = false;
 
-  /// 同一 evaluator 的求值队列。
-  ///
-  /// IsolateGate 只有单个 reply 槽，命令也没有 requestId；并发求值会让
-  /// 任意 waiter 拿到别人的结果，并把一次性通道写进错误的 completer。
-  /// worker 本身也是串行处理命令，这里在入口排队即可。
+  /// 同一 evaluator 的求值队列（worker 串行处理命令）。
   Future<void> _evalQueue = Future.value();
+
+  /// 求值请求编号。命令带 id、reply 回传 id，用于丢弃超时任务的迟到结果，
+  /// 避免被下一次求值误消费（单 reply 槽下这是真实存在的串话风险）。
+  int _nextRequestId = 0;
 
   /// 已下发过 setup 的作用域。多个书源共用同一个 isolate，但各有自己的
   /// QuickJS runtime / 全局状态，setup 必须按作用域记，不能全局只发一次。
@@ -408,6 +408,19 @@ class WorkerJsEvaluator {
     }
   }
 
+  /// 只接收本次请求的 reply；其它请求的 reply（超时任务的迟到结果）丢弃。
+  bool _acceptReply(String text, int requestId) {
+    Map<dynamic, dynamic> data;
+    try {
+      data = jsonDecode(text) as Map;
+    } catch (_) {
+      return true; // 无法解析的旧格式 reply，按兼容处理
+    }
+    final id = data['requestId'];
+    if (id is int) return id == requestId;
+    return true; // 旧 worker 不发 id，兼容
+  }
+
   Future<WorkerEvalResult> _evaluateDetailedOnce(
     String script, {
     String? scopeKey,
@@ -430,9 +443,11 @@ class WorkerJsEvaluator {
       if (!sentSetup && setup != null && setup.isNotEmpty) {
         _setupSentScopes.add(scope);
       }
+      final requestId = ++_nextRequestId;
       _gate.sendCommand(
         jsonEncode(<String, dynamic>{
           'op': 'eval',
+          'requestId': requestId,
           'scopeKey': scope,
           'script': script,
           'prelude': prelude,
@@ -446,8 +461,13 @@ class WorkerJsEvaluator {
           }.toList(growable: false),
         }),
       );
-      final reply = await _gate.waitReplyAsync(onBridgeRequest: _handleBridge);
+      final reply = await _gate.waitReplyAsync(
+        onBridgeRequest: _handleBridge,
+        accept: (text) => _acceptReply(text, requestId),
+      );
       if (reply == null || reply.isEmpty) {
+        // 本请求超时；worker 可能仍在跑，其迟到 reply 会被 _acceptReply 按
+        // requestId 不匹配丢弃，不会串到下一次求值。
         throw StateError('worker JS 求值超时');
       }
       final data = jsonDecode(reply) as Map;
@@ -800,6 +820,7 @@ void _workerMain(Map<String, dynamic> init) {
     if (message['op'] != 'eval') return;
 
     final scopeKey = message['scopeKey']?.toString() ?? '';
+    final requestId = message['requestId'];
     final resetScopes = <String>[];
     JavascriptRuntime runtime;
     try {
@@ -808,6 +829,7 @@ void _workerMain(Map<String, dynamic> init) {
       IsolateGate.publishReply(
         replyAddress,
         jsonEncode(<String, dynamic>{
+          'requestId': requestId,
           'value': null,
           'string': '',
           'isError': true,
@@ -911,6 +933,7 @@ void _workerMain(Map<String, dynamic> init) {
       IsolateGate.publishReply(
         replyAddress,
         jsonEncode(<String, dynamic>{
+          'requestId': requestId,
           'value': isNull ? null : value,
           'postValue': postValue,
           'string': result.stringResult,
@@ -923,6 +946,7 @@ void _workerMain(Map<String, dynamic> init) {
       IsolateGate.publishReply(
         replyAddress,
         jsonEncode(<String, dynamic>{
+          'requestId': requestId,
           'value': null,
           'string': '',
           'isError': true,

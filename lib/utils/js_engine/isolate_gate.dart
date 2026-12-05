@@ -120,6 +120,7 @@ class IsolateGate {
   Future<String?> waitReplyAsync({
     required Future<void> Function(int index) onBridgeRequest,
     int timeoutMs = _defaultTimeoutMs,
+    bool Function(String reply)? accept,
   }) async {
     final deadline = DateTime.now().add(Duration(milliseconds: timeoutMs));
     while (DateTime.now().isBefore(deadline)) {
@@ -131,7 +132,9 @@ class IsolateGate {
         }
       }
       final reply = takeReply();
-      if (reply != null) return reply;
+      // 超时任务的迟到 reply 必须丢弃并继续等，否则会被下一次求值误当成
+      // 自己的结果（单 reply 槽 + 无请求编号时会出现这种串话）。
+      if (reply != null && (accept == null || accept(reply))) return reply;
       // 密集 Packages.* 书源（签名算法）一次求值会触发几百次桥调用。
       // 刚处理过桥请求就立刻再轮询一轮，避免每次都白等 1ms；空闲时才
       // 用常规间隔，不在长时间 WebView 渲染期间空转 CPU。
