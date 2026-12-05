@@ -28,6 +28,7 @@ import 'mcp_sse.dart'; // SSE 会话广播
 import 'package:legava/models/js_source/js_source_config.dart';
 import 'package:legava/models/js_source/js_source_upsert.dart';
 import 'package:legava/services/check_source_service.dart'; // CheckSourceService
+import 'package:legava/services/check_session_coordinator.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils
 
@@ -68,16 +69,7 @@ class McpToolServer {
   static void _cancelCheck(Object? requestId) {
     final session = _activeChecks.remove(requestId);
     if (session == null) return;
-    final service = CheckSourceService();
-    if (Debug.currentCheckSession() == session) {
-      if (service.isRunning) {
-        // CheckSourceService.stop() 没有 sessionId 参数（本端是单例服务），
-        // 先确认当前会话仍是本工具申请的，再停止，避免误停 UI 的校验。
-        service.stop();
-      } else {
-        Debug.finishChecking(session);
-      }
-    }
+    CheckSessionCoordinator.stop(session);
   }
 
   /// 处理 JSON-RPC 请求，返回响应 Map（通知返回 null）
@@ -603,7 +595,6 @@ class McpToolServer {
     }
 
     int? session;
-    var serviceRequested = false;
     var registered = false;
     final owner = Object();
     try {
@@ -624,7 +615,7 @@ class McpToolServer {
         },
       );
 
-      serviceRequested = service.start(parts, sessionId: session);
+      final serviceRequested = service.start(parts, sessionId: session);
       if (!serviceRequested) {
         throw const NoStackTraceException('书源校验已在运行或通道被占用');
       }
@@ -692,16 +683,8 @@ class McpToolServer {
         _renderCheckSummary(parts, snapshot.results, snapshot.messages),
       );
     } on Object catch (_) {
-      // 对齐上游 catch：服务已接管则 stop；否则只结束会话令牌。
-      if (session != null) {
-        if (serviceRequested &&
-            Debug.currentCheckSession() == session &&
-            service.isRunning) {
-          service.stop();
-        } else if (Debug.isCheckingSession(session)) {
-          Debug.finishChecking(session);
-        }
-      }
+      // 对齐上游 catch：只清理本工具申请且仍持有的会话。
+      if (session != null) CheckSessionCoordinator.abandon(session);
       rethrow;
     } finally {
       if (registered && requestId != null) _activeChecks.remove(requestId);

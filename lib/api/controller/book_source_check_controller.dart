@@ -17,7 +17,6 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
@@ -25,22 +24,11 @@ import '../../data/entities/book_source_part.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
 import '../../services/check_source_service.dart';
+import '../../services/check_session_coordinator.dart';
 import '../return_data.dart';
 
 class BookSourceCheckController {
   BookSourceCheckController._();
-
-  /// 进程级 token 前缀（对应上游 `processToken = UUID.randomUUID()`）
-  ///
-  /// 作用：区分「本进程的会话」与「重启前旧会话」，避免外部工具拿旧 token
-  /// 去停掉新会话。
-  static final String _processToken = _randomToken();
-
-  static String _randomToken() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    return base64Url.encode(bytes).replaceAll('=', '');
-  }
 
   /// 单次 `IN (...)` 查询的书源数量（对应上游
   /// `BOOK_SOURCE_QUERY_CHUNK_SIZE = 900`）。
@@ -147,10 +135,7 @@ class BookSourceCheckController {
   }
 
   /// 当前会话 token（无进行中的校验时返回 null）
-  static String? sessionToken() {
-    final session = Debug.currentCheckSession();
-    return session == null ? null : '$_processToken:$session';
-  }
+  static String? sessionToken() => CheckSessionCoordinator.currentToken();
 
   /// 构造单条校验状态（对应上游 `BookSourceCheckState` 的完整字段）
   ///
@@ -357,7 +342,7 @@ class BookSourceCheckController {
     }
 
     return returnData.setData({
-      'sessionToken': '$_processToken:$session',
+      'sessionToken': CheckSessionCoordinator.tokenFor(session),
       // 上游 start() 返回本次待校验书源的内容指纹（sourceRevision），
       // 用于识别校验结果对应哪一版规则；此前错用 lastUpdateTime 时间戳。
       'sourceRevisions': {
@@ -384,12 +369,14 @@ class BookSourceCheckController {
       }
     }
 
-    final current = sessionToken();
-    if (current == null || token != current) {
+    final session = CheckSessionCoordinator.sessionFromToken(token);
+    if (session == null ||
+        !CheckSessionCoordinator.owns(session) ||
+        sessionToken() != token) {
       return returnData.setErrorMsg('检验会话已结束或已更换');
     }
 
-    CheckSourceService().stop();
+    CheckSessionCoordinator.stop(session);
     return returnData.setData('');
   }
 }

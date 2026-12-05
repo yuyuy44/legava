@@ -529,6 +529,31 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('校验会话 token 与停止归属统一', () {
+    final coordinator = read('lib/services/check_session_coordinator.dart');
+    for (final fragment in [
+      'static String? currentToken()',
+      'static String tokenFor(int session)',
+      'static int? sessionFromToken(String? token)',
+      'static bool owns(int session)',
+      'static bool stop(int session)',
+      'static void abandon(int session)',
+    ]) {
+      expect(coordinator.contains(fragment), isTrue, reason: fragment);
+    }
+
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    expect(api.contains('CheckSessionCoordinator.currentToken()'), isTrue);
+    expect(api.contains('CheckSessionCoordinator.sessionFromToken(token)'), isTrue);
+    expect(api.contains('CheckSessionCoordinator.stop(session)'), isTrue);
+    expect(api.contains('static final String _processToken'), isFalse);
+
+    final mcp = read('lib/web/mcp/mcp_tool_server.dart');
+    expect(mcp.contains('CheckSessionCoordinator.abandon(session)'), isTrue);
+    expect(mcp.contains('CheckSessionCoordinator.stop(session)'), isTrue);
+    expect(mcp.contains('var serviceRequested = false'), isFalse);
+  });
+
   test('管理页状态不再副本保存检验状态', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('final Map<String, String> checkStatuses;'), isFalse);
