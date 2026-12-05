@@ -3429,6 +3429,8 @@
   "search_history_settings": "搜尋歷史設定",
   "record_search_history": "記錄搜尋歷史",
   "search_engine_suggestions": "搜尋引擎建議",
+  "suggestion_follow_engine": "跟隨搜尋引擎",
+  "suggestion_custom_endpoint": "自訂介面",
   "search_suggestion_url": "建議介面網址",
   "hide_keyboard": "收起鍵盤",
   "setting_show_line_number": "設定輔助按鍵顯示的行數",

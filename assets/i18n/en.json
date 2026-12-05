@@ -3429,6 +3429,8 @@
   "search_history_settings": "Search history settings",
   "record_search_history": "Record search history",
   "search_engine_suggestions": "Search engine suggestions",
+  "suggestion_follow_engine": "Follow search engine",
+  "suggestion_custom_endpoint": "Custom endpoint",
   "search_suggestion_url": "Suggestion URL",
   "hide_keyboard": "Hide keyboard",
   "setting_show_line_number": "Number of secondary button rows",

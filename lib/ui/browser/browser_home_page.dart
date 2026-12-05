@@ -412,7 +412,6 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       suggestionEdited = true;
     });
     String position = _searchBarPosition;
-    bool suggestions = AppConfig.instance.browserSearchSuggestions;
 
     final dialogHeight = (MediaQuery.sizeOf(context).height * 0.62)
         .clamp(360.0, 560.0)
@@ -421,27 +420,57 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
-          Widget engineCheck(bool active) => Icon(
-            Icons.check,
-            color: Theme.of(context).colorScheme.primary.withValues(
-              alpha: active ? 1 : 0,
-            ),
-          );
-
           void selectEngine(String value) {
-            setDialogState(() {
-              final oldDefault = AppConfig.suggestionUrlFor(selected);
-              if (!suggestionEdited ||
-                  suggestionController.text.isEmpty ||
-                  suggestionController.text == oldDefault) {
-                defaultSuggestionUrl = AppConfig.suggestionUrlFor(value);
-                // 跟随引擎不写入 value，只更新 placeholder。
-                suggestionController.clear();
-                suggestionEdited = false;
-              }
-              selected = value;
-            });
+            final oldDefault = AppConfig.suggestionUrlFor(selected);
+            if (!suggestionEdited ||
+                suggestionController.text.isEmpty ||
+                suggestionController.text == oldDefault) {
+              defaultSuggestionUrl = AppConfig.suggestionUrlFor(value);
+              // 跟随引擎不写入 value，只更新 placeholder。
+              suggestionController.clear();
+              suggestionEdited = false;
+            }
+            selected = value;
           }
+
+          Widget labeledDropdown<T>({
+            required String label,
+            required T value,
+            required List<DropdownMenuItem<T>> items,
+            required void Function(T?) onChanged,
+          }) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                DropdownButtonFormField<T>(
+                  initialValue: value,
+                  isExpanded: true,
+                  isDense: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  items: items,
+                  onChanged: onChanged,
+                ),
+              ],
+            );
+          }
+
+          final engineItems = <DropdownMenuItem<String>>[
+            for (final key in AppConfig.kSearchEngines.keys)
+              DropdownMenuItem<String>(value: key, child: Text(_engineName(key))),
+            DropdownMenuItem<String>(
+              value: 'custom',
+              child: Text('custom'.getString(context)),
+            ),
+          ];
+          final suggestionMode = suggestionEdited ||
+                  initialSuggestionUrl.isNotEmpty
+              ? 'custom'
+              : 'follow';
 
           return AlertDialog(
             title: Text('browser_settings'.getString(context)),
@@ -453,32 +482,18 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'search_engine'.getString(context),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    labeledDropdown<String>(
+                      label: 'search_engine'.getString(context),
+                      value: selected,
+                      items: engineItems,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() => selectEngine(value));
+                      },
                     ),
-                    // 固定勾选图标占位，避免切换引擎时行宽/高度抖动。
-                    for (final key in AppConfig.kSearchEngines.keys)
-                      ListTile(
-                        dense: true,
-                        title: Text(_engineName(key)),
-                        trailing: engineCheck(selected == key),
-                        onTap: () => selectEngine(key),
-                      ),
-                    ListTile(
-                      dense: true,
-                      title: Text('custom'.getString(context)),
-                      trailing: engineCheck(selected == 'custom'),
-                      onTap: () => selectEngine('custom'),
-                    ),
-                    // 即使未选择自定义引擎也保留输入框高度。
-                    Visibility(
-                      visible: selected == 'custom',
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                    if (selected == 'custom')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 4),
                         child: TextField(
                           controller: customController,
                           decoration: const InputDecoration(
@@ -489,48 +504,68 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                           keyboardType: TextInputType.url,
                         ),
                       ),
-                    ),
                     const Divider(height: 20),
-                    Text(
-                      'search_engine_suggestions'.getString(context),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    labeledDropdown<String>(
+                      label: 'search_engine_suggestions'.getString(context),
+                      value: suggestionMode,
+                      items: [
+                        DropdownMenuItem<String>(
+                          value: 'follow',
+                          child: Text(
+                            'suggestion_follow_engine'.getString(context),
+                          ),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'custom',
+                          child: Text(
+                            'suggestion_custom_endpoint'.getString(context),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          if (value == 'follow') {
+                            suggestionController.clear();
+                            suggestionEdited = false;
+                          } else {
+                            suggestionEdited = true;
+                          }
+                        });
+                      },
                     ),
-                    SwitchListTile(
-                      dense: true,
-                      value: suggestions,
-                      title: Text(
-                        'search_engine_suggestions'.getString(context),
+                    if (suggestionMode == 'custom')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 4),
+                        child: TextField(
+                          controller: suggestionController,
+                          decoration: InputDecoration(
+                            labelText: 'search_suggestion_url'.getString(context),
+                            hintText: defaultSuggestionUrl,
+                            isDense: true,
+                            border: const OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.url,
+                        ),
                       ),
-                      onChanged: (value) =>
-                          setDialogState(() => suggestions = value),
-                    ),
-                    TextField(
-                      controller: suggestionController,
-                      decoration: InputDecoration(
-                        labelText: 'search_suggestion_url'.getString(context),
-                        hintText: defaultSuggestionUrl,
-                        isDense: true,
-                        border: const OutlineInputBorder(),
-                      ),
-                      keyboardType: TextInputType.url,
-                      enabled: suggestions,
-                    ),
                     const Divider(height: 20),
-                    Text(
-                      'search_bar_position'.getString(context),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: Text('top'.getString(context)),
-                      trailing: engineCheck(position == 'top'),
-                      onTap: () => setDialogState(() => position = 'top'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: Text('bottom'.getString(context)),
-                      trailing: engineCheck(position == 'bottom'),
-                      onTap: () => setDialogState(() => position = 'bottom'),
+                    labeledDropdown<String>(
+                      label: 'search_bar_position'.getString(context),
+                      value: position,
+                      items: [
+                        DropdownMenuItem<String>(
+                          value: 'top',
+                          child: Text('top'.getString(context)),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'bottom',
+                          child: Text('bottom'.getString(context)),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() => position = value);
+                      },
                     ),
                   ],
                 ),
@@ -574,7 +609,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     setState(() => _searchBarPosition = position);
     AppConfig.instance.browserSearchEngine = selected;
     AppConfig.instance.browserSearchBarPosition = position;
-    AppConfig.instance.browserSearchSuggestions = suggestions;
+    AppConfig.instance.browserSearchSuggestions = true;
     AppConfig.instance.browserSearchSuggestionUrl = customSuggestionUrl;
     if (selected == 'custom') {
       AppConfig.instance.customSearchEngineUrl = customUrl;
@@ -658,17 +693,28 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 20),
-            tooltip: 'clear'.getString(context),
-            visualDensity: VisualDensity.compact,
-            onPressed: _clear,
+          // 主流地址栏行为：无输入时不显示清除/前往，保持地址栏更宽。
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _searchController,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'clear'.getString(context),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _clear,
+                  ),
           ),
-          IconButton.filledTonal(
-            icon: const Icon(Icons.arrow_forward, size: 20),
-            tooltip: 'go'.getString(context),
-            visualDensity: VisualDensity.compact,
-            onPressed: _go,
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _searchController,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton.filledTonal(
+                    icon: const Icon(Icons.arrow_forward, size: 20),
+                    tooltip: 'go'.getString(context),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _go,
+                  ),
           ),
           // 历史记录入口：查看/复用历史输入，开关在历史弹窗内最右侧
           IconButton(

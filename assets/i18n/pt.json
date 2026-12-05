@@ -3429,6 +3429,8 @@
   "search_history_settings": "Configurações do histórico",
   "record_search_history": "Registrar histórico",
   "search_engine_suggestions": "Sugestões do mecanismo de pesquisa",
+  "suggestion_follow_engine": "Seguir o mecanismo de busca",
+  "suggestion_custom_endpoint": "Endpoint personalizado",
   "search_suggestion_url": "URL de sugestão",
   "hide_keyboard": "Ocultar teclado",
   "setting_show_line_number": "Número de linhas de teclas auxiliares",

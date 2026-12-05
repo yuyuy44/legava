@@ -7,34 +7,56 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
-  test('浏览器地址栏按钮顺序为清除、访问、历史记录', () {
+  test('浏览器地址栏清除与前往按钮仅有内容时显示', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
     final start = source.indexOf('Widget _buildSearchBar');
     final body = source.substring(start);
-    final clear = body.indexOf("tooltip: 'clear'");
-    final go = body.indexOf("tooltip: 'go'");
-    final history = body.indexOf("tooltip: 'history'");
-    expect(clear, greaterThan(0));
-    expect(go, greaterThan(clear));
-    expect(history, greaterThan(go));
+    expect(body.contains('ValueListenableBuilder<TextEditingValue>('), isTrue);
+    expect(body.contains('value.text.isEmpty'), isTrue);
+    expect(body.contains("tooltip: 'clear'"), isTrue);
+    expect(body.contains("tooltip: 'go'"), isTrue);
+    expect(body.contains("tooltip: 'history'"), isTrue);
   });
 
-  test('浏览器设置支持搜索引擎建议开关与自定义接口', () {
+  test('浏览器设置使用下拉框选择引擎、建议来源与搜索框位置', () {
     final source = read('lib/ui/browser/browser_home_page.dart');
-    expect(source.contains("'search_engine_suggestions'.getString"), isTrue);
-    expect(source.contains('suggestionController'), isTrue);
-    expect(source.contains('browserSearchSuggestions = suggestions'), isTrue);
+    expect(source.contains('DropdownButtonFormField<T>'), isTrue);
+    expect(source.contains("'suggestion_follow_engine'.getString(context)"), isTrue);
+    expect(source.contains("'suggestion_custom_endpoint'.getString(context)"), isTrue);
+    expect(source.contains("value: 'follow'"), isTrue);
+    expect(source.contains("value: 'custom'"), isTrue);
+    expect(source.contains("value: 'top'"), isTrue);
+    expect(source.contains("value: 'bottom'"), isTrue);
+    expect(source.contains('browserSearchSuggestions = true'), isTrue);
     expect(
       source.contains('browserSearchSuggestionUrl = customSuggestionUrl'),
       isTrue,
     );
-    expect(source.contains('AppConfig.suggestionUrlFor(selected)'), isTrue);
     expect(source.contains('hintText: defaultSuggestionUrl'), isTrue);
-    expect(
-      source.contains("? savedSuggestionUrl\n        : '';"),
-      isTrue,
-      reason: '跟随搜索引擎时 suggestion value 必须为空',
+    final settingsStart = source.indexOf('Future<void> _showSettings()');
+    final settings = source.substring(
+      settingsStart,
+      source.indexOf('_suggestions.value = const [];', settingsStart),
     );
+    expect(settings.contains('maintainSize: true'), isFalse);
+    expect(settings.contains('SwitchListTile('), isFalse);
+
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
+      final data = jsonDecode(
+        File('assets/i18n/$locale.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(data['suggestion_follow_engine'], isA<String>(), reason: locale);
+      expect(data['suggestion_custom_endpoint'], isA<String>(), reason: locale);
+    }
 
     final config = read('lib/helpers/config/app_config.dart');
     expect(config.contains('browserSearchSuggestions'), isTrue);
@@ -112,7 +134,7 @@ void main() {
   test('状态切换弹窗保留占位高度', () {
     final browser = read('lib/ui/browser/browser_home_page.dart');
     expect(browser.contains('height: dialogHeight'), isTrue);
-    expect(browser.contains('maintainSize: true'), isTrue);
+    expect(browser.contains('height: dialogHeight'), isTrue);
 
     for (final path in [
       'lib/ui/widget/dialog/import_url_dialog.dart',

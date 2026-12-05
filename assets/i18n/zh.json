@@ -3429,6 +3429,8 @@
   "search_history_settings": "搜索历史设置",
   "record_search_history": "记录搜索历史",
   "search_engine_suggestions": "搜索引擎建议",
+  "suggestion_follow_engine": "跟随搜索引擎",
+  "suggestion_custom_endpoint": "自定义接口",
   "search_suggestion_url": "建议接口地址",
   "hide_keyboard": "收起键盘",
   "setting_show_line_number": "设置辅助按键展示的行数",
