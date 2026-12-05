@@ -22,7 +22,6 @@ import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../models/check_source.dart';
-import '../../models/debug.dart';
 import '../../services/check_source_service.dart';
 import '../../services/check_session_coordinator.dart';
 import '../return_data.dart';
@@ -324,7 +323,7 @@ class BookSourceCheckController {
       return returnData.setErrorMsg('书源尚未保存或设备版本已变更，请先保存或重新拉取');
     }
 
-    final session = Debug.tryStartCheckSession();
+    final session = CheckSessionCoordinator.acquire();
     if (session == null) {
       return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
     }
@@ -334,10 +333,8 @@ class BookSourceCheckController {
       CheckSource.keyword = keyword;
     }
 
-    final started = CheckSourceService().start(parts, sessionId: session);
+    final started = CheckSessionCoordinator.start(parts, session: session);
     if (!started) {
-      // start 失败不能泄漏会话，否则后续所有校验/调试都报通道占用。
-      Debug.finishChecking(session);
       return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
     }
 

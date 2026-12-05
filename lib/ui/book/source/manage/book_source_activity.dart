@@ -32,6 +32,7 @@ import 'group_manage_dialog.dart'; // 分组管理对话框
 
 import 'package:legava/models/check_source.dart'; // CheckSource
 import 'package:legava/services/check_source_service.dart';
+import 'package:legava/services/check_session_coordinator.dart';
 import 'package:legava/helpers/notification/check_source_notification.dart'; // checkSourceService
 
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
@@ -1357,19 +1358,32 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       );
       if (keyword == null || !context.mounted) return;
 
-      // 3. 绑定进度 / 完成回调（亮屏由 CheckSourceService 自行管理）
+      // 3. 申请会话（对应上游 Debug.tryStartCheckSession）
+      final session = CheckSessionCoordinator.acquire();
+      if (session == null) {
+        if (context.mounted) {
+          AppToast.showMessage('check_source_busy'.getString(context));
+        }
+        return;
+      }
+
+      // 4. 绑定进度 / 完成回调（亮屏由 CheckSourceService 自行管理）
       _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
       // 上游只有 CheckSource.start 成功后才开始进度刷新；失败时不能清掉
       // 正在运行的批次 Snackbar。
-      final started = checkSourceService.start(selectedSources);
+      final started = CheckSessionCoordinator.start(
+        selectedSources,
+        session: session,
+      );
       if (!started) {
         if (context.mounted) {
           AppToast.showMessage('check_source_busy'.getString(context));
         }
         return;
       }
+      _startCheckRowRefreshTimer();
       _clearCheckSnackBars();
       _checkProgressMessage.value = '';
       if (mounted) setState(() {});

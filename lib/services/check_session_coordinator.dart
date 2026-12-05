@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:math';
 
+import '../data/entities/book_source_part.dart';
 import '../models/debug.dart';
 import 'check_source_service.dart';
 
@@ -21,6 +22,20 @@ class CheckSessionCoordinator {
     final random = Random.secure();
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     return base64Url.encode(bytes).replaceAll('=', '');
+  }
+
+  /// 申请校验会话；`Debug` 的闸门仍负责调试/校验互斥。
+  static int? acquire() => Debug.tryStartCheckSession();
+
+  /// 启动已申请的会话。
+  ///
+  /// 失败时只结束本次会话，不影响其它入口；服务内部若已结束会返回 false。
+  static bool start(List<BookSourcePart> sources, {required int session}) {
+    final started = CheckSourceService().start(sources, sessionId: session);
+    if (!started) {
+      Debug.finishChecking(session);
+    }
+    return started;
   }
 
   /// 当前会话 token；无进行中的校验时返回 null。

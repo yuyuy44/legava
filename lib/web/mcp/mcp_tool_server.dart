@@ -599,7 +599,7 @@ class McpToolServer {
     final owner = Object();
     try {
       // 会话令牌必须在启动 service 之前申请；失败/取消时只清理这个会话。
-      session = Debug.tryStartCheckSession();
+      session = CheckSessionCoordinator.acquire();
       if (session == null) {
         throw const NoStackTraceException('调试通道占用中，请稍后重试');
       }
@@ -615,7 +615,10 @@ class McpToolServer {
         },
       );
 
-      final serviceRequested = service.start(parts, sessionId: session);
+      final serviceRequested = CheckSessionCoordinator.start(
+        parts,
+        session: session,
+      );
       if (!serviceRequested) {
         throw const NoStackTraceException('书源校验已在运行或通道被占用');
       }

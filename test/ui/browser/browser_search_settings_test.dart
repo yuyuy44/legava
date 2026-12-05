@@ -529,6 +529,22 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('三条入口统一经协调器申请并启动会话', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    final mcp = read('lib/web/mcp/mcp_tool_server.dart');
+    final coordinator = read('lib/services/check_session_coordinator.dart');
+    for (final source in [activity, api, mcp]) {
+      expect(source.contains('CheckSessionCoordinator.acquire()'), isTrue);
+      expect(source.contains('CheckSessionCoordinator.start('), isTrue);
+    }
+    expect(coordinator.contains('static int? acquire()'), isTrue);
+    expect(coordinator.contains('static bool start('), isTrue);
+    expect(coordinator.contains('required int session'), isTrue);
+  });
+
   test('校验会话 token 与停止归属统一', () {
     final coordinator = read('lib/services/check_session_coordinator.dart');
     for (final fragment in [
@@ -627,7 +643,7 @@ void main() {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    final start = activity.indexOf('final started = checkSourceService.start(');
+    final start = activity.indexOf('final started = CheckSessionCoordinator.start(');
     final end = activity.indexOf('if (!context.mounted) return;', start);
     final body = activity.substring(start, end);
     expect(body.indexOf('_clearCheckSnackBars()'), greaterThan(body.indexOf('if (!started)')));
@@ -745,7 +761,7 @@ void main() {
     final mcp = read('lib/web/mcp/mcp_tool_server.dart');
     expect(mcp.contains("'search': {"), isTrue);
     expect(mcp.contains('_tryAcquireDebugMutex()'), isTrue);
-    expect(mcp.contains('Debug.tryStartCheckSession()'), isTrue);
+    expect(mcp.contains('CheckSessionCoordinator.acquire()'), isTrue);
     expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
     expect(mcp.contains('Debug.getCheckSnapshot('), isTrue);
     expect(mcp.contains('Debug.takeCheckSnapshot('), isFalse);
