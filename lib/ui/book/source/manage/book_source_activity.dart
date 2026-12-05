@@ -585,6 +585,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     //
     // 与上游一致：标题复选框常显、整行长按排序，编辑/更多走独立按钮。
     final isManualSort = state.isDragEnabled && !state.showSourceHost;
+    // pendingUrls 每次访问都会遍历任务并构造 Set；列表项逐行调用会形成
+    // O(N²) 开销。构建列表时只取一次快照。
+    final pendingUrls = checkSourceService.pendingUrls;
     return DragSelectReorderableListView(
       itemCount: state.sources.length,
       reorderEnabled: isManualSort,
@@ -647,9 +650,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
             checkStatus: state.checkStatuses[source.bookSourceUrl] ?? 'NEEDS_CHECK',
             // 只有本批校验里还没跑完的书源才显示进度条
-            isPendingCheck: checkSourceService.pendingUrls.contains(
-              source.bookSourceUrl,
-            ),
+            isPendingCheck: pendingUrls.contains(source.bookSourceUrl),
             // 点状态小字看完整错误：列表里只能显示一行，真实原因常被截断
             onStatusTap: () async {
               // 优先用内存里的实时消息；重启后内存为空，

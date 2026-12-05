@@ -507,6 +507,17 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('列表构建只取一次 pendingUrls', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('final pendingUrls = checkSourceService.pendingUrls;'), isTrue);
+    expect(
+      activity.contains('isPendingCheck: pendingUrls.contains(source.bookSourceUrl)'),
+      isTrue,
+    );
+  });
+
   test('缓存批量查询按 SQLite 上限分片', () {
     final dao = read('lib/data/dao/cache_dao.dart');
     expect(dao.contains('_queryChunkSize = 900'), isTrue);
