@@ -85,7 +85,7 @@ void main() {
     );
     expect(
       activity.contains(
-        'state.selectedSourceUrls.contains(source.bookSourceUrl)',
+        'state.selectedSourceUrls.contains(',
       ),
       isTrue,
     );

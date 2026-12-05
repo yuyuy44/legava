@@ -10,12 +10,8 @@ void main() {
     expect(service.contains('getPersistedResults()'), isTrue);
     expect(service.contains("'NOT_COMPLETED'"), isTrue);
 
-    final activity = read(
-      'lib/ui/book/source/manage/book_source_activity.dart',
-    );
-    final dialog = activity.substring(
-      activity.indexOf('Future<void> _showCheckResultDialog('),
-      activity.indexOf('/// 从书源分组里挑出'),
+    final dialog = read(
+      'lib/ui/book/source/manage/book_source_check_dialogs.dart',
     );
     expect(dialog.contains('getPersistedResults()'), isTrue);
     expect(dialog.contains('recentFinishedCheckSnapshots'), isTrue);
