@@ -20,6 +20,7 @@ import '../../constants/app_log.dart';
 import '../../constants/event_bus.dart';
 import '../../helpers/http/http_log_store.dart';
 import '../../utils/log_utils.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 超过该长度改写文件分享（对应原项目 MAX_SHARE_TEXT = 64_000）
@@ -67,32 +68,35 @@ class _AppLogDialogState extends State<AppLogDialog> {
         height: 400,
         child: _logs.isEmpty
             ? EmptyView(text: 'no_app_log'.getString(context))
-            : ListView.builder(
-                itemCount: _logs.length,
-                itemBuilder: (context, index) {
-                  final log = _logs[index];
-                  // 对应上游 item_app_log.xml：时间一行、内容一行，
-                  // 内容可长按选择/复制（textIsSelectable="true"）
-                  return InkWell(
-                    onTap: () => _onLogTap(context, log),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
+            : Scrollbar(
+                thumbVisibility: true,
+                child: ListView.builder(
+                  itemCount: _logs.length,
+                  itemBuilder: (context, index) {
+                    final log = _logs[index];
+                    // 对应上游 item_app_log.xml：时间一行、内容一行，
+                    // 内容可长按选择/复制（textIsSelectable="true"）
+                    return InkWell(
+                      onTap: () => _onLogTap(context, log),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _formatTime(log.timestamp),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            SelectableText(log.message),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _formatTime(log.timestamp),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          SelectableText(log.message),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
       ),
       actions: [

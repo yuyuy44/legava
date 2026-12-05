@@ -61,7 +61,9 @@ class _RssAdapterState extends State<RssAdapter> {
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: ListTile(
           leading: CircleAvatar(
-            backgroundColor: Colors.grey[200],
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
             child: source.sourceIcon != null && source.sourceIcon!.isNotEmpty
                 ? Image.network(
                     source.sourceIcon!,

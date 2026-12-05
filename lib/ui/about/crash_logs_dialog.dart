@@ -7,6 +7,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -19,6 +20,7 @@ import 'package:path/path.dart' as path;
 import 'package:legava/utils/app_i18n.dart';
 
 import '../../helpers/config/app_config.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 崩溃日志文件信息
@@ -292,14 +294,8 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       final file = File(logFile.filePath);
       if (!await file.exists()) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(
-            SnackBar(
-              content: Text(
-                I18nFmt.fileNotExists(logFile.name),
-              ),
-            ),
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(I18nFmt.fileNotExists(logFile.name))),
           );
         }
         return;
@@ -346,17 +342,20 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
             ? const Center(child: CircularProgressIndicator())
             : _crashLogs.isEmpty
             ? EmptyView(text: 'no_crash_logs'.getString(context))
-            : ListView.builder(
-                itemCount: _crashLogs.length,
-                itemBuilder: (context, index) {
-                  final logFile = _crashLogs[index];
-                  return ListTile(
-                    title: Text(logFile.name),
-                    subtitle: Text(_formatTime(logFile.modifiedTime)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showLogFile(logFile),
-                  );
-                },
+            : Scrollbar(
+                thumbVisibility: true,
+                child: ListView.builder(
+                  itemCount: _crashLogs.length,
+                  itemBuilder: (context, index) {
+                    final logFile = _crashLogs[index];
+                    return ListTile(
+                      title: Text(logFile.name),
+                      subtitle: Text(_formatTime(logFile.modifiedTime)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _showLogFile(logFile),
+                    );
+                  },
+                ),
               ),
       ),
       actions: [

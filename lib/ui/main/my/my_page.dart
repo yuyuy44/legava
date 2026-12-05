@@ -187,10 +187,10 @@ class _MyPageState extends ConsumerState<MyPage> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
         titleKey.getString(context),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: Colors.grey,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );
@@ -569,7 +569,9 @@ class _MyPageState extends ConsumerState<MyPage> {
         await webService.start(config);
         if (mounted) {
           setState(() {});
-          AppToast.showMessage(I18nFmt.webServiceStartedArg(webService.httpUrl));
+          AppToast.showMessage(
+            I18nFmt.webServiceStartedArg(webService.httpUrl),
+          );
         }
       } catch (e) {
         if (mounted) {

@@ -384,10 +384,15 @@ class CoverImageViewState extends State<CoverImageView> {
       fit: widget.fit,
       gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) {
+        final theme = Theme.of(context);
         return Container(
-          color: Colors.grey[200],
-          child: const Center(
-            child: Icon(Icons.book, size: 48, color: Colors.grey),
+          color: theme.colorScheme.surfaceContainerHighest,
+          child: Center(
+            child: Icon(
+              Icons.book,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         );
       },

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:toastification/toastification.dart';
 
+import 'app_navigator_key.dart';
+
 /// 统一的轻量消息提示入口（对齐原项目 toastOnUi）
 ///
 /// 上游用 Android Toast——真正的浮层，不参与布局、不依赖 Scaffold。
@@ -109,6 +111,9 @@ class AppToast {
   /// 浮层提示（无 context 依赖，不受底栏/SafeArea 影响）
   static void _showFloating(String message, Duration duration) {
     toastification.show(
+      // 必须传 App 内的 context：ToastificationWrapper 挂在 MaterialApp 外，
+      // 不传时 toast 读到默认亮色 Theme，夜间模式下提示条仍是亮色。
+      context: appNavigatorKey.currentContext,
       title: Text(message),
       type: ToastificationType.info,
       style: ToastificationStyle.fillColored,

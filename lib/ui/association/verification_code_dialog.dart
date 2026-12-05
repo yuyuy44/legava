@@ -132,7 +132,7 @@ class _VerificationCodeDialogState
               width: double.infinity,
               height: 150,
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: Theme.of(context).dividerColor),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: ClipRRect(

@@ -255,8 +255,12 @@ Future<void> _showSingleCheckDetail(
                   ),
 
                 // 完整调试日志：本次运行的每一步（请求/响应/解析结果）。
-                // debugMessageMap 只留最后一行，完整过程此前在界面上无处可看。
-                if (fullLog.isNotEmpty) ...[
+                // 由「详细校验信息」开关控制——这是本端新增的开关，此前只
+                // 作用于 error 的单行 split（error 构造时已拼成单行，split
+                // 恒等于原文），导致开关切换毫无变化。改为控制这块真正的
+                // 详细信息，开启后弹窗会多出完整日志。
+                if (AppConfig.instance.checkDetailFullMessage &&
+                    fullLog.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
                     AppI18n.t('check_detail_full_log'),
@@ -313,12 +317,11 @@ Future<void> _showSingleCheckDetail(
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: SelectableText(
-                      // 默认只显示消息（对齐原项目 NoStackTraceException：
-                      // 界面只有一句分组名拼接，不带 #0/#1 调用链）。
-                      // 打开「详细校验信息」后才保留完整堆栈。
-                      AppConfig.instance.checkDetailFullMessage
-                          ? error
-                          : error.split('\n').first,
+                      // 对齐原项目 NoStackTraceException：只显示一句消息，
+                      // 不带 #0/#1 调用链。error 构造时已拼成单行，split 只
+                      // 是防御（万一将来含多行）；完整信息由「详细校验信息」
+                      // 开关控制的完整日志块承载。
+                      error.split('\n').first,
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 12,

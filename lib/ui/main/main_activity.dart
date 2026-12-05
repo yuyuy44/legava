@@ -1124,7 +1124,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
           boxShadow: barElevation > 0
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.10),
+                    // 暗色背景上黑阴影没有对比度，分隔看不出来；改用微亮
+                    // 上边缘（Material 暗色 elevation 用 overlay 提亮的思路）。
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : Colors.black.withValues(alpha: 0.10),
                     blurRadius: barElevation * 1.5,
                     offset: Offset(0, -barElevation),
                   ),

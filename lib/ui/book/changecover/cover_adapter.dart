@@ -95,9 +95,14 @@ class CoverAdapter extends StatelessWidget {
 
   /// 构建占位符
   Widget _buildPlaceholder(BuildContext context) {
+    final theme = Theme.of(context);
     return ColoredBox(
-      color: Colors.grey.shade200,
-      child: Icon(Icons.book, color: Colors.grey.shade400, size: 32),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Icon(
+        Icons.book,
+        color: theme.colorScheme.onSurfaceVariant,
+        size: 32,
+      ),
     );
   }
 }

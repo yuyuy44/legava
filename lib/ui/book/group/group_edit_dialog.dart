@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'dart:async';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 分组编辑对话框 - 对应原 Android 项目的 GroupEditDialog
@@ -139,7 +141,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                 width: 120,
                 height: 160,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: _cover != null && _cover!.isNotEmpty
