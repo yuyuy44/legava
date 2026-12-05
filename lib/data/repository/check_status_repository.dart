@@ -109,6 +109,7 @@ class CheckStatusRepository {
       final values = await appDb.cacheDao.getValues(keysFor(url));
       return parse(url, values);
     } catch (_) {
+      // 读失败按无状态处理，避免影响列表首屏；后续批量读有同类兜底。
       return const CheckStatusSnapshot();
     }
   }

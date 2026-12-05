@@ -134,6 +134,20 @@ void main() {
     );
   });
 
+  test('UI 校验会话具备归属与异常清理', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('RestorableInt _restoredCheckSession'), isTrue);
+    expect(activity.contains('sessionId: _checkSessionId'), isTrue);
+    expect(activity.contains('void _stopOwnCheck()'), isTrue);
+    expect(activity.contains('CheckSessionCoordinator.stop(session)'), isTrue);
+    expect(activity.contains('CheckSessionCoordinator.abandon('), isTrue);
+
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    expect(api.contains('CheckSessionCoordinator.abandon(session)'), isTrue);
+  });
+
   test('关闭书架数量开关时取消监听', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     final start = vm.indexOf('Future<void> _loadBookshelfCounts()');

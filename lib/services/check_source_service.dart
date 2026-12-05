@@ -1314,66 +1314,9 @@ class CheckSourceService {
         lastCheckStatus[source.bookSourceUrl] = status.name.toUpperCase();
         return true;
       });
-    } catch (_) {
+    } catch (e) {
+      AppLog().put('校验结果写回失败 ${source.bookSourceUrl}: $e', error: e);
       return false;
-    }
-  }
-
-  /// 保存单个书源的检验状态
-  ///
-  /// 两种调用方式：
-  /// - `saveCheckStatus(url, state: 'uncheckable', detail: ...)`（可表达不可校验）
-  /// - `saveCheckStatus(url, passed: true/false)`（兼容原有调用）
-  static Future<void> saveCheckStatus(
-    String bookSourceUrl, {
-    bool? passed,
-    String? state,
-    String? detail,
-    String? fullLog,
-
-    /// 校验时的书源对象：传了就一并记录内容指纹，
-    /// 之后书源规则被改动时，这条状态会被判定为失效
-    BookSource? source,
-  }) async {
-    final resolvedState =
-        state ??
-        (passed == true ? CheckStatus.passed.name : CheckStatus.failed.name);
-    final normalizedState = resolvedState.toUpperCase();
-    lastCheckStatus[bookSourceUrl] = normalizedState;
-    try {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final caches = CheckStatusRepository.buildCaches(
-        url: bookSourceUrl,
-        status: normalizedState,
-        detail: detail,
-        checkedAt: now,
-        sourceRevision: source == null ? null : checkContentOf(source),
-        fullLog: fullLog,
-      );
-      for (final cache in caches) {
-        await appDb.cacheDao.insert(cache: cache);
-      }
-
-      // 镜像写入上游的 book_source_check_states 表：
-      // cache 仍是读取主存储（避免一次改动切换两条链路），但表结构与
-      // revision 乐观锁字段在此保持同步，供 DAO 视图 JOIN 与 API 使用。
-      await driftDb
-          .into(driftDb.bookSourceCheckStates)
-          .insert(
-            BookSourceCheckStatesCompanion.insert(
-              bookSourceUrl: bookSourceUrl,
-              revision: Value('$now-${Random.secure().nextInt(1 << 30)}'),
-              sourceRevision: Value(
-                source == null ? '' : checkContentOf(source),
-              ),
-              status: Value(resolvedState.toUpperCase()),
-              checkedAt: Value(now),
-              detail: Value(detail ?? ''),
-            ),
-            mode: InsertMode.insertOrReplace,
-          );
-    } catch (_) {
-      // 状态持久化失败不影响校验流程
     }
   }
 
@@ -1425,21 +1368,24 @@ class CheckSourceService {
   static Future<void> clearCheckStatus(String bookSourceUrl) async {
     lastCheckStatus.remove(bookSourceUrl);
     try {
-      await appDb.cacheDao.deleteByKey(_checkStatusCacheKey(bookSourceUrl));
-      // 时间戳与内容指纹都是独立 key，一并清掉
-      //（否则重新导入会显示上次的校验时间、或误判新内容已校验过）
-      await appDb.cacheDao.deleteByKey(_checkStatusAtCacheKey(bookSourceUrl));
-      await appDb.cacheDao.deleteByKey(
-        _checkSourceRevisionCacheKey(bookSourceUrl),
-      );
-      await appDb.cacheDao.deleteByKey(_checkLogCacheKey(bookSourceUrl));
-      // 上游状态表由外键级联删除；legava 的 cache 与状态表是双写，
-      // 这里必须同步删除，否则 JOIN 查询仍会读到旧 checkStatus/detail。
-      await (driftDb.delete(
-        driftDb.bookSourceCheckStates,
-      )..where((t) => t.bookSourceUrl.equals(bookSourceUrl))).go();
-    } catch (_) {
-      // 清理失败不影响删除流程
+      await driftDb.transaction(() async {
+        await appDb.cacheDao.deleteByKey(_checkStatusCacheKey(bookSourceUrl));
+        // 时间戳与内容指纹都是独立 key，一并清掉
+        //（否则重新导入会显示上次的校验时间、或误判新内容已校验过）
+        await appDb.cacheDao.deleteByKey(_checkStatusAtCacheKey(bookSourceUrl));
+        await appDb.cacheDao.deleteByKey(
+          _checkSourceRevisionCacheKey(bookSourceUrl),
+        );
+        await appDb.cacheDao.deleteByKey(_checkLogCacheKey(bookSourceUrl));
+        // 上游状态表由外键级联删除；legava 的 cache 与状态表是双写，
+        // 这里必须同步删除，否则 JOIN 查询仍会读到旧 checkStatus/detail。
+        await (driftDb.delete(
+          driftDb.bookSourceCheckStates,
+        )..where((t) => t.bookSourceUrl.equals(bookSourceUrl))).go();
+      });
+    } catch (e) {
+      // 清理失败不影响删除流程，但必须留下日志，避免半套状态难以定位。
+      AppLog().put('清理校验状态失败 $bookSourceUrl: $e', error: e);
     }
   }
 

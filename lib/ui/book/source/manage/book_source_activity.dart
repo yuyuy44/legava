@@ -74,6 +74,14 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   final RestorableString _restoredSearchKey = RestorableString('');
   final RestorableInt _restoredCheckStatusFilter = RestorableInt(0);
 
+  /// 本页申请的校验会话（0 表示没有）。停止按钮与进度监听只认这个会话。
+  final RestorableInt _restoredCheckSession = RestorableInt(0);
+
+  int? get _checkSessionId {
+    final value = _restoredCheckSession.value;
+    return value == 0 ? null : value;
+  }
+
   /// 当前进度 Snackbar 已切换到最终 N/N 短提示。
   bool _checkSnackBarIsFinal = false;
 
@@ -109,6 +117,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_restoredSearchKey, 'sourceSearch');
     registerForRestoration(_restoredCheckStatusFilter, 'checkStatusFilter');
+    registerForRestoration(_restoredCheckSession, 'checkSession');
   }
 
   /// 统一设置搜索词，顺手写入可恢复状态（对应上游 SearchView 的 query）。
@@ -124,7 +133,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       return false;
     }
     if (checkSourceService.isPaused) {
-      checkSourceService.stop();
+      _stopOwnCheck();
     } else {
       checkSourceService.pause();
     }
@@ -189,6 +198,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     _searchController.dispose();
     _restoredSearchKey.dispose();
     _restoredCheckStatusFilter.dispose();
+    _restoredCheckSession.dispose();
     super.dispose();
   }
 
@@ -199,6 +209,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   /// 校验虽然仍在后台跑，但新页面收不到任何进度与完成提示。
   void _resumeCheckSource() {
     if (!Debug.isChecking) return;
+    final session = _checkSessionId;
+    if (session == null || !CheckSessionCoordinator.owns(session)) return;
     // 全部动作延后到首帧之后：
     // initState 阶段本 widget 还没插入树，此时绑定回调 / 推进度会走到
     // ScaffoldMessenger.of(context)，找不到祖先直接抛异常（表现为
@@ -230,6 +242,15 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     _checkRowRefreshTimer = null;
   }
 
+  /// 只停止本页申请的校验会话，避免误停 API/MCP 会话。
+  void _stopOwnCheck() {
+    final session = _checkSessionId;
+    if (session == null || !CheckSessionCoordinator.owns(session)) return;
+    if (CheckSessionCoordinator.stop(session)) {
+      _restoredCheckSession.value = 0;
+    }
+  }
+
   /// 绑定校验的进度 / 完成回调
   ///
   /// 抽成方法供「开始校验」和「重进页面恢复」共用，避免两处逻辑漂移。
@@ -237,6 +258,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     _startCheckRowRefreshTimer();
     CheckSourceService.addListener(
       this,
+      sessionId: _checkSessionId,
       onProgress: (message, current, total) {
         if (!mounted) return;
         if (!checkSourceService.isRunning) return;
@@ -259,6 +281,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       },
       onComplete: () {
         if (!mounted) return;
+        _restoredCheckSession.value = 0;
         _stopCheckRowRefreshTimer();
         setState(() {});
 
@@ -418,7 +441,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         IconButton(
           icon: const Icon(Icons.stop_circle_outlined),
           tooltip: 'stop'.getString(context),
-          onPressed: () => setState(() => checkSourceService.stop()),
+          onPressed: () => setState(_stopOwnCheck),
         ),
       ]);
     }
@@ -1095,6 +1118,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
 
     // 2. 显示输入对话框获取校验关键词（对应原项目 Line 500-523）
     final controller = TextEditingController(text: CheckSource.keyword);
+    int? acquiredSession;
+    var serviceStarted = false;
 
     try {
       final keyword = await _showCheckKeywordDialogImpl(
@@ -1106,6 +1131,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
 
       // 3. 申请会话（对应上游 Debug.tryStartCheckSession）
       final session = CheckSessionCoordinator.acquire();
+      acquiredSession = session;
       if (session == null) {
         if (context.mounted) {
           AppToast.showMessage('check_source_busy'.getString(context));
@@ -1113,7 +1139,8 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         return;
       }
 
-      // 4. 绑定进度 / 完成回调（亮屏由 CheckSourceService 自行管理）
+      // 4. 保存本页会话并绑定进度 / 完成回调（亮屏由 CheckSourceService 自行管理）
+      _restoredCheckSession.value = session;
       _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
@@ -1124,17 +1151,25 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         session: session,
       );
       if (!started) {
+        _restoredCheckSession.value = 0;
         if (context.mounted) {
           AppToast.showMessage('check_source_busy'.getString(context));
         }
         return;
       }
+      serviceStarted = true;
       _startCheckRowRefreshTimer();
       _clearCheckSnackBars();
       _checkProgressMessage.value = '';
       if (mounted) setState(() {});
 
       if (!context.mounted) return;
+    } on Object catch (error, stack) {
+      if (acquiredSession != null && !serviceStarted) {
+        CheckSessionCoordinator.abandon(acquiredSession);
+        _restoredCheckSession.value = 0;
+      }
+      Error.throwWithStackTrace(error, stack);
     } finally {
       controller.dispose();
     }
@@ -1163,7 +1198,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             ? null
             : SnackBarAction(
                 label: 'cancel'.getString(context),
-                onPressed: () => checkSourceService.stop(),
+                onPressed: _stopOwnCheck,
               ),
       ),
     );

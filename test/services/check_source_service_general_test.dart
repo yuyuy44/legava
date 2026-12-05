@@ -113,6 +113,8 @@ void main() {
     );
     expect(service.contains('driftDb.transaction(() async'), isTrue);
     expect(service.contains('source_changed_skip_check_result'), isTrue);
+    expect(service.contains("'校验结果写回失败"), isTrue);
+    expect(service.contains("'清理校验状态失败"), isTrue);
     expect(
       service.contains(
         'final checkRevision = await beginCheck(task.source, source)',

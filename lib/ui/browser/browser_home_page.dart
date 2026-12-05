@@ -111,9 +111,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     if (AppConfig.instance.showSearchHistory) {
       for (final item in _searchHistory) {
         if (item != query && item.toLowerCase().contains(query.toLowerCase())) {
-          local.add(
-            _SuggestionItem(value: item, label: item, isHistory: true),
-          );
+          local.add(_SuggestionItem(value: item, label: item, isHistory: true));
         }
       }
     }
@@ -138,10 +136,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       return;
     }
     try {
-      final response = await http.get(
-        uri,
-        headers: {'User-Agent': AppConfig.instance.userAgent},
-      ).timeout(const Duration(seconds: 4));
+      final response = await http
+          .get(uri, headers: {'User-Agent': AppConfig.instance.userAgent})
+          .timeout(const Duration(seconds: 4));
       if (!mounted || generation != _suggestionGeneration) return;
       if (response.statusCode != 200) return;
 
@@ -242,9 +239,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
             title: Row(
               children: [
                 Expanded(child: Text('history'.getString(dialogContext))),
-                HistoryToggle(
-                  onSettingsChanged: () => setDialogState(() {}),
-                ),
+                HistoryToggle(onSettingsChanged: () => setDialogState(() {})),
               ],
             ),
             content: SizedBox(
@@ -407,6 +402,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
     final suggestionController = TextEditingController(
       text: initialSuggestionUrl,
     );
+    var suggestionMode = initialSuggestionUrl.isNotEmpty ? 'custom' : 'follow';
     suggestionController.addListener(() {
       if (suggestionController.text == defaultSuggestionUrl) return;
       suggestionEdited = true;
@@ -429,6 +425,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               // 跟随引擎不写入 value，只更新 placeholder。
               suggestionController.clear();
               suggestionEdited = false;
+              suggestionMode = 'follow';
             }
             selected = value;
           }
@@ -442,7 +439,10 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<T>(
                   initialValue: value,
@@ -461,17 +461,15 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
 
           final engineItems = <DropdownMenuItem<String>>[
             for (final key in AppConfig.kSearchEngines.keys)
-              DropdownMenuItem<String>(value: key, child: Text(_engineName(key))),
+              DropdownMenuItem<String>(
+                value: key,
+                child: Text(_engineName(key)),
+              ),
             DropdownMenuItem<String>(
               value: 'custom',
               child: Text('custom'.getString(context)),
             ),
           ];
-          final suggestionMode = suggestionEdited ||
-                  initialSuggestionUrl.isNotEmpty
-              ? 'custom'
-              : 'follow';
-
           return AlertDialog(
             title: Text('browser_settings'.getString(context)),
             content: SizedBox(
@@ -525,6 +523,7 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                       onChanged: (value) {
                         if (value == null) return;
                         setDialogState(() {
+                          suggestionMode = value;
                           if (value == 'follow') {
                             suggestionController.clear();
                             suggestionEdited = false;
@@ -540,7 +539,9 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
                         child: TextField(
                           controller: suggestionController,
                           decoration: InputDecoration(
-                            labelText: 'search_suggestion_url'.getString(context),
+                            labelText: 'search_suggestion_url'.getString(
+                              context,
+                            ),
                             hintText: defaultSuggestionUrl,
                             isDense: true,
                             border: const OutlineInputBorder(),
@@ -624,15 +625,15 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
       enabled: true,
       child: Scaffold(
         appBar: AppBar(
-        title: Text('browser'.getString(context)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'browser_settings'.getString(context),
-            onPressed: _showSettings,
-          ),
-        ],
-      ),
+          title: Text('browser'.getString(context)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'browser_settings'.getString(context),
+              onPressed: _showSettings,
+            ),
+          ],
+        ),
         body: Column(
           children: [
             if (_searchBarPosition == 'top') ...[
@@ -665,31 +666,31 @@ class _BrowserHomePageState extends State<BrowserHomePage> {
               ),
               showBar: false,
               child: TextField(
-              focusNode: _searchFocusNode,
-              controller: _searchController,
-              style: const TextStyle(fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'search_or_enter_url'.getString(context),
-                isDense: true,
-                filled: true,
-                fillColor: theme.colorScheme.surface,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+                focusNode: _searchFocusNode,
+                controller: _searchController,
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'search_or_enter_url'.getString(context),
+                  isDense: true,
+                  filled: true,
+                  fillColor: theme.colorScheme.surface,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  prefixIcon: const Icon(Icons.search, size: 18),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 34,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
-                prefixIcon: const Icon(Icons.search, size: 18),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 34,
-                  minHeight: 34,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              textInputAction: TextInputAction.go,
-              keyboardType: TextInputType.url,
-              onSubmitted: (_) => _go(),
+                textInputAction: TextInputAction.go,
+                keyboardType: TextInputType.url,
+                onSubmitted: (_) => _go(),
               ),
             ),
           ),

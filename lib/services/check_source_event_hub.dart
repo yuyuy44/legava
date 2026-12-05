@@ -31,7 +31,7 @@ class CheckSourceEventHub {
     int total, {
     required int? sessionId,
   }) {
-    for (final listener in _listeners.values) {
+    for (final listener in _listeners.values.toList(growable: false)) {
       if (!_owns(listener, sessionId)) continue;
       listener.onProgress?.call(message, current, total);
     }

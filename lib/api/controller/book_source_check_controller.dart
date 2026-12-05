@@ -304,14 +304,19 @@ class BookSourceCheckController {
       return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
     }
 
-    final keyword = request['keyword']?.toString().trim();
-    if (keyword != null && keyword.isNotEmpty) {
-      CheckSource.keyword = keyword;
-    }
+    try {
+      final keyword = request['keyword']?.toString().trim();
+      if (keyword != null && keyword.isNotEmpty) {
+        CheckSource.keyword = keyword;
+      }
 
-    final started = CheckSessionCoordinator.start(parts, session: session);
-    if (!started) {
-      return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
+      final started = CheckSessionCoordinator.start(parts, session: session);
+      if (!started) {
+        return returnData.setErrorMsg('书源调试通道占用中，请稍后重试');
+      }
+    } on Object catch (error, stack) {
+      CheckSessionCoordinator.abandon(session);
+      Error.throwWithStackTrace(error, stack);
     }
 
     return returnData.setData({

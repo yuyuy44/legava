@@ -71,6 +71,16 @@ void main() {
     expect(config.contains('browserSearchSuggestionsMigrated'), isTrue);
   });
 
+  test('搜索建议模式切换不回弹', () {
+    final source = read('lib/ui/browser/browser_home_page.dart');
+    expect(source.contains('var suggestionMode ='), isTrue);
+    final start = source.indexOf('Future<void> _showSettings()');
+    final end = source.indexOf('_suggestions.value = const [];', start);
+    final body = source.substring(start, end);
+    expect(body.contains("suggestionMode = value;"), isTrue);
+    expect(body.contains("suggestionMode = 'follow';"), isTrue);
+  });
+
   test('历史显示开关带文字标签', () {
     final source = read('lib/ui/widget/history_toggle.dart');
     expect(source.contains("AppI18n.t('show_search_history')"), isTrue);
