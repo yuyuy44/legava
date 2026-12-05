@@ -507,6 +507,16 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('启动校验失败不清空已有进度', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    final start = activity.indexOf('final started = checkSourceService.start(');
+    final end = activity.indexOf('if (!context.mounted) return;', start);
+    final body = activity.substring(start, end);
+    expect(body.indexOf('_clearCheckSnackBars()'), greaterThan(body.indexOf('if (!started)')));
+  });
+
   test('关闭书架数量开关时取消监听', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     final start = vm.indexOf('Future<void> _loadBookshelfCounts()');

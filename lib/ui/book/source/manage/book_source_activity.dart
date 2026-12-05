@@ -1361,16 +1361,18 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       _bindCheckCallbacks();
 
       // 5. 启动校验服务（对应原项目 Line 514）
-      _clearCheckSnackBars();
-      _checkProgressMessage.value = '';
+      // 上游只有 CheckSource.start 成功后才开始进度刷新；失败时不能清掉
+      // 正在运行的批次 Snackbar。
       final started = checkSourceService.start(selectedSources);
-      if (mounted) setState(() {});
       if (!started) {
         if (context.mounted) {
           AppToast.showMessage('check_source_busy'.getString(context));
         }
         return;
       }
+      _clearCheckSnackBars();
+      _checkProgressMessage.value = '';
+      if (mounted) setState(() {});
 
       if (!context.mounted) return;
     } finally {
