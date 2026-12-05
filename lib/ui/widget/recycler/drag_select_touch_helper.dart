@@ -18,7 +18,29 @@ import 'package:flutter/gestures.dart'
         PointerDownEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart'; // RenderSliverMultiBoxAdaptor
-import 'package:super_sliver_list/super_sliver_list.dart';
+import 'package:super_sliver_list/super_sliver_list.dart'
+    show SuperRangeMaintainingScrollPhysics, SuperSliverList;
+
+/// SuperSliverList 配套滚动行为（包作者 example 的推荐做法）。
+///
+/// - iOS 的 CupertinoScrollbar overscroll 有已知 bug：拖动滚动条到底会
+///   露出空白；强制 macOS 平台改用不回弹的 physics 绕开（Windows 无此问题）。
+/// - SuperRangeMaintainingScrollPhysics 让 extent 被修正时滚动位置不跳动。
+class _SuperListScrollBehavior extends ScrollBehavior {
+  const _SuperListScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      SuperRangeMaintainingScrollPhysics(
+        parent: super.getScrollPhysics(context),
+      );
+
+  @override
+  TargetPlatform getPlatform(BuildContext context) {
+    final platform = super.getPlatform(context);
+    return platform == TargetPlatform.iOS ? TargetPlatform.macOS : platform;
+  }
+}
 
 /// 拖拽选择模式枚举（对齐原项目 Line 69-72）
 enum SelectMode {
@@ -848,111 +870,114 @@ class DragSelectReorderableListViewState
   @override
   Widget build(BuildContext context) {
     // Listener 只监听原始 PointerEvent，不参与手势竞技场。
-    return Listener(
-      onPointerDown: (event) {
-        // 正在轻量排序时不进入多选潜在态，避免两个手势互相抢指针。
-        if (_reorderIndex != null) return;
-        // 与上游 activeSlideSelect 一致：在滑动区域按下即可，
-        // 不要求当前项已经选中。
-        if (!_isInSlideArea(event.position)) return;
-        final index = _getIndexFromPosition(event.position);
-        if (index != null && widget.callback.isIndexSelectable(index)) {
-          _isPotentialDragSelect = true;
-          _potentialDragStartIndex = index;
-          _potentialDragStartPosition = event.position;
-        }
-      },
-      onPointerMove: (event) {
-        _lastPointerPosition = event.position;
-        // 正在排序时不进入多选路径。
-        if (_reorderIndex != null) return;
-        // 已在拖拽多选中：更新选择范围 + 自动滚动
-        if (_isDragSelecting) {
+    return ScrollConfiguration(
+      behavior: const _SuperListScrollBehavior(),
+      child: Listener(
+        onPointerDown: (event) {
+          // 正在轻量排序时不进入多选潜在态，避免两个手势互相抢指针。
+          if (_reorderIndex != null) return;
+          // 与上游 activeSlideSelect 一致：在滑动区域按下即可，
+          // 不要求当前项已经选中。
+          if (!_isInSlideArea(event.position)) return;
           final index = _getIndexFromPosition(event.position);
-          if (index != null) {
-            _updateSelectionRange(index);
+          if (index != null && widget.callback.isIndexSelectable(index)) {
+            _isPotentialDragSelect = true;
+            _potentialDragStartIndex = index;
+            _potentialDragStartPosition = event.position;
           }
-          _handleAutoScroll(event.position);
-          return;
-        }
-
-        // 潜在拖拽多选：检查移动距离是否超过阈值
-        if (_isPotentialDragSelect && _potentialDragStartPosition != null) {
-          final distance =
-              (event.position - _potentialDragStartPosition!).distance;
-          // 移动阈值 8px（对齐原项目 touchSlop）
-          // 超过阈值时激活拖拽多选，长按排序手势不会启动。
-          if (distance > 8) {
-            final index = _potentialDragStartIndex;
+        },
+        onPointerMove: (event) {
+          _lastPointerPosition = event.position;
+          // 正在排序时不进入多选路径。
+          if (_reorderIndex != null) return;
+          // 已在拖拽多选中：更新选择范围 + 自动滚动
+          if (_isDragSelecting) {
+            final index = _getIndexFromPosition(event.position);
             if (index != null) {
-              _isPotentialDragSelect = false;
-              _potentialDragStartIndex = null;
-              _potentialDragStartPosition = null;
-              _activeDragSelect(index);
+              _updateSelectionRange(index);
+            }
+            _handleAutoScroll(event.position);
+            return;
+          }
+
+          // 潜在拖拽多选：检查移动距离是否超过阈值
+          if (_isPotentialDragSelect && _potentialDragStartPosition != null) {
+            final distance =
+                (event.position - _potentialDragStartPosition!).distance;
+            // 移动阈值 8px（对齐原项目 touchSlop）
+            // 超过阈值时激活拖拽多选，长按排序手势不会启动。
+            if (distance > 8) {
+              final index = _potentialDragStartIndex;
+              if (index != null) {
+                _isPotentialDragSelect = false;
+                _potentialDragStartIndex = null;
+                _potentialDragStartPosition = null;
+                _activeDragSelect(index);
+              }
             }
           }
-        }
-      },
-      onPointerUp: (_) {
-        _isPotentialDragSelect = false;
-        _potentialDragStartPosition = null;
-        _inactiveSelect();
-      },
-      onPointerCancel: (_) {
-        _isPotentialDragSelect = false;
-        _potentialDragStartPosition = null;
-        _inactiveSelect();
-      },
-      child: Scrollbar(
-        controller: _controller,
-        // 常驻可拖动：大列表（书源管理等）需要靠滚动条快速翻动。
-        // 卡顿根因是排序 overlay，已改轻量排序，与滚动条无关。
-        thumbVisibility: true,
-        child: CustomScrollView(
+        },
+        onPointerUp: (_) {
+          _isPotentialDragSelect = false;
+          _potentialDragStartPosition = null;
+          _inactiveSelect();
+        },
+        onPointerCancel: (_) {
+          _isPotentialDragSelect = false;
+          _potentialDragStartPosition = null;
+          _inactiveSelect();
+        },
+        child: Scrollbar(
           controller: _controller,
-          slivers: [
-            // 所有列表统一用 SuperSliverList：原生 SliverReorderableList
-            // 在数千条目下排序 overlay 会退化；排序改由公共轻量手势完成。
-            // 滚动条仍常驻（外层 Scrollbar），大列表需要拖动快速翻动。
-            SuperSliverList.builder(
-              itemCount: widget.itemCount,
-              itemBuilder: (context, index) {
-                var child = widget.itemBuilder(context, index);
-                // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
-                if (widget.reorderEnabled) {
-                  child = _RowReorderHandle(index: index, child: child);
-                }
-                final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
-                final isDragged = _reorderIndex == index;
-                final isTarget = !isDragged && _reorderTargetIndex == index;
-                return KeyedSubtree(
-                  key: key,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    curve: Curves.easeOut,
-                    margin: EdgeInsets.only(
-                      top: isTarget ? 4 : 0,
-                      bottom: isTarget ? 4 : 0,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDragged
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : isTarget
-                          ? Theme.of(context).colorScheme.primary
-                                .withValues(alpha: 0.08)
-                          : null,
-                      borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
-                    ),
-                    child: AnimatedOpacity(
+          // 常驻可拖动：大列表（书源管理等）需要靠滚动条快速翻动。
+          // 卡顿根因是排序 overlay，已改轻量排序，与滚动条无关。
+          thumbVisibility: true,
+          child: CustomScrollView(
+            controller: _controller,
+            slivers: [
+              // 所有列表统一用 SuperSliverList：原生 SliverReorderableList
+              // 在数千条目下排序 overlay 会退化；排序改由公共轻量手势完成。
+              // 滚动条仍常驻（外层 Scrollbar），大列表需要拖动快速翻动。
+              SuperSliverList.builder(
+                itemCount: widget.itemCount,
+                itemBuilder: (context, index) {
+                  var child = widget.itemBuilder(context, index);
+                  // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
+                  if (widget.reorderEnabled) {
+                    child = _RowReorderHandle(index: index, child: child);
+                  }
+                  final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
+                  final isDragged = _reorderIndex == index;
+                  final isTarget = !isDragged && _reorderTargetIndex == index;
+                  return KeyedSubtree(
+                    key: key,
+                    child: AnimatedContainer(
                       duration: const Duration(milliseconds: 120),
-                      opacity: isDragged ? 0.65 : 1.0,
-                      child: child,
+                      curve: Curves.easeOut,
+                      margin: EdgeInsets.only(
+                        top: isTarget ? 4 : 0,
+                        bottom: isTarget ? 4 : 0,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDragged
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : isTarget
+                            ? Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: 0.08)
+                            : null,
+                        borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
+                      ),
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 120),
+                        opacity: isDragged ? 0.65 : 1.0,
+                        child: child,
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
