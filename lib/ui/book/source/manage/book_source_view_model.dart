@@ -321,6 +321,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
                   if (!ref.mounted) return;
                   _subscribeToGroups();
                   unawaited(_loadBookshelfCounts());
+                  // 一次性填充服务层持久化状态，供“最近校验结果”入口使用；
+                  // 列表显示/筛选已直接用 JOIN 字段，不再随每次 DB 流全量重扫。
+                  unawaited(_loadCheckStatuses());
                   // 修复历史脏数据：旧版本把 i18n key 写进了分组名。
                   unawaited(CheckSourceService.migrateLegacyCheckGroups());
                 }),

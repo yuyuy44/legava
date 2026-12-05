@@ -565,7 +565,11 @@ void main() {
   test('检验状态直接使用 JOIN 视图字段', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('source.checkStatus.toUpperCase()'), isTrue);
-    expect(vm.contains('unawaited(_loadCheckStatuses());'), isFalse);
+    final subscribe = vm.substring(
+      vm.indexOf('void _subscribeToSources()'),
+      vm.indexOf('static bool _sourcesEqualByOrder'),
+    );
+    expect(subscribe.contains('unawaited(_loadCheckStatuses());'), isTrue);
 
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
