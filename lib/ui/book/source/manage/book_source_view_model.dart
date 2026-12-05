@@ -732,14 +732,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
     try {
       // 获取无分组的书源（对应原项目 val sources = appDb.bookSourceDao.noGroup）
       final noGroupSources = await _bookSourceDao.noGroup;
-
-      for (final source in noGroupSources) {
-        source.bookSourceGroup = groupName;
-        await _bookSourceDao.upGroup(
-          bookSourceUrl: source.bookSourceUrl,
-          bookSourceGroup: source.bookSourceGroup,
-        );
-      }
+      final updates = <String, String>{
+        for (final source in noGroupSources) source.bookSourceUrl: groupName,
+      };
+      await _bookSourceDao.upGroups(updates);
     } catch (e) {
       AppLog().put('BookSourceManage: 添加分组失败', error: e);
     }
@@ -752,6 +748,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   Future<void> delGroup(String groupName) async {
     try {
       final groupSources = await _bookSourceDao.getByGroup(groupName);
+      final updates = <String, String>{};
       for (final source in groupSources) {
         final updated = renameGroupExact(
           source.bookSourceGroup,
@@ -760,12 +757,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           AppPattern.splitGroupRegex,
         );
         if (updated == source.bookSourceGroup) continue;
-        source.bookSourceGroup = updated;
-        await _bookSourceDao.upGroup(
-          bookSourceUrl: source.bookSourceUrl,
-          bookSourceGroup: source.bookSourceGroup,
-        );
+        updates[source.bookSourceUrl] = updated ?? '';
       }
+      await _bookSourceDao.upGroups(updates);
     } catch (e) {
       AppLog().put('BookSourceManage: 删除分组失败', error: e);
     }
@@ -775,6 +769,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
     try {
       final groupSources = await _bookSourceDao.getByGroup(oldGroupName);
+      final updates = <String, String>{};
       for (final source in groupSources) {
         final updated = renameGroupExact(
           source.bookSourceGroup,
@@ -783,12 +778,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
           AppPattern.splitGroupRegex,
         );
         if (updated == null || updated == source.bookSourceGroup) continue;
-        source.bookSourceGroup = updated;
-        await _bookSourceDao.upGroup(
-          bookSourceUrl: source.bookSourceUrl,
-          bookSourceGroup: source.bookSourceGroup,
-        );
+        updates[source.bookSourceUrl] = updated;
       }
+      await _bookSourceDao.upGroups(updates);
     } catch (e) {
       AppLog().put('BookSourceManage: 重命名分组失败', error: e);
     }

@@ -507,6 +507,20 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('分组管理使用批量事务写入', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    for (final method in ['addGroup(', 'delGroup(', 'upGroup(']) {
+      final start = vm.indexOf('Future<void> $method');
+      expect(start, greaterThanOrEqualTo(0), reason: method);
+      final end = vm.indexOf('\n  }', start);
+      expect(
+        vm.substring(start, end).contains('await _bookSourceDao.upGroups('),
+        isTrue,
+        reason: method,
+      );
+    }
+  });
+
   test('通知进度节流不拦截最终进度', () {
     final notification = read(
       'lib/helpers/notification/check_source_notification.dart',
