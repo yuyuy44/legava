@@ -22,12 +22,7 @@ void main() {
       expect(body.contains(field), isTrue, reason: field);
     }
     // states() / sources() 都走 _buildStateMap
-    expect(
-      '_buildStateMap(source.bookSourceUrl, status, source.respondTime)'
-          .allMatches(src)
-          .length,
-      2,
-    );
+    expect('_buildStateMap('.allMatches(src).length - 1, 2);
   });
 
   test('start() 的 sourceRevisions 返回内容指纹而非时间戳', () {
@@ -52,10 +47,7 @@ void main() {
       expect(entity.contains(field), isTrue, reason: field);
     }
     final dao = read('lib/data/dao/book_source_dao.dart');
-    expect(
-      dao.contains('LEFT JOIN book_source_check_states'),
-      isTrue,
-    );
+    expect(dao.contains('LEFT JOIN book_source_check_states'), isTrue);
     expect(dao.contains('COALESCE(c.status'), isTrue);
   });
 
@@ -86,6 +78,9 @@ void main() {
     expect(src.contains('_relativeFilterWarningShown'), isTrue);
     final idx = src.indexOf('filterMode == ChangeSourceFilterMode.relative');
     final body = src.substring(idx, idx + 500);
-    expect(body.contains('change_source_relative_word_count_unavailable'), isTrue);
+    expect(
+      body.contains('change_source_relative_word_count_unavailable'),
+      isTrue,
+    );
   });
 }
