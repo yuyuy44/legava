@@ -529,6 +529,33 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('校验状态读取写入统一到仓储', () {
+    final repository = read('lib/data/repository/check_status_repository.dart');
+    for (final fragment in [
+      'class CheckStatusSnapshot',
+      'static String statusKey(String url)',
+      'static String statusAtKey(String url)',
+      'static String revisionKey(String url)',
+      'static String logKey(String url)',
+      'static Future<CheckStatusSnapshot> read(String url)',
+      'static Future<Map<String, CheckStatusSnapshot>> readAll(',
+      'static List<CachesCompanion> buildCaches(',
+    ]) {
+      expect(repository.contains(fragment), isTrue, reason: fragment);
+    }
+
+    final service = read('lib/services/check_source_service.dart');
+    expect(service.contains('CheckStatusRepository.read('), isTrue);
+    expect(service.contains('CheckStatusRepository.readAll('), isTrue);
+    expect(service.contains('CheckStatusRepository.buildCaches('), isTrue);
+
+    final api = read('lib/api/controller/book_source_check_controller.dart');
+    expect(api.contains('CheckStatusRepository.readAll('), isTrue);
+    expect(api.contains('Map<String, CheckStatusSnapshot>'), isTrue);
+    expect(api.contains('_statusCacheKey('), isFalse);
+    expect(api.contains('class _CheckStateSnapshot'), isFalse);
+  });
+
   test('三条入口统一经协调器申请并启动会话', () {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',

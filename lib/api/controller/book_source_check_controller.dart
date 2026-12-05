@@ -21,6 +21,7 @@ import 'dart:convert';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
+import '../../data/repository/check_status_repository.dart';
 import '../../models/check_source.dart';
 import '../../services/check_source_service.dart';
 import '../../services/check_session_coordinator.dart';
@@ -76,59 +77,28 @@ class BookSourceCheckController {
     return result;
   }
 
-  /// 本端 cache 的校验状态键（与 CheckSourceService 的私有键同名同值）。
-  static String _statusCacheKey(String url) => 'sourceCheckStatus_$url';
-  static String _statusAtCacheKey(String url) => 'sourceCheckStatusAt_$url';
-  static String _revisionCacheKey(String url) => 'sourceCheckRev_$url';
-
-  /// 在同一个事务里批量读取状态详情。
+  /// 批量读取状态详情。
   ///
   /// 上游 states/sources 直接读 `book_source_check_states` 表；本端读取主存储
-  /// 仍是 cache 表（CheckSourceService 同时镜像写状态表），这里把状态、时间、
-  /// 内容指纹一次批量取出，避免 `_buildStateMap` 逐源再发 4 次查询。
-  ///
-  /// cache 的 status 值是 `STATE` 或 `STATE|detail`，revision 单独存 key；
-  /// revision 与当前规则指纹不一致时视为过期状态，与
-  /// `CheckSourceService.getCheckStatuses` 的判定保持一致。
-  static Future<Map<String, _CheckStateSnapshot>> _loadStateSnapshots(
+  /// 仍是 cache 表。仓储负责统一键、解析与分片，这里保留来源变更校验语义。
+  static Future<Map<String, CheckStatusSnapshot>> _loadStateSnapshots(
     List<BookSource> sources,
   ) async {
-    final result = <String, _CheckStateSnapshot>{};
-    // 每个 URL 读 3 个 key，900/3=300，保证 `getValues` 的 IN 变量不超限。
-    const urlsPerQuery = bookSourceQueryChunkSize ~/ 3;
-    for (final chunk in _chunks(sources, urlsPerQuery)) {
-      final keys = <String>[
-        for (final source in chunk) ...[
-          _statusCacheKey(source.bookSourceUrl),
-          _statusAtCacheKey(source.bookSourceUrl),
-          _revisionCacheKey(source.bookSourceUrl),
-        ],
-      ];
-      final values = await appDb.cacheDao.getValues(keys);
-      for (final source in chunk) {
-        final url = source.bookSourceUrl;
-        final raw = values[_statusCacheKey(url)];
-        if (raw == null || raw.isEmpty) continue;
-        final revision = values[_revisionCacheKey(url)];
-        final currentRevision = CheckSourceService.checkContentOf(source);
-        if (revision != null &&
-            revision.isNotEmpty &&
-            revision != currentRevision) {
-          CheckSourceService.lastCheckStatus.remove(url);
-          continue;
-        }
-        final idx = raw.indexOf('|');
-        final detail = idx < 0 || idx == raw.length - 1
-            ? null
-            : raw.substring(idx + 1).trim();
-        result[url] = _CheckStateSnapshot(
-          status: raw.substring(0, idx < 0 ? raw.length : idx),
-          checkedAt: int.tryParse(values[_statusAtCacheKey(url)] ?? ''),
-          detail: detail,
-          revision: revision,
-          sourceRevision: revision,
-        );
+    final urls = sources.map((source) => source.bookSourceUrl).toList();
+    final snapshots = await CheckStatusRepository.readAll(urls);
+    final result = <String, CheckStatusSnapshot>{};
+    for (final source in sources) {
+      final url = source.bookSourceUrl;
+      final snapshot = snapshots[url];
+      if (snapshot == null || !snapshot.hasStatus) continue;
+      final currentRevision = CheckSourceService.checkContentOf(source);
+      if (snapshot.revision != null &&
+          snapshot.revision!.isNotEmpty &&
+          snapshot.revision != currentRevision) {
+        CheckSourceService.lastCheckStatus.remove(url);
+        continue;
       }
+      result[url] = snapshot;
     }
     return result;
   }
@@ -148,7 +118,7 @@ class BookSourceCheckController {
   ) async {
     // 由 states()/sources() 在事务内预取；直接调用时回退到逐条读取。
     final snapshots = Zone.current[_stateSnapshotZoneKey]
-        as Map<String, _CheckStateSnapshot>?;
+        as Map<String, CheckStatusSnapshot>?;
     final cached = snapshots?[bookSourceUrl];
     final checkedAt = cached != null
         ? cached.checkedAt
@@ -160,7 +130,7 @@ class BookSourceCheckController {
         ? cached.revision
         : await CheckSourceService.getCheckRevision(bookSourceUrl);
     final sourceRevision = cached != null
-        ? cached.sourceRevision
+        ? cached.revision
         : await CheckSourceService.getCheckSourceRevision(bookSourceUrl);
     return {
       'bookSourceUrl': bookSourceUrl,
@@ -376,21 +346,4 @@ class BookSourceCheckController {
     CheckSessionCoordinator.stop(session);
     return returnData.setData('');
   }
-}
-
-/// 事务内批量读取到的一条校验状态（对应上游 `BookSourceCheckState`）。
-class _CheckStateSnapshot {
-  const _CheckStateSnapshot({
-    required this.status,
-    this.checkedAt,
-    this.detail,
-    this.revision,
-    this.sourceRevision,
-  });
-
-  final String status;
-  final int? checkedAt;
-  final String? detail;
-  final String? revision;
-  final String? sourceRevision;
 }

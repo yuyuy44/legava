@@ -38,8 +38,9 @@ import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart' show appDb, driftDb;
+import '../../data/repository/check_status_repository.dart';
 import '../../data/app_database_schema.dart'
-    show BookSourceCheckStatesCompanion, CachesCompanion;
+    show BookSourceCheckStatesCompanion;
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/app_i18n.dart';
@@ -405,23 +406,18 @@ class CheckSourceService {
       final nameByUrl = <String, String>{
         for (final part in parts) part.bookSourceUrl: part.bookSourceName,
       };
-      final values = await appDb.cacheDao.getValues([
-        ...urls.map(_checkStatusCacheKey),
-        ...urls.map(_checkStatusAtCacheKey),
-      ]);
+      final snapshots = await CheckStatusRepository.readAll(urls);
       final rows = <Map<String, String>>[];
       for (final url in urls) {
-        final raw = values[_checkStatusCacheKey(url)];
-        if (raw == null || raw.isEmpty) continue;
-        final pieces = raw
+        final snapshot = snapshots[url];
+        if (snapshot == null || !snapshot.hasStatus) continue;
+        final status = snapshot.status!;
+        if (status == 'NEEDS_CHECK') continue;
+        final detailParts = (snapshot.detail ?? '')
             .split('|')
             .map((part) => part.trim())
             .where((part) => part.isNotEmpty)
             .toList(growable: false);
-        if (pieces.isEmpty) continue;
-        final status = pieces.first.toUpperCase();
-        if (status == 'NEEDS_CHECK') continue;
-        final detailParts = pieces.skip(1).toList(growable: false);
         final groups = detailParts
             .where(
               (part) => part.contains('失效') || part == '校验超时',
@@ -432,7 +428,7 @@ class CheckSourceService {
               (part) => !(part.contains('失效') || part == '校验超时'),
             )
             .join(' | ');
-        final checkedAt = values[_checkStatusAtCacheKey(url)];
+        final checkedAt = snapshot.checkedAt?.toString();
         rows.add({
           'name': nameByUrl[url] ?? url,
           'url': url,
@@ -1119,7 +1115,7 @@ class CheckSourceService {
   }
 
   static String _checkStatusCacheKey(String bookSourceUrl) =>
-      'sourceCheckStatus_$bookSourceUrl';
+      CheckStatusRepository.statusKey(bookSourceUrl);
 
   /// 校验时间戳单独存一个 key
   ///
@@ -1127,7 +1123,7 @@ class CheckSourceService {
   /// 字符串：那样会破坏既有格式（第二位就是 detail），旧数据解析会错位。
   /// 单独 key 对存量数据零影响——没有时间戳时按「未知」处理。
   static String _checkStatusAtCacheKey(String bookSourceUrl) =>
-      'sourceCheckStatusAt_$bookSourceUrl';
+      CheckStatusRepository.statusAtKey(bookSourceUrl);
 
   /// 校验结果对应的书源内容指纹（对应上游 `BookSource.checkContent()`）
   ///
@@ -1157,20 +1153,11 @@ class CheckSourceService {
       checkContentOf(a) == checkContentOf(b);
 
   static String _checkSourceRevisionCacheKey(String bookSourceUrl) =>
-      'sourceCheckRev_$bookSourceUrl';
+      CheckStatusRepository.revisionKey(bookSourceUrl);
 
   /// 读取上次校验时记录的内容指纹
-  static Future<String?> getCheckSourceRevision(String bookSourceUrl) async {
-    try {
-      final cached = await appDb.cacheDao.get(
-        _checkSourceRevisionCacheKey(bookSourceUrl),
-      );
-      final value = cached?.value.value;
-      return (value == null || value.isEmpty) ? null : value;
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<String?> getCheckSourceRevision(String bookSourceUrl) async =>
+      (await CheckStatusRepository.read(bookSourceUrl)).revision;
 
   /// 读取本轮校验 revision（对应上游 BookSourceCheckState.revision）。
   ///
@@ -1180,18 +1167,8 @@ class CheckSourceService {
       getCheckSourceRevision(bookSourceUrl);
 
   /// 读取上次校验时间（毫秒时间戳），无记录返回 null
-  static Future<int?> getCheckStatusAt(String bookSourceUrl) async {
-    try {
-      final cached = await appDb.cacheDao.get(
-        _checkStatusAtCacheKey(bookSourceUrl),
-      );
-      final value = cached?.value.value;
-      if (value == null || value.isEmpty) return null;
-      return int.tryParse(value);
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<int?> getCheckStatusAt(String bookSourceUrl) async =>
+      (await CheckStatusRepository.read(bookSourceUrl)).checkedAt;
 
   /// 读取单个书源的持久化检验状态（供书源管理页展示）
   ///
@@ -1204,21 +1181,16 @@ class CheckSourceService {
     BookSource? source,
   }) async {
     try {
-      final cached = await appDb.cacheDao.get(
-        _checkStatusCacheKey(bookSourceUrl),
-      );
-      final value = cached?.value.value;
-      if (value == null || value.isEmpty) return null;
+      final snapshot = await CheckStatusRepository.read(bookSourceUrl);
+      if (!snapshot.hasStatus) return null;
       // 书源规则改过 → 上次的校验结果失效（对应上游 sourceRevision 机制）
-      if (source != null) {
-        final storedRev = await getCheckSourceRevision(bookSourceUrl);
-        if (storedRev != null && storedRev != checkContentOf(source)) {
-          lastCheckStatus.remove(bookSourceUrl);
-          return null;
-        }
+      if (source != null &&
+          snapshot.revision != null &&
+          snapshot.revision != checkContentOf(source)) {
+        lastCheckStatus.remove(bookSourceUrl);
+        return null;
       }
-      final state = value.split('|').first;
-      final normalized = state.toUpperCase();
+      final normalized = snapshot.status!;
       lastCheckStatus[bookSourceUrl] = normalized;
       return normalized;
     } catch (_) {
@@ -1261,39 +1233,25 @@ class CheckSourceService {
   ) async {
     if (bookSourceUrls.isEmpty) return {};
     try {
-      final values = <String, String>{};
+      final snapshots = await CheckStatusRepository.readAll(bookSourceUrls);
       final sources = <String, bs_source.BookSource>{};
       for (final chunk in _chunks(bookSourceUrls)) {
-        final statusKeys = chunk.map(_checkStatusCacheKey).toList();
-        final revisionKeys = chunk.map(_checkSourceRevisionCacheKey).toList();
-        final snapshot = await appDb.runInTransaction(() async {
-          return (
-            values: await appDb.cacheDao.getValues([
-              ...statusKeys,
-              ...revisionKeys,
-            ]),
-            sources: await appDb.bookSourceDao.getBookSources(chunk),
-          );
-        });
-        values.addAll(snapshot.values);
-        for (final source in snapshot.sources) {
+        for (final source in await appDb.bookSourceDao.getBookSources(chunk)) {
           sources[source.bookSourceUrl] = source;
         }
       }
       final result = <String, String>{};
       for (final url in bookSourceUrls) {
-        final value = values[_checkStatusCacheKey(url)];
-        if (value == null || value.isEmpty) continue;
+        final snapshot = snapshots[url];
+        if (snapshot == null || !snapshot.hasStatus) continue;
         final current = sources[url];
-        final storedRev = values[_checkSourceRevisionCacheKey(url)];
         if (current != null &&
-            storedRev != null &&
-            storedRev.isNotEmpty &&
-            storedRev != checkContentOf(current)) {
+            snapshot.revision != null &&
+            snapshot.revision != checkContentOf(current)) {
           lastCheckStatus.remove(url);
           continue;
         }
-        result[url] = value.split('|').first;
+        result[url] = snapshot.status!;
       }
       lastCheckStatus.addAll(result);
       return result;
@@ -1307,51 +1265,21 @@ class CheckSourceService {
   /// `getCheckStatus` 只返回 `split('|').first`（状态本身），detail 虽然写进了
   /// cache 却从没被读出来——重启应用后详情弹窗就只剩「失败/成功」。
   /// 这里把 `|` 之后的部分取回。detail 本身可能含 `|`，所以只按第一个切分。
-  static Future<String?> getCheckDetail(String bookSourceUrl) async {
-    try {
-      final cached = await appDb.cacheDao.get(
-        _checkStatusCacheKey(bookSourceUrl),
-      );
-      final value = cached?.value.value;
-      if (value == null || value.isEmpty) return null;
-      final idx = value.indexOf('|');
-      if (idx < 0 || idx == value.length - 1) return null;
-      var detail = value.substring(idx + 1).trim();
-      // 旧数据（_errorText 引入前写入）带 `Exception: ` 类型前缀；
-      // detail 是「失效项 | 异常消息 | 注释」三段拼接，前缀可能出现在
-      // 开头或 `| ` 之后，这里两处都清掉，让新旧数据展示一致。
-      detail = detail.replaceAllMapped(
-        RegExp(
-          r'(^|\|\s*)(Exception|Bad state|FormatException|StateError):\s*',
-        ),
-        (m) => m.group(1) ?? '',
-      );
-      return detail.isEmpty ? null : detail;
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<String?> getCheckDetail(String bookSourceUrl) async =>
+      (await CheckStatusRepository.read(bookSourceUrl)).detail;
 
   /// 完整调试日志在 cache 表中的键前缀
   ///
   /// 与校验状态分开存：状态是单行（列表项显示），日志是完整过程（可达数 KB）。
   static String _checkLogCacheKey(String bookSourceUrl) =>
-      'sourceCheckLog_$bookSourceUrl';
+      CheckStatusRepository.logKey(bookSourceUrl);
 
   /// 读取某书源的完整调试日志（重启后仍可查看）
   ///
   /// 原项目只持久化 `checkDetail`（失败原因），完整调试过程是内存态、
   /// 重启即丢。本端把 [Debug] 累积的整段日志也写库，便于事后排查。
-  static Future<String?> getCheckLog(String bookSourceUrl) async {
-    try {
-      final cached = await appDb.cacheDao.get(_checkLogCacheKey(bookSourceUrl));
-      final value = cached?.value.value;
-      if (value == null || value.isEmpty) return null;
-      return value;
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<String?> getCheckLog(String bookSourceUrl) async =>
+      (await CheckStatusRepository.read(bookSourceUrl)).log;
 
   /// 开始校验单源前登记 Revision（对应上游 `BookSourceDao.beginCheck`）。
   ///
@@ -1437,29 +1365,14 @@ class CheckSourceService {
 
         final now = DateTime.now().millisecondsSinceEpoch;
         final state = status.name.toUpperCase();
-        final caches = <CachesCompanion>[
-          CachesCompanion.insert(
-            key: _checkStatusCacheKey(source.bookSourceUrl),
-            value: Value(detail.isEmpty ? state : '$state|$detail'),
-            deadline: 0,
-          ),
-          CachesCompanion.insert(
-            key: _checkStatusAtCacheKey(source.bookSourceUrl),
-            value: Value('$now'),
-            deadline: 0,
-          ),
-          CachesCompanion.insert(
-            key: _checkSourceRevisionCacheKey(source.bookSourceUrl),
-            value: Value(checkContentOf(source)),
-            deadline: 0,
-          ),
-          if (fullLog != null && fullLog.isNotEmpty)
-            CachesCompanion.insert(
-              key: _checkLogCacheKey(source.bookSourceUrl),
-              value: Value(fullLog),
-              deadline: 0,
-            ),
-        ];
+        final caches = CheckStatusRepository.buildCaches(
+          url: source.bookSourceUrl,
+          status: state,
+          detail: detail,
+          checkedAt: now,
+          sourceRevision: checkContentOf(source),
+          fullLog: fullLog,
+        );
         for (final cache in caches) {
           await driftDb
               .into(driftDb.caches)
@@ -1508,51 +1421,22 @@ class CheckSourceService {
     final normalizedState = resolvedState.toUpperCase();
     lastCheckStatus[bookSourceUrl] = normalizedState;
     try {
-      await appDb.cacheDao.insert(
-        cache: CachesCompanion.insert(
-          key: _checkStatusCacheKey(bookSourceUrl),
-          value: Value(
-            detail == null || detail.isEmpty
-                ? normalizedState
-                : '$normalizedState|$detail',
-          ),
-          deadline: 0,
-        ),
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final caches = CheckStatusRepository.buildCaches(
+        url: bookSourceUrl,
+        status: normalizedState,
+        detail: detail,
+        checkedAt: now,
+        sourceRevision: source == null ? null : checkContentOf(source),
+        fullLog: fullLog,
       );
-      // 校验时间（对应上游 BookSourceCheckState.checkedAt）
-      await appDb.cacheDao.insert(
-        cache: CachesCompanion.insert(
-          key: _checkStatusAtCacheKey(bookSourceUrl),
-          value: Value('${DateTime.now().millisecondsSinceEpoch}'),
-          deadline: 0,
-        ),
-      );
-      // 内容指纹（对应上游 BookSourceCheckState.sourceRevision）：
-      // 记下「这条状态是针对哪个版本的书源规则」算出来的
-      if (source != null) {
-        await appDb.cacheDao.insert(
-          cache: CachesCompanion.insert(
-            key: _checkSourceRevisionCacheKey(bookSourceUrl),
-            value: Value(checkContentOf(source)),
-            deadline: 0,
-          ),
-        );
-      }
-      // 完整调试日志单独存：状态是单行，日志是整段过程
-      if (fullLog != null && fullLog.isNotEmpty) {
-        await appDb.cacheDao.insert(
-          cache: CachesCompanion.insert(
-            key: _checkLogCacheKey(bookSourceUrl),
-            value: Value(fullLog),
-            deadline: 0,
-          ),
-        );
+      for (final cache in caches) {
+        await appDb.cacheDao.insert(cache: cache);
       }
 
       // 镜像写入上游的 book_source_check_states 表：
       // cache 仍是读取主存储（避免一次改动切换两条链路），但表结构与
       // revision 乐观锁字段在此保持同步，供 DAO 视图 JOIN 与 API 使用。
-      final now = DateTime.now().millisecondsSinceEpoch;
       await driftDb
           .into(driftDb.bookSourceCheckStates)
           .insert(
