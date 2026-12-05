@@ -507,6 +507,16 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('会话快照读取不做全量 Map 拷贝', () {
+    final debug = read('lib/models/debug.dart');
+    final start = debug.indexOf('static CheckSourceSnapshot getCheckSnapshot(');
+    final end = debug.indexOf('/// 最近 4 个已完成会话', start);
+    final body = debug.substring(start, end);
+    expect(body.contains('Map<String, String>.of('), isFalse);
+    expect(body.contains('Map<String, CheckSourceResult>.of('), isFalse);
+    expect(body.contains('for (final url in sourceUrls)'), isTrue);
+  });
+
   test('列表订阅捕获当次筛选与排序参数', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     final start = vm.indexOf('void _subscribeToSources()');

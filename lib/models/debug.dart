@@ -376,26 +376,30 @@ class Debug {
     int sessionId,
     Iterable<String> sourceUrls,
   ) {
-    final snapshot = _activeCheckSessionId == sessionId
-        ? CheckSourceSnapshot(
-            Map<String, String>.of(debugMessageMap),
-            Map<String, CheckSourceResult>.of(_activeCheckResults),
-          )
-        : _finishedCheckSnapshots[sessionId] ??
-              const CheckSourceSnapshot(
-                <String, String>{},
-                <String, CheckSourceResult>{},
-              );
+    final messages = <String, String>{};
+    final results = <String, CheckSourceResult>{};
 
-    return CheckSourceSnapshot(
-      <String, String>{
-        for (final url in sourceUrls) url: snapshot.messages[url] ?? '',
-      },
-      <String, CheckSourceResult>{
-        for (final url in sourceUrls)
-          if (snapshot.results[url] != null) url: snapshot.results[url]!,
-      },
-    );
+    if (_activeCheckSessionId == sessionId) {
+      // MCP 每 250ms 轮询一次；直接投影请求的 URL，避免先复制整张 Map。
+      for (final url in sourceUrls) {
+        messages[url] = debugMessageMap[url] ?? '';
+        final result = _activeCheckResults[url];
+        if (result != null) results[url] = result;
+      }
+      return CheckSourceSnapshot(messages, results);
+    }
+
+    final snapshot = _finishedCheckSnapshots[sessionId] ??
+        const CheckSourceSnapshot(
+          <String, String>{},
+          <String, CheckSourceResult>{},
+        );
+    for (final url in sourceUrls) {
+      messages[url] = snapshot.messages[url] ?? '';
+      final result = snapshot.results[url];
+      if (result != null) results[url] = result;
+    }
+    return CheckSourceSnapshot(messages, results);
   }
 
   /// 最近 4 个已完成会话，按从旧到新排列（对应上游 snapshots FIFO）。
