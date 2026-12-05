@@ -1766,6 +1766,11 @@ class AnalyzeRule {
           if (usedWorker && !completer.isCompleted) usedWorker = false;
         }
         if (!usedWorker) {
+          // 书源校验期间禁止回落主 isolate：同步 QuickJS 会冻结 UI，
+          // 多个并发任务连续回落时表现为「校验卡死」。
+          if (WorkerJsEvaluator.avoidMainIsolateFallback) {
+            throw const NoStackTraceException('校验期间 JS worker 不可用，跳过主 isolate 回落');
+          }
           // worker 失败回落主 isolate：此时才需要求值前预渲染
           if (WorkerJsEvaluator.enabled) {
             await WebViewPrerender.run(script, tag: _source?.getKey());
@@ -1819,6 +1824,10 @@ class AnalyzeRule {
         if (workerPath) {
           final workerResult = await _tryEvalJsInWorker(wrappedScript);
           if (workerResult.ok) return workerResult.value;
+          // 校验期间不回落到同步 QuickJS，否则冻结主 isolate 造成卡死
+          if (WorkerJsEvaluator.avoidMainIsolateFallback) {
+            throw const NoStackTraceException('校验期间 JS worker 不可用，跳过主 isolate 回落');
+          }
         }
 
         // 同步脚本：直接执行

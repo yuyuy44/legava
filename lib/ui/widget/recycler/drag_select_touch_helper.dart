@@ -903,50 +903,57 @@ class DragSelectReorderableListViewState
         _potentialDragStartPosition = null;
         _inactiveSelect();
       },
-      child: CustomScrollView(
+      child: Scrollbar(
         controller: _controller,
-        slivers: [
-          // 所有列表统一使用 SuperSliverList：原生 SliverReorderableList
-          // 在数千条目下拖动滚动条会退化；排序改由公共轻量手势完成。
-          SuperSliverList.builder(
-            itemCount: widget.itemCount,
-            itemBuilder: (context, index) {
-              var child = widget.itemBuilder(context, index);
-              // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
-              if (widget.reorderEnabled) {
-                child = _RowReorderHandle(index: index, child: child);
-              }
-              final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
-              final isDragged = _reorderIndex == index;
-              final isTarget = !isDragged && _reorderTargetIndex == index;
-              return KeyedSubtree(
-                key: key,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  curve: Curves.easeOut,
-                  margin: EdgeInsets.only(
-                    top: isTarget ? 4 : 0,
-                    bottom: isTarget ? 4 : 0,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDragged
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : isTarget
-                        ? Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.08)
-                        : null,
-                    borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
-                  ),
-                  child: AnimatedOpacity(
+        // 常驻可拖动：大列表（书源管理等）需要靠滚动条快速翻动。
+        // 卡顿根因是排序 overlay，已改轻量排序，与滚动条无关。
+        thumbVisibility: true,
+        child: CustomScrollView(
+          controller: _controller,
+          slivers: [
+            // 所有列表统一用 SuperSliverList：原生 SliverReorderableList
+            // 在数千条目下排序 overlay 会退化；排序改由公共轻量手势完成。
+            // 滚动条仍常驻（外层 Scrollbar），大列表需要拖动快速翻动。
+            SuperSliverList.builder(
+              itemCount: widget.itemCount,
+              itemBuilder: (context, index) {
+                var child = widget.itemBuilder(context, index);
+                // 没有独立手柄时，整行长按启动排序（对齐原生整行拖拽）。
+                if (widget.reorderEnabled) {
+                  child = _RowReorderHandle(index: index, child: child);
+                }
+                final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
+                final isDragged = _reorderIndex == index;
+                final isTarget = !isDragged && _reorderTargetIndex == index;
+                return KeyedSubtree(
+                  key: key,
+                  child: AnimatedContainer(
                     duration: const Duration(milliseconds: 120),
-                    opacity: isDragged ? 0.65 : 1.0,
-                    child: child,
+                    curve: Curves.easeOut,
+                    margin: EdgeInsets.only(
+                      top: isTarget ? 4 : 0,
+                      bottom: isTarget ? 4 : 0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDragged
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : isTarget
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.08)
+                          : null,
+                      borderRadius: BorderRadius.circular(isTarget ? 8 : 0),
+                    ),
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 120),
+                      opacity: isDragged ? 0.65 : 1.0,
+                      child: child,
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

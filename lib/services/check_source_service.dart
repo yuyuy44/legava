@@ -521,8 +521,13 @@ class CheckSourceService {
     final session = _sessionId;
     _lastCompletedSessionId = session;
     _sessionId = null;
-    JsEngineManager.runtimeTimeoutMs = 60000;
-    WorkerJsEvaluator.avoidMainIsolateFallback = false;
+    // 在途任务还没退出时不能复位：否则它们会从上次的 5s 超时/禁回落
+    // 切回 60s + 允许回落主 isolate，同步 QuickJS 可冻结 UI 一分钟。
+    // 由 _waitForRunningTasks 在最后一个任务退出后复位。
+    if (_runningCount == 0) {
+      JsEngineManager.runtimeTimeoutMs = 60000;
+      WorkerJsEvaluator.avoidMainIsolateFallback = false;
+    }
     unawaited(WakelockPlus.disable());
 
     // 通知栏：把进度条换成结果并允许划走。
@@ -603,6 +608,10 @@ class CheckSourceService {
       await Future.delayed(const Duration(milliseconds: 100));
     }
     // 完成事件已在 stop() 里立即发出；这里只等待孤立任务真正退出。
+    // 最后一个任务退出后才复位全局开关，避免中途任务回落主 isolate
+    // 并以 60s 超时冻结 UI。
+    JsEngineManager.runtimeTimeoutMs = 60000;
+    WorkerJsEvaluator.avoidMainIsolateFallback = false;
   }
 
   /// 更新进度（对应原项目 upNotification）
