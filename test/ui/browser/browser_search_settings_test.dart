@@ -507,6 +507,16 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('关闭书架数量开关时取消监听', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    final start = vm.indexOf('Future<void> _loadBookshelfCounts()');
+    final end = vm.indexOf('/// 加载检验状态', start);
+    final body = vm.substring(start, end);
+    expect(body.contains('_cancelBookshelfCountListener?.call();'), isTrue);
+    expect(body.contains('_cancelBookshelfCountListener = null;'), isTrue);
+    expect(body.contains('_cancelBookshelfCountListener ??= observeEvent('), isTrue);
+  });
+
   test('校验中列表项按 300ms 刷新', () {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',

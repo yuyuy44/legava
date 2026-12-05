@@ -189,6 +189,9 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   Future<void> _loadBookshelfCounts() async {
     // 开关关闭时不统计：这一步要扫一遍书架表，书源多时列表加载会明显变慢
     if (!AppConfig.instance.showSourceBookshelfCount) {
+      // 关闭开关时必须取消 EventBus 监听，否则闭包会长期持有 Notifier。
+      _cancelBookshelfCountListener?.call();
+      _cancelBookshelfCountListener = null;
       if (state.bookshelfCounts.isNotEmpty) {
         state = state.copyWith(bookshelfCounts: const {});
       }
@@ -202,12 +205,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
       AppLog().put('BookSourceManage: 加载书架使用数量失败', error: e);
     }
     // 监听书架刷新事件实时更新（对应上游删除书籍或切换书源后实时更新）
-    _cancelBookshelfCountListener?.call();
-    _cancelBookshelfCountListener = observeEvent(EventBus.bookshelfRefresh, (
-      _,
-    ) {
-      unawaited(_loadBookshelfCounts());
-    });
+    _cancelBookshelfCountListener ??= observeEvent(
+      EventBus.bookshelfRefresh,
+      (_) => unawaited(_loadBookshelfCounts()),
+    );
   }
 
   /// 加载检验状态（对应上游 showSourceCheckStatus 开关）
