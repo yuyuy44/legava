@@ -507,6 +507,13 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('缓存批量查询按 SQLite 上限分片', () {
+    final dao = read('lib/data/dao/cache_dao.dart');
+    expect(dao.contains('_queryChunkSize = 900'), isTrue);
+    expect(dao.contains('i += _queryChunkSize'), isTrue);
+    expect(dao.contains('t.key.isIn(chunk)'), isTrue);
+  });
+
   test('书源管理列表流携带校验 Revision', () {
     final dao = read('lib/data/dao/book_source_dao.dart');
     expect(dao.contains('Stream<List<BookSourcePart>> _watchParts('), isTrue);

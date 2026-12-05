@@ -32,19 +32,30 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
     );
   }
 
+  /// SQLite `IN` 变量上限的安全余量。
+  static const int _queryChunkSize = 900;
+
   /// 批量按 key 取缓存值（返回 key → value）
   ///
   /// 循环里逐个 [get] 会产生 N 次 SQLite 查询；书源规模上千时
-  ///（Web API 一次拉全量校验状态）会明显慢，这里一次查完。
+  ///（Web API 一次拉全量校验状态）会明显慢。这里分片查询，避免
+  /// 900 个 URL × 每源 2 个 key 超出 SQLite 变量上限。
   Future<Map<String, String>> getValues(List<String> keys) async {
     if (keys.isEmpty) return {};
-    final rows = await (select(
-      caches,
-    )..where((t) => t.key.isIn(keys))).get();
-    return {
-      for (final row in rows)
-        if (row.value != null) row.key: row.value!,
-    };
+    final result = <String, String>{};
+    for (var i = 0; i < keys.length; i += _queryChunkSize) {
+      final chunk = keys.sublist(
+        i,
+        (i + _queryChunkSize).clamp(0, keys.length),
+      );
+      final rows = await (select(
+        caches,
+      )..where((t) => t.key.isIn(chunk))).get();
+      for (final row in rows) {
+        if (row.value != null) result[row.key] = row.value!;
+      }
+    }
+    return result;
   }
 
   /// 根据 key 和当前时间获取缓存值（对应原项目 CacheDao.get Line 15-16）
