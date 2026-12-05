@@ -39,6 +39,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart' show appDb, driftDb;
 import '../../data/repository/check_status_repository.dart';
+import 'missing_package_collector.dart';
 import '../../data/app_database_schema.dart'
     show BookSourceCheckStatesCompanion;
 import '../../helpers/config/app_config.dart'; // AppConfig
@@ -328,7 +329,7 @@ class CheckSourceService {
     );
 
     // 新一轮检查：清空上一轮收集的缺口，避免跨批次累积
-    missingPackagesBySource.clear();
+    MissingPackageCollector.clear();
 
     // 按 URL 去重：多选状态在搜索/筛选切换后可能带入重复项，
     // 重复的 URL 会让同一个书源被校验多次。
@@ -555,7 +556,7 @@ class CheckSourceService {
       Debug.finishChecking(session);
 
       // 本端增强：本批检查结束，输出汇总的 Packages 缺口
-      final report = missingPackagesReport();
+      final report = MissingPackageCollector.report();
       if (report != '（无）') {
         AppLog().put('本批 Packages 兼容缺口：\n$report');
       }
@@ -891,7 +892,7 @@ class CheckSourceService {
       }
 
       // 校验成功：把本源实际触发的 Packages 缺口固化为分组。
-      applyCompatibilityGroup(source);
+      MissingPackageCollector.applyGroup(source);
       task.status = CheckStatus.passed;
       final session = _sessionId;
       if (session != null) {
@@ -1044,74 +1045,6 @@ class CheckSourceService {
 
   /// 最近一次检验状态（url -> 'passed' | 'failed'）
   static final Map<String, String> lastCheckStatus = {};
-
-  /// 批量检查期间收集到的 Packages 兼容缺口（书源 URL -> 缺口清单）
-  ///
-  /// 本端增强：书源把 `Packages.xxx` 调用包在 try/catch 里时，缺实现的
-  /// 错误会被静默吞掉，只表现为「列表为空」。检查过程中顺手收集，
-  /// 跑完一批就能知道该补哪些类，无需逐个书源开控制台。
-  static final Map<String, String> missingPackagesBySource = {};
-
-  /// JS 兼容层缺包回调：按路径计数并写入当前书源。
-  static void recordMissingPackage(String path, {String? url}) {
-    if (url == null || url.isEmpty) return;
-    final report = missingPackagesBySource[url] ?? '';
-    final lines = report.split('\n').where((line) => line.trim().isNotEmpty);
-    final counts = <String, int>{};
-    final pattern = RegExp(r'^(\d+)×\s+(.+)$');
-    for (final line in lines) {
-      final match = pattern.firstMatch(line.trim());
-      if (match == null) continue;
-      counts[match.group(2)!] = int.tryParse(match.group(1)!) ?? 0;
-    }
-    counts[path] = (counts[path] ?? 0) + 1;
-    final sorted = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    missingPackagesBySource[url] = sorted
-        .map((e) => '${e.value}×  ${e.key}')
-        .join('\n');
-  }
-
-  /// 兼容缺口的分组名（本端增强）
-  ///
-  /// 写进书源分组而不是只放内存，才能像「搜索失效」那样被列表筛选、
-  /// 被搜索框搜到，并在重启后仍然可见。
-  static const String compatMissingGroup = '兼容缺口';
-
-  /// 本源有兼容缺口时写入固定分组，供“未兼容”筛选持久化识别。
-  static void applyCompatibilityGroup(BookSource source) {
-    final report = missingPackagesBySource[source.bookSourceUrl];
-    if (report == null || report.isEmpty) return;
-    source.addGroup(compatMissingGroup);
-  }
-
-  /// 跨书源聚合缺口，按总调用次数降序
-  ///
-  /// 输出形如 `12×  java.util.zip.ZipInputStream.<init>`，直接告诉
-  /// 兼容层该优先补哪些类。
-  static String missingPackagesReport() {
-    if (missingPackagesBySource.isEmpty) return '（无）';
-    final agg = <String, int>{};
-    final lineRe = RegExp(r'^(\d+)×\s+(.+)$');
-    for (final text in missingPackagesBySource.values) {
-      for (final line in text.split('\n')) {
-        final m = lineRe.firstMatch(line.trim());
-        if (m == null) continue;
-        final count = int.tryParse(m.group(1) ?? '') ?? 0;
-        final path = (m.group(2) ?? '').trim();
-        if (path.isEmpty) continue;
-        agg[path] = (agg[path] ?? 0) + count;
-      }
-    }
-    if (agg.isEmpty) return '（无）';
-    final entries = agg.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final buf = StringBuffer();
-    for (final e in entries) {
-      buf.writeln('${e.value}×  ${e.key}');
-    }
-    return buf.toString().trimRight();
-  }
 
   static String _checkStatusCacheKey(String bookSourceUrl) =>
       CheckStatusRepository.statusKey(bookSourceUrl);
@@ -1640,7 +1573,7 @@ class CheckSourceService {
     source.removeInvalidGroups();
     // 一并清掉上一次的「兼容缺口」标记：本次会按实际调用重新判定，
     // 否则该书源修好后旧标记会一直留着。
-    source.removeGroup(compatMissingGroup);
+    source.removeGroup(MissingPackageCollector.compatGroup);
     // 错误注释的读写受 wSourceComment 控制（默认开启，与原项目一致）
     if (CheckSource.wSourceComment) {
       source.removeErrorComment();

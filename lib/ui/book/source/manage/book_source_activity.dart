@@ -33,6 +33,7 @@ import 'group_manage_dialog.dart'; // 分组管理对话框
 
 import 'package:legava/models/check_source.dart'; // CheckSource
 import 'package:legava/services/check_source_service.dart';
+import 'package:legava/services/missing_package_collector.dart';
 import 'package:legava/services/check_session_coordinator.dart';
 import 'package:legava/helpers/notification/check_source_notification.dart'; // checkSourceService
 

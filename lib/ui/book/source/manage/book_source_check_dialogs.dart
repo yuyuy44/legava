@@ -190,7 +190,7 @@ Future<void> _showSingleCheckDetail(
   final error = result['error'] ?? '';
   // 该源本批收集到的兼容缺口（可能为空）
   final missing =
-      CheckSourceService.missingPackagesBySource[result['url'] ?? ''];
+      MissingPackageCollector.bySource[result['url'] ?? ''];
   final url = result['url'] ?? '';
   var fullLog = Debug.checkLogOf(url);
   if (fullLog.isEmpty) {

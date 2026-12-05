@@ -35,7 +35,7 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:legava/constants/app_log.dart';
 
 import '../models/debug.dart'; // Debug.log
-import '../services/check_source_service.dart'; // 缺包上报（选择器错误写调试面板）
+import '../services/missing_package_collector.dart'; // 缺包上报（选择器错误写调试面板）
 import '../utils/app_charset.dart';
 import '../utils/compress_rust.dart';
 import '../utils/sync_http_rust.dart';
@@ -411,7 +411,7 @@ class JsPackages {
       final path = args.isNotEmpty ? args[0]?.toString() : null;
       final url = args.length > 1 ? args[1]?.toString() : null;
       if (path != null && path.isNotEmpty) {
-        CheckSourceService.recordMissingPackage(path, url: url);
+        MissingPackageCollector.record(path, url: url);
       }
       return null;
     });

@@ -10,7 +10,8 @@ import 'package:legava/data/entities/book_source_part.dart';
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/constants/event_bus.dart'; // EventBus, observeEvent
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig
-import 'package:legava/services/check_source_service.dart'; // CheckSourceService
+import 'package:legava/services/check_source_service.dart';
+import 'package:legava/services/missing_package_collector.dart'; // CheckSourceService
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/utils/string_extensions.dart'; // cnCompare（中文拼音排序）
@@ -273,7 +274,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
                             .map((g) => g.trim()) ??
                         const <String>[];
                     return groups.contains(
-                      CheckSourceService.compatMissingGroup,
+                      MissingPackageCollector.compatGroup,
                     );
                   }
                   // 上游直接按 BookSourcePart.checkStatus 过滤；

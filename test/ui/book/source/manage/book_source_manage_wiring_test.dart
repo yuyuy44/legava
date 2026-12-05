@@ -18,7 +18,7 @@ void main() {
 
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains("normalizedFilter == 'NOT_COMPATIBLE'"), isTrue);
-    expect(vm.contains('CheckSourceService.compatMissingGroup'), isTrue);
+    expect(vm.contains('MissingPackageCollector.compatGroup'), isTrue);
 
     for (final locale in [
       'zh',
