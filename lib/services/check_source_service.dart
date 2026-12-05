@@ -1272,6 +1272,10 @@ class CheckSourceService {
         final current = await appDb.bookSourceDao.getBookSource(
           source.bookSourceUrl,
         );
+        // checkContentOf 是 jsonEncode + MD5（jsLib 可 1MB+），原本在这里
+        // 重复算 3 次。对象本身不变，各算一次后复用。
+        final currentFingerprint = current == null ? null : checkContentOf(current);
+        final sourceFingerprint = checkContentOf(source);
         if (current == null ||
             current.lastUpdateTime != selectedLastUpdateTime) {
           return false;
@@ -1285,7 +1289,7 @@ class CheckSourceService {
           if (checkState == null ||
               checkState.revision != selectedCheckRevision ||
               checkState.status != 'NEEDS_CHECK' ||
-              checkState.sourceRevision != checkContentOf(current)) {
+              checkState.sourceRevision != currentFingerprint) {
             return false;
           }
         }
@@ -1299,7 +1303,7 @@ class CheckSourceService {
           status: state,
           detail: detail,
           checkedAt: now,
-          sourceRevision: checkContentOf(source),
+          sourceRevision: sourceFingerprint,
           fullLog: fullLog,
         );
         for (final cache in caches) {
@@ -1313,7 +1317,7 @@ class CheckSourceService {
               BookSourceCheckStatesCompanion.insert(
                 bookSourceUrl: source.bookSourceUrl,
                 revision: Value('$now-${Random.secure().nextInt(1 << 30)}'),
-                sourceRevision: Value(checkContentOf(source)),
+                sourceRevision: Value(sourceFingerprint),
                 status: Value(state),
                 checkedAt: Value(now),
                 detail: Value(detail),
