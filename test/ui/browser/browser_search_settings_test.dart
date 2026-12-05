@@ -507,6 +507,17 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('校验中列表项按 300ms 刷新', () {
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('Duration(milliseconds: 300)'), isTrue);
+    expect(activity.contains('ValueListenableBuilder<int>('), isTrue);
+    expect(activity.contains('valueListenable: _checkRowTick'), isTrue);
+    expect(activity.contains('_startCheckRowRefreshTimer();'), isTrue);
+    expect(activity.contains('_stopCheckRowRefreshTimer();'), isTrue);
+  });
+
   test('检验状态直接使用 JOIN 视图字段', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('source.checkStatus.toUpperCase()'), isTrue);

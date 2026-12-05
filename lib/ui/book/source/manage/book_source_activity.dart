@@ -85,6 +85,11 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
   /// 切换筛选标签后的短时抑制定时器。
   Timer? _checkSnackBarResumeTimer;
 
+  /// 校验中逐源消息只存在 Debug 静态 Map 中，不是 Listenable。
+  /// 上游每 300ms 强制刷新状态文案；这里用同一个节奏只重建可见列表项。
+  final ValueNotifier<int> _checkRowTick = ValueNotifier<int>(0);
+  Timer? _checkRowRefreshTimer;
+
   /// 是否显示搜索栏
   bool _showSearchBar = false;
 
@@ -164,7 +169,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     // 离开页面前清掉进度 SnackBar：它的时长是分钟级，
     // 不清就会跟着用户跑到下一个页面底部（校验完成与否都碍事）。
     _clearCheckSnackBars();
+    _stopCheckRowRefreshTimer();
     _checkProgressMessage.dispose();
+    _checkRowTick.dispose();
 
     // CheckSourceService 是 App 级单例，而 onProgress/onComplete 是 static 字段。
     // 若不在页面销毁时解绑，闭包会一直持有本页的 BuildContext / State / WidgetRef，
@@ -199,10 +206,30 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     });
   }
 
+  void _startCheckRowRefreshTimer() {
+    if (_checkRowRefreshTimer != null) return;
+    if (!checkSourceService.isRunning) return;
+    _checkRowRefreshTimer = Timer.periodic(const Duration(milliseconds: 300), (
+      _,
+    ) {
+      if (!mounted || !checkSourceService.isRunning) {
+        _stopCheckRowRefreshTimer();
+        return;
+      }
+      _checkRowTick.value++;
+    });
+  }
+
+  void _stopCheckRowRefreshTimer() {
+    _checkRowRefreshTimer?.cancel();
+    _checkRowRefreshTimer = null;
+  }
+
   /// 绑定校验的进度 / 完成回调
   ///
   /// 抽成方法供「开始校验」和「重进页面恢复」共用，避免两处逻辑漂移。
   void _bindCheckCallbacks() {
+    _startCheckRowRefreshTimer();
     CheckSourceService.addListener(
       this,
       onProgress: (message, current, total) {
@@ -227,6 +254,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
       },
       onComplete: () {
         if (!mounted) return;
+        _stopCheckRowRefreshTimer();
         setState(() {});
 
         final manualStop = checkSourceService.stoppedManually;
@@ -588,7 +616,9 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
     // pendingUrls 每次访问都会遍历任务并构造 Set；列表项逐行调用会形成
     // O(N²) 开销。构建列表时只取一次快照。
     final pendingUrls = checkSourceService.pendingUrls;
-    return DragSelectReorderableListView(
+    return ValueListenableBuilder<int>(
+      valueListenable: _checkRowTick,
+      builder: (context, _, _) => DragSelectReorderableListView(
       itemCount: state.sources.length,
       reorderEnabled: isManualSort,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
@@ -696,6 +726,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           ),
         );
       },
+      ),
     );
   }
 
