@@ -286,13 +286,10 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
                       CheckSourceService.compatMissingGroup,
                     );
                   }
-                  // 上游 BookSourcePart.checkStatus 默认 NEEDS_CHECK，
-                  // 未写入 cache 的新源也应落入「需要检验」。
-                  // 状态表/cache 历史上有大写和小写两种写法，统一大写比较。
-                  final status =
-                      state.checkStatuses[source.bookSourceUrl] ??
-                      'NEEDS_CHECK';
-                  return status.toUpperCase() == normalizedFilter;
+                  // 上游直接按 BookSourcePart.checkStatus 过滤；
+                  // 列表流已 JOIN 校验状态表，不再依赖异步内存 map。
+                  return source.checkStatus.toUpperCase() ==
+                      normalizedFilter;
                 }).toList();
           return _sortSources(filtered, state.sortType, state.sortAscending);
         })
@@ -328,8 +325,6 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
                 }),
               );
             }
-            // 检验状态随列表就绪后加载（对应上游 showSourceCheckStatus）
-            unawaited(_loadCheckStatuses());
           },
           onError: (e) {
             if (!ref.mounted) return;

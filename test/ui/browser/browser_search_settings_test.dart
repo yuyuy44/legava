@@ -499,12 +499,24 @@ void main() {
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
     expect(activity.contains("result['status']?.toUpperCase()"), isTrue);
-    expect(activity.contains("?? 'NEEDS_CHECK'"), isTrue);
+    expect(activity.contains('checkStatus: source.checkStatus,'), isTrue);
     final restore = activity.substring(
       activity.indexOf('rawFilter = _restoredCheckStatusFilter.value'),
       activity.indexOf('final current = ref.read'),
     );
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
+  });
+
+  test('检验状态直接使用 JOIN 视图字段', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    expect(vm.contains('source.checkStatus.toUpperCase()'), isTrue);
+    expect(vm.contains('unawaited(_loadCheckStatuses());'), isFalse);
+
+    final activity = read(
+      'lib/ui/book/source/manage/book_source_activity.dart',
+    );
+    expect(activity.contains('checkStatus: source.checkStatus,'), isTrue);
+    expect(activity.contains("'status': source.checkStatus,"), isTrue);
   });
 
   test('列表构建只取一次 pendingUrls', () {
@@ -550,7 +562,7 @@ void main() {
 
   test('检验状态筛选统一按大写比较', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
-    expect(vm.contains('status.toUpperCase() == normalizedFilter'), isTrue);
+    expect(vm.contains('source.checkStatus.toUpperCase()'), isTrue);
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );

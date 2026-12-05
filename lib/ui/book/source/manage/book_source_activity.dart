@@ -648,7 +648,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             isHeader: isHeader,
             // 书架使用数量与检验状态（对应上游 bookshelfCounts / showSourceCheckStatus）
             bookshelfCount: state.bookshelfCounts[source.bookSourceUrl] ?? 0,
-            checkStatus: state.checkStatuses[source.bookSourceUrl] ?? 'NEEDS_CHECK',
+            checkStatus: source.checkStatus,
             // 只有本批校验里还没跑完的书源才显示进度条
             isPendingCheck: pendingUrls.contains(source.bookSourceUrl),
             // 点状态小字看完整错误：列表里只能显示一行，真实原因常被截断
@@ -671,7 +671,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
               unawaited(_showSingleCheckDetail(context, {
                 'name': source.bookSourceName,
                 'url': source.bookSourceUrl,
-                'status': state.checkStatuses[source.bookSourceUrl] ?? '',
+                'status': source.checkStatus,
                 'error': error,
                 'checkedAt': checkedAt == null
                     ? ''
