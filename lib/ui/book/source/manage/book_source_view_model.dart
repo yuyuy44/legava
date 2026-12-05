@@ -267,12 +267,17 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
   void _subscribeToSources() {
     unawaited(_sourceSubscription?.cancel());
 
-    final stream = _getSearchStream(state.searchKey);
+    // 捕获本次订阅的参数，避免旧流在 cancel 完成前用新 state 处理旧事件。
+    final searchKey = state.searchKey;
+    final checkStatusFilter = state.checkStatusFilter;
+    final sortType = state.sortType;
+    final sortAscending = state.sortAscending;
+    final stream = _getSearchStream(searchKey);
 
     _sourceSubscription = stream
         .map((data) {
           _hostMap.clear(); // 对应原项目 hostMap.clear()
-          final filter = state.checkStatusFilter;
+          final filter = checkStatusFilter;
           final normalizedFilter = filter.toUpperCase();
           final filtered = filter.isEmpty
               ? data
@@ -292,7 +297,7 @@ class BookSourceManageNotifier extends _$BookSourceManageNotifier {
                   return source.checkStatus.toUpperCase() ==
                       normalizedFilter;
                 }).toList();
-          return _sortSources(filtered, state.sortType, state.sortAscending);
+          return _sortSources(filtered, sortType, sortAscending);
         })
         .listen(
           (sortedData) {

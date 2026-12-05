@@ -507,6 +507,23 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('列表订阅捕获当次筛选与排序参数', () {
+    final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
+    final start = vm.indexOf('void _subscribeToSources()');
+    final end = vm.indexOf('static bool _sourcesEqualByOrder', start);
+    final body = vm.substring(start, end);
+    for (final value in [
+      'final searchKey = state.searchKey;',
+      'final checkStatusFilter = state.checkStatusFilter;',
+      'final sortType = state.sortType;',
+      'final sortAscending = state.sortAscending;',
+      'final stream = _getSearchStream(searchKey);',
+      '_sortSources(filtered, sortType, sortAscending)',
+    ]) {
+      expect(body.contains(value), isTrue, reason: value);
+    }
+  });
+
   test('分组管理使用批量事务写入', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     for (final method in ['addGroup(', 'delGroup(', 'upGroup(']) {
