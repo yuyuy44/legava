@@ -156,6 +156,21 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     checkDetail: row.read<String>('check_detail'),
   );
 
+  /// 书源管理列表流统一走上游 book_sources_part 视图语义：
+  /// JOIN 校验状态表，确保 checkRevision/sourceRevision/checkStatus 同源。
+  Stream<List<BookSourcePart>> _watchParts(
+    String where, {
+    List<Variable<Object>> variables = const <Variable<Object>>[],
+  }) {
+    final condition = where.isEmpty ? '' : 'WHERE $where ';
+    final query = customSelect(
+      '$_partSelect$condition' 'ORDER BY b.custom_order ASC',
+      variables: variables,
+      readsFrom: {bookSources, attachedDatabase.bookSourceCheckStates},
+    );
+    return query.watch().map((rows) => rows.map(_partFromRow).toList());
+  }
+
   /// 获取书源部分信息（对应原项目 getBookSourcePart）
   Future<BookSourcePart?> getBookSourcePart(String key) async {
     // 对应原项目 BookSourceDao.kt Line 249-250
@@ -873,66 +888,30 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 流式获取所有书源部分（对应原项目 flowAll）
   Stream<List<BookSourcePart>> flowAll() {
-    // 对应原项目 BookSourceDao.kt Line 23-24
-    // select * from book_sources_part order by customOrder asc
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
-      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
-      'FROM book_sources ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts('');
   }
 
   /// 流式搜索书源（对应原项目 flowSearch）
   Stream<List<BookSourcePart>> flowSearch(String searchKey) {
-    // 对应原项目 BookSourceDao.kt Line 26-35
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    //
-    // ⚠️ 不要 join `book_sources_part`：原项目里那是 `@DatabaseView`，
-    // legava 没有创建它，join 会直接抛
-    // `SqliteException: no such table: book_sources_part`，
-    // 导致搜索输一个字书源列表就整片失败。
-    // 这些字段本来就在 book_sources 里，单表查询即可。
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, '
-      'enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
-      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
-      'FROM book_sources '
-      'WHERE book_source_name LIKE ? OR book_source_group LIKE ? OR book_source_url LIKE ? OR book_source_comment LIKE ? '
-      'ORDER BY custom_order ASC',
+    return _watchParts(
+      'b.book_source_name LIKE ? OR b.book_source_group LIKE ? '
+      'OR b.book_source_url LIKE ? OR b.book_source_comment LIKE ?',
       variables: [
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),
       ],
-      readsFrom: {bookSources},
     );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
   }
 
   /// 流式搜索书源，并匹配检验详情（对应上游 flowSearchWithCheckDetail）。
   Stream<List<BookSourcePart>> flowSearchWithCheckDetail(String searchKey) {
     final pattern = '%$searchKey%';
-    final query = customSelect(
-      '${_partSelect}WHERE b.book_source_name LIKE ? '
-      'OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? '
-      'OR b.book_source_comment LIKE ? OR COALESCE(c.detail, \'\') LIKE ? '
-      'ORDER BY b.custom_order ASC',
+    return _watchParts(
+      'b.book_source_name LIKE ? OR b.book_source_group LIKE ? '
+      'OR b.book_source_url LIKE ? OR b.book_source_comment LIKE ? '
+      "OR COALESCE(c.detail, '') LIKE ?",
       variables: [
         Variable.withString(pattern),
         Variable.withString(pattern),
@@ -940,50 +919,17 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
         Variable.withString(pattern),
         Variable.withString(pattern),
       ],
-      // _partSelect LEFT JOIN 了 book_source_check_states（别名 c），
-      // 必须把两张表都登记为依赖，校验详情变化才会触发 watch 重查。
-      readsFrom: {bookSources, attachedDatabase.bookSourceCheckStates},
     );
-    return query.watch().map((rows) {
-      return rows.map(_partFromRow).toList();
-    });
   }
 
   /// 流式获取启用的书源（对应原项目 flowEnabled）
   Stream<List<BookSourcePart>> flowEnabled() {
-    // 对应原项目 BookSourceDao.kt Line 79-80
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl, '
-      'CASE WHEN main_js IS NOT NULL AND TRIM(main_js) <> \'\' THEN 1 ELSE 0 END AS hasJs '
-      'FROM book_sources WHERE enabled = 1 ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts('b.enabled = 1');
   }
 
   /// 流式获取禁用的书源（对应原项目 flowDisabled）
   Stream<List<BookSourcePart>> flowDisabled() {
-    // 对应原项目 BookSourceDao.kt Line 82-83
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled = 0 ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts('b.enabled = 0');
   }
 
   /// 流式获取发现书源（对应原项目 flowExplore）
@@ -1006,38 +952,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 流式获取登录书源（对应原项目 flowLogin）
   Stream<List<BookSourcePart>> flowLogin() {
-    // 对应原项目 BookSourceDao.kt Line 91-92
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE login_url IS NOT NULL AND TRIM(login_url) <> \'\' ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts("b.login_url IS NOT NULL AND TRIM(b.login_url) <> ''");
   }
 
   /// 流式获取未分组书源（对应原项目 flowNoGroup）
   Stream<List<BookSourcePart>> flowNoGroup() {
-    // 对应原项目 BookSourceDao.kt Line 94-99
-    // 注意：Drift 将驼峰命名转换为下划线命名
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE book_source_group IS NULL OR book_source_group = \'\' OR book_source_group LIKE \'%未分组%\' ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
+    return _watchParts(
+      "b.book_source_group IS NULL OR b.book_source_group = '' "
+      "OR b.book_source_group LIKE '%未分组%'",
     );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
   }
 
   /// 流式获取所有分组列表（对应原项目 flowGroupsUnProcessed）
@@ -1159,61 +1082,26 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 流式分组搜索（对应原项目 flowGroupSearch）
   Stream<List<BookSourcePart>> flowGroupSearch(String searchKey) {
-    // 对应原项目 BookSourceDao.kt Line 59-67
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources '
-      'WHERE book_source_group = ? OR book_source_group LIKE ? OR book_source_group LIKE ? OR book_source_group LIKE ? '
-      'ORDER BY custom_order ASC',
+    return _watchParts(
+      'b.book_source_group = ? OR b.book_source_group LIKE ? '
+      'OR b.book_source_group LIKE ? OR b.book_source_group LIKE ?',
       variables: [
         Variable.withString(searchKey),
         Variable.withString('$searchKey,%'),
         Variable.withString(',$searchKey'),
         Variable.withString(',$searchKey,%'),
       ],
-      readsFrom: {bookSources},
     );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
   }
 
   /// 流式获取启用发现的书源（对应原项目 flowEnabledExplore）
   Stream<List<BookSourcePart>> flowEnabledExplore() {
-    // 对应原项目 BookSourceDao.kt Line 101-102
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled_explore = 1 ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts('b.enabled_explore = 1');
   }
 
   /// 流式获取禁用发现的书源（对应原项目 flowDisabledExplore）
   Stream<List<BookSourcePart>> flowDisabledExplore() {
-    // 对应原项目 BookSourceDao.kt Line 104-105
-    final query = customSelect(
-      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
-      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'last_update_time, respond_time, weight, '
-      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled_explore = 0 ORDER BY custom_order ASC',
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
+    return _watchParts('b.enabled_explore = 0');
   }
 
   /// 流式获取指定关键词的发现书源（对应原项目 flowExplore）

@@ -507,6 +507,29 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('书源管理列表流携带校验 Revision', () {
+    final dao = read('lib/data/dao/book_source_dao.dart');
+    expect(dao.contains('Stream<List<BookSourcePart>> _watchParts('), isTrue);
+    for (final method in [
+      'flowAll() ',
+      'flowSearch(String searchKey) ',
+      'flowEnabled() ',
+      'flowDisabled() ',
+      'flowLogin() ',
+      'flowNoGroup() ',
+      'flowGroupSearch(String searchKey) ',
+      'flowSearchWithCheckDetail(String searchKey) ',
+      'flowEnabledExplore() ',
+      'flowDisabledExplore() ',
+    ]) {
+      final start = dao.indexOf('  Stream<List<BookSourcePart>> $method');
+      expect(start, greaterThanOrEqualTo(0), reason: method);
+      final end = dao.indexOf('\n  ///', start);
+      final body = dao.substring(start, end);
+      expect(body.contains('_watchParts('), isTrue, reason: method);
+    }
+  });
+
   test('检验状态筛选统一按大写比较', () {
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
     expect(vm.contains('status.toUpperCase() == normalizedFilter'), isTrue);
@@ -518,7 +541,7 @@ void main() {
 
   test('书源管理与校验剩余未对齐项已修复', () {
     final dao = read('lib/data/dao/book_source_dao.dart');
-    expect(dao.contains(r"COALESCE(c.detail, \'\') LIKE ?"), isTrue);
+    expect(dao.contains("OR COALESCE(c.detail, '') LIKE ?"), isTrue);
     expect(dao.contains('attachedDatabase.bookSourceCheckStates'), isTrue);
 
     final vm = read('lib/ui/book/source/manage/book_source_view_model.dart');
