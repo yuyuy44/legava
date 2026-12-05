@@ -30,6 +30,11 @@ class CheckSourceNotification {
   /// 因此桌面端完全禁用本地通知，只保留页面内 Snackbar 进度。
   static bool get _supported => Platform.isAndroid || Platform.isIOS;
   static int? _sessionId;
+
+  /// 中间进度通知节流：上游前台服务每次只改 notificationMsg，
+  /// Flutter 插件每次 show 都走平台通道，大规模校验时开销明显。
+  static DateTime? _lastProgressUpdate;
+  static const Duration _progressThrottle = Duration(milliseconds: 300);
   static const String _categoryId = 'check_source';
   static const String _cancelActionId = 'check_source_cancel';
 
@@ -136,6 +141,7 @@ class CheckSourceNotification {
   static Future<void> start(int total, {int? sessionId}) async {
     if (!_supported) return;
     _sessionId = sessionId;
+    _lastProgressUpdate = null;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -152,6 +158,15 @@ class CheckSourceNotification {
   /// 更新进度
   static Future<void> update(int completed, int total) async {
     if (!_supported) return;
+    final now = DateTime.now();
+    final isFinal = total > 0 && completed >= total;
+    final last = _lastProgressUpdate;
+    if (!isFinal &&
+        last != null &&
+        now.difference(last) < _progressThrottle) {
+      return;
+    }
+    _lastProgressUpdate = now;
     await _ensureReady();
     try {
       await _plugin.show(
@@ -201,6 +216,7 @@ class CheckSourceNotification {
   static Future<void> cancel() async {
     if (!_supported) return;
     _sessionId = null;
+    _lastProgressUpdate = null;
     try {
       await _plugin.cancel(id: NotificationId.checkSourceService);
     } catch (_) {

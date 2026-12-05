@@ -507,6 +507,16 @@ void main() {
     expect(restore.contains('AppConfig.instance.showSourceCheckStatus'), isTrue);
   });
 
+  test('通知进度节流不拦截最终进度', () {
+    final notification = read(
+      'lib/helpers/notification/check_source_notification.dart',
+    );
+    expect(notification.contains('_progressThrottle'), isTrue);
+    expect(notification.contains('isFinal = total > 0 && completed >= total'), isTrue);
+    expect(notification.contains('if (!isFinal &&'), isTrue);
+    expect(notification.contains('CheckSourceNotification.finish('), isFalse);
+  });
+
   test('启动校验失败不清空已有进度', () {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
