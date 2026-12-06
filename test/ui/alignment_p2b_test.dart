@@ -31,6 +31,17 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('WebSocket 搜索连接使用独立搜索状态', () {
+    final src = File('lib/web/socket/book_search_websocket.dart')
+        .readAsStringSync();
+    expect(src.contains('ProviderContainer('), isTrue);
+    expect(src.contains('parent: appContainer'), isTrue);
+    expect(src.contains('searchModelProvider.overrideWith('), isTrue);
+    expect(src.contains('_requestReceived'), isTrue);
+    expect(src.contains('认证超时'), isTrue);
+    expect(src.contains('_cleanedUp'), isTrue);
+  });
+
   test('RSS 文章投影保留类型与播放进度', () {
     final dao = File('lib/data/dao/rss_article_dao.dart').readAsStringSync();
     final start = dao.indexOf('SELECT t1.link, t1.sort');

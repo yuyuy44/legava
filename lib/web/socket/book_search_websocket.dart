@@ -1,7 +1,9 @@
 /// 书籍搜索 WebSocket - 对应原项目 app/web/socket/BookSearchWebSocket.kt
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,17 +19,30 @@ class BookSearchWebSocket {
   final WebSocket webSocket;
   Timer? _heartbeatTimer;
 
-  /// SearchModel 实例（对应原项目 Line 28）
+  /// 每条连接独立的搜索容器。
+  ///
+  /// 上游为每条 WebSocket new SearchModel；本端 Notifier 依赖 Riverpod ref，
+  /// 因此用子容器只覆盖 searchModelProvider，其余 provider 仍共享全局容器。
+  late final ProviderContainer _searchContainer;
+
+  /// 本次连接独占的 SearchModel 实例（对应原项目 Line 28）
   late final SearchModelNotifier _searchModel;
+
+  /// 是否已收到首条搜索请求（对应上游 requestReceived / 10s 认证超时）
+  bool _requestReceived = false;
+
+  /// WebSocket 的 onDone/onError 可能连续到达，清理必须幂等。
+  bool _cleanedUp = false;
 
   /// 搜索完成标识（对应原项目 Line 30）
   static const String _searchFinish = 'Search finish';
 
   BookSearchWebSocket(this.webSocket) {
-    // 初始化 SearchModel（对应原项目 Line 28）
-    // 走全局容器取 notifier：手工 new 的实例没有绑定 element，读写 state 会抛
-    // StateError，搜索功能会直接失效
-    _searchModel = appContainer.read(searchModelProvider.notifier);
+    _searchContainer = ProviderContainer(
+      parent: appContainer,
+      overrides: [searchModelProvider.overrideWith(SearchModelNotifier.new)],
+    );
+    _searchModel = _searchContainer.read(searchModelProvider.notifier);
 
     // 设置搜索成功回调（对应原项目 Line 89-91）
     _searchModel.onSearchSuccess = _onSearchSuccess;
@@ -41,11 +56,10 @@ class BookSearchWebSocket {
   }
 
   void _init() {
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      if (webSocket.readyState == WebSocket.open) {
-        webSocket.add('ping');
-      } else {
-        timer.cancel();
+    // 上游 onOpen 延迟 10s 检查首包；未发搜索关键词的连接直接关闭。
+    Timer(const Duration(seconds: 10), () {
+      if (!_requestReceived && webSocket.readyState == WebSocket.open) {
+        unawaited(webSocket.close(1008, '认证超时'));
       }
     });
 
@@ -53,6 +67,7 @@ class BookSearchWebSocket {
       (message) async {
         try {
           if (message == 'ping' || message == 'pong') return;
+          if (_requestReceived) return;
 
           if (!_isJson(message)) {
             webSocket.add(AppI18n.t('data_must_be_json'));
@@ -69,6 +84,8 @@ class BookSearchWebSocket {
             return;
           }
 
+          _requestReceived = true;
+          _startHeartbeat();
           // 调用 SearchModel.search（对应原项目 Line 69）
           // 需要获取 SearchScope 和 BookSourcePart 列表
           await _startSearch(key);
@@ -86,10 +103,24 @@ class BookSearchWebSocket {
     );
   }
 
-  void _cleanup() {
+  void _startHeartbeat() {
     _heartbeatTimer?.cancel();
-    // 关闭 SearchModel（对应原项目 Line 49）
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add('ping');
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  void _cleanup() {
+    if (_cleanedUp) return;
+    _cleanedUp = true;
+    _heartbeatTimer?.cancel();
+    // 关闭本次连接独占的 SearchModel（对应原项目 Line 49）
     _searchModel.close();
+    _searchContainer.dispose();
   }
 
   bool _isJson(String str) {
