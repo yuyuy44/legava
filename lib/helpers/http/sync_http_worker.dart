@@ -72,20 +72,20 @@ class SyncHttpRequest {
   /// 6 maxRedirects / 7 cookies / 8 proxy / 9 userAgent / 10 maxBodyBytes /
   /// 11 cancelId / 12 dnsIp
   List<Object?> toMessage() => [
-        url,
-        method,
-        headers,
-        body == null ? null : Uint8List.fromList(body!),
-        timeout?.inMilliseconds,
-        followRedirects,
-        maxRedirects,
-        cookies,
-        proxy,
-        userAgent,
-        maxBodyBytes,
-        cancelId,
-        dnsIp,
-      ];
+    url,
+    method,
+    headers,
+    body == null ? null : Uint8List.fromList(body!),
+    timeout?.inMilliseconds,
+    followRedirects,
+    maxRedirects,
+    cookies,
+    proxy,
+    userAgent,
+    maxBodyBytes,
+    cancelId,
+    dnsIp,
+  ];
 
   static SyncHttpRequest fromMessage(List<Object?> m) {
     final body = m[3];
@@ -119,6 +119,7 @@ class SyncHttpWorker {
 
   final List<Isolate> _isolates = [];
   final List<SendPort> _workerPorts = [];
+
   /// 每个 worker 当前排队/在途的请求数（回包时递减）
   final List<int> _inFlight = [];
   int _nextWorker = 0;
@@ -245,10 +246,8 @@ class SyncHttpWorker {
     for (var i = 0; i < _initialWorkers; i++) {
       final index = i;
       unawaited(
-        _spawnOne(index).then(
-          onJoined,
-          onError: (Object e) => onSpawnError(index, e),
-        ),
+        _spawnOne(index)
+            .then(onJoined, onError: (Object e) => onSpawnError(index, e)),
       );
     }
 
@@ -373,21 +372,31 @@ class SyncHttpWorker {
 
     final reply = ReceivePort();
     reply.listen((msg) {
+      // 超时后迟到的回包不能再递减在途计数，否则「最闲 worker」判断失真。
+      final pending = _pending.remove(id);
+      if (pending == null) {
+        reply.close();
+        return;
+      }
       reply.close();
       _inFlight[workerIndex] = (_inFlight[workerIndex] - 1).clamp(0, 1 << 30);
-      _pending.remove(id)?.complete(_decodeReply(msg));
+      pending.complete(_decodeReply(msg));
     });
 
     port.send([...req.toMessage(), reply.sendPort]);
 
     // 主侧兜底超时：worker 内的 Rust 请求有自己的 timeout，这里只防「回包丢了」
-    final budget = (req.timeout ?? const Duration(seconds: 30)) +
+    final budget =
+        (req.timeout ?? const Duration(seconds: 30)) +
         const Duration(seconds: 15);
     try {
       return await completer.future.timeout(budget);
     } on TimeoutException {
-      _pending.remove(id);
-      _inFlight[workerIndex] = (_inFlight[workerIndex] - 1).clamp(0, 1 << 30);
+      final pending = _pending.remove(id);
+      if (pending != null) {
+        reply.close();
+        _inFlight[workerIndex] = (_inFlight[workerIndex] - 1).clamp(0, 1 << 30);
+      }
       lastError = '请求超时（主侧兜底）: ${req.url}';
       if (kDebugMode) debugPrint('[SyncHttpWorker] $lastError');
       return null;
@@ -479,22 +488,22 @@ Map<String, String>? sanitizeHeaders(Map<String, String>? headers) {
 }
 
 SyncHttpResponse? _call(SyncHttpRequest req) => RustSyncHttp.request(
-      req.url,
-      method: req.method,
-      // 头值兜底清理：书源 URL 带 `##变体名` 时会被当成 Referer 传下来，
-      // Rust 层遇到非法头值会整条拒绝（Bad Header），图片直接加载失败。
-      headers: sanitizeHeaders(req.headers),
-      body: req.body,
-      timeout: req.timeout,
-      followRedirects: req.followRedirects,
-      maxRedirects: req.maxRedirects,
-      cookies: req.cookies,
-      proxy: req.proxy,
-      userAgent: req.userAgent,
-      maxBodyBytes: req.maxBodyBytes,
-      cancelId: req.cancelId,
-      dnsIp: req.dnsIp,
-    );
+  req.url,
+  method: req.method,
+  // 头值兜底清理：书源 URL 带 `##变体名` 时会被当成 Referer 传下来，
+  // Rust 层遇到非法头值会整条拒绝（Bad Header），图片直接加载失败。
+  headers: sanitizeHeaders(req.headers),
+  body: req.body,
+  timeout: req.timeout,
+  followRedirects: req.followRedirects,
+  maxRedirects: req.maxRedirects,
+  cookies: req.cookies,
+  proxy: req.proxy,
+  userAgent: req.userAgent,
+  maxBodyBytes: req.maxBodyBytes,
+  cancelId: req.cancelId,
+  dnsIp: req.dnsIp,
+);
 
 // ==================== 流式下载 ====================
 
@@ -561,30 +570,29 @@ extension SyncHttpWorkerDownload on SyncHttpWorker {
           receive.close();
           if (!completer.isCompleted) {
             completer.complete(
-              RustDownloadResult(
-                msg[1] as bool,
-                msg[2] as String?,
-              ),
+              RustDownloadResult(msg[1] as bool, msg[2] as String?),
             );
           }
           break;
       }
     });
 
-    unawaited(Isolate.spawn(_downloadMain, [
-      receive.sendPort,
-      url,
-      path,
-      headers,
-      timeout?.inMilliseconds,
-      proxy,
-    ]).catchError((Object e) {
-      receive.close();
-      if (!completer.isCompleted) {
-        completer.complete(RustDownloadResult(false, '$e'));
-      }
-      return Isolate.current;
-    }));
+    unawaited(
+      Isolate.spawn(_downloadMain, [
+        receive.sendPort,
+        url,
+        path,
+        headers,
+        timeout?.inMilliseconds,
+        proxy,
+      ]).catchError((Object e) {
+        receive.close();
+        if (!completer.isCompleted) {
+          completer.complete(RustDownloadResult(false, '$e'));
+        }
+        return Isolate.current;
+      }),
+    );
 
     return RustDownload._(completer.future, idRef);
   }
@@ -633,11 +641,7 @@ Future<void> _downloadMain(List<Object?> args) async {
         await sink.flush();
         await sink.close();
         openSink = null;
-        reply.send([
-          'done',
-          false,
-          RustSyncHttp.lastError ?? '读取中断（已取消？）',
-        ]);
+        reply.send(['done', false, RustSyncHttp.lastError ?? '读取中断（已取消？）']);
         return;
       }
       if (chunk.isEmpty) break;
@@ -757,15 +761,14 @@ Future<void> _streamMain(List<Object?> args) async {
     while (true) {
       final chunk = stream.read();
       if (chunk == null) {
-        reply.send([
-          'done',
-          false,
-          RustSyncHttp.lastError ?? '读取中断（已取消？）',
-        ]);
+        reply.send(['done', false, RustSyncHttp.lastError ?? '读取中断（已取消？）']);
         return;
       }
       if (chunk.isEmpty) break;
-      reply.send(['c', TransferableTypedData.fromList([chunk])]);
+      reply.send([
+        'c',
+        TransferableTypedData.fromList([chunk]),
+      ]);
     }
     reply.send(['done', true, null]);
   } catch (e) {

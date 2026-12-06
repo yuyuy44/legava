@@ -33,11 +33,7 @@ void main() {
 
     // 单笔请求不该触发扩容：要和同期的 JS worker 抢 isolate 启动时间
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(
-      SyncHttpWorker.instance.poolSize,
-      1,
-      reason: '首批 1 个就绪后，单笔请求不应触发扩容',
-    );
+    expect(SyncHttpWorker.instance.poolSize, 1, reason: '首批 1 个就绪后，单笔请求不应触发扩容');
 
     // 封面这类批量并发把 worker 堆满后才扩容
     final futures = [
@@ -57,8 +53,11 @@ void main() {
         DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    expect(SyncHttpWorker.instance.poolSize, greaterThan(2),
-        reason: '全忙后应按需扩容');
+    expect(
+      SyncHttpWorker.instance.poolSize,
+      greaterThan(2),
+      reason: '全忙后应按需扩容',
+    );
 
     await server.close(force: true);
   });
