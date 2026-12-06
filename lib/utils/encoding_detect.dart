@@ -106,7 +106,11 @@ class EncodingDetect {
     if (bomCharset != null) return bomCharset;
 
     // Rust（chardetng）优先：三端同一份探测器，结果一致。
-    final detected = RustEncoding.detect(bytes);
+    // chardetng 注释明确建议只传前 8KB：传整块 512KB 既无精度收益，又让
+    // FFI 分配/扫描放大 64 倍，iOS 上大文件导入时有 native 内存压力。
+    final detected = RustEncoding.detect(
+      bytes.length > 8192 ? Uint8List.sublistView(bytes, 0, 8192) : bytes,
+    );
     if (detected != null) return detected;
 
     // 原生库不可用（单测 / 未构建 dll）：回落各平台自带的探测器

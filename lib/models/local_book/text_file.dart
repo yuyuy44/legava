@@ -36,6 +36,13 @@ class TextFile implements BaseLocalBookParse {
   // 单例模式
   static TextFile? _instance;
 
+  /// TXT 目录净化脚本引擎：全进程复用一个。
+  ///
+  /// 之前逐章 createSync() 新建 QuickJS runtime（4MB 栈 + 无堆上限），
+  /// 章节多的书会创建上千个 native runtime，iOS 上被 Jetsam 杀进程。
+  /// 脚本每次都重新声明全部变量，复用引擎不会污染状态。
+  static JsEngineManager? _tocTitleManager;
+
   // 换行符字节值（对应原项目 blank: Byte = 0x0a）
   static const int _blank = 0x0a;
 
@@ -335,7 +342,8 @@ class TextFile implements BaseLocalBookParse {
     int prevLength = -1,
   }) {
     if (jsStr.trim().isEmpty) return content;
-    final manager = JsEngineManager.createSync();
+    // 复用单个引擎，不再逐章新建 runtime（见 _tocTitleManager 注释）。
+    final manager = _tocTitleManager ??= JsEngineManager.createSync();
     try {
       final engine = manager.createEngine('txt-toc-title');
       final script = StringBuffer()
@@ -368,8 +376,6 @@ class TextFile implements BaseLocalBookParse {
     } catch (e) {
       AppLog().put('TXT目录规则净化脚本出错，按原文处理\n$e');
       return content;
-    } finally {
-      unawaited(manager.dispose());
     }
   }
 
