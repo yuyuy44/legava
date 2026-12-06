@@ -98,16 +98,22 @@ class McpSseSession {
     }
   }
 
-  static McpSseSession create({Duration heartbeatInterval = const Duration(seconds: 25)}) {
+  static McpSseSession create({
+    String? sessionId,
+    Duration heartbeatInterval = const Duration(seconds: 25),
+  }) {
     final controller = StreamController<List<int>>();
     final session = McpSseSession._(
-      newMcpSessionId(),
+      sessionId ?? newMcpSessionId(),
       controller,
       null,
     );
     // 立即发一行注释，让客户端尽早确认连接已建立
     controller.add(utf8.encode(': connected ${session.id}\n\n'));
-    session._heartbeat = Timer.periodic(heartbeatInterval, (_) => session._ping());
+    session._heartbeat = Timer.periodic(
+      heartbeatInterval,
+      (_) => session._ping(),
+    );
     return session;
   }
 }
@@ -182,6 +188,31 @@ class McpSseHub {
     _sessions[session.id] = session;
     return session;
   }
+
+  /// 用客户端已有的 MCP session id 注册 SSE 连接。
+  ///
+  /// Streamable HTTP 客户端在 initialize 后拿到 id，建立 GET SSE 时会带回；
+  /// 复用同一个 id 才能让 POST 请求的进度定向推回该连接。
+  static McpSseSession openWithId(
+    String sessionId, {
+    Duration heartbeatInterval = const Duration(seconds: 25),
+  }) {
+    final existing = _sessions[sessionId];
+    if (existing != null && !existing.isClosed) return existing;
+    final session = McpSseSession.create(
+      sessionId: sessionId,
+      heartbeatInterval: heartbeatInterval,
+    );
+    _sessions[sessionId] = session;
+    return session;
+  }
+
+  /// 定向推送给一条 SSE 会话（用于按请求会话路由进度通知）。
+  static bool send(String sessionId, Object? payload) =>
+      _sessions[sessionId]?.send(payload) ?? false;
+
+  /// 会话是否存在。
+  static bool has(String sessionId) => _sessions.containsKey(sessionId);
 
   /// 注销并关闭
   static Future<void> close(String id) async {

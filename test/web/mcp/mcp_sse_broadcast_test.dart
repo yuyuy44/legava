@@ -11,11 +11,15 @@ void main() {
 
   tearDown(() => McpSseHub.resetForTest());
 
-  Future<({McpSseSession session, StreamSubscription<String> sub, List<String> frames})>
-      openSession() async {
-    final session = McpSseHub.open(
-      heartbeatInterval: const Duration(hours: 1),
-    );
+  Future<
+    ({
+      McpSseSession session,
+      StreamSubscription<String> sub,
+      List<String> frames,
+    })
+  >
+  openSession() async {
+    final session = McpSseHub.open(heartbeatInterval: const Duration(hours: 1));
     final frames = <String>[];
     final sub = session.stream.map(utf8.decode).listen(frames.add);
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -23,16 +27,18 @@ void main() {
     return (session: session, sub: sub, frames: frames);
   }
 
-  test('report 广播标准 notifications/progress', () async {
-    final c = await openSession();
-    final progress = McpProgress('tok-1');
+  test('report 定向发送标准 notifications/progress 且不串台', () async {
+    final target = await openSession();
+    final other = await openSession();
+    final progress = McpProgress('tok-1', sessionId: target.session.id);
     progress.report(2, 5, '正在校验');
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(c.frames.length, 1);
-    expect(c.frames.single, startsWith('data: '));
+    expect(target.frames.length, 1);
+    expect(other.frames, isEmpty);
+    expect(target.frames.single, startsWith('data: '));
     final payload = jsonDecode(
-      c.frames.single.substring(6).trim(),
+      target.frames.single.substring(6).trim(),
     ) as Map<String, dynamic>;
     expect(payload['jsonrpc'], '2.0');
     expect(payload['method'], 'notifications/progress');
@@ -41,9 +47,9 @@ void main() {
     expect(params['progress'], 2);
     expect(params['total'], 5);
     expect(params['message'], '正在校验');
-    // 单次 HTTP 响应客户端仍能看到末尾汇总，降级路径保留
     expect(progress.summary, contains('[progress 2/5]'));
-    await c.sub.cancel();
+    await target.sub.cancel();
+    await other.sub.cancel();
   });
 
   test('没有 progressToken 时不广播（规范要求 token 非空）', () async {

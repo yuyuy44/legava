@@ -79,6 +79,7 @@ class McpToolServer {
     Object? id,
     required String method,
     Map<String, Object?>? params,
+    String? progressSessionId,
   }) async {
     // 通知（无 id）：不响应
     final isNotification = id == null;
@@ -106,7 +107,7 @@ class McpToolServer {
         final progressToken = (params?['_meta'] as Map?)?['progressToken'];
         final progress = progressToken == null
             ? null
-            : McpProgress(progressToken);
+            : McpProgress(progressToken, sessionId: progressSessionId);
         try {
           var text = await callTool(
             name ?? '',
@@ -1064,17 +1065,20 @@ class _LogCollector implements Callback {
 
 /// MCP 进度收集器（对应上游 progressToken 通知）
 ///
-/// 每次上报除了收集到 [summary]，还会向已建立的 Streamable HTTP
-/// SSE 会话实时推送标准的 `notifications/progress`（见 `McpSseHub`）。
-/// 没有 SSE 连接时广播直接返回 0，仍然保留「末尾附汇总」的降级路径，
-/// 让只发 POST 的老客户端也能看到进度。
+/// 每次上报除了收集到 [summary]，还会向**发起本次请求的** Streamable HTTP
+/// SSE 会话定向推送标准的 `notifications/progress`。上游用 ClientConnection
+/// 定向发送；这里通过 [sessionId] 绑定 POST 请求与 GET SSE 会话。
+/// 没有会话映射时只保留「末尾附汇总」，绝不广播给其它客户端。
 class McpProgress {
   /// 客户端进度令牌（对应上游 progressToken）
   final Object? token;
 
+  /// 发起请求的 MCP SSE 会话 id。
+  final String? sessionId;
+
   final List<String> _events = [];
 
-  McpProgress(this.token);
+  McpProgress(this.token, {this.sessionId});
 
   /// 上报一次进度（对应上游 sendProgress）
   void report(num progress, num? total, String? message) {
@@ -1087,12 +1091,10 @@ class McpProgress {
     if (text != null && text.isNotEmpty) buffer.write(' $text');
     _events.add(buffer.toString());
 
-    // Streamable HTTP：向已建立 GET SSE 长连接的客户端实时推送标准
-    // `notifications/progress`（对应上游 Ktor SSE 的进度通知）。
-    // 没有 SSE 连接时 broadcast 返回 0，行为与「末尾附汇总」的降级路径一致；
-    // 没有 progressToken 时不推，避免发出规范不允许的 null token。
-    if (token != null) {
-      McpSseHub.broadcast({
+    // 只推给发起本次请求的 SSE 会话；无会话映射时保持末尾汇总降级。
+    final targetSession = sessionId;
+    if (token != null && targetSession != null) {
+      McpSseHub.send(targetSession, {
         'jsonrpc': '2.0',
         'method': 'notifications/progress',
         'params': {

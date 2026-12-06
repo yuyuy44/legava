@@ -11,14 +11,17 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' show serveRequests;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
 import 'package:wakelock_plus/wakelock_plus.dart';
+
 import '../bootstrap/app_container.dart';
 import '../constants/event_bus.dart'; // appContainer（全局唯一容器）
 import '../data/app_database.dart' show appDb;
@@ -525,7 +528,9 @@ class WebService {
     final uri = request.uri;
     return shelf.Request(
       request.method,
-      uri.hasScheme ? uri : Uri.parse('http://${headers['host'] ?? 'localhost'}$uri'),
+      uri.hasScheme
+          ? uri
+          : Uri.parse('http://${headers['host'] ?? 'localhost'}$uri'),
       headers: headers,
       body: request,
     );
@@ -545,9 +550,13 @@ class WebService {
 
   /// MCP SSE 长连接（写出逻辑在 mcp_sse.dart，产品与集成测试共用）
   void _serveMcpSse(HttpRequest request) {
+    final headerSessionId = request.headers.value('mcp-session-id');
+    final session = headerSessionId != null && headerSessionId.isNotEmpty
+        ? McpSseHub.openWithId(headerSessionId)
+        : McpSseHub.open();
     attachSseResponse(
       request.response,
-      McpSseHub.open(),
+      session,
       origin: request.headers.value('origin'),
     );
   }
@@ -626,9 +635,7 @@ class WebService {
       }
     }
 
-    throw Exception(
-      I18nFmt.webServicePortRangeExhaustedArg(lastError),
-    );
+    throw Exception(I18nFmt.webServicePortRangeExhaustedArg(lastError));
   }
 
   /// 处理 HTTP 请求（对应原项目 HttpServer.serve Line 25-146）
@@ -903,9 +910,7 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugBook(bookSource, key);
           } else {
-            webSocket.add(
-              I18nFmt.webBookSourceNotExistsArg(tag),
-            );
+            webSocket.add(I18nFmt.webBookSourceNotExistsArg(tag));
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
@@ -975,9 +980,7 @@ class WebService {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add(
-              I18nFmt.webRssSourceNotExistsArg(tag),
-            );
+            webSocket.add(I18nFmt.webRssSourceNotExistsArg(tag));
             unawaited(webSocket.close(1000, AppI18n.t('web_debug_end')));
           }
         } catch (e) {
@@ -1107,8 +1110,7 @@ class WebService {
       final loopback = interfaces
           .expand((interface) => interface.addresses)
           .where(
-            (addr) =>
-                addr.type == InternetAddressType.IPv4 && addr.isLoopback,
+            (addr) => addr.type == InternetAddressType.IPv4 && addr.isLoopback,
           )
           .map((addr) => addr.address)
           .toList();
@@ -1391,14 +1393,14 @@ class WebService {
       } catch (e) {
         return _jsonResponse({
           'isSuccess': false,
-          'errorMsg': I18nFmt.webBookImportNotImplementedArg(e,),
+          'errorMsg': I18nFmt.webBookImportNotImplementedArg(e),
         });
       }
     } on FormatException catch (e) {
       // multipart 解析失败
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': I18nFmt.webRequestFormatErrorArg(e.message,),
+        'errorMsg': I18nFmt.webRequestFormatErrorArg(e.message),
       });
     } catch (e) {
       // 其他错误
@@ -1799,7 +1801,7 @@ class WebService {
 
       return _jsonResponse({
         'isSuccess': false,
-        'errorMsg': I18nFmt.webCoverFileNotExistArg(coverPath,),
+        'errorMsg': I18nFmt.webCoverFileNotExistArg(coverPath),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1865,8 +1867,8 @@ class WebService {
       // 与 HttpHelper 一致：受 AppConfig.allowInsecureHttps 控制。
       // 此前硬编码 => true，用户在「其他设置」里关闭信任任意证书后这里仍然放行，
       // 设置形同虚设。
-      client.badCertificateCallback =
-          (cert, host, port) => AppConfig.instance.allowInsecureHttps;
+      client.badCertificateCallback = (cert, host, port) =>
+          AppConfig.instance.allowInsecureHttps;
       final request = await client.getUrl(Uri.parse(url));
       final response = await request.close();
       if (response.statusCode == 200) {
@@ -1956,8 +1958,10 @@ class WebService {
       }
     }
     // Content-Type 必须为 text/plain（对应上游校验）
-    final contentType =
-        request.headers['content-type']?.split(';').first.trim();
+    final contentType = request.headers['content-type']
+        ?.split(';')
+        .first
+        .trim();
     if (contentType?.toLowerCase() != 'text/plain') {
       return _jsonResponse({
         'isSuccess': false,
@@ -2040,7 +2044,7 @@ class WebService {
       final decoded = jsonDecode(body);
       final payloads = decoded is List ? decoded : <dynamic>[decoded];
       final responses = <Map<String, Object?>>[];
-      String? sessionId;
+      String? sessionId = request.headers['mcp-session-id'];
       for (final raw in payloads) {
         if (raw is! Map<String, dynamic>) {
           responses.add({
@@ -2061,6 +2065,7 @@ class WebService {
           id: id,
           method: method,
           params: params,
+          progressSessionId: sessionId,
         );
         if (response != null) responses.add(response);
       }
@@ -2069,10 +2074,7 @@ class WebService {
         return shelf.Response(
           202,
           body: '',
-          headers: {
-            ..._mcpCorsHeaders(request),
-            'mcp-session-id': ?sessionId,
-          },
+          headers: {..._mcpCorsHeaders(request), 'mcp-session-id': ?sessionId},
         );
       }
       final payload = decoded is List ? responses : responses.first;
