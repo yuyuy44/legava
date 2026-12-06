@@ -105,7 +105,11 @@ typedef DartOpen = int Function(
   Pointer<Pointer<Uint8>> outFinalUrl,
   Pointer<IntPtr> outFinalUrlLen,
 );
-typedef NativeStreamRead = Int32 Function(Uint64 id, Pointer<Uint8> buf, IntPtr cap);
+typedef NativeStreamRead = Int32 Function(
+  Uint64 id,
+  Pointer<Uint8> buf,
+  IntPtr cap,
+);
 typedef DartStreamRead = int Function(int id, Pointer<Uint8> buf, int cap);
 typedef NativeStreamCancel = Void Function(Uint64 id);
 typedef DartStreamCancel = void Function(int id);
@@ -115,12 +119,80 @@ typedef NativeStreamClose = Int32 Function(Uint64 id);
 typedef DartStreamClose = int Function(int id);
 
 typedef NativeLastError = Pointer<Utf8> Function();
+
 /// 全局自定义 Hosts（进程级，跨 isolate 共享）
 typedef NativeSetCustomHosts = Int32 Function(Pointer<Utf8> hosts);
 typedef DartSetCustomHosts = int Function(Pointer<Utf8> hosts);
 
 typedef NativeVoid = Void Function();
 typedef DartVoid = void Function();
+
+/// 按 DynamicLibrary 实例缓存已解析的 FFI 符号。
+///
+/// `lookupFunction` 每次都会动态生成 Dart 闭包，在封面/漫画热路径上重复调用
+/// 有明显开销。库实例变化（测试注入/热重载）时自动重建。
+class _RustSymbols {
+  _RustSymbols(this.library);
+
+  final DynamicLibrary library;
+
+  DartSetCustomHosts? _setCustomHosts;
+  DartVoid? _clearCookies;
+  DartFree? _free;
+  DartRequestEx2? _requestEx2;
+  DartRequestEx? _requestEx;
+  NativeLastError? _lastError;
+  DartOpen? _open;
+  DartStreamCancel? _streamCancel;
+  DartRequestCancel? _requestCancel;
+  DartStreamRead? _streamRead;
+  DartStreamClose? _streamClose;
+
+  DartSetCustomHosts get setCustomHosts => _setCustomHosts ??= library
+      .lookupFunction<NativeSetCustomHosts, DartSetCustomHosts>(
+        'legava_http_set_custom_hosts',
+      );
+  DartVoid get clearCookies => _clearCookies ??= library
+      .lookupFunction<NativeVoid, DartVoid>('legava_http_clear_cookies');
+  DartFree get free => _free ??= library.lookupFunction<NativeFree, DartFree>(
+    'legava_bytes_free',
+  );
+  DartRequestEx2 get requestEx2 =>
+      _requestEx2 ??= library.lookupFunction<NativeRequestEx2, DartRequestEx2>(
+        'legava_http_request_ex2',
+      );
+  DartRequestEx get requestEx => _requestEx ??= library
+      .lookupFunction<NativeRequestEx, DartRequestEx>('legava_http_request_ex');
+  NativeLastError get lastError =>
+      _lastError ??= library.lookupFunction<NativeLastError, NativeLastError>(
+        'legava_http_last_error',
+      );
+  DartOpen get open => _open ??= library.lookupFunction<NativeOpen, DartOpen>(
+    'legava_http_open',
+  );
+  DartStreamCancel get streamCancel => _streamCancel ??= library
+      .lookupFunction<NativeStreamCancel, DartStreamCancel>(
+        'legava_http_cancel',
+      );
+  DartRequestCancel get requestCancel => _requestCancel ??= library
+      .lookupFunction<NativeRequestCancel, DartRequestCancel>(
+        'legava_http_cancel_request',
+      );
+  DartStreamRead get streamRead => _streamRead ??= library
+      .lookupFunction<NativeStreamRead, DartStreamRead>('legava_http_read');
+  DartStreamClose get streamClose => _streamClose ??= library
+      .lookupFunction<NativeStreamClose, DartStreamClose>('legava_http_close');
+}
+
+_RustSymbols? _symbols;
+
+_RustSymbols _symbolsFor(DynamicLibrary library) {
+  final current = _symbols;
+  if (current != null && current.library == library) return current;
+  final created = _RustSymbols(library);
+  _symbols = created;
+  return created;
+}
 
 /// Rust 实现的跨平台同步 HTTP（ureq + rustls）
 ///
@@ -169,10 +241,7 @@ class RustSyncHttp {
     if (lib == null) return -1;
     try {
       final ptr = hosts.toNativeUtf8();
-      final code = lib
-          .lookupFunction<NativeSetCustomHosts, DartSetCustomHosts>(
-            'legava_http_set_custom_hosts',
-          )(ptr);
+      final code = _symbolsFor(lib).setCustomHosts(ptr);
       calloc.free(ptr);
       if (code == 0) _lastAppliedHosts = hosts;
       return code;
@@ -187,7 +256,7 @@ class RustSyncHttp {
     final lib = RustLib.instance;
     if (lib == null) return;
     try {
-      lib.lookupFunction<NativeVoid, DartVoid>('legava_http_clear_cookies')();
+      _symbolsFor(lib).clearCookies();
     } catch (_) {
       // 旧产物没有该符号，忽略
     }
@@ -276,17 +345,14 @@ class RustSyncHttp {
 
     SyncHttpResponse? result;
     try {
-      final free = lib.lookupFunction<NativeFree, DartFree>(
-        'legava_bytes_free',
-      );
+      final symbols = _symbolsFor(lib);
+      final free = symbols.free;
 
       // 优先用 v2（带最终 URL / 重定向标记）；旧产物没有该符号时回落 v1，
       // 只是拿不到 finalUrl（Android/iOS 的 .so/.a 没重新构建时走这条）。
       int rc;
       if (lib.providesSymbol('legava_http_request_ex2')) {
-        final fn = lib.lookupFunction<NativeRequestEx2, DartRequestEx2>(
-          'legava_http_request_ex2',
-        );
+        final fn = symbols.requestEx2;
         rc = fn(
           urlPtr,
           methodPtr,
@@ -304,9 +370,7 @@ class RustSyncHttp {
           redirectedPtr,
         );
       } else {
-        final fn = lib.lookupFunction<NativeRequestEx, DartRequestEx>(
-          'legava_http_request_ex',
-        );
+        final fn = symbols.requestEx;
         rc = fn(
           urlPtr,
           methodPtr,
@@ -451,9 +515,7 @@ class RustSyncHttp {
   /// 读取原生侧的错误详情（指针归库所有，必须立刻复制）
   static String? _readLastError(DynamicLibrary lib) {
     try {
-      final fn = lib.lookupFunction<NativeLastError, NativeLastError>(
-        'legava_http_last_error',
-      );
+      final fn = _symbolsFor(lib).lastError;
       final ptr = fn();
       if (ptr == nullptr) return null;
       final text = ptr.toDartString();
@@ -497,8 +559,8 @@ class RustSyncHttp {
     if (userAgent != null && userAgent.isNotEmpty) {
       optionMap['userAgent'] = userAgent;
     }
-    final optionsPtr =
-        (optionMap.isEmpty ? '' : jsonEncode(optionMap)).toNativeUtf8();
+    final optionsPtr = (optionMap.isEmpty ? '' : jsonEncode(optionMap))
+        .toNativeUtf8();
 
     Pointer<Uint8> bodyPtr = nullptr;
     var bodyLen = 0;
@@ -520,8 +582,9 @@ class RustSyncHttp {
     final finalUrlLenPtr = calloc<IntPtr>();
 
     try {
-      final fn = lib.lookupFunction<NativeOpen, DartOpen>('legava_http_open');
-      final free = lib.lookupFunction<NativeFree, DartFree>('legava_bytes_free');
+      final symbols = _symbolsFor(lib);
+      final fn = symbols.open;
+      final free = symbols.free;
       final rc = fn(
         urlPtr,
         methodPtr,
@@ -597,9 +660,7 @@ class RustSyncHttp {
     final lib = RustLib.instance;
     if (lib == null) return;
     try {
-      lib.lookupFunction<NativeStreamCancel, DartStreamCancel>(
-        'legava_http_cancel',
-      )(id);
+      _symbolsFor(lib).streamCancel(id);
     } catch (_) {
       // 旧产物没有该符号
     }
@@ -614,9 +675,7 @@ class RustSyncHttp {
     final lib = RustLib.instance;
     if (lib == null) return;
     try {
-      lib.lookupFunction<NativeRequestCancel, DartRequestCancel>(
-        'legava_http_cancel_request',
-      )(id);
+      _symbolsFor(lib).requestCancel(id);
     } catch (_) {
       // 旧产物没有该符号
     }
@@ -746,9 +805,7 @@ class RustStream {
     if (lib == null) return null;
     final buf = calloc<Uint8>(capacity);
     try {
-      final fn = lib.lookupFunction<NativeStreamRead, DartStreamRead>(
-        'legava_http_read',
-      );
+      final fn = _symbolsFor(lib).streamRead;
       final n = fn(id, buf, capacity);
       if (n > 0) {
         return Uint8List.fromList(buf.asTypedList(n));
@@ -772,9 +829,7 @@ class RustStream {
     final lib = RustLib.instance;
     if (lib == null) return;
     try {
-      lib.lookupFunction<NativeStreamClose, DartStreamClose>(
-        'legava_http_close',
-      )(id);
+      _symbolsFor(lib).streamClose(id);
     } catch (_) {
       // 旧产物没有该符号
     }

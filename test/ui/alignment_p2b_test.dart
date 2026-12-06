@@ -31,6 +31,38 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('MCP 批量先分发通知并缓存地址检查', () {
+    final web = File('lib/services/web_service.dart').readAsStringSync();
+    expect(web.contains('final requests = <Map<String, dynamic>>[];'), isTrue);
+    expect(web.contains("if (raw['id'] == null)"), isTrue);
+    expect(web.contains('_mcpLocalAddresses ??= localInetAddresses()'), isTrue);
+    expect(web.contains('McpSseHub.has(sessionId)'), isTrue);
+  });
+
+  test('JS 桥与 ffi 热路径复用资源', () {
+    final gate = File('lib/utils/js_engine/isolate_gate.dart')
+        .readAsStringSync();
+    expect(gate.contains('slot.value = -1;'), isTrue);
+    final evaluator = File('lib/utils/js_engine/worker_js_evaluator.dart')
+        .readAsStringSync();
+    expect(evaluator.contains('if (!_gateReleased)'), isTrue);
+    final bridge = File('lib/helpers/js_bridge.dart').readAsStringSync();
+    expect(
+      bridge.contains('final Map<String, SymmetricCrypto> cryptoHandles'),
+      isTrue,
+    );
+    expect(bridge.contains('void dispose() {'), isTrue);
+    final manager = File('lib/utils/js_engine/js_engine_manager.dart')
+        .readAsStringSync();
+    expect(manager.contains('_bridge?.dispose();'), isTrue);
+    final http = File('lib/utils/sync_http_rust.dart').readAsStringSync();
+    expect(http.contains('class _RustSymbols'), isTrue);
+    expect(http.contains('_symbolsFor(lib)'), isTrue);
+    final rpc = File('lib/helpers/webview/web_js_rpc_bridge.dart')
+        .readAsStringSync();
+    expect(rpc.contains('_parsedSourceLoaded'), isTrue);
+  });
+
   test('恢复与批量删除走批量查询及事务写入', () {
     final restore = File('lib/helpers/storage/restore.dart').readAsStringSync();
     expect(restore.contains('_getBooksByUrls('), isTrue);

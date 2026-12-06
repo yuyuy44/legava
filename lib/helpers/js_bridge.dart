@@ -63,6 +63,9 @@ class JsBridge {
   /// 下一个对象引用 ID
   int _nextObjectId = 0;
 
+  /// 本引擎创建的加密句柄，随 JsBridge 生命周期释放。
+  final Set<String> _ownedCryptoHandles = <String>{};
+
   /// 当前批量正文上下文（对应上游 `JsExtensions.getBatchContext()`）
   ///
   /// 非空时 `java.cacheContent(chapter, content)` 才可用；
@@ -1262,10 +1265,10 @@ class JsBridge {
     }
   }
 
-  /// createSymmetricCrypto 返回的加密器句柄表
+  /// createSymmetricCrypto 返回的加密器句柄表。
   ///
-  /// JS 侧拿到的对象无法直接持有 Dart 实例，故用自增句柄做中转。
-  static final Map<String, SymmetricCrypto> cryptoHandles = {};
+  /// 句柄属于单个引擎；此前用 static 表会随批量校验持续增长。
+  final Map<String, SymmetricCrypto> cryptoHandles = {};
   static int _cryptoHandleSeq = 0;
 
   /// 注册 createSymmetricCrypto 及其对象方法
@@ -1280,6 +1283,7 @@ class JsBridge {
         final key = args[1]?.toString() ?? '';
         final iv = args.length > 2 ? args[2]?.toString() ?? '' : '';
         final handle = 'crypto_${_cryptoHandleSeq++}';
+        _ownedCryptoHandles.add(handle);
         cryptoHandles[handle] = SymmetricCrypto(
           transformation,
           Uint8List.fromList(utf8.encode(key)),
@@ -1330,8 +1334,10 @@ class JsBridge {
   }
 
   /// createAsymmetricCrypto 返回的非对称加密器句柄表
-  static final Map<String, AsymmetricCrypto> asymmetricHandles = {};
+  final Map<String, AsymmetricCrypto> asymmetricHandles = {};
   static int _asymmetricHandleSeq = 0;
+  final Map<String, Sign> _signHandles = <String, Sign>{};
+  int _signHandleSeq = 0;
 
   /// 注册 createAsymmetricCrypto / createSign 及其对象方法
   void registerAsymmetricCryptoFactory() {
@@ -1340,6 +1346,7 @@ class JsBridge {
           ? args[0]?.toString() ?? 'RSA'
           : 'RSA';
       final handle = 'asym_${_asymmetricHandleSeq++}';
+      _ownedCryptoHandles.add(handle);
       asymmetricHandles[handle] = AsymmetricCrypto(algorithm);
       return handle;
     });
@@ -1382,13 +1389,13 @@ class JsBridge {
     );
 
     // ===== Sign =====
-    final signHandles = <String, Sign>{};
-    var seq = 0;
+    final signHandles = _signHandles;
     register('javaCreateSign', (args) {
       final algorithm = args is List && args.isNotEmpty
           ? args[0]?.toString() ?? 'SHA256withRSA'
           : 'SHA256withRSA';
-      final handle = 'sign_${seq++}';
+      final handle = 'sign_${_signHandleSeq++}';
+      _ownedCryptoHandles.add(handle);
       signHandles[handle] = Sign(algorithm);
       return handle;
     });
@@ -1787,6 +1794,20 @@ class JsBridge {
       if (value.containsKey(0)) return _getInt(value[0]);
     }
     return 0;
+  }
+
+  /// 释放本引擎创建的加密句柄。
+  ///
+  /// 加密对象不持有原生资源，但批量校验会持续创建新引擎；句柄表若随引擎
+  /// 一起被回收，就不需要额外的 JS release 桥。
+  void dispose() {
+    for (final handle in _ownedCryptoHandles) {
+      cryptoHandles.remove(handle);
+      asymmetricHandles.remove(handle);
+      _signHandles.remove(handle);
+    }
+    _ownedCryptoHandles.clear();
+    _objectStore.clear();
   }
 
   /// 存储 Dart 对象，返回引用 ID 字符串

@@ -677,7 +677,12 @@ void _workerMain(Map<String, dynamic> init) {
           'args': <dynamic>[],
         });
       }
-      IsolateGate.publishBridgeRequest(requestsAddress, index, request);
+      IsolateGate.publishBridgeRequest(
+        requestsAddress,
+        resultsAddress,
+        index,
+        request,
+      );
       final response = IsolateGate.waitBridgeResult(
         resultsAddress,
         index: index,

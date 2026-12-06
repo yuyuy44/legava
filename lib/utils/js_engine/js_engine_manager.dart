@@ -37,6 +37,9 @@ class JsEngineManager {
   /// 底层的JavascriptRuntime
   final JavascriptRuntime _runtime;
 
+  /// 当前 runtime 上注册的桥；关闭引擎时一并释放句柄表。
+  JsBridge? _bridge;
+
   /// 私有构造函数
   ///
   /// 引擎能力（fetch 等 Web API）由 `getJavascriptRuntime` 的 `webApis`
@@ -105,7 +108,9 @@ class JsEngineManager {
     final jsExt = _JsExtensionsWrapper(source: source);
 
     // 创建桥接并注册所有方法
+    _bridge?.dispose();
     final bridge = JsBridge(_runtime, jsExt: jsExt);
+    _bridge = bridge;
     bridge.registerAllSync();
 
     // 补齐 QuickJS-ng 缺失的全局能力（Intl / structuredClone）。
@@ -142,6 +147,8 @@ class JsEngineManager {
   void disposeSync() => _close();
 
   void _close() {
+    _bridge?.dispose();
+    _bridge = null;
     try {
       _runtime.dispose();
     } catch (_) {

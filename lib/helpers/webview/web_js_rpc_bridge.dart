@@ -43,6 +43,9 @@ class WebJsRpcBridge {
   final String tag;
   final String? sourceKey;
 
+  Object? _parsedSource;
+  bool _parsedSourceLoaded = false;
+
   static const String channelName = 'LegadoWebJsBridge';
 
   /// 注入到页面的 Promise shim。定义为全局函数，对应上游顶层 `function xxx()`。
@@ -221,19 +224,25 @@ class WebJsRpcBridge {
         return JsEncodeUtils.createSymmetricCrypto(
           _arg(args, 0),
           utf8.encode(_arg(args, 1)),
-          args.length > 2 && args[2] != null ? utf8.encode(args[2].toString()) : null,
+          args.length > 2 && args[2] != null
+              ? utf8.encode(args[2].toString())
+              : null,
         ).decryptStr(_arg(args, 3));
       case 'encryptBase64Await':
         return JsEncodeUtils.createSymmetricCrypto(
           _arg(args, 0),
           utf8.encode(_arg(args, 1)),
-          args.length > 2 && args[2] != null ? utf8.encode(args[2].toString()) : null,
+          args.length > 2 && args[2] != null
+              ? utf8.encode(args[2].toString())
+              : null,
         ).encryptBase64(_arg(args, 3));
       case 'encryptHexAwait':
         return JsEncodeUtils.createSymmetricCrypto(
           _arg(args, 0),
           utf8.encode(_arg(args, 1)),
-          args.length > 2 && args[2] != null ? utf8.encode(args[2].toString()) : null,
+          args.length > 2 && args[2] != null
+              ? utf8.encode(args[2].toString())
+              : null,
         ).encryptHex(_arg(args, 3));
       case 'createSignHexAwait':
         return Sign(_arg(args, 0))
@@ -251,15 +260,8 @@ class WebJsRpcBridge {
     }
   }
 
-  AnalyzeRule _rule() {
-    final json = jsonDecode(sourceJson);
-    final source = json is Map<String, dynamic> &&
-            (json.containsKey('book_source_url') ||
-                json.containsKey('bookSourceUrl'))
-        ? BookSource.fromJson(json)
-        : json;
-    return AnalyzeRule(source: source).setContent(content, baseUrl: baseUrl);
-  }
+  AnalyzeRule _rule() =>
+      AnalyzeRule(source: _source()).setContent(content, baseUrl: baseUrl);
 
   Future<String> _request(
     String url, {
@@ -284,22 +286,27 @@ class WebJsRpcBridge {
     );
     if (headersOnly) {
       final response = await analyze.getResponseAwait();
-      return jsonEncode(response.headers.map.map(
-        (key, value) => MapEntry(key, value.join(', ')),
-      ));
+      return jsonEncode(
+        response.headers.map.map(
+          (key, value) => MapEntry(key, value.join(', ')),
+        ),
+      );
     }
     final response = await analyze.getStrResponseAwait();
     return response.body ?? '';
   }
 
   dynamic _source() {
+    if (_parsedSourceLoaded) return _parsedSource;
     final json = jsonDecode(sourceJson);
-    if (json is Map<String, dynamic> &&
-        (json.containsKey('book_source_url') ||
-            json.containsKey('bookSourceUrl'))) {
-      return BookSource.fromJson(json);
-    }
-    return json;
+    _parsedSource =
+        json is Map<String, dynamic> &&
+            (json.containsKey('book_source_url') ||
+                json.containsKey('bookSourceUrl'))
+        ? BookSource.fromJson(json)
+        : json;
+    _parsedSourceLoaded = true;
+    return _parsedSource;
   }
 
   Future<String> _download(String url, {String extension = ''}) async {

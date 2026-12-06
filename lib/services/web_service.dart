@@ -496,11 +496,17 @@ class WebService {
     return headers;
   }
 
+  /// 本机网卡地址缓存：每次 MCP 请求枚举两次 NetworkInterface 在 Windows 上很慢。
+  Future<List<String>>? _mcpLocalAddresses;
+
+  /// 仅供测试重置缓存。
+  void resetMcpAccessCacheForTest() => _mcpLocalAddresses = null;
+
   /// 访问控制（Host/Origin 白名单 + 可选令牌），null 表示通过
   Future<({String message, int code})?> _mcpAccessError(
     Map<String, String> headers,
   ) async {
-    final addresses = await localInetAddresses();
+    final addresses = await (_mcpLocalAddresses ??= localInetAddresses());
     final accessError = McpAccess.validateHostOrigin(
       hostHeader: headers['host'],
       originHeader: headers['origin'],
@@ -2032,7 +2038,9 @@ class WebService {
     // DELETE → 主动终止会话（MCP 规范里的显式断开）
     if (request.method == 'DELETE') {
       final sessionId = request.headers['mcp-session-id'];
-      if (sessionId != null && sessionId.isNotEmpty) {
+      if (sessionId != null &&
+          sessionId.isNotEmpty &&
+          McpSseHub.has(sessionId)) {
         await McpSseHub.close(sessionId);
       }
       return shelf.Response.ok('', headers: _mcpCorsHeaders(request));
@@ -2045,6 +2053,10 @@ class WebService {
       final payloads = decoded is List ? decoded : <dynamic>[decoded];
       final responses = <Map<String, Object?>>[];
       String? sessionId = request.headers['mcp-session-id'];
+      final requests = <Map<String, dynamic>>[];
+
+      // 先同步分发通知（尤其 notifications/cancelled），否则同一批里排在完成
+      // 校验请求之后的取消永远等不到事件循环。
       for (final raw in payloads) {
         if (raw is! Map<String, dynamic>) {
           responses.add({
@@ -2054,6 +2066,18 @@ class WebService {
           });
           continue;
         }
+        if (raw['id'] == null) {
+          await McpToolServer.handleRequest(
+            method: raw['method'] as String? ?? '',
+            params: (raw['params'] as Map?)?.cast<String, Object?>(),
+            progressSessionId: sessionId,
+          );
+          continue;
+        }
+        requests.add(raw);
+      }
+
+      for (final raw in requests) {
         final id = raw['id'];
         final method = raw['method'] as String? ?? '';
         final params = (raw['params'] as Map?)?.cast<String, Object?>();

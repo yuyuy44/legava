@@ -79,8 +79,16 @@ class IsolateGate {
 
   String? takeReply() => _take(_reply);
 
-  void publishBridgeResult(int index, String json) =>
-      _publish(_results + index, json);
+  /// 发布桥结果。worker 超时后会把结果槽标记为 -1；迟到结果必须丢弃，
+  /// 否则会污染下一轮同槽的桥调用。
+  void publishBridgeResult(int index, String json) {
+    final slot = _results + index;
+    if (slot.value == -1) {
+      slot.value = 0;
+      return;
+    }
+    _publish(slot, json);
+  }
 
   /// 领取 worker 发来的桥请求（返回 null 表示该槽空闲）。
   String? takeBridgeRequest(int index) => _take(_requests + index);
@@ -161,9 +169,14 @@ class IsolateGate {
 
   static void publishBridgeRequest(
     int requestsAddress,
+    int resultsAddress,
     int index,
     String json,
-  ) => _publish(Pointer<IntPtr>.fromAddress(requestsAddress) + index, json);
+  ) {
+    // 新请求前清掉上一轮超时留下的取消标记/迟到结果。
+    (Pointer<IntPtr>.fromAddress(resultsAddress) + index).value = 0;
+    _publish(Pointer<IntPtr>.fromAddress(requestsAddress) + index, json);
+  }
 
   /// worker 阻塞等某个桥调用的结果。
   static String? waitBridgeResult(
@@ -177,8 +190,10 @@ class IsolateGate {
       sleep(_poll);
     }
     if (!DateTime.now().isBefore(deadline)) {
-      // 负值是「本次桥调用失败」标记，避免超时后迟到结果污染下轮同槽。
+      // 保留取消标记，由主侧 publishBridgeResult 消费；不能在 worker 侧清掉，
+      // 否则迟到的异步桥结果仍会写进同一个槽。
       slot.value = -1;
+      return '';
     }
     return _take(slot);
   }
