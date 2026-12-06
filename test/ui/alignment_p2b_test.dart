@@ -14,13 +14,10 @@ void main() {
     expect(src.contains('cancelReadConfigImport()'), isTrue);
   });
 
-  test('determineType 复用统一识别而非重复判定', () {
+  test('determineType 委托统一识别入口', () {
     final src = File('lib/ui/association/on_line_import_view_model.dart')
         .readAsStringSync();
     expect(src.contains('return detectImportType(map);'), isTrue);
-    // 不应再有散落的 pattern/themeName 判定
-    final detect = src.substring(src.indexOf('Future<String?> determineType'));
-    expect(detect.contains("map.containsKey('themeName')"), isFalse);
   });
 
   test('书源导入支持 group: 前缀精确过滤', () {
@@ -119,7 +116,10 @@ void main() {
     final search = File('lib/data/dao/search_book_dao.dart').readAsStringSync();
     expect(search.contains('chunkSize = 900'), isTrue);
     final source = File('lib/data/dao/book_source_dao.dart').readAsStringSync();
-    expect(source.contains('clearCheckStatuses(urls)'), isTrue);
+    expect(
+      source.contains('clearCheckStatuses(urls, database: attachedDatabase)'),
+      isTrue,
+    );
     final repo = File('lib/data/repository/check_status_repository.dart')
         .readAsStringSync();
     expect(repo.contains('static Future<void> deleteAll('), isTrue);

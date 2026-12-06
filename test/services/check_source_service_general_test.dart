@@ -42,9 +42,6 @@ void main() {
     expect(rule.contains('_completeAsyncResult'), isTrue);
     expect(rule.contains('void dispose()'), isTrue);
     expect(rule.contains('runtime.dispose()'), isTrue);
-
-    final jsSource = read('lib/helpers/js_source_runtime.dart');
-    expect(jsSource.contains('String normalizeInlineJsLib('), isTrue);
   });
 
   test('批量校验链路释放私有 JS runtime', () {

@@ -757,4 +757,42 @@ void main() {
       },
     );
   });
+  group('flowSearchWithCheckDetail', () {
+    test('按校验详情筛选并携带 JOIN 字段', () async {
+      await dao.insertBookSource(
+        bookSource: createTestSource(
+          url: 'https://a',
+          name: '源A',
+          bookSourceComment: '普通',
+        ),
+      );
+      await dao.insertBookSource(
+        bookSource: createTestSource(
+          url: 'https://b',
+          name: '源B',
+          bookSourceComment: '普通',
+        ),
+      );
+      await db.customStatement(
+        "INSERT INTO book_source_check_states "
+        "(book_source_url, revision, source_revision, status, checked_at, detail) "
+        "VALUES ('https://a', 'rev-1', 'src-1', 'FAILED', 123, '搜索失效')",
+      );
+
+      final matched = await dao.flowSearchWithCheckDetail('失效').first;
+      expect(matched.map((source) => source.bookSourceUrl), ['https://a']);
+      expect(matched.single.checkStatus, 'FAILED');
+      expect(matched.single.checkRevision, 'rev-1');
+      expect(matched.single.sourceRevision, 'src-1');
+      expect(matched.single.checkedAt, 123);
+      expect(matched.single.checkDetail, '搜索失效');
+
+      final all = await dao.flowSearchWithCheckDetail('源').first;
+      final b = all.singleWhere(
+        (source) => source.bookSourceUrl == 'https://b',
+      );
+      expect(b.checkStatus, 'NEEDS_CHECK');
+      expect(b.checkDetail, '');
+    });
+  });
 }

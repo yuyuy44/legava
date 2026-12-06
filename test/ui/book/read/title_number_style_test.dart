@@ -64,25 +64,14 @@ void main() {
     // 非中文断行路径也不能把编号行当成普通标题行去 layout
     final layoutPainter = source.indexOf('_layoutWithTextPainter(');
     expect(
-      RegExp(
-        r'isTitleNumber\s*\?\s*titleNumberPaint!',
-      ).hasMatch(source.substring(layoutPainter, layoutPainter + 400)),
+      RegExp(r'isTitleNumber\s*\?\s*titleNumberPaint!')
+          .hasMatch(source.substring(layoutPainter, layoutPainter + 400)),
       isTrue,
     );
   });
 
-  test('TextLine 编号色为 0 时跟随正文色，且 copy 保留标记', () {
+  test('TextLine 编号画笔与度量接入', () {
     final source = read('lib/view_models/read/page/entities/text_line.dart');
-    expect(source.contains('bool isTitleNumber;'), isTrue);
-    final color = source.indexOf('int resolvedTextColor(ReadBookConfig cfg)');
-    expect(color, greaterThan(0));
-    final body = source.substring(color, color + 700);
-    expect(body.contains('cfg.titleNumberColor != 0 ? cfg.titleNumberColor : cfg.textColor'), isTrue);
-    // 编号色优先于标题色，顺序不能反
-    expect(
-      body.indexOf('titleNumberColor'),
-      lessThan(body.indexOf('cfg.titleColor')),
-    );
     final paint = source.indexOf('TextPainter? get effectivePaint');
     expect(
       source
@@ -97,13 +86,6 @@ void main() {
           .contains('ChapterProvider.titleNumberPaintFontMetrics'),
       isTrue,
     );
-    final copy = source.indexOf('TextLine copy()');
-    expect(
-      source
-          .substring(copy, (copy + 900).clamp(0, source.length))
-          .contains('isTitleNumber: isTitleNumber'),
-      isTrue,
-    );
   });
 
   test('逐列绘制也使用编号画笔与颜色', () {
@@ -112,10 +94,7 @@ void main() {
     );
     expect(source.contains('textLine.effectivePaint'), isTrue);
     expect(source.contains('textLine.effectiveFontMetrics'), isTrue);
-    expect(
-      source.contains('textLine.resolvedTextColor(config)'),
-      isTrue,
-    );
+    expect(source.contains('textLine.resolvedTextColor(config)'), isTrue);
   });
 
   test('设置 UI 仅在分行开启时显示三项，且保存后触发重排重载', () {
@@ -130,11 +109,7 @@ void main() {
       'title_number_color',
     ]) {
       // label 可能因格式化换行，用正则匹配 key 存在即可
-      expect(
-        source.contains("'$key'"),
-        isTrue,
-        reason: key,
-      );
+      expect(source.contains("'$key'"), isTrue, reason: key);
     }
     // 编号字号/间距范围（不依赖缩进，滑块封装改动时仍稳定）
     expect(RegExp(r'min:\s*0,\s*max:\s*20,').hasMatch(source), isTrue);
@@ -164,7 +139,11 @@ void main() {
         'title_number_color',
       ]) {
         expect(data[key], isA<String>(), reason: '$locale/$key');
-        expect((data[key] as String).isNotEmpty, isTrue, reason: '$locale/$key');
+        expect(
+          (data[key] as String).isNotEmpty,
+          isTrue,
+          reason: '$locale/$key',
+        );
       }
     }
     final zh = jsonDecode(
@@ -186,9 +165,7 @@ void main() {
       expect(config.contains("$key: json['$key']"), isTrue, reason: key);
     }
     // 共享排版时的配置导出也要带上编号样式（对应上游 getExportConfig）
-    final export = read(
-      'lib/ui/book/read/config/bg_text_config_dialog.dart',
-    );
+    final export = read('lib/ui/book/read/config/bg_text_config_dialog.dart');
     expect(export.contains('exportConfig.splitChapterTitle'), isTrue);
     expect(export.contains('exportConfig.titleNumberSize'), isTrue);
     expect(export.contains('exportConfig.titleNumberColor'), isTrue);

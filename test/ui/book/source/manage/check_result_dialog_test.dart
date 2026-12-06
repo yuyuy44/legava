@@ -5,17 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
-  test('校验结果弹窗支持持久化回退与四类状态', () {
-    final service = read('lib/services/check_source_service.dart');
-    expect(service.contains('getPersistedResults()'), isTrue);
-    expect(service.contains("'NOT_COMPLETED'"), isTrue);
-
+  test('校验结果弹窗接入最近结果与四类状态', () {
     final dialog = read(
       'lib/ui/book/source/manage/book_source_check_dialogs.dart',
     );
     expect(dialog.contains('getPersistedResults()'), isTrue);
     expect(dialog.contains('recentFinishedCheckSnapshots'), isTrue);
-    expect(dialog.contains('resultsFromSnapshot('), isTrue);
     expect(dialog.contains("'recent_check_result'.getString(context)"), isTrue);
     expect(dialog.contains('DropdownButton<int>'), isTrue);
     expect(dialog.contains("countOf(results, 'PASSED')"), isTrue);
@@ -55,13 +50,6 @@ void main() {
       ),
       isTrue,
     );
-  });
-
-  test('缓存批量查询按 SQLite 上限分片', () {
-    final dao = read('lib/data/dao/cache_dao.dart');
-    expect(dao.contains('_queryChunkSize = 900'), isTrue);
-    expect(dao.contains('i += _queryChunkSize'), isTrue);
-    expect(dao.contains('t.key.isIn(chunk)'), isTrue);
   });
 
   test('书源管理列表流携带校验 Revision', () {

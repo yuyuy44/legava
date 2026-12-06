@@ -22,6 +22,30 @@ void main() {
     await db.close();
   });
 
+  group('getValues', () {
+    test('跨 900 分片查询不丢 key', () async {
+      final keys = <String>[];
+      final companions = <CachesCompanion>[];
+      for (var i = 0; i < 901; i++) {
+        final key = 'chunk_$i';
+        keys.add(key);
+        companions.add(
+          CachesCompanion(
+            key: Value(key),
+            value: Value('v_$i'),
+            deadline: const Value(0),
+          ),
+        );
+      }
+      await cacheDao.insert(cachesList: companions);
+
+      final values = await cacheDao.getValues(keys);
+      expect(values.length, 901);
+      expect(values['chunk_0'], 'v_0');
+      expect(values['chunk_900'], 'v_900');
+    });
+  });
+
   // ==========================================================================
   // get()
   // ==========================================================================
@@ -245,23 +269,20 @@ void main() {
       expect(result, isNull);
     });
 
-    test(
-      'returns value when deadline equals now (boundary: deadline > now is required)',
-      () async {
-        // deadline == now means deadline is NOT bigger than now, and deadline != 0
-        // So the condition (deadline == 0 | deadline > now) is false
-        await cacheDao.insert(
-          cache: const CachesCompanion(
-            key: Value('exact_boundary'),
-            value: Value('boundary_value'),
-            deadline: Value(5000),
-          ),
-        );
+    test('returns value when deadline equals now (boundary: deadline > now is required)', () async {
+      // deadline == now means deadline is NOT bigger than now, and deadline != 0
+      // So the condition (deadline == 0 | deadline > now) is false
+      await cacheDao.insert(
+        cache: const CachesCompanion(
+          key: Value('exact_boundary'),
+          value: Value('boundary_value'),
+          deadline: Value(5000),
+        ),
+      );
 
-        final result = await cacheDao.getWithDeadline('exact_boundary', 5000);
-        expect(result, isNull);
-      },
-    );
+      final result = await cacheDao.getWithDeadline('exact_boundary', 5000);
+      expect(result, isNull);
+    });
 
     test('returns value when deadline is exactly one more than now', () async {
       await cacheDao.insert(
