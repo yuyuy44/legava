@@ -43,6 +43,18 @@ void main() {
     expect(dialog.contains('if (!mounted) return;'), isTrue);
   });
 
+  test('封面显示与缓存清理复用同一个 provider', () {
+    final src = File('lib/ui/widget/image/cover_image_view.dart')
+        .readAsStringSync();
+    expect(src.contains('ImageProvider<Object>? _imageProvider;'), isTrue);
+    expect(src.contains('_imageProvider ??= _getImageProvider('), isTrue);
+    expect(src.contains('image: provider,'), isTrue);
+    expect(
+      src.contains('RustNetworkImageProvider(path, headers: headers)'),
+      isFalse,
+    );
+  });
+
   test('验证码图用带源鉴权的图片 provider', () {
     final src = File('lib/ui/association/verification_code_dialog.dart')
         .readAsStringSync();

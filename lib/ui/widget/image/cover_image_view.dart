@@ -87,6 +87,13 @@ class CoverImageViewState extends State<CoverImageView> {
   /// 清理后的作者
   String? _author;
 
+  /// 当前封面使用的 provider。
+  ///
+  /// 显示、加载状态探测、失败重试与 evict 必须共用同一实例，否则
+  /// ResizeImage/RustNetworkImageProvider 的 cache key 不同，会造成同一封面
+  /// 双解码、刷新时清错缓存条目。
+  ImageProvider<Object>? _imageProvider;
+
   /// 图片流监听器（用于跟踪加载成功/失败）
   ImageStream? _imageStream;
   ImageStreamListener? _imageStreamListener;
@@ -136,6 +143,10 @@ class CoverImageViewState extends State<CoverImageView> {
         oldWidget.loadOnlyWifi != widget.loadOnlyWifi ||
         oldWidget.sourceOrigin != widget.sourceOrigin) {
       _removeImageListener();
+      if (oldWidget.imageUrl != widget.imageUrl ||
+          oldWidget.sourceOrigin != widget.sourceOrigin) {
+        _imageProvider = null;
+      }
       _applyWidgetData();
       _resolveImage();
     }
@@ -172,21 +183,13 @@ class CoverImageViewState extends State<CoverImageView> {
   /// - 重置 _defaultCover 并重新解析图片
   Future<void> reload() async {
     _removeImageListener();
-    // 清除图片缓存，确保网络图片重新下载、本地图片重新读取
+    // 清除当前显示实例自己的缓存，确保网络图片重新下载、本地图片重新读取。
     final path = widget.imageUrl;
     if (path != null && path.isNotEmpty) {
-      if (path.startsWith('http://') || path.startsWith('https://')) {
-        await RustNetworkImageProvider(
-          path,
-          headers: widget.sourceOrigin != null
-              ? {'Referer': widget.sourceOrigin!}
-              : null,
-        ).evict();
-      } else {
-        // 本地/资产图片：清除 PaintingBinding 缓存
-        final provider = _getImageProvider(path, widget.sourceOrigin);
-        await provider.evict();
-      }
+      final provider =
+          _imageProvider ?? _getImageProvider(path, widget.sourceOrigin);
+      _imageProvider = provider;
+      await provider.evict();
     }
     if (!mounted) return;
     setState(() {
@@ -214,7 +217,10 @@ class CoverImageViewState extends State<CoverImageView> {
       return;
     }
 
-    final provider = _getImageProvider(path, widget.sourceOrigin);
+    final provider = _imageProvider ??= _getImageProvider(
+      path,
+      widget.sourceOrigin,
+    );
     final stream = provider.resolve(createLocalImageConfiguration(context));
     _imageStream = stream;
     _imageStreamListener = ImageStreamListener(
@@ -257,7 +263,10 @@ class CoverImageViewState extends State<CoverImageView> {
       final path = widget.imageUrl;
       if (path == null || path.isEmpty) return;
       try {
-        await _getImageProvider(path, widget.sourceOrigin).evict();
+        await (_imageProvider ??= _getImageProvider(
+          path,
+          widget.sourceOrigin,
+        )).evict();
       } catch (_) {
         // 清缓存失败也照样重试
       }
@@ -402,36 +411,20 @@ class CoverImageViewState extends State<CoverImageView> {
   /// 构建实际图片（对应原项目 ImageLoader.load(context, path).into(this)）
   Widget _buildActualImage() {
     final path = widget.imageUrl!;
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      final headers = widget.sourceOrigin != null
-          ? {'Referer': widget.sourceOrigin!}
-          : null;
-      return Image(
-        image: RustNetworkImageProvider(path, headers: headers),
-        fit: widget.fit,
-        gaplessPlayback: true,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded || frame != null) return child;
-          return _buildDefaultImage();
-        },
-        errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
-      );
-    } else if (path.startsWith('/')) {
-      return Image(
-        // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
-        image: ResizeImage(FileImage(File(path)), width: 360),
-        fit: widget.fit,
-        gaplessPlayback: true,
-        errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
-      );
-    } else {
-      return Image(
-        image: ResizeImage(AssetImage(path), width: 360),
-        fit: widget.fit,
-        gaplessPlayback: true,
-        errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
-      );
-    }
+    final provider = _imageProvider ??= _getImageProvider(
+      path,
+      widget.sourceOrigin,
+    );
+    return Image(
+      image: provider,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) return child;
+        return _buildDefaultImage();
+      },
+      errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
+    );
   }
 }
 
