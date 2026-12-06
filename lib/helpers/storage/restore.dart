@@ -52,6 +52,7 @@ import '../config/theme_config.dart';
 import '../direct_link_upload.dart';
 import '../../models/book_cover.dart';
 import '../../utils/a_cache.dart'; // ACache
+
 import 'dart:convert';
 
 import '../../constants/app_log.dart';
@@ -403,6 +404,21 @@ class Restore {
     }
   }
 
+  /// SQLite `IN` 变量上限余量（与 CacheDao/BookSourceDao 保持一致）。
+  static const int _queryChunkSize = 900;
+
+  static Future<List<Book>> _getBooksByUrls(List<String> urls) async {
+    final result = <Book>[];
+    for (var i = 0; i < urls.length; i += _queryChunkSize) {
+      final chunk = urls.sublist(
+        i,
+        (i + _queryChunkSize).clamp(0, urls.length),
+      );
+      result.addAll(await appDb.bookDao.getBooksByBookUrls(chunk));
+    }
+    return result;
+  }
+
   /// 恢复书籍数据（对应原项目的 bookshelf.json 恢复逻辑）
   ///
   /// 对应原项目 Restore.kt Line 102-127:
@@ -439,42 +455,30 @@ class Restore {
       }
     }
 
-    final newBooks = <Book>[];
     final ignoreLocalBook = BackupConfig.ignoreLocalBook;
+    final restorable = <Book>[
+      for (final book in books)
+        if (!ignoreLocalBook || !book.isLocal) book,
+    ];
+    if (restorable.isEmpty) return;
 
-    for (final book in books) {
-      // 忽略本地书籍（如果配置了）
-      if (ignoreLocalBook && book.isLocal) {
-        continue;
-      }
-
-      // 检查是否已存在
-      final existing = await appDb.bookDao.getBook(book.bookUrl);
-      if (existing != null) {
-        // 更新现有书籍；如遇约束异常则降级为 insert
-        // 对应原项目 Restore.kt Line 117-121:
-        //   try { appDb.bookDao.update(book) }
-        //   catch (_: SQLiteConstraintException) { appDb.bookDao.insert(book) }
-        try {
-          await appDb.bookDao.updateBook(book: book);
-        } catch (e) {
-          // SQLiteConstraintException 等约束异常时降级为 insert
-          try {
-            await appDb.bookDao.insertBook(booksList: [book]);
-          } catch (_) {
-            // 插入也失败则忽略该书
-          }
-        }
-      } else {
-        // 添加到新列表
-        newBooks.add(book);
-      }
+    // 一次批量读现有书籍，避免每本一次 isolate 往返；
+    // insertAllOnConflictUpdate 同时覆盖新增与更新（对应上游 update + insert 兜底）。
+    final existingUrls = <String>{
+      for (final book in await _getBooksByUrls(
+        restorable.map((book) => book.bookUrl).toList(),
+      ))
+        book.bookUrl,
+    };
+    if (existingUrls.isEmpty) {
+      AppLog().put('备份恢复：新增 ${restorable.length} 本书');
+    } else {
+      AppLog().put(
+        '备份恢复：更新 ${restorable.where((b) => existingUrls.contains(b.bookUrl)).length} 本，'
+        '新增 ${restorable.where((b) => !existingUrls.contains(b.bookUrl)).length} 本',
+      );
     }
-
-    // 批量插入新书籍
-    if (newBooks.isNotEmpty) {
-      await appDb.bookDao.insertBook(booksList: newBooks);
-    }
+    await appDb.bookDao.insertBook(booksList: restorable);
   }
 
   /// 恢复书签（对应原项目的 bookmark.json 恢复逻辑）
@@ -716,6 +720,17 @@ class Restore {
     // 获取本机设备 ID
     final deviceId = await _getDeviceId();
 
+    final existingByKey =
+        <({String deviceId, String bookName, String author}), ReadRecord>{
+          for (final record in await appDb.readRecordDao.all)
+            (
+              deviceId: record.deviceId,
+              bookName: record.bookName,
+              author: record.author,
+            ): record,
+        };
+    final mergedRecords = <ReadRecord>[];
+
     for (final record in records) {
       // 旧备份的 deviceId 可能为空，归一化为当前设备 ID，避免生成重复记录
       // （对应上游 mergeRestoredReadRecord 的 androidId 归一化）。
@@ -723,11 +738,12 @@ class Restore {
           ? record.copyWith(deviceId: deviceId)
           : record;
 
-      final existing = await appDb.readRecordDao.getRecord(
-        deviceId: normalized.deviceId,
-        bookName: normalized.bookName,
-        author: normalized.author,
-      );
+      final existing =
+          existingByKey[(
+            deviceId: normalized.deviceId,
+            bookName: normalized.bookName,
+            author: normalized.author,
+          )];
 
       // 展示元数据取较新一侧（用户手改的书名/作者不被冲掉）
       var merged = normalized.withDisplayMetadata(existing);
@@ -755,7 +771,10 @@ class Restore {
         );
       }
 
-      await appDb.readRecordDao.insertReadRecord(record: merged);
+      mergedRecords.add(merged);
+    }
+    if (mergedRecords.isNotEmpty) {
+      await appDb.readRecordDao.insertReadRecord(recordList: mergedRecords);
     }
   }
 

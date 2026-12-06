@@ -20,6 +20,7 @@ import '../data/entities/replace_rule.dart';
 import '../data/entities/rss_source.dart';
 import '../data/entities/rule_sub.dart';
 import '../helpers/http/http_helper.dart' show HttpHelper;
+import '../helpers/config/replace_preview_config.dart';
 
 /// 订阅更新结果
 enum RuleUpdateResult {
@@ -59,10 +60,7 @@ class RuleUpdateService {
   }
 
   /// 检查并缓存单个订阅（对应 RuleUpdate.cacheSource）
-  static Future<RuleUpdateResult> cacheSource(
-    AppDb db,
-    RuleSub ruleSub,
-  ) async {
+  static Future<RuleUpdateResult> cacheSource(AppDb db, RuleSub ruleSub) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     // 对应上游 `update + updateInterval * 3600 * 1000 > now`
     if (ruleSub.update + ruleSub.updateInterval * 3600 * 1000 > now) {
@@ -77,7 +75,9 @@ class RuleUpdateService {
     try {
       var url = ruleSub.url;
       final requestWithoutUA = url.endsWith('#requestWithoutUA');
-      if (requestWithoutUA) url = url.substring(0, url.length - '#requestWithoutUA'.length);
+      if (requestWithoutUA) {
+        url = url.substring(0, url.length - '#requestWithoutUA'.length);
+      }
 
       final body = fetchBodyForTest != null
           ? await fetchBodyForTest!(url)
@@ -124,16 +124,27 @@ class RuleUpdateService {
         .toList();
     if (sources.isEmpty) return RuleUpdateResult.failed;
 
-    var found = false;
-    for (final source in sources) {
-      if (source.bookSourceUrl.isEmpty) continue;
-      final local = await db.bookSourceDao.getBookSourcePart(source.bookSourceUrl);
-      if (local != null && local.lastUpdateTime >= source.lastUpdateTime) continue;
-      found = true;
-      if (sub.silentUpdate) {
-        if (local != null) source.bookSourceGroup = local.bookSourceGroup;
-        await db.bookSourceDao.insertBookSource(bookSource: source);
+    final valid = sources
+        .where((source) => source.bookSourceUrl.isNotEmpty)
+        .toList();
+    final locals = {
+      for (final local in await db.bookSourceDao.getBookSources(
+        valid.map((source) => source.bookSourceUrl).toList(),
+      ))
+        local.bookSourceUrl: local,
+    };
+    final updated = <BookSource>[];
+    for (final source in valid) {
+      final local = locals[source.bookSourceUrl];
+      if (local != null && local.lastUpdateTime >= source.lastUpdateTime) {
+        continue;
       }
+      if (local != null) source.bookSourceGroup = local.bookSourceGroup;
+      updated.add(source);
+    }
+    final found = updated.isNotEmpty;
+    if (sub.silentUpdate && found) {
+      await db.bookSourceDao.insertBookSource(bookSourcesList: updated);
     }
     if (!found) return RuleUpdateResult.upToDate;
     if (sub.silentUpdate) return RuleUpdateResult.silentUpdated;
@@ -150,16 +161,27 @@ class RuleUpdateService {
         .whereType<Map<String, dynamic>>()
         .map(RssSource.fromJson)
         .toList();
-    var found = false;
-    for (final source in sources) {
-      if (source.sourceUrl.isEmpty) continue;
-      final local = await db.rssSourceDao.getByKey(source.sourceUrl);
-      if (local != null && local.lastUpdateTime >= source.lastUpdateTime) continue;
-      found = true;
-      if (sub.silentUpdate) {
-        if (local != null) source.sourceGroup = local.sourceGroup;
-        await db.rssSourceDao.insertRssSource(rssSource: source);
+    final valid = sources
+        .where((source) => source.sourceUrl.isNotEmpty)
+        .toList();
+    final locals = {
+      for (final local in await db.rssSourceDao.getRssSources(
+        valid.map((source) => source.sourceUrl).toList(),
+      ))
+        local.sourceUrl: local,
+    };
+    final updated = <RssSource>[];
+    for (final source in valid) {
+      final local = locals[source.sourceUrl];
+      if (local != null && local.lastUpdateTime >= source.lastUpdateTime) {
+        continue;
       }
+      if (local != null) source.sourceGroup = local.sourceGroup;
+      updated.add(source);
+    }
+    final found = updated.isNotEmpty;
+    if (sub.silentUpdate && found) {
+      await db.rssSourceDao.insertRssSource(rssSourcesList: updated);
     }
     if (!found) return RuleUpdateResult.upToDate;
     if (sub.silentUpdate) return RuleUpdateResult.silentUpdated;
@@ -176,17 +198,32 @@ class RuleUpdateService {
         .whereType<Map<String, dynamic>>()
         .map(ReplaceRule.fromJson)
         .toList();
-    var found = false;
+    final locals = {
+      for (final local in await db.replaceRuleDao.findByIds(
+        rules.map((rule) => rule.id).toList(),
+      ))
+        local.id: local,
+    };
+    final updated = <ReplaceRule>[];
     for (final rule in rules) {
-      final local = await db.replaceRuleDao.findById(rule.id);
-      final changed = local == null ||
+      final local = locals[rule.id];
+      final contentChanged =
+          local == null ||
           local.pattern != rule.pattern ||
           local.replacement != rule.replacement;
-      if (!changed) continue;
-      found = true;
-      if (sub.silentUpdate) {
-        await db.replaceRuleDao.insertReplaceRule(replaceRule: rule);
-      }
+      final previewChanged =
+          rule.previewText != null &&
+          rule.previewText != await ReplacePreviewConfig.sample(rule.id);
+      if (!contentChanged && !previewChanged) continue;
+      updated.add(rule);
+    }
+    final found = updated.isNotEmpty;
+    if (sub.silentUpdate && found) {
+      await db.replaceRuleDao.insertReplaceRule(replaceRulesList: updated);
+      await ReplacePreviewConfig.saveImportedSamples(
+        updated,
+        updated.map((rule) => rule.id).toList(),
+      );
     }
     if (!found) return RuleUpdateResult.upToDate;
     if (sub.silentUpdate) return RuleUpdateResult.silentUpdated;
@@ -200,9 +237,6 @@ class RuleUpdateService {
       handler(sub.type, sub.url);
       return;
     }
-    postEvent(EventBus.ruleSubImport, {
-      'type': sub.type,
-      'url': sub.url,
-    });
+    postEvent(EventBus.ruleSubImport, {'type': sub.type, 'url': sub.url});
   }
 }

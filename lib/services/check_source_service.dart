@@ -38,6 +38,7 @@ import '../../utils/string_extensions.dart'; // splitNotBlankByRegex
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/app_database.dart' show appDb, driftDb;
+import '../../data/app_database_schema.dart' show AppDatabase;
 import '../../data/repository/check_status_repository.dart';
 import 'check_source_event_hub.dart';
 import 'missing_package_collector.dart';
@@ -1274,7 +1275,9 @@ class CheckSourceService {
         );
         // checkContentOf 是 jsonEncode + MD5（jsLib 可 1MB+），原本在这里
         // 重复算 3 次。对象本身不变，各算一次后复用。
-        final currentFingerprint = current == null ? null : checkContentOf(current);
+        final currentFingerprint = current == null
+            ? null
+            : checkContentOf(current);
         final sourceFingerprint = checkContentOf(source);
         if (current == null ||
             current.lastUpdateTime != selectedLastUpdateTime) {
@@ -1370,6 +1373,17 @@ class CheckSourceService {
     } catch (e) {
       AppLog().put('修复历史分组名失败: $e');
     }
+  }
+
+  /// 批量清除校验状态（删除书源时使用）。
+  static Future<void> clearCheckStatuses(
+    List<String> urls, {
+    AppDatabase? database,
+  }) async {
+    for (final url in urls) {
+      lastCheckStatus.remove(url);
+    }
+    await CheckStatusRepository.deleteAll(urls, database: database);
   }
 
   /// 清除某个书源的校验状态

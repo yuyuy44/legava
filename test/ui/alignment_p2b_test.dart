@@ -31,6 +31,39 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('恢复与批量删除走批量查询及事务写入', () {
+    final restore = File('lib/helpers/storage/restore.dart').readAsStringSync();
+    expect(restore.contains('_getBooksByUrls('), isTrue);
+    expect(restore.contains('insertBook(booksList: restorable)'), isTrue);
+    expect(
+      restore.contains('insertReadRecord(recordList: mergedRecords)'),
+      isTrue,
+    );
+
+    final memo = File('lib/data/dao/book_memo_dao.dart').readAsStringSync();
+    expect(memo.contains('currentByUrl'), isTrue);
+    expect(memo.contains('insertAllOnConflictUpdate('), isTrue);
+
+    final rule = File('lib/services/rule_update_service.dart')
+        .readAsStringSync();
+    expect(rule.contains('getBookSources('), isTrue);
+    expect(rule.contains('getRssSources('), isTrue);
+    expect(rule.contains('findByIds('), isTrue);
+    expect(rule.contains('previewChanged'), isTrue);
+
+    final cache = File('lib/data/dao/cache_dao.dart').readAsStringSync();
+    expect(cache.contains("key GLOB '"), isTrue);
+    final book = File('lib/data/dao/book_dao.dart').readAsStringSync();
+    expect(book.contains('selectOnly(books)'), isTrue);
+    final search = File('lib/data/dao/search_book_dao.dart').readAsStringSync();
+    expect(search.contains('chunkSize = 900'), isTrue);
+    final source = File('lib/data/dao/book_source_dao.dart').readAsStringSync();
+    expect(source.contains('clearCheckStatuses(urls)'), isTrue);
+    final repo = File('lib/data/repository/check_status_repository.dart')
+        .readAsStringSync();
+    expect(repo.contains('static Future<void> deleteAll('), isTrue);
+  });
+
   test('图片缓存按书隔离并安全释放', () {
     final loader = File('lib/helpers/read/read_image_loader.dart')
         .readAsStringSync();

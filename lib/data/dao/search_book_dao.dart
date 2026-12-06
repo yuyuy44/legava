@@ -4,7 +4,9 @@
 library;
 
 import 'dart:async';
+
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/search_book.dart' as sb;
 
@@ -208,7 +210,11 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   Future<void> deleteByOrigins(List<String> origins) async {
     final values = origins.where((e) => e.isNotEmpty).toList(growable: false);
     if (values.isEmpty) return;
-    await (delete(searchBooks)..where((t) => t.origin.isIn(values))).go();
+    const chunkSize = 900;
+    for (var i = 0; i < values.length; i += chunkSize) {
+      final chunk = values.sublist(i, (i + chunkSize).clamp(0, values.length));
+      await (delete(searchBooks)..where((t) => t.origin.isIn(chunk))).go();
+    }
   }
 
   /// 清除过期的搜索结果（对应原项目 clearExpired）

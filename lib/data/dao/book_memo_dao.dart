@@ -39,9 +39,8 @@ class BookMemoDao extends DatabaseAccessor<AppDatabase>
 
   /// 监听单本书的备忘录（对应上游 flow）
   Stream<m.BookMemo?> flow(String bookUrl) {
-    return (select(
-      bookMemos,
-    )..where((tbl) => tbl.bookUrl.equals(bookUrl))).watchSingleOrNull()
+    return (select(bookMemos)..where((tbl) => tbl.bookUrl.equals(bookUrl)))
+        .watchSingleOrNull()
         .map((row) => row == null ? null : _toEntity(row));
   }
 
@@ -96,11 +95,7 @@ class BookMemoDao extends DatabaseAccessor<AppDatabase>
         updatedAt: updatedAt,
       ),
     );
-    return m.BookMemo(
-      bookUrl: bookUrl,
-      content: content,
-      updatedAt: updatedAt,
-    );
+    return m.BookMemo(bookUrl: bookUrl, content: content, updatedAt: updatedAt);
   }
 
   /// 恢复备份里的备忘录（对应上游 restore）
@@ -108,34 +103,42 @@ class BookMemoDao extends DatabaseAccessor<AppDatabase>
   /// 只恢复「书仍存在」且「备份比现有更新」的条目；
   /// 现有记录不存在时以 -1 作为基准，因此任何备份都能写入。
   Future<void> restore(List<m.BookMemo> memos) async {
-    for (final memo in memos) {
-      if (memo.bookUrl.isEmpty) continue;
-      if (!await hasBook(memo.bookUrl)) continue;
-      final current = await get(memo.bookUrl);
-      if (memo.updatedAt <= (current?.updatedAt ?? -1)) continue;
-      await into(bookMemos).insertOnConflictUpdate(
-        BookMemosCompanion.insert(
-          bookUrl: memo.bookUrl,
-          content: Value(memo.content),
-          updatedAt: memo.updatedAt,
-        ),
-      );
-    }
+    final currentByUrl = {for (final memo in await all) memo.bookUrl: memo};
+    final restorable = memos.where((memo) {
+      if (memo.bookUrl.isEmpty) return false;
+      final current = currentByUrl[memo.bookUrl];
+      // `all` 已 INNER JOIN books，未出现在其中的备忘录对应书已删除。
+      return current != null && memo.updatedAt > current.updatedAt;
+    }).toList();
+    if (restorable.isEmpty) return;
+
+    await transaction(() async {
+      await batch((b) {
+        b.insertAllOnConflictUpdate(
+          bookMemos,
+          restorable
+              .map(
+                (memo) => BookMemosCompanion.insert(
+                  bookUrl: memo.bookUrl,
+                  content: Value(memo.content),
+                  updatedAt: memo.updatedAt,
+                ),
+              )
+              .toList(),
+        );
+      });
+    });
   }
 
   /// 删除单本书的备忘录（对应上游 deleteMemo，供 BookDao 级联调用）
   Future<void> deleteByBook(String bookUrl) async {
-    await (delete(
-      bookMemos,
-    )..where((tbl) => tbl.bookUrl.equals(bookUrl))).go();
+    await (delete(bookMemos)..where((tbl) => tbl.bookUrl.equals(bookUrl))).go();
   }
 
   /// 批量删除（对应上游 BookDao.kt:423 的 `delete from book_memos where bookUrl in (...)`）
   Future<void> deleteByBooks(List<String> bookUrls) async {
     if (bookUrls.isEmpty) return;
-    await (delete(
-      bookMemos,
-    )..where((tbl) => tbl.bookUrl.isIn(bookUrls))).go();
+    await (delete(bookMemos)..where((tbl) => tbl.bookUrl.isIn(bookUrls))).go();
   }
 
   /// 换源时把旧书的备忘录迁到新 bookUrl（对应上游 copyNewerMemo）

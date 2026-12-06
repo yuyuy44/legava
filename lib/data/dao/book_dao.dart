@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../../constants/book_type.dart';
 import '../entities/book.dart' as b;
@@ -83,9 +84,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   ///对应原项目 BookDao.kt - Line 122 - val allBookUrls:List< String >
   Future<List<String>> get allBookUrls async {
-    // SELECT bookUrl FROM books
-    final rows = await (select(books)).get();
-    return rows.map((row) => row.bookUrl).toList();
+    final rows = await (selectOnly(books)..addColumns([books.bookUrl])).get();
+    return rows.map((row) => row.read<String>(books.bookUrl)!).toList();
   }
 
   ///对应原项目 BookDao.kt - Line 125 - val allBookCount:Int
@@ -182,9 +182,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   Future<void> insertBook({b.Book? book, List<b.Book>? booksList}) async {
     await transaction(() async {
       if (book != null) {
-        await into(
-          books,
-        ).insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
+        await into(books)
+            .insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
       }
 
       if (booksList != null && booksList.isNotEmpty) {
@@ -200,9 +199,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   /// 直接插入单本书籍（不使用 transaction 包裹，避免死锁）
   Future<void> insertBookDirect(b.Book book) async {
-    await into(
-      books,
-    ).insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
+    await into(books)
+        .insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
   }
 
   /// 直接更新单本书籍（不使用 transaction 包裹，避免死锁）
@@ -286,9 +284,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     await transaction(() async {
       if (oldBook.bookUrl != newBook.bookUrl) {
         // 对应上游 copyNewerMemo：只在新记录更旧时才覆盖
-        await BookMemoDao(
-          attachedDatabase,
-        ).copyNewerMemo(oldBook.bookUrl, newBook.bookUrl);
+        await BookMemoDao(attachedDatabase)
+            .copyNewerMemo(oldBook.bookUrl, newBook.bookUrl);
       }
       await deleteBook(book: oldBook);
       await insertBook(book: newBook);
@@ -828,7 +825,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     final rows =
         await (select(books)
               ..where(
-                (t) => t.type.bitwiseAnd(const Constant(BookType.local)).equals(0),
+                (t) =>
+                    t.type.bitwiseAnd(const Constant(BookType.local)).equals(0),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
             .get();
@@ -844,7 +842,9 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         await (select(books)
               ..where(
                 (t) =>
-                    t.type.bitwiseAnd(const Constant(BookType.local)).equals(0) &
+                    t.type
+                        .bitwiseAnd(const Constant(BookType.local))
+                        .equals(0) &
                     t.canUpdate.equals(1),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
@@ -870,15 +870,10 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取所有书籍 URL（对应原项目 allBookUrls）
-  Future<List<String>> getAllBookUrls() async {
-    final rows = await select(books).get();
-    return rows.map((r) => r.bookUrl).toList();
-  }
+  Future<List<String>> getAllBookUrls() => allBookUrls;
 
   /// 获取所有书籍数量（对应原项目 allBookCount）
-  Future<int> getAllBookCount() async {
-    return await (select(books)).get().then((list) => list.length);
-  }
+  Future<int> getAllBookCount() => allBookCount;
 
   /// 检查书籍是否存在（对应原项目 has(bookUrl)）
   Future<bool> has(String bookUrl) async {

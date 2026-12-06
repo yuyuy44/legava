@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 
 part 'cache_dao.g.dart';
@@ -93,10 +94,7 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
       if (cachesList != null && cachesList.isNotEmpty) {
         // 批量插入
         await batch((b) {
-          b.insertAllOnConflictUpdate(
-            caches,
-            cachesList,
-          );
+          b.insertAllOnConflictUpdate(caches, cachesList);
         });
       }
     });
@@ -118,18 +116,31 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
   ///
   /// 要求长度大于前缀，避免把裸前缀本身当成有效 key。
   static bool isRuntimeSourceCacheKey(String key) {
-    return runtimeSourceCachePrefixes
-        .any((p) => key.startsWith(p) && key.length > p.length);
+    return runtimeSourceCachePrefixes.any(
+      (p) => key.startsWith(p) && key.length > p.length,
+    );
   }
 
   /// 获取全部运行时源缓存（备份用）
   ///
   /// 只取上述前缀的条目，普通缓存不备份。
   Future<List<Cache>> allRuntimeSourceCaches() async {
-    final rows = await select(caches).get();
+    // GLOB 中 `_` 是普通字符，避免 LIKE 把 `_` 当通配符误匹配。
+    final conditions = runtimeSourceCachePrefixes
+        .map((prefix) => "key GLOB '$prefix*'")
+        .join(' OR ');
+    final rows = await customSelect(
+      'SELECT key, value, deadline FROM caches WHERE $conditions',
+      readsFrom: {caches},
+    ).get();
     return rows
-        .where((r) => isRuntimeSourceCacheKey(r.key))
-        .map((r) => Cache(key: r.key, value: r.value, deadline: r.deadline))
+        .map(
+          (row) => Cache(
+            key: row.read<String>('key'),
+            value: row.read<String?>('value'),
+            deadline: row.read<int>('deadline'),
+          ),
+        )
         .toList();
   }
 

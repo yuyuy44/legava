@@ -6,8 +6,9 @@ library;
 
 import 'package:drift/drift.dart';
 
-import '../app_database.dart' show appDb;
-import '../app_database_schema.dart' show CachesCompanion;
+import '../app_database.dart' show appDb, driftDb;
+import '../app_database_schema.dart' show AppDatabase, CachesCompanion;
+import '../dao/cache_dao.dart' show CacheDao;
 
 /// 单个书源的持久化校验快照。
 class CheckStatusSnapshot {
@@ -132,6 +133,33 @@ class CheckStatusRepository {
       // 读失败按无状态处理，避免影响书源列表首屏。
     }
     return result;
+  }
+
+  /// 批量删除已缓存的校验状态（与状态表在同一事务内）。
+  ///
+  /// [database] 必须显式传入：DAO 删除书源时用的是自己的内存库实例，
+  /// 不能依赖全局 [driftDb]。
+  static Future<void> deleteAll(
+    List<String> urls, {
+    AppDatabase? database,
+  }) async {
+    if (urls.isEmpty) return;
+    final db = database ?? driftDb;
+    final cacheDao = CacheDao(database ?? driftDb);
+    const chunkSize = 900;
+    await db.transaction(() async {
+      for (final url in urls) {
+        for (final key in keysFor(url)) {
+          await cacheDao.deleteByKey(key);
+        }
+      }
+      for (var i = 0; i < urls.length; i += chunkSize) {
+        final chunk = urls.sublist(i, (i + chunkSize).clamp(0, urls.length));
+        await (db.delete(
+          db.bookSourceCheckStates,
+        )..where((table) => table.bookSourceUrl.isIn(chunk))).go();
+      }
+    });
   }
 
   /// 构造状态、时间、指纹、日志的 cache 写入行。

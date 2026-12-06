@@ -164,7 +164,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }) {
     final condition = where.isEmpty ? '' : 'WHERE $where ';
     final query = customSelect(
-      '$_partSelect$condition' 'ORDER BY b.custom_order ASC',
+      '$_partSelect$condition'
+      'ORDER BY b.custom_order ASC',
       variables: variables,
       readsFrom: {bookSources, attachedDatabase.bookSourceCheckStates},
     );
@@ -316,12 +317,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 校验详情既存 cache（状态/时间/指纹/日志），也镜像在
   /// `book_source_check_states` 表里；两边都要清，否则重新导入同一 URL
   /// 后仍会显示上一次的失败详情，详情搜索也会命中旧记录。
-  Future<void> _clearCheckStatusForDelete(String url) async {
-    await CheckSourceService.clearCheckStatus(url);
-    await (delete(attachedDatabase.bookSourceCheckStates)
-          ..where((tbl) => tbl.bookSourceUrl.equals(url)))
-        .go();
-  }
+  Future<void> _clearCheckStatusForDelete(String url) =>
+      CheckSourceService.clearCheckStatus(url);
+
+  /// 批量清理校验状态（cache 与状态表在同一事务内）。
+  Future<void> _clearCheckStatusForDeleteAll(List<String> urls) =>
+      CheckSourceService.clearCheckStatuses(urls, database: attachedDatabase);
 
   /// 插入书源（对应原项目 insert）
   ///
@@ -417,9 +418,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
               .map((item) => item.bookSourceUrl)
               .toList(growable: false),
         );
-        for (final item in bookSourcesList) {
-          await _clearCheckStatusForDelete(item.bookSourceUrl);
-        }
+        await _clearCheckStatusForDeleteAll(
+          bookSourcesList.map((item) => item.bookSourceUrl).toList(),
+        );
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
           for (final item in bookSourcesList) {
@@ -444,9 +445,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       await SearchBookDao(attachedDatabase).deleteByOrigins(
         sources.map((source) => source.bookSourceUrl).toList(growable: false),
       );
-      for (final source in sources) {
-        await _clearCheckStatusForDelete(source.bookSourceUrl);
-      }
+      await _clearCheckStatusForDeleteAll(
+        sources.map((source) => source.bookSourceUrl).toList(),
+      );
       await batch((b) {
         for (final source in sources) {
           // 对应原项目 Line 273: delete(bs.bookSourceUrl)
