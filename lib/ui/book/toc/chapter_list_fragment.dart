@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +50,12 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
   final _listController = ListController();
 
   bool _hasScrolledToCurrent = false;
+
+  /// 折叠过滤结果缓存：目录可能上千章，滚动/书签事件会多次触发 build。
+  List<BookChapter>? _visibleChaptersCache;
+  List<BookChapter>? _visibleChaptersSource;
+  Set<int>? _visibleChaptersFolded;
+  String? _visibleChaptersKey;
 
   // SAVE_CONTENT event subscription (corresponds to ChapterListFragment.observeLiveBus)
   void Function()? _saveContentSub;
@@ -169,11 +176,23 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
 
   /// 折叠后的显示列表（分卷标题保留，折叠卷章节隐藏；搜索时忽略折叠）
   List<BookChapter> _visibleChapters(TocState tocState) {
-    return TocNotifier.visibleChapters(
+    final cache = _visibleChaptersCache;
+    if (cache != null &&
+        identical(_visibleChaptersSource, tocState.chapterList) &&
+        identical(_visibleChaptersFolded, tocState.foldedVolumes) &&
+        _visibleChaptersKey == tocState.searchKey) {
+      return cache;
+    }
+    final visible = TocNotifier.visibleChapters(
       tocState.chapterList,
       tocState.foldedVolumes,
       ignoreFold: tocState.searchKey.isNotEmpty,
     );
+    _visibleChaptersCache = visible;
+    _visibleChaptersSource = tocState.chapterList;
+    _visibleChaptersFolded = tocState.foldedVolumes;
+    _visibleChaptersKey = tocState.searchKey;
+    return visible;
   }
 
   /// 目标章节所在的分卷索引（无分卷返回 null）
@@ -331,7 +350,7 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   // "${book.durChapterTitle}(${book.durChapterIndex + 1}/${book.simulatedTotalChapterNum()})"
                   book != null
                       ? '${book.durChapterTitle}(${durChapterIndex + 1}/${book.simulatedTotalChapterNum()})'
-                      : I18nFmt.chapterIndexArg(durChapterIndex + 1,),
+                      : I18nFmt.chapterIndexArg(durChapterIndex + 1),
                   style: TextStyle(fontSize: 12, color: btc),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

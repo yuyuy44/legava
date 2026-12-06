@@ -99,10 +99,7 @@ class ReviewIconLoader {
 
     return _inFlight.putIfAbsent(key, () async {
       try {
-        final source = svg.replaceAll(
-          placeholder,
-          countText(count),
-        );
+        final source = svg.replaceAll(placeholder, countText(count));
         final info = await vg.loadPicture(SvgStringLoader(source), null);
         final image = await info.picture.toImage(widthPx, heightPx);
         _decoded[key] = image;
@@ -121,12 +118,16 @@ class ReviewIconLoader {
     if (_decoded.length <= _maxDecoded) return;
     final keys = _decoded.keys.take(_decoded.length - _maxDecoded).toList();
     for (final key in keys) {
+      // 当前页可能仍在绘制这张图标：只移出缓存，等 GC 回收，不能 dispose。
       _decoded.remove(key);
     }
   }
 
   /// 配置变更时清空（模板/缩放变了，旧位图尺寸不再适用）
   static void clear() {
+    for (final image in _decoded.values) {
+      image?.dispose();
+    }
     _decoded.clear();
     _inFlight.clear();
   }

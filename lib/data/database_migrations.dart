@@ -221,7 +221,6 @@ class DatabaseMigrations {
         break;
       case 90:
         await _migration_90_91(db);
-        await _migration_91_92(db);
         break;
       case 91:
         await _migration_91_92(db);

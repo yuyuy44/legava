@@ -31,6 +31,35 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('段评图标配置变更时释放位图但淘汰时不立即释放', () {
+    final loader = File('lib/helpers/read/review_icon_loader.dart')
+        .readAsStringSync();
+    expect(loader.contains('image?.dispose();'), isTrue);
+    final trim = loader.substring(
+      loader.indexOf('static void _trim()'),
+      loader.indexOf('/// 配置变更时清空'),
+    );
+    expect(trim.contains('dispose()'), isFalse);
+  });
+
+  test('数据库迁移不重复执行 91→92', () {
+    final migrations = File('lib/data/database_migrations.dart')
+        .readAsStringSync();
+    final start = migrations.indexOf('case 90:');
+    final end = migrations.indexOf('case 91:', start);
+    final body = migrations.substring(start, end);
+    expect(body.contains('_migration_90_91(db)'), isTrue);
+    expect(body.contains('_migration_91_92(db)'), isFalse);
+  });
+
+  test('目录可见章节列表按状态身份缓存', () {
+    final fragment = File('lib/ui/book/toc/chapter_list_fragment.dart')
+        .readAsStringSync();
+    expect(fragment.contains('_visibleChaptersCache'), isTrue);
+    expect(fragment.contains('identical(_visibleChaptersSource'), isTrue);
+    expect(fragment.contains('identical(_visibleChaptersFolded'), isTrue);
+  });
+
   test('MCP 批量先分发通知并缓存地址检查', () {
     final web = File('lib/services/web_service.dart').readAsStringSync();
     expect(web.contains('final requests = <Map<String, dynamic>>[];'), isTrue);
