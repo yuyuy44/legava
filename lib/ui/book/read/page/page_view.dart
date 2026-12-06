@@ -32,9 +32,11 @@ import 'package:legava/view_models/read/page/entities/text_page.dart';
 import 'package:legava/view_models/read/page/entities/text_pos.dart';
 import 'package:legava/view_models/read/page/provider/text_page_factory.dart';
 import 'package:legava/ui/book/read/review_detail_dialog.dart'; // ReviewDetailDialog
+import 'package:legava/ui/widget/dialog/photo_dialog.dart';
 
 import 'view/content_text_view.dart';
 import 'view/content_text_view_state_interface.dart'; // ContentTextViewStateInterface
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 当前书籍的书签流（对应原项目 observeBookmarks + flowByBook）
@@ -396,8 +398,10 @@ class PageViewState extends ConsumerState<PageView> {
     // 顶部占位高度：与 ReadView 排版用的高度**必须同源**，
     // 否则正文会比实际区域高，画到底部信息栏下面
     // （见 DisplaySafety.readerStatusBarHeight）。
-    final statusBarHeight =
-        DisplaySafety.readerStatusBarHeight(context, showHeader: showHeader);
+    final statusBarHeight = DisplaySafety.readerStatusBarHeight(
+      context,
+      showHeader: showHeader,
+    );
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -572,7 +576,6 @@ class PageViewState extends ConsumerState<PageView> {
                       isHeader: false,
                     ),
                   ),
-
               ],
             ),
             // 书签标志（对应原项目 pageBookmarkIndicator）：开关开启、非滚动模式
@@ -774,7 +777,10 @@ class PageViewState extends ConsumerState<PageView> {
     // 用 build 时暴露的 DefaultTextStyle 基准（含字体族/行高/字距），
     // 保证与 HorizontalPageDelegate.drawFullPage 的手绘完全一致
     var style = (tipDefaultStyle ?? const TextStyle()).merge(
-      TextStyle(fontSize: ReadTipConfig.tipTextSize.toDouble(), color: tipColor),
+      TextStyle(
+        fontSize: ReadTipConfig.tipTextSize.toDouble(),
+        color: tipColor,
+      ),
     );
     // Text 会自动应用系统「粗体文本」开关；这里显式合并一次，
     // 使手绘侧（delegate）用同一份样式时结果一致（合并是幂等的）
@@ -1270,49 +1276,15 @@ class _PageViewCallBack implements CallBack {
 
   @override
   void onImageClick(String imageUrl) {
-    // 显示图片预览对话框（对应原项目 PhotoDialog）
+    // 对齐上游 ContentTextView：正文图片走统一 PhotoDialog。
+    // 该弹窗先查当前书的本地缓存，再按书源 Header 走 Rust 网络栈，
+    // 避免 Image.network 直连导致防盗链图片预览失败。
+    final sourceOrigin = pageViewState.ref.read(readBookProvider).book?.origin;
     unawaited(
-      showDialog(
+      showDialog<void>(
         context: pageViewState.context,
-        builder: (context) => Dialog(
-          backgroundColor: Colors.black,
-          child: GestureDetector(
-            onTap: () => Navigator.of(context).pop(),
-            child: InteractiveViewer(
-              child: Image.network(
-                imageUrl,
-                fit: BoxFit.contain,
-                // 限制解码尺寸为屏幕宽度×DPR×3，保留 InteractiveViewer 缩放质量
-                // 同时避免超高清图全分辨率解码浪费内存（对应原项目 Glide 降采样）
-                cacheWidth:
-                    (MediaQuery.sizeOf(context).width *
-                            MediaQuery.devicePixelRatioOf(context) *
-                            3)
-                        .round(),
-                errorBuilder: (context, error, stackTrace) {
-                  return const Center(
-                    child: Icon(
-                      Icons.broken_image,
-                      color: Colors.white,
-                      size: 64,
-                    ),
-                  );
-                },
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Center(
-                    child: CircularProgressIndicator(
-                      value: loadingProgress.expectedTotalBytes != null
-                          ? loadingProgress.cumulativeBytesLoaded /
-                                loadingProgress.expectedTotalBytes!
-                          : null,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
+        builder: (context) =>
+            PhotoDialog(src: imageUrl, sourceOrigin: sourceOrigin),
       ),
     );
   }

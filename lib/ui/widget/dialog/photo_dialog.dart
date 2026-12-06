@@ -59,6 +59,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
 
         // 步骤 3: 如果本地文件存在，使用 FileImage（对应原项目 Line 52-58）
         if (await file.exists()) {
+          if (!mounted) return;
           setState(() {
             _imageProvider = FileImage(file);
             _isLoading = false;
@@ -75,6 +76,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
         headers = await _getHeadersFromSource(widget.sourceOrigin!);
       }
 
+      if (!mounted) return;
       setState(() {
         if (headers != null && headers.isNotEmpty) {
           // 走 Rust 单栈，支持自定义 header
@@ -134,11 +136,15 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.black,
-      child: InteractiveViewer(
-        boundaryMargin: const EdgeInsets.all(20),
-        minScale: 0.5,
-        maxScale: 4.0,
-        child: Center(child: _buildImage()),
+      child: GestureDetector(
+        // 对应上游 PhotoDialog.kt：点击图片/空白区域关闭预览。
+        onTap: () => Navigator.of(context).pop(),
+        child: InteractiveViewer(
+          boundaryMargin: const EdgeInsets.all(20),
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Center(child: _buildImage()),
+        ),
       ),
     );
   }

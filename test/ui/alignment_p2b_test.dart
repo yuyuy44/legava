@@ -31,6 +31,18 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('正文图片预览复用 PhotoDialog 的缓存与鉴权链路', () {
+    final src = File('lib/ui/book/read/page/page_view.dart').readAsStringSync();
+    expect(src.contains('PhotoDialog(src: imageUrl'), isTrue);
+    expect(src.contains('sourceOrigin: sourceOrigin'), isTrue);
+    expect(src.contains('Image.network('), isFalse);
+
+    final dialog = File('lib/ui/widget/dialog/photo_dialog.dart')
+        .readAsStringSync();
+    expect(dialog.contains('BookHelp.getImage(book, widget.src)'), isTrue);
+    expect(dialog.contains('if (!mounted) return;'), isTrue);
+  });
+
   test('验证码图用带源鉴权的图片 provider', () {
     final src = File('lib/ui/association/verification_code_dialog.dart')
         .readAsStringSync();
