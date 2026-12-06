@@ -19780,6 +19780,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'index_read_records_snapshot',
     'CREATE INDEX index_read_records_snapshot ON read_records (book_name, author, last_read)',
   );
+  late final Index indexReadRecordsSnapshotOrder = Index(
+    'index_read_records_snapshot_order',
+    'CREATE INDEX index_read_records_snapshot_order ON read_records (book_name, last_read, device_id, author)',
+  );
   late final Index indexCachesKey = Index(
     'index_caches_key',
     'CREATE UNIQUE INDEX index_caches_key ON caches ("key")',
@@ -19845,6 +19849,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     indexRssStarsGroupStarTime,
     indexReadRecordsBookName,
     indexReadRecordsSnapshot,
+    indexReadRecordsSnapshotOrder,
     indexCachesKey,
     indexHighlightRulesUuid,
     indexHighlightsBookUrl,

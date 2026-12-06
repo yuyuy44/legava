@@ -523,6 +523,10 @@ class TxtTocRules extends Table {
   name: 'index_read_records_snapshot',
   columns: {#bookName, #author, #lastRead},
 )
+@TableIndex(
+  name: 'index_read_records_snapshot_order',
+  columns: {#bookName, #lastRead, #deviceId, #author},
+)
 class ReadRecords extends Table {
   TextColumn get deviceId => text()(); // 设备 ID
   TextColumn get bookName => text()(); // 书名
@@ -871,7 +875,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 93;
+  int get schemaVersion => 94;
 
   @override
   MigrationStrategy get migration {

@@ -8,6 +8,8 @@ library;
 import 'package:drift/drift.dart'; // Variable
 
 import '../constants/app_log.dart'; // AppLog
+import '../constants/book_type.dart'; // BookType
+import '../utils/file_utils.dart'; // FileUtils
 import 'app_database_schema.dart'; // AppDatabase
 
 class DatabaseMigrations {
@@ -227,6 +229,9 @@ class DatabaseMigrations {
         break;
       case 92:
         await _migration_92_93(db);
+        break;
+      case 93:
+        await _migration_93_94(db);
         break;
 
       default:
@@ -1632,5 +1637,73 @@ class DatabaseMigrations {
       'ON rssArticles (origin, sort, "order")',
     );
     AppLog().put('数据库迁移 92 → 93 完成');
+  }
+
+  /// 93 → 94：补齐上游已有的历史数据回填与阅读记录展示索引。
+  static Future<void> _migration_93_94(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 93 → 94: 回填历史数据与补索引');
+
+    // 上游 Migration_96_97：旧标注只存书名/作者，回填 bookUrl/chapterUrl。
+    await db.customStatement(
+      'UPDATE highlights SET book_url = COALESCE(('
+      'SELECT books.book_url FROM books '
+      'WHERE books.name = highlights.book_name '
+      'AND books.author = highlights.book_author LIMIT 1), \'\') '
+      "WHERE book_url = ''",
+    );
+    await db.customStatement(
+      'UPDATE highlights SET chapter_url = COALESCE(('
+      'SELECT chapters.url FROM chapters '
+      'WHERE chapters.book_url = highlights.book_url '
+      'AND chapters."index" = highlights.chapter_index '
+      'AND chapters.title = highlights.chapter_name LIMIT 1), \'\') '
+      "WHERE chapter_url = ''",
+    );
+
+    // 上游 Migration_98_99：书名在书架中唯一对应作者时回填阅读记录作者。
+    await db.customStatement(
+      'UPDATE read_records SET author = ('
+      'SELECT MAX(books.author) FROM books '
+      'WHERE books.name = read_records.book_name '
+      'AND (books.type & ${BookType.notShelf}) = 0) '
+      "WHERE author = '' AND ("
+      'SELECT COUNT(DISTINCT books.author) FROM books '
+      'WHERE books.name = read_records.book_name '
+      'AND (books.type & ${BookType.notShelf}) = 0) = 1',
+    );
+
+    // 上游 Migration_101_102：旧版 customCoverUrl 实际上已经是持久化封面路径。
+    final legacyCovers = await db
+        .customSelect(
+          'SELECT book_url, custom_cover_url FROM books '
+          'WHERE custom_cover_url IS NOT NULL',
+        )
+        .get();
+    final legacyName = RegExp(r'^[0-9a-fA-F]{32}\.cover$');
+    for (final row in legacyCovers) {
+      final url = row.read<String>('book_url');
+      final cover = row.read<String?>('custom_cover_url');
+      if (cover == null || !FileUtils.isAbsolutePath(cover)) continue;
+      final segments = cover.replaceAll(r'\', '/').split('/');
+      if (segments.length < 2 ||
+          segments[segments.length - 2] != 'covers' ||
+          !legacyName.hasMatch(segments.last)) {
+        continue;
+      }
+      final escapedUrl = url.replaceAll("'", "''");
+      final escapedCover = cover.replaceAll("'", "''");
+      await db.customStatement(
+        "UPDATE books SET persisted_cover_url = '$escapedCover', "
+        "custom_cover_url = NULL WHERE book_url = '$escapedUrl' "
+        "AND custom_cover_url IS '$escapedCover' "
+        'AND persisted_cover_url IS NULL',
+      );
+    }
+
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_read_records_snapshot_order '
+      'ON read_records (book_name, last_read, device_id, author)',
+    );
+    AppLog().put('数据库迁移 93 → 94 完成');
   }
 }
