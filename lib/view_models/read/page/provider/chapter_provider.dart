@@ -1113,10 +1113,10 @@ class ChapterProvider {
       // TextChapterLayout 的 `listOf(it.first to true, it.second to false)`）。
       final titles = splitTitle == null
           ? displayTitle
-              .split('\n')
-              .where((t) => t.trim().isNotEmpty)
-              .map((t) => (text: t, isTitleNumber: false))
-              .toList()
+                .split('\n')
+                .where((t) => t.trim().isNotEmpty)
+                .map((t) => (text: t, isTitleNumber: false))
+                .toList()
           : <({String text, bool isTitleNumber})>[
               (text: splitTitle.prefix, isTitleNumber: true),
               (text: splitTitle.name, isTitleNumber: false),
@@ -1597,8 +1597,8 @@ class ChapterProvider {
             isTitleNumber
                 ? titleNumberPaint!
                 : isTitle
-                    ? titlePaint!
-                    : contentPaint!,
+                ? titlePaint!
+                : contentPaint!,
             widths: widths,
           );
 
@@ -1641,10 +1641,7 @@ class ChapterProvider {
 
     // 逐行处理（对应原项目 Line 519-609）
     for (var lineIndex = 0; lineIndex < layout.length; lineIndex++) {
-      final textLine = TextLine(
-        isTitle: isTitle,
-        isTitleNumber: isTitleNumber,
-      );
+      final textLine = TextLine(isTitle: isTitle, isTitleNumber: isTitleNumber);
       final breakResult = layout[lineIndex];
 
       // 检查是否需要换页（对应原项目 Line 521-542）
@@ -1825,8 +1822,7 @@ class ChapterProvider {
         durY,
         effectiveTextHeight,
         effectiveFontMetrics,
-        halfLeading:
-            effectiveTextHeight * (effectiveLineSpacing - 1.0) / 2.0,
+        halfLeading: effectiveTextHeight * (effectiveLineSpacing - 1.0) / 2.0,
       );
 
       // 添加到页面（对应原项目 Line 603-604）
@@ -2050,6 +2046,7 @@ class ChapterProvider {
           start: x.toDouble() + start,
           end: x.toDouble() + end,
           imageUrl: src,
+          bookUrl: book.bookUrl,
         ),
       );
 
@@ -2414,6 +2411,7 @@ class ChapterProvider {
         start: absStartX.toDouble() + xStart,
         end: absStartX.toDouble() + xEnd,
         imageUrl: src,
+        bookUrl: book.bookUrl,
       );
     } else if (isLineEnd && char == reviewChar) {
       // 创建评论按钮列（对应原项目 Line 791-796）

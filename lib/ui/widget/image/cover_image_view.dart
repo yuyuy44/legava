@@ -12,6 +12,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:legava/utils/file_utils.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:legava/constants/app_pattern.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -295,9 +297,12 @@ class CoverImageViewState extends State<CoverImageView> {
         RustNetworkImageProvider(path, sourceOrigin: sourceOrigin),
         width: 360,
       );
-    } else if (path.startsWith('/')) {
+    } else if (FileUtils.isAbsolutePath(path)) {
       // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样（封面缩略图固定 360px）
-      return ResizeImage(FileImage(File(path)), width: 360);
+      return ResizeImage(
+        FileImage(File(FileUtils.filePathFromUri(path))),
+        width: 360,
+      );
     } else {
       return ResizeImage(AssetImage(path), width: 360);
     }

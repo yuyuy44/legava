@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io' show File;
 import 'dart:ui' as ui;
@@ -441,7 +442,10 @@ class ParagraphReadViewState extends State<ParagraphReadView> {
     // 上游 ParagraphReadView.upBackground() 给背景 drawable 设置
     // alpha = bgAlpha/100*255，再叠在 bgMeanColor 上；底色不透明、图片层透明。
     // DecorationImage 没有 opacity，用 dstIn 的 ColorFilter 做等价合成。
-    final alpha = (ReadBookConfig.instance.config.bgAlpha / 100).clamp(0.0, 1.0);
+    final alpha = (ReadBookConfig.instance.config.bgAlpha / 100).clamp(
+      0.0,
+      1.0,
+    );
     final alphaFilter = ColorFilter.mode(
       Color.fromRGBO(0, 0, 0, alpha),
       BlendMode.dstIn,
@@ -775,6 +779,8 @@ class _ParagraphImage extends StatefulWidget {
 
 class _ParagraphImageState extends State<_ParagraphImage> {
   ui.Image? _image;
+  Book? _retainedBook;
+  String? _retainedSrc;
 
   @override
   void initState() {
@@ -786,9 +792,24 @@ class _ParagraphImageState extends State<_ParagraphImage> {
   void didUpdateWidget(_ParagraphImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.src != widget.src || oldWidget.book != widget.book) {
+      _release();
       _image = null;
       unawaited(_load());
     }
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  void _release() {
+    final book = _retainedBook;
+    if (book == null) return;
+    ReadImageLoader.release(_retainedSrc ?? widget.src, book: book);
+    _retainedBook = null;
+    _retainedSrc = null;
   }
 
   Future<void> _load() async {
@@ -796,7 +817,12 @@ class _ParagraphImageState extends State<_ParagraphImage> {
     if (book == null) return;
     final image = await ReadImageLoader.load(widget.src, book: book);
     if (!mounted || image == null) return;
-    setState(() => _image = image);
+    final retained = ReadImageLoader.retain(widget.src, book: book);
+    if (!mounted || retained == null) return;
+    _release();
+    _retainedBook = book;
+    _retainedSrc = widget.src;
+    setState(() => _image = retained);
   }
 
   @override

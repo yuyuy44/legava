@@ -631,7 +631,9 @@ class RustNetworkImageProvider extends ImageProvider<RustNetworkImageProvider> {
     sourceOrigin,
     headers == null
         ? null
-        : Object.hashAll(headers!.entries.map((e) => '${e.key}=${e.value}')),
+        : Object.hashAllUnordered(
+            headers!.entries.map((e) => Object.hash(e.key, e.value)),
+          ),
   );
 
   @override

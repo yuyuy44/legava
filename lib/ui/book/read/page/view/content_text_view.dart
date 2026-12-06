@@ -170,7 +170,10 @@ class _ContentTextViewState extends State<ContentTextView>
       for (final column in line.columns) {
         if (column is! ImageColumn) continue;
         final src = column.src;
-        if (src.isEmpty || ReadImageLoader.cached(src) != null) continue;
+        if (src.isEmpty ||
+            ReadImageLoader.cached(src, bookUrl: book.bookUrl) != null) {
+          continue;
+        }
         unawaited(
           ReadImageLoader.load(src, book: book).then((image) {
             if (!mounted || image == null) return;
@@ -1177,7 +1180,8 @@ class _ContentTextViewState extends State<ContentTextView>
   Widget build(BuildContext context) {
     // 对应原项目 spToPx() 中的 fontScale 补偿
     // 预览与阅读页共用同一个 MediaQuery，写入的是同一个值，不会污染。
-    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context)
+        .scale(1.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {

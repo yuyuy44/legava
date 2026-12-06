@@ -12,6 +12,9 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
+import '../utils/file_utils.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +100,7 @@ class ImageProviderManager {
     imageCache.maximumSizeBytes = _maxCacheSizeMB * M;
 
     // 如果当前缓存超出新限制，清除缓存
-    if (imageCache.currentSize > imageCache.maximumSizeBytes) {
+    if (imageCache.currentSizeBytes > imageCache.maximumSizeBytes) {
       clear();
     }
   }
@@ -264,8 +267,9 @@ class ImageProviderManager {
     }
 
     // 如果是本地文件
-    if (path.isUri() || path.startsWith('/')) {
-      final file = File(path);
+    final localPath = FileUtils.filePathFromUri(path);
+    if (FileUtils.isAbsolutePath(localPath)) {
+      final file = File(localPath);
       if (!file.existsSync()) {
         return getErrorImageProvider();
       }

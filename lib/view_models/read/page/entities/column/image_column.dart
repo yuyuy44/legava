@@ -9,6 +9,7 @@ import 'package:legava/view_models/read/page/entities/column/base_column.dart';
 /// 图片列实体 - 对应原 Android 项目的 ImageColumn.kt
 class ImageColumn extends BaseColumn {
   final String imageUrl;
+  final String? bookUrl;
   final double? aspectRatio;
 
   /// 缓存的图片（对应原项目 ImageProvider.getImage 返回的 Bitmap）
@@ -19,6 +20,7 @@ class ImageColumn extends BaseColumn {
     super.start = 0.0,
     super.end = 0.0,
     required this.imageUrl,
+    this.bookUrl,
     this.aspectRatio,
   });
 
@@ -77,7 +79,8 @@ class ImageColumn extends BaseColumn {
 
     // 优先用外部预加载塞进来的，其次取全局解码缓存
     // （视图层会把当前页的图片预加载进 ReadImageLoader，完成后触发重绘）
-    final bitmap = _cachedImage ?? ReadImageLoader.cached(src);
+    final bitmap =
+        _cachedImage ?? ReadImageLoader.cached(src, bookUrl: bookUrl);
     if (bitmap == null) {
       // 还没解码完：这一帧跳过，加载完成后会重绘
       return;

@@ -204,6 +204,20 @@ class FileUtils {
     return file;
   }
 
+  /// 是否为本地绝对路径（兼容 POSIX 与 Windows 盘符/UNC 路径）。
+  static bool isAbsolutePath(String path) {
+    if (path.startsWith('/') || path.startsWith('\\')) return true;
+    if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) return true;
+    return false;
+  }
+
+  /// 把 `file://` URI 转为平台文件路径；非 file URI 原样返回。
+  static String filePathFromUri(String path) {
+    final uri = Uri.tryParse(path);
+    if (uri != null && uri.isScheme('file')) return uri.toFilePath();
+    return path;
+  }
+
   /// 获取路径 - 对应原项目 FileUtils.getPath(rootPath, vararg subDirFiles)
   ///
   /// [rootPath] 根路径

@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -158,10 +159,7 @@ class TocNotifier extends _$TocNotifier {
       // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: I18nFmt.loadFailedArg(e),
-      );
+      state = state.copyWith(isLoading: false, error: I18nFmt.loadFailedArg(e));
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
   }
@@ -263,9 +261,11 @@ class TocNotifier extends _$TocNotifier {
       final cacheFileNames = await _loadCacheFileNames(book);
 
       // 更新状态
+      _searchGeneration++;
       state = state.copyWith(
         chapterList: newChapterList,
         cacheFileNames: cacheFileNames,
+        displayTitleMap: const {},
         isLoading: false,
       );
 
@@ -456,11 +456,15 @@ class TocNotifier extends _$TocNotifier {
     await AppConfig.instance.saveTocFoldedVolumes(book.bookUrl, folded);
   }
 
+  /// 搜索代次：慢查询返回时只接受最新一次请求。
+  int _searchGeneration = 0;
+
   /// 搜索章节
   Future<void> searchChapters(String? key) async {
     final book = state.book;
     if (book == null) return;
 
+    final generation = ++_searchGeneration;
     state = state.copyWith(isLoading: true);
 
     try {
@@ -479,6 +483,7 @@ class TocNotifier extends _$TocNotifier {
         );
       }
 
+      if (generation != _searchGeneration) return;
       state = state.copyWith(
         chapterList: chapterList,
         searchKey: (key == null || key.isEmpty) ? '' : key,
@@ -488,10 +493,7 @@ class TocNotifier extends _$TocNotifier {
       // 更新显示标题
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: I18nFmt.searchFailed(e),
-      );
+      state = state.copyWith(isLoading: false, error: I18nFmt.searchFailed(e));
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
   }
@@ -515,10 +517,7 @@ class TocNotifier extends _$TocNotifier {
 
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: I18nFmt.searchFailed(e),
-      );
+      state = state.copyWith(isLoading: false, error: I18nFmt.searchFailed(e));
       AppLog().put('Toc: 搜索书签异常', error: e, toast: true);
     }
   }
@@ -564,12 +563,8 @@ class TocNotifier extends _$TocNotifier {
 
         for (final bookmark in state.bookmarkList) {
           buffer.writeln('#### ${bookmark.chapterName}\n');
-          buffer.writeln(
-            I18nFmt.originalTextArg(bookmark.bookText),
-          );
-          buffer.writeln(
-            I18nFmt.summaryTextArg(bookmark.content),
-          );
+          buffer.writeln(I18nFmt.originalTextArg(bookmark.bookText));
+          buffer.writeln(I18nFmt.summaryTextArg(bookmark.content));
         }
 
         content = buffer.toString();

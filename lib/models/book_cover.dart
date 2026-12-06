@@ -7,6 +7,9 @@
 library;
 
 import 'dart:io';
+
+import '../utils/file_utils.dart';
+
 import 'dart:convert'; // jsonDecode
 import 'dart:ui' as ui; // ImageFilter
 
@@ -313,7 +316,7 @@ class BookCover {
     }
 
     // 如果是本地文件
-    if (path.startsWith('/')) {
+    if (FileUtils.isAbsolutePath(path)) {
       // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
       return ResizeImage(FileImage(File(path)), width: 360);
     }
@@ -763,8 +766,8 @@ class BlurCoverViewState extends State<BlurCoverView> {
     // 根据路径类型选择 ImageProvider
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return CachedNetworkImageProvider(url, headers: headers);
-    } else if (url.startsWith('/')) {
-      return FileImage(File(url));
+    } else if (FileUtils.isAbsolutePath(url)) {
+      return FileImage(File(FileUtils.filePathFromUri(url)));
     } else {
       return AssetImage(url);
     }
@@ -787,8 +790,8 @@ class BlurCoverViewState extends State<BlurCoverView> {
               ? {'Referer': refererOf(widget.sourceOrigin)}
               : null;
           await CachedNetworkImageProvider(url, headers: headers).evict();
-        } else if (url.startsWith('/')) {
-          await FileImage(File(url)).evict();
+        } else if (FileUtils.isAbsolutePath(url)) {
+          await FileImage(File(FileUtils.filePathFromUri(url))).evict();
         }
       } catch (e) {
         // 缓存清除失败不阻塞重建

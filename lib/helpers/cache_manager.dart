@@ -7,6 +7,7 @@
 library;
 
 import 'dart:collection'; // LinkedHashMap
+import 'dart:convert';
 
 import 'package:drift/drift.dart'; // Value
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -475,7 +476,7 @@ Future<Uint8List?> cacheGetByteArray(String key) async {
 
 /// 保存文件缓存 - 对应原项目 CacheManager.putFile() 使用 ACache.put()
 Future<void> cachePutFile(String key, String value, {int saveTime = 0}) async {
-  final bytes = Uint8List.fromList(value.codeUnits);
+  final bytes = Uint8List.fromList(utf8.encode(value));
   await _fileCache.putFile(
     key,
     bytes,

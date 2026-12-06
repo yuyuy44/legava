@@ -18,17 +18,49 @@ import '../image_loader.dart';
 class ReadImageLoader {
   ReadImageLoader._();
 
-  /// 正在加载的请求（同一 URL 只发一次）
+  /// 正在加载的请求（同一本书的同一 URL 只发一次）
   static final Map<String, Future<ui.Image?>> _inFlight = {};
 
   /// 已解码的图片
   static final Map<String, ui.Image> _decoded = {};
 
+  /// 正在被 Widget 持有的图片引用数；淘汰时不能 dispose 仍被引用的图片。
+  static final Map<String, int> _retained = {};
+
+  /// 已从主缓存淘汰、但仍被 Widget 持有的图片。
+  static final Map<String, ui.Image> _evicted = {};
+
   /// 解码缓存上限：一页图片通常十几张，留几页余量即可
   static const int _maxDecoded = 60;
 
+  /// 缓存 key 必须包含书标识：同一 src 在不同书/书源可能对应不同图片。
+  static String keyOf(String src, Book book) => '${book.bookUrl}|$src';
+
   /// 已解码的图片（未加载完返回 null）
-  static ui.Image? cached(String src) => _decoded[src];
+  static ui.Image? cached(String src, {String? bookUrl}) =>
+      _decoded[bookUrl == null ? src : '$bookUrl|$src'];
+
+  /// Widget 持有图片期间调用，避免淘汰时释放正在显示的 ui.Image。
+  static ui.Image? retain(String src, {required Book book}) {
+    final key = keyOf(src, book);
+    final image = _decoded[key] ?? _evicted[key];
+    if (image == null) return null;
+    _retained[key] = (_retained[key] ?? 0) + 1;
+    return image;
+  }
+
+  /// Widget 释放图片时调用；引用归零后释放已淘汰的图片。
+  static void release(String src, {required Book book}) {
+    final key = keyOf(src, book);
+    final remaining = (_retained[key] ?? 1) - 1;
+    if (remaining > 0) {
+      _retained[key] = remaining;
+      return;
+    }
+    _retained.remove(key);
+    final evicted = _evicted.remove(key);
+    evicted?.dispose();
+  }
 
   /// 加载并解码；失败返回 null（不抛，避免拖垮绘制）
   ///
@@ -39,16 +71,17 @@ class ReadImageLoader {
   ///
   /// Referer 取 [book].origin：图床普遍校验防盗链，缺了就是 403。
   static Future<ui.Image?> load(String src, {required Book book}) {
-    final hit = _decoded[src];
+    final key = keyOf(src, book);
+    final hit = _decoded[key];
     if (hit != null) return Future.value(hit);
 
-    return _inFlight.putIfAbsent(src, () async {
+    return _inFlight.putIfAbsent(key, () async {
       try {
         final bytes = await _loadBytes(src, book);
         if (bytes == null) return null;
         final image = await _decode(bytes);
         if (image == null) return null;
-        _decoded[src] = image;
+        _decoded[key] = image;
         _trim();
         return image;
       } catch (_) {
@@ -56,7 +89,7 @@ class ReadImageLoader {
       } finally {
         // 用 removeWhere：Map.remove 返回被移除的 Future，
         // 直接当语句会被 lint 判成「Future 未 await」
-        _inFlight.removeWhere((key, _) => key == src);
+        _inFlight.removeWhere((candidate, _) => candidate == key);
       }
     });
   }
@@ -104,9 +137,26 @@ class ReadImageLoader {
     if (_decoded.length <= _maxDecoded) return;
     final keys = _decoded.keys.take(_decoded.length - _maxDecoded).toList();
     for (final key in keys) {
-      _decoded.remove(key);
+      final image = _decoded.remove(key);
+      if (image == null) continue;
+      if ((_retained[key] ?? 0) > 0) {
+        _evicted[key] = image;
+      } else {
+        image.dispose();
+      }
     }
   }
 
-  static void clear() => _decoded.clear();
+  /// 清掉全部解码缓存；仍被持有的图片延后到 release 时释放。
+  static void clear() {
+    for (final entry in _decoded.entries) {
+      if ((_retained[entry.key] ?? 0) > 0) {
+        _evicted[entry.key] = entry.value;
+      } else {
+        entry.value.dispose();
+      }
+    }
+    _decoded.clear();
+    _inFlight.clear();
+  }
 }

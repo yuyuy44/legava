@@ -31,6 +31,57 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('图片缓存按书隔离并安全释放', () {
+    final loader = File('lib/helpers/read/read_image_loader.dart')
+        .readAsStringSync();
+    expect(loader.contains('String keyOf(String src, Book book)'), isTrue);
+    expect(loader.contains('image.dispose();'), isTrue);
+    expect(loader.contains('static ui.Image? retain('), isTrue);
+    expect(loader.contains('static void release('), isTrue);
+
+    final column = File(
+      'lib/view_models/read/page/entities/column/image_column.dart',
+    ).readAsStringSync();
+    expect(column.contains('final String? bookUrl;'), isTrue);
+    expect(
+      column.contains('ReadImageLoader.cached(src, bookUrl: bookUrl)'),
+      isTrue,
+    );
+  });
+
+  test('目录搜索使用代次保护且刷新清空标题映射', () {
+    final vm = File('lib/ui/book/toc/toc_view_model.dart').readAsStringSync();
+    expect(vm.contains('int _searchGeneration = 0;'), isTrue);
+    expect(vm.contains('final generation = ++_searchGeneration;'), isTrue);
+    expect(vm.contains('if (generation != _searchGeneration) return;'), isTrue);
+    expect(vm.contains('displayTitleMap: const {},'), isTrue);
+  });
+
+  test('位图缓存设置即时生效且路径判断跨平台', () {
+    final config = File('lib/ui/config/other_config_fragment.dart')
+        .readAsStringSync();
+    expect(
+      config.contains('ImageProviderManager.updateCacheSize(value)'),
+      isTrue,
+    );
+    final provider = File('lib/models/image_provider.dart').readAsStringSync();
+    expect(
+      provider.contains('currentSizeBytes > imageCache.maximumSizeBytes'),
+      isTrue,
+    );
+    final utils = File('lib/utils/file_utils.dart').readAsStringSync();
+    expect(utils.contains('static bool isAbsolutePath(String path)'), isTrue);
+    expect(utils.contains("RegExp(r'^[A-Za-z]:[\\\\/]')"), isTrue);
+    final cover = File('lib/models/book_cover.dart').readAsStringSync();
+    expect(cover.contains('FileUtils.isAbsolutePath(path)'), isTrue);
+  });
+
+  test('文件缓存以 UTF-8 写入文本', () {
+    final cache = File('lib/helpers/cache_manager.dart').readAsStringSync();
+    expect(cache.contains('utf8.encode(value)'), isTrue);
+    expect(cache.contains('value.codeUnits'), isFalse);
+  });
+
   test('WebSocket 搜索连接使用独立搜索状态', () {
     final src = File('lib/web/socket/book_search_websocket.dart')
         .readAsStringSync();

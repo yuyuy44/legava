@@ -13,6 +13,7 @@ import 'dart:io'; // Platform（iOS 隐藏自动检查更新开关）
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:legava/models/image_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/constants/prefer_key.dart';
@@ -33,6 +34,7 @@ import 'package:legava/ui/widget/code/code_view.dart'; // 编辑器主题表
 
 import '../video/video_settings_dialog.dart'; // 视频播放设置
 import 'check_source_config_dialog.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'other_config_fragment_parts.dart';
@@ -487,6 +489,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               setState(() {
                 AppConfig.instance.bitmapCacheSize = value;
               });
+              unawaited(ImageProviderManager.updateCacheSize(value));
             },
           ),
         ),
