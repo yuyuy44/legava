@@ -798,9 +798,32 @@ void _workerMain(Map<String, dynamic> init) {
 
   // Timer 轮询命令而不是同步 sleep 循环：worker 的 Dart 事件循环必须保持
   // 可用，否则 JsWebApis 的 fetch / setTimeout 会全部失效。
-  Timer.periodic(const Duration(milliseconds: 1), (timer) {
+  //
+  // 空闲时必须降频：1ms 常驻轮询 = 1000 wakeups/秒，iOS 上限 150/秒，
+  // 真机实测触发 wakeups_resource 超限并拖慢主线程（表现为拖入卡死）。
+  const fastPoll = Duration(milliseconds: 1);
+  const idlePoll = Duration(milliseconds: 25);
+  var idleTicks = 0;
+  var pollInterval = fastPoll;
+  late Timer pollTimer;
+  late void Function() pollOnce;
+  void setInterval(Duration next) {
+    if (pollInterval == next) return;
+    pollInterval = next;
+    pollTimer.cancel();
+    pollTimer = Timer.periodic(next, (_) => pollOnce());
+  }
+
+  pollOnce = () {
     final command = IsolateGate.takeCommand(commandAddress);
-    if (command == null) return;
+    if (command == null) {
+      // 连续空轮询后降频；有命令时立刻恢复 1ms 保证求值响应。
+      // Dart Timer 没有 change()，只能取消重建。
+      if (++idleTicks > 20) setInterval(idlePoll);
+      return;
+    }
+    idleTicks = 0;
+    setInterval(fastPoll);
     Map<dynamic, dynamic> message;
     try {
       message = jsonDecode(command) as Map;
@@ -808,7 +831,7 @@ void _workerMain(Map<String, dynamic> init) {
       return;
     }
     if (message['op'] == 'close') {
-      timer.cancel();
+      pollTimer.cancel();
       for (final runtime in runtimes.values) {
         try {
           runtime.dispose();
@@ -960,5 +983,7 @@ void _workerMain(Map<String, dynamic> init) {
         }),
       );
     }
-  });
+  };
+
+  pollTimer = Timer.periodic(fastPoll, (_) => pollOnce());
 }

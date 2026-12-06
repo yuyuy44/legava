@@ -22,4 +22,12 @@ void main() {
     expect(src.contains('8192'), isTrue);
     expect(src.contains('Uint8List.sublistView(bytes, 0, 8192)'), isTrue);
   });
+
+  test('worker空闲时降频轮询，避免iOS wakeups超限', () {
+    final src = File('lib/utils/js_engine/worker_js_evaluator.dart')
+        .readAsStringSync();
+    expect(src.contains('const idlePoll = Duration(milliseconds: 25)'), isTrue);
+    expect(src.contains('if (++idleTicks > 20) setInterval(idlePoll)'), isTrue);
+    expect(src.contains('setInterval(fastPoll)'), isTrue);
+  });
 }
