@@ -562,10 +562,9 @@ packages:
   file_drop:
     dependency: "direct main"
     description:
-      name: file_drop
-      sha256: "168b4b019cf1544db7302db5effb28ebc6b46ca0944c1c264758a906ddb69ebb"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
+      path: "third_party/file_drop"
+      relative: true
+    source: path
     version: "1.0.1"
   file_selector_linux:
     dependency: transitive

@@ -220,7 +220,11 @@ dependencies:
 
   # ==================== 远程同步 ====================
   webdav_client_plus: ^3.0.1 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
-  file_drop: ^1.0.1 # 文件拖放导入（零外部依赖，跨平台，避免 cross_file/code_assets 冲突）
+  # 本地 fork：iOS 纯文本拖入（Shu 等只注册 public.plain-text 的源）会
+  # 走 DropStringItem，上游丢掉 suggestedName 导致本端无法按文件名落盘。
+  # 改动：Swift .string 分支透传 name、Dart DropStringItem 支持 name。
+  file_drop:
+    path: third_party/file_drop
   pip_kit: ^1.0.2
   zxing2: ^0.2.4
   flutter_qjs_next: 1.5.2
