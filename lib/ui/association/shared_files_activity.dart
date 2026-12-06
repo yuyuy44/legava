@@ -25,9 +25,17 @@ import '../../utils/app_toast.dart';
 
 /// 分享文件接收页
 class SharedFilesActivity extends ConsumerStatefulWidget {
-  const SharedFilesActivity({super.key, required this.uris});
+  const SharedFilesActivity({
+    super.key,
+    required this.uris,
+    this.cleanupOnExit = false,
+  });
 
   final List<String> uris;
+
+  /// uris 是本端预先复制到沙盒的临时副本（拖拽落盘 / iOS inbox），
+  /// 退出时清理，避免「取消不保存」仍在内部文件留下文件。
+  final bool cleanupOnExit;
 
   @override
   ConsumerState<SharedFilesActivity> createState() => _SharedFilesActivityState();
@@ -108,7 +116,24 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
   @override
   void dispose() {
     _folderController.dispose();
+    // 拖拽落盘 / iOS inbox 都是本端预先复制的临时副本。窗口退出时文件已
+    // 读完（导入/保存都另写了目标位置），清掉它们，否则「取消不保存」
+    // 也会在内部 import 目录留下文件并永久堆积。
+    if (widget.cleanupOnExit) {
+      for (final uri in widget.uris) {
+        unawaited(_deleteTempFile(uri));
+      }
+    }
     super.dispose();
+  }
+
+  Future<void> _deleteTempFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // 清理失败不影响主流程（下次启动可再清）
+    }
   }
 
   /// 读取分享文件的字节：Android content:// 走 SAF，iOS/桌面普通路径

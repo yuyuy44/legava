@@ -786,30 +786,34 @@ class LocalBookUtils {
             '$userScript\nJSON.stringify({author: author, name: name})';
 
         // 创建 JS 引擎并执行脚本（对应原项目 RhinoScriptEngine.eval）
+        // 必须用 finally 释放：脚本抛错（如结果非 JSON）时若只靠成功路径的
+        // dispose，原生 QuickJS runtime 会持续泄漏，iOS 上被 Jetsam 杀进程
+        // 表现为拖入某些文件就闪退。
         final manager = await JsEngineManager.create();
-        final engine = manager.createEngine('bookImport');
+        try {
+          final engine = manager.createEngine('bookImport');
 
-        // 注入 src 变量（文件名）
-        engine.evaluate('var src = ${jsonEncode(tempFileName)};');
+          // 注入 src 变量（文件名）
+          engine.evaluate('var src = ${jsonEncode(tempFileName)};');
 
-        // 执行脚本
-        final result = engine.evaluate(jsCode);
+          // 执行脚本
+          final result = engine.evaluate(jsCode);
 
-        // 解析 JSON 结果（对应原项目 GSON.fromJsonObject）
-        final jsonResult = jsonDecode(result.stringResult);
+          // 解析 JSON 结果（对应原项目 GSON.fromJsonObject）
+          final jsonResult = jsonDecode(result.stringResult);
 
-        if (jsonResult is Map<String, dynamic>) {
-          name = jsonResult['name'] ?? '';
-          author = jsonResult['author'] ?? '';
+          if (jsonResult is Map<String, dynamic>) {
+            name = jsonResult['name'] ?? '';
+            author = jsonResult['author'] ?? '';
 
-          // 如果 author 长度等于 tempFileName 长度，说明没有提取到有效作者
-          if (author.length == tempFileName.length) {
-            author = '';
+            // 如果 author 长度等于 tempFileName 长度，说明没有提取到有效作者
+            if (author.length == tempFileName.length) {
+              author = '';
+            }
           }
+        } finally {
+          await manager.dispose();
         }
-
-        // 释放 JS 引擎
-        await manager.dispose();
       } catch (e) {
         AppLog().put('执行导入文件名规则出错', error: e);
         // 脚本执行失败，继续尝试正则匹配

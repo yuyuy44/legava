@@ -16,6 +16,8 @@ import 'package:file_drop/desktop_drop.dart';
 
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/book_import_helper.dart';
 
 /// 拖入书籍文件的容器
@@ -101,10 +103,17 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
   /// 必须在 onDrop 内 await 完成落盘：回调返回后插件会释放会话并删除
   /// 暂存文件（iOS/Android 皆是），异步脱离回调会导致 File 复制失败。
   Future<void> _handleDrop(DropDetails details) async {
-    if (_isImporting) return;
+    if (_isImporting || !mounted) return;
     setState(() => _isImporting = true);
     try {
       await _importDropped(details.files);
+    } catch (e, st) {
+      // 绝不让异常冒泡到插件 onDrop：插件会 FlutterError.reportError，
+      // release 下表现为拖入后闪退/无反应。记日志并给用户可见提示。
+      AppLog().put('拖入书籍处理异常: $e\n$st', error: e);
+      if (mounted) {
+        AppToast.showMessage(AppI18n.t('book_import_failed'));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -128,10 +137,9 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
 
     // 导入期间暂停数据库 watch 监听，避免读写锁竞争
     final notifier = ref.read(bookshelfViewModelProvider.notifier);
-    notifier.stopListening();
-
     var failCount = 0;
     try {
+      notifier.stopListening();
       for (final item in items) {
         if (!isSupportedBookFile(item.name)) continue;
         try {
@@ -141,8 +149,10 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
           } else {
             imported.add(saved);
           }
-        } catch (_) {
+        } catch (e, st) {
+          // 不能吞掉：否则表现为「拖入动画后无反应」，无从定位哪个文件失败
           failCount++;
+          AppLog().put('拖入单本失败 ${item.name}: $e\n$st', error: e);
         }
       }
     } finally {
@@ -182,6 +192,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     required List<String> unsupported,
     required int failCount,
   }) {
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     if (imported.isNotEmpty || failCount > 0) {
       messenger.showSnackBar(

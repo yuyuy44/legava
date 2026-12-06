@@ -100,7 +100,7 @@ class IosFileReceiver {
     // 按类型导入源/书/字体。多文件也只弹一个接收窗口。
     final location = Uri(
       path: '/sharedFiles',
-      queryParameters: {'uris': paths.join('\n')},
+      queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
     ).toString();
     unawaited(appRouter.push<void>(location));
   }

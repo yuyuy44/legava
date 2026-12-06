@@ -149,7 +149,10 @@ final GoRouter appRouter = GoRouter(
         final uris = raw.isEmpty
             ? const <String>[]
             : raw.split('\n').where((u) => u.isNotEmpty).toList();
-        return SharedFilesActivity(uris: uris);
+        // temp=1 表示 uris 是本端预先复制到沙盒的临时副本（拖拽落盘、
+        // iOS inbox），接收窗口退出时应清理；Android content:// 不标记。
+        final temp = state.uri.queryParameters['temp'] == '1';
+        return SharedFilesActivity(uris: uris, cleanupOnExit: temp);
       },
     ),
 

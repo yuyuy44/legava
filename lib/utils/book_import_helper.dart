@@ -97,7 +97,11 @@ Future<String> importBookFile(String filePath) async {
 /// 必须在拖放回调结束前用 saveTo 落盘（回调返回后插件会删除暂存目录）。
 /// 文件名取 item.name，避免 URI 路径没有扩展名时判定失败。
 Future<String?> importDroppedItem(FileDropItem item) async {
-  final name = item.name;
+  // iOS 拖入的 name 可能为空或含路径分隔符，直接 path.join 会生成非法路径
+  // 并在 saveTo 时崩溃；与 nonBook 拖入路径一致先做安全文件名处理。
+  final rawName = item.name.trim();
+  final safeName = rawName.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
+  final name = safeName.isEmpty ? 'dropped_book.txt' : safeName;
   final extension = path.extension(name).toLowerCase();
   if (!kSupportedBookExtensions.contains(extension.replaceFirst('.', ''))) {
     return null;

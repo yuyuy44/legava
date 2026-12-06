@@ -75,8 +75,16 @@
 				<string>public.json</string>
 				<string>com.adobe.pdf</string>
 				<string>org.idpf.epub-container</string>
+				<!-- 有系统 UTI 的类型必须列在这里：分享列表按 UTI 匹配，
+				     只在 CFBundleTypeExtensions 写扩展名不会让 TTF 等出现在
+				     其它 App 的分享候选里（实测字体分享看不到本应用）。 -->
+				<string>public.truetype-ttf-font</string>
+				<string>public.opentype-font</string>
+				<string>public.html</string>
+				<string>public.xml</string>
+				<string>com.pkware.zip-archive</string>
 			</array>
-			<!-- mobi/azw3 没有系统 UTI，用扩展名兜底 -->
+			<!-- mobi/azw3/umd/fb2/mhtml 没有系统 UTI，用扩展名兜底 -->
 			<key>CFBundleTypeExtensions</key>
 			<array>
 				<string>txt</string>

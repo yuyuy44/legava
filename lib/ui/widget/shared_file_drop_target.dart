@@ -43,7 +43,7 @@ Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) async {
     appRouter.push<void>(
       Uri(
         path: '/sharedFiles',
-        queryParameters: {'uris': paths.join('\n')},
+        queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
       ).toString(),
     ),
   );
@@ -123,7 +123,7 @@ class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
         appRouter.push<void>(
           Uri(
             path: '/sharedFiles',
-            queryParameters: {'uris': paths.join('\n')},
+            queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
           ).toString(),
         ),
       );
