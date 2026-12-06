@@ -203,6 +203,7 @@ class GutterBuilder {
 ///   this.moveSelectionToPreviousWord = const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true, shift: true),
 ///   this.lspCodeActions = const SingleActivator(LogicalKeyboardKey.period, control: true),
 ///   this.lspSignature = const SingleActivator(LogicalKeyboardKey.space, control: true, shift: true),
+///   this.showCompletions = const SingleActivator(LogicalKeyboardKey.space, control: true),
 ///   this.showFindBar = const SingleActivator(LogicalKeyboardKey.keyF, control: true),
 ///   this.showSearchAndReplaceBar = const SingleActivator(LogicalKeyboardKey.keyH, control: true),
 /// });
@@ -288,6 +289,13 @@ class CodeForgeKeyboardShortcuts {
   /// Shows [LSP signature help](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_signatureHelp) if available.
   /// Defaults to `Ctrl + Shift + space`
   final ShortcutActivator lspSignatureHelp;
+
+  /// Shows the LSP completion suggestions at the cursor position.
+  ///
+  /// Completions are also requested automatically while typing. This shortcut
+  /// lets the user open the suggestion popup on demand.
+  /// Defaults to `Ctrl + space`
+  final ShortcutActivator showCompletions;
 
   /// Show the word finder bar if provided.
   /// Defaults to `Ctrl + F`
@@ -376,6 +384,10 @@ class CodeForgeKeyboardShortcuts {
       LogicalKeyboardKey.space,
       control: true,
       shift: true,
+    ),
+    this.showCompletions = const SingleActivator(
+      LogicalKeyboardKey.space,
+      control: true,
     ),
     this.showFindBar = const SingleActivator(
       LogicalKeyboardKey.keyF,
@@ -467,5 +479,89 @@ class DiagnosticLine extends LspErrors {
     required super.severity,
     required super.range,
     required super.message,
+  });
+}
+
+/// All the `bool` flags/attributes that can change the [CodeForge] behaviour are organized into this single class.<br>
+/// override the `codeForgeFeatures` parameter in the [CodeForge] class to toggle/override feature flags.
+/// /// ```dart
+/// CodeForge(
+///   codeForgeFeatures: CodeForgeFeatures(
+///     // Your overrides
+///   )
+/// )
+/// ```
+class CodeForgeFeatures {
+  /// Whether the editor is in read-only mode.
+  ///
+  /// When true, the user cannot modify the text content.
+  final bool readOnly;
+
+  /// Whether to wrap long lines.
+  ///
+  /// When true, lines wrap at the editor boundary. When false,
+  /// horizontal scrolling is enabled.
+  final bool lineWrap;
+
+  /// Whether to automatically focus the editor when mounted.
+  final bool autoFocus;
+
+  /// Whether to enable the VSCode like minimap on the editor,
+  /// which mirrors editor operations. <br>
+  final bool enableMinimap;
+
+  /// Whether to enable code folding functionality.
+  ///
+  /// When true, fold icons appear in the gutter and code blocks
+  /// can be collapsed.
+  final bool enableFolding;
+
+  /// Whether to highlight matching brackets on placing cursor on one of them.
+  final bool enableBracketPairMatching;
+
+  /// Whether to show indentation guide lines.
+  ///
+  /// Displays vertical lines at each indentation level to help
+  /// visualize code structure.
+  final bool enableGuideLines;
+
+  /// Whether to show the gutter with line numbers.
+  final bool enableGutter;
+
+  /// Whether to show a divider line between gutter and content.
+  final bool enableGutterDivider;
+
+  /// Whether to enable local and non LSP autocomplete suggestions.
+  /// To control LSP suggestions, use the [capabilities] field of the [LspConfig].
+  /// [false] by default because, this may cause delay or jitter in large files.
+  final bool enableLocalSuggestions;
+
+  /// Whether to show auto completions in the OS virtual keyboard.
+  ///
+  /// Defaults to true.
+  final bool enableKeyboardSuggestions;
+
+  /// Use space instead of the `\t` character for tab key press.
+  final bool useSpaceAsTab;
+
+  /// If set to true, deleting the first line of a folded block will delete the entire folded region,
+  /// else only the first line gets deleted and the rest of the block stays safe.
+  /// Defauts to false.
+  final bool deleteFoldRangeOnDeletingFirstLine;
+
+  const CodeForgeFeatures({
+    this.readOnly = false,
+    this.autoFocus = false,
+    this.lineWrap = false,
+    this.enableMinimap = true,
+    this.enableFolding = true,
+    this.enableGuideLines = true,
+    this.enableBracketPairMatching = true,
+    this.enableLocalSuggestions = false,
+    this.enableKeyboardSuggestions = true,
+    this.useSpaceAsTab = false,
+    this.enableGutter = true,
+    this.enableGutterDivider = false,
+    this.deleteFoldRangeOnDeletingFirstLine = false,
   });
 }

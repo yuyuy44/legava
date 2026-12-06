@@ -585,6 +585,20 @@ class CodeForgeController implements DeltaTextInputClient {
     null,
   );
 
+  /// Used internally by the [CodeForge] widget. Use the `controller.hoverPanelWidth`
+  /// getter to access the hover panel width.
+  final ValueNotifier<(double?, bool)> hoverWidthNotifier = ValueNotifier((
+    null,
+    false,
+  ));
+
+  /// Used internally by the [CodeForge] widget. Use the `controller.hoverPanelHeight`
+  /// getter to access the hover panel height.
+  final ValueNotifier<(double, bool)> hoverHeightNotifier = ValueNotifier((
+    300,
+    false,
+  ));
+
   /// Whether the suggestions/completions are enabled or not.
   /// Includes both LSP and local word match suggestions.
   bool enableLocalSuggestions = false;
@@ -639,6 +653,21 @@ class CodeForgeController implements DeltaTextInputClient {
 
   /// Currently opened file.
   String? get openedFile => _openedFile;
+
+  /// The current width of the LSP hover panel. Changes if the user resizes the hover panel.
+  ///
+  /// if this getter returns `null`, which means the user hasn't changed the width. In that case,
+  /// width falls back to default value and which is calculated using the below method:
+  ///
+  /// `width = _isMobile ? screenWidth * 0.63 : screenWidth * 0.3;`
+  ///
+  /// /// Use the setter with the same name to set custom width.
+  double? get hoverPanelWidth => hoverWidthNotifier.value.$1;
+
+  /// The current height of the LSP hover panel. Changes if the user resizes the hover panel.
+  ///
+  /// Use the setter with the same name to set custom height.
+  double get hoverPanelHeight => hoverHeightNotifier.value.$1;
 
   VoidCallback? userCodeAction;
 
@@ -1152,6 +1181,26 @@ class CodeForgeController implements DeltaTextInputClient {
     selectedSuggestionNotifier.value = null;
     signatureNotifier.value = null;
     codeActionsNotifier.value = null;
+  }
+
+  /// Requests completion suggestions for the current cursor position.
+  ///
+  /// Completions are normally requested automatically while typing. Call this
+  /// to show them on demand, for example from a toolbar button or from the
+  /// [CodeForgeKeyboardShortcuts.showCompletions] shortcut (`Ctrl + Space` by
+  /// default).
+  ///
+  /// Does nothing until the LSP document has been opened. The result is
+  /// delivered through [suggestionsNotifier].
+  void showCompletions() {
+    if (!_lspReady || openedFile == null) return;
+
+    final position = selection.extentOffset.clamp(0, length);
+    final line = getLineAtOffset(position);
+    final character = position - getLineStartOffset(line);
+    final prefix = getCurrentWordPrefix(text, position);
+
+    _requestCompletions(prefix: prefix, line: line, character: character);
   }
 
   /// Accepts the currently selected suggestion and inserts it at the cursor position.
@@ -2345,6 +2394,16 @@ class CodeForgeController implements DeltaTextInputClient {
     _syncToConnection();
 
     notifyListeners();
+  }
+
+  /// Set custom height to the LSP hover overlay panel.
+  set hoverPanelHeight(double height) {
+    hoverHeightNotifier.value = (height, hoverHeightNotifier.value.$2);
+  }
+
+  /// Set custom width to the LSP hover overlay panel.
+  set hoverPanelWidth(double width) {
+    hoverWidthNotifier.value = (width, hoverWidthNotifier.value.$2);
   }
 
   /// Updates selection and syncs to text input connection for keyboard navigation.
@@ -5287,11 +5346,21 @@ class CodeForgeController implements DeltaTextInputClient {
 
     if (insertedText.length == 1) {
       final char = insertedText[0];
-      const pairs = {'(': ')', '{': '}', '[': ']', '"': '"', "'": "'"};
+      const pairs = {'(': ')', '{': '}', '[': ']'};
       final openers = pairs.keys.toSet();
       final closers = pairs.values.toSet();
 
-      if (openers.contains(char)) {
+      if (char == "'" || char == '"') {
+        if (offset < _rope.length &&
+            _rope.substring(offset - 1, offset + 1) == '$char$char') {
+          _selection = TextSelection.collapsed(offset: offset + 1);
+          notifyListeners();
+          return;
+        } else {
+          actualInsertedText = '$char$char';
+          actualSelection = TextSelection.collapsed(offset: offset + 1);
+        }
+      } else if (openers.contains(char)) {
         final closing = pairs[char]!;
         actualInsertedText = '$char$closing';
         actualSelection = TextSelection.collapsed(offset: offset + 1);

@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// 括号高亮对齐上游 TextMateColorScheme2 的半透明「选中括号」色。
 void main() {
   test('按亮暗套用上游色值，且用半透明填充', () {
-    expect(BracketPairStyle().style, PaintingStyle.fill);
+    // 12.2.0 修复了上游默认值误设为 fill 的问题；本端仍显式使用 fill，
+    // 对齐上游 TextMateColorScheme2 的半透明「选中括号」色。
+    expect(BracketPairStyle().style, PaintingStyle.stroke);
     final src = File('lib/ui/widget/code/code_view.dart').readAsStringSync();
     expect(src.contains('bracketPairStyle: BracketPairStyle('), isTrue);
     expect(src.contains('Color(0x60FFFFFF)'), isTrue, reason: '暗色 #60FFFFFF');

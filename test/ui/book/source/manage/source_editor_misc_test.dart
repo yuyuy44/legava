@@ -83,12 +83,7 @@ void main() {
     final activity = read(
       'lib/ui/book/source/manage/book_source_activity.dart',
     );
-    expect(
-      activity.contains(
-        'state.selectedSourceUrls.contains(',
-      ),
-      isTrue,
-    );
+    expect(activity.contains('state.selectedSourceUrls.contains('), isTrue);
     expect(activity.contains('visibleSelectedSources'), isTrue);
   });
 

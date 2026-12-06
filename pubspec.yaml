@@ -10,7 +10,7 @@ environment:
   # CI 用的是旧版本」这类问题。
   #
   # 升级 Flutter 后执行：dart tool/sync_flutter_version.dart
-  flutter: 3.50.1
+  flutter: 3.50.2
 
 dependencies:
   # ==================== Flutter SDK ====================
@@ -54,7 +54,7 @@ dependencies:
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
   # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
   # 属于平台能力依赖，必须显式声明。
-  sqlite3: ^3.9.2 # SQLite FFI
+  sqlite3: ^3.9.3 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.3
@@ -65,11 +65,11 @@ dependencies:
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  webview_all: ^1.5.2
+  webview_all: ^1.5.5
   # Android 平台专属设置（MixedContent 等）需要显式依赖，见官方安装文档
-  webview_all_android: ^1.5.2
+  webview_all_android: ^1.5.5
   # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
-  webview_all_windows: ^1.5.2
+  webview_all_windows: ^1.5.5
   # iOS/Android 同步 JS→Dart 桥候选；GitHub Actions 集成测试已验证同步返回。
   # 当前仅完成依赖共存，业务侧仍使用 webview_all + WebJsRpcBridge。
   dsbridge_flutter: 1.2.0
@@ -115,7 +115,7 @@ dependencies:
   super_sliver_list: ^0.4.1 # 高性能长列表（可变高度 + 按 index 跳转/动画）
 
   # 图片
-  cached_network_image: ^4.0.7 # 网络图片缓存
+  cached_network_image: ^4.1.1 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
   image: ^4.13.1 # 图片处理
   flutter_svg: ^2.5.1 # SVG 渲染（对应原项目 com.caverock.androidsvg）
@@ -197,7 +197,12 @@ dependencies:
   # framework 不含任何 FFI 桥接符号，**每次 evaluate() 都失败**
   # （"Failed to lookup symbol 'jsNewRuntime'"），即 iOS 端书源 JS 全不可用。
   # ==================== 代码编辑器 ====================
-  code_forge: ^11.8.0
+  # code_forge 12.2.0 的分叉：基于官方 12.2.0，保留两项本地修复：
+  # 1. 右键菜单使用 MaterialLocalizations，而不是硬编码英文；
+  # 2. 外部补全候选不由 CodeForge 拥有时，鼠标事件不清空 CodeView 的候选。
+  # 用直接 path 依赖而非 dependency_overrides，后续升级只需替换分叉内容。
+  code_forge:
+    path: third_party/code_forge
   re_highlight: ^0.0.3 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 音频歌词 ====================
@@ -214,7 +219,7 @@ dependencies:
   pretty_qr_code: ^3.6.0 # 二维码生成（高度可定制，活跃维护）
 
   # ==================== 远程同步 ====================
-  webdav_client_plus: ^3.0.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
+  webdav_client_plus: ^3.0.1 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
   file_drop: ^1.0.1 # 文件拖放导入（零外部依赖，跨平台，避免 cross_file/code_assets 冲突）
   pip_kit: ^1.0.2
   zxing2: ^0.2.4
@@ -232,12 +237,7 @@ dependency_overrides:
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
   # webdav_client_plus 2.0.0 亦依赖 ^7.0.1。二者无法共存，故必须 override。
   # 已验证：epub_plus 实际用到的 xml API 在 7.x 全部兼容（全量测试 3118 passed）。
-  xml: ^7.1.0
-  # code_forge 11.8.0 的选择菜单硬编码英文 Cut/Copy/Paste/Select All，
-  # 本地分叉仅将其替换为 MaterialLocalizations 文案，其余代码与 11.8.0 一致。
-  code_forge:
-    path: third_party/code_forge
-
+  xml: ^7.2.0
 dev_dependencies:
   # ==================== 测试 ====================
   flutter_test:

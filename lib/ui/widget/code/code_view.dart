@@ -233,7 +233,9 @@ class CodeViewState extends State<CodeView> {
         : selection.start;
     final end = selection.end < start ? start : selection.end;
     _controller.replaceRange(start, end, value);
-    _controller.selection = TextSelection.collapsed(offset: start + value.length);
+    _controller.selection = TextSelection.collapsed(
+      offset: start + value.length,
+    );
   }
 
   @override
@@ -645,19 +647,22 @@ class CodeViewState extends State<CodeView> {
           ? _plainLanguage
           : langLegado, // Legado 规则 + Dart(JS/JSON) 语法
       editorTheme: editorTheme,
-      readOnly: widget.disableEdit,
-      lineWrap: widget.lineWrap ?? AppConfig.instance.editAutoWrap,
-      // 补全由 CodeView 自己实现（见 _refreshSuggestions）：
-      // 内置的 enableLocalSuggestions 只有「文档词元」一层，且它每 200ms
-      // 会覆盖 suggestionsNotifier，与我们的成员表补全互相打架，故关闭。
-      enableLocalSuggestions: false,
-      // 关闭 VSCode 风格的代码小地图。
-      //
-      // 这是 code_forge 11.6.x 新增的功能（`enableMinimap`，默认 true），
-      // 不是渲染缺陷。它按整篇文本缩略绘制在右侧，宽度固定；
-      // 本项目的编辑器多是 2 行高的内联规则框，小地图既没有信息量，
-      // 还会挤压正文宽度、内容短时显示错乱。
-      enableMinimap: false,
+      // code_forge 12.x 将布尔开关集中到 CodeForgeFeatures。
+      codeForgeFeatures: CodeForgeFeatures(
+        readOnly: widget.disableEdit,
+        lineWrap: widget.lineWrap ?? AppConfig.instance.editAutoWrap,
+        // 补全由 CodeView 自己实现（见 _refreshSuggestions）：
+        // 内置的 enableLocalSuggestions 只有「文档词元」一层，且它每 200ms
+        // 会覆盖 suggestionsNotifier，与我们的成员表补全互相打架，故关闭。
+        enableLocalSuggestions: false,
+        // 关闭 VSCode 风格的代码小地图。
+        //
+        // 这是 code_forge 11.6.x 新增的功能（`enableMinimap`，默认 true），
+        // 不是渲染缺陷。它按整篇文本缩略绘制在右侧，宽度固定；
+        // 本项目的编辑器多是 2 行高的内联规则框，小地图既没有信息量，
+        // 还会挤压正文宽度、内容短时显示错乱。
+        enableMinimap: false,
+      ),
       // 默认关闭右侧「行号指示条」（ScrollbarDecoration 默认
       // showLineNumberIndicator=true、thickness=15）。调用方显式传
       // decoration 时以传入为准。
@@ -676,9 +681,22 @@ class CodeViewState extends State<CodeView> {
       innerPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       // 对齐上游 TextMateColorScheme2 的「选中括号」色：暗 #60FFFFFF / 亮 #60000000。
       // 上游在文字之后补绘高亮且无开关，本端同样用半透明填充、不设偏好。
-      bracketPairStyle: BracketPairStyle(
-        color: isDark ? const Color(0x60FFFFFF) : const Color(0x60000000),
-        style: PaintingStyle.fill,
+      // code_forge 12.x 将样式集中到 CodeForgeStyling。
+      codeForgeStyling: CodeForgeStyling(
+        bracketPairStyle: BracketPairStyle(
+          color: isDark ? const Color(0x60FFFFFF) : const Color(0x60000000),
+          style: PaintingStyle.fill,
+        ),
+        suggestionStyle: _suggestionStyle(isDark, fontSize),
+        textStyle: TextStyle(
+          fontFamily: 'monospace', // 等宽字体
+          fontSize: fontSize,
+          // 显式给行高：CodeForge 用 `fontSize × height` 计算行高
+          // （不设时默认 1.2），外部按同样的值才能算出精确高度，
+          // 否则不是裁掉最后一行就是底下留一条空白。
+          height: 1.45,
+          color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
+        ),
       ),
       // 候选弹层配色。
       //
@@ -691,16 +709,6 @@ class CodeViewState extends State<CodeView> {
       // 不渲染任何 UI（Ctrl+F 看起来「没反应」）。这里给出搜索条。
       finderBuilder: (context, findController) =>
           _CodeFinderBar(findController: findController),
-      suggestionStyle: _suggestionStyle(isDark, fontSize),
-      textStyle: TextStyle(
-        fontFamily: 'monospace', // 等宽字体
-        fontSize: fontSize,
-        // 显式给行高：CodeForge 用 `fontSize × height` 计算行高
-        // （不设时默认 1.2），外部按同样的值才能算出精确高度，
-        // 否则不是裁掉最后一行就是底下留一条空白。
-        height: 1.45,
-        color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF383A42),
-      ),
     );
 
     if (!widget.enableKeyboardShortcuts || widget.disableEdit) {

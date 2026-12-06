@@ -67,6 +67,36 @@ class CodeForge extends StatefulWidget {
   /// If not provided, an internal controller will be created.
   final CodeForgeController? controller;
 
+  /// override the `codeForgeFeatures` parameter in the [CodeForge] class to toggle/override `bool` feature flags,
+  /// such as `readOnly`, `autoFocus`, `enableGutter`, etc.
+  ///```dart
+  /// CodeForge(
+  ///   codeForgeFeatures: CodeForgeFeatures(
+  ///     // Your overrides
+  ///   )
+  /// )
+  ///```
+  final CodeForgeFeatures codeForgeFeatures;
+
+  /// override the `codeForgeStyling` parameter in the [CodeForge] class to customize various parts of the editor.
+  ///```dart
+  /// CodeForge(
+  ///   codeForgeStyling: CodeForgeStyling(
+  ///     // Your styles
+  ///   )
+  /// )
+  /// ```
+  final CodeForgeStyling codeForgeStyling;
+
+  /// The opacity of the background color.<br>
+  /// Falls in the range [0-255].<br>
+  ///
+  /// - 0 - Fully transparent<br>
+  /// - 255 - Fully opaque<br>
+  ///
+  /// Defaults to 255.
+  final int backgroundOpacity;
+
   /// The finder controller for managing search functionality.
   ///
   /// If not provided, an internal finder controller will be created.
@@ -82,10 +112,8 @@ class CodeForge extends StatefulWidget {
   /// Uses VS2015 dark theme by default if not specified.
   final Map<String, TextStyle>? editorTheme;
 
-  /// The programming language mode for syntax highlighting.
-  ///
-  /// Determines which language syntax rules to apply. Uses Python mode
-  /// by default if not specified.
+  /// The programming language mode for syntax highlighting.<br>
+  /// Determines which language syntax rules to apply.
   final Mode? language;
 
   /// Additional language modes registered in the same highlighter instance.
@@ -98,29 +126,6 @@ class CodeForge extends StatefulWidget {
   ///
   /// If not provided, an internal focus node will be created.
   final FocusNode? focusNode;
-
-  /// The base text style for the editor content.
-  ///
-  /// Defines the font family, size, and other text properties.
-  final TextStyle? textStyle;
-
-  /// The text style for ghost text (inline suggestions).
-  ///
-  /// This style is applied to the semi-transparent suggestion text
-  /// that appears inline. Ghost text is set via the controller's
-  /// `setGhostText()` method. If not specified, defaults to the
-  /// editor's base text style with reduced opacity.
-  ///
-  /// Example:
-  /// ```dart
-  /// CodeForge(
-  ///   ghostTextStyle: TextStyle(
-  ///     color: Colors.grey.withOpacity(0.5),
-  ///     fontStyle: FontStyle.italic,
-  ///   ),
-  /// )
-  /// ```
-  final TextStyle? ghostTextStyle;
 
   /// Customize the scroll appearance.
   /// Currently included vertical scrollbar only.
@@ -159,36 +164,6 @@ class CodeForge extends StatefulWidget {
   /// Using the same shortcut on multiple operations may causes undefined behaviour.**
   final CodeForgeKeyboardShortcuts keyboardShotcuts;
 
-  /// Styling options for the minimap.
-  final MinimapStyle? minimapStyle;
-
-  /// Styling options for text selection and cursor.
-  final CodeSelectionStyle? selectionStyle;
-
-  /// Can be used to build gutter with custom content instead of line numbers.
-  final GutterBuilder? gutterBuilder;
-
-  /// Styling options for the gutter (line numbers and fold icons).
-  final GutterStyle? gutterStyle;
-
-  /// Styling options for the autocomplete suggestion popup.
-  final SuggestionStyle? suggestionStyle;
-
-  /// Builds custom content for each LSP completion suggestion.
-  ///
-  /// When null, the default completion row is used, including the built-in
-  /// type icons backed by the icon fonts declared in `pubspec.yaml`.
-  final LspSuggestionBuilder? lspSuggestionBuilder;
-
-  /// Styling options for hover documentation popup.
-  final HoverDetailsStyle? hoverDetailsStyle;
-
-  /// Styling options for search match highlighting.
-  final MatchedWordStyle? matchedWordStyle;
-
-  /// The styling applied to the pair of brackets when selected.
-  final BracketPairStyle? bracketPairStyle;
-
   /// The file path for LSP features.
   ///
   /// Required when using LSP integration to identify the document.
@@ -217,52 +192,6 @@ class CodeForge extends StatefulWidget {
   /// the controller.
   final String? initialText;
 
-  /// Whether the editor is in read-only mode.
-  ///
-  /// When true, the user cannot modify the text content.
-  final bool readOnly;
-
-  /// Whether to wrap long lines.
-  ///
-  /// When true, lines wrap at the editor boundary. When false,
-  /// horizontal scrolling is enabled.
-  final bool lineWrap;
-
-  /// Whether to automatically focus the editor when mounted.
-  final bool autoFocus;
-
-  /// Whether to enable the VSCode like minimap on the editor,
-  /// which mirrors editor operations. <br>
-  final bool enableMinimap;
-
-  /// Whether to enable code folding functionality.
-  ///
-  /// When true, fold icons appear in the gutter and code blocks
-  /// can be collapsed.
-  final bool enableFolding;
-
-  /// Whether to show indentation guide lines.
-  ///
-  /// Displays vertical lines at each indentation level to help
-  /// visualize code structure.
-  final bool enableGuideLines;
-
-  /// Whether to show the gutter with line numbers.
-  final bool enableGutter;
-
-  /// Whether to show a divider line between gutter and content.
-  final bool enableGutterDivider;
-
-  /// Whether to enable local and non LSP autocomplete suggestions.
-  /// To control LSP suggestions, use the [capabilities] field of the [LspConfig].
-  /// [false] by default because, this may cause delay or jitter in large files.
-  final bool enableLocalSuggestions;
-
-  /// Whether to show auto completions in the OS virtual keyboard.
-  ///
-  /// Defaults to true.
-  final bool enableKeyboardSuggestions;
-
   /// The type of the virtual keyboard that will used by the [CodeForge].
   ///
   /// Defaults to [TextInputType.multiline]
@@ -282,9 +211,6 @@ class CodeForge extends StatefulWidget {
   /// or 2 if using space, by setting the [useSpaceAsTab] to `true`
   final int? tabSize;
 
-  /// Use space instead of the `\t` character for tab key press.
-  final bool useSpaceAsTab;
-
   /// A list of custom code snippets that appear in the suggestion popup.
   ///
   /// Each [CustomCodeSnippet] defines a label (shown in the popup), the code
@@ -299,10 +225,14 @@ class CodeForge extends StatefulWidget {
   /// Include custom items in the context menu (The menu appearson right click).
   final List<CustomContextMenu>? customContextMenuItems;
 
-  /// If set to true, deleting the first line of a folded block will delete the entire folded region,
-  /// else only the first line gets deleted and the rest of the block stays safe.
-  /// Defauts to false.
-  final bool deleteFoldRangeOnDeletingFirstLine;
+  /// Can be used to build gutter with custom content instead of line numbers.
+  final GutterBuilder? gutterBuilder;
+
+  /// Builds custom content for each LSP completion suggestion.
+  ///
+  /// When null, the default completion row is used, including the built-in
+  /// type icons backed by the icon fonts declared in `pubspec.yaml`.
+  final LspSuggestionBuilder? lspSuggestionBuilder;
 
   /// Builder for a custom Finder widget.
   ///
@@ -318,12 +248,14 @@ class CodeForge extends StatefulWidget {
   final int _tabSize;
 
   /// Creates a [CodeForge] code editor widget.
-  const CodeForge({
+  CodeForge({
     super.key,
     this.controller,
     this.undoController,
     this.editorTheme,
     this.language,
+    this.codeForgeFeatures = const CodeForgeFeatures(),
+    this.codeForgeStyling = const CodeForgeStyling(),
     this.filePath,
     this.fileUrl,
     this.initialText,
@@ -332,41 +264,60 @@ class CodeForge extends StatefulWidget {
     this.verticalScrollController,
     this.horizontalScrollController,
     this.verticalScrollPhysics = const ClampingScrollPhysics(),
-    this.textStyle,
     this.innerPadding,
+    this.backgroundOpacity = 255,
     this.keyboardShotcuts = const CodeForgeKeyboardShortcuts(),
     this.customCodeSnippets,
     this.customContextMenuItems,
-    this.readOnly = false,
-    this.autoFocus = false,
-    this.lineWrap = false,
-    this.enableMinimap = true,
-    this.enableFolding = true,
-    this.enableGuideLines = true,
-    this.enableLocalSuggestions = false,
-    this.enableKeyboardSuggestions = true,
     this.tabSize,
-    this.useSpaceAsTab = false,
-    this.enableGutter = true,
-    this.enableGutterDivider = false,
     this.keyboardType = TextInputType.multiline,
     this.textDirection = TextDirection.ltr,
-    this.deleteFoldRangeOnDeletingFirstLine = false,
-    this.minimapStyle,
-    this.selectionStyle,
-    this.gutterStyle,
-    this.gutterBuilder,
     this.scrollbarDecoration,
-    this.ghostTextStyle,
-    this.suggestionStyle,
+    this.gutterBuilder,
     this.lspSuggestionBuilder,
-    this.hoverDetailsStyle,
-    this.matchedWordStyle,
-    this.bracketPairStyle,
     this.extraLanguages = const [],
     this.finderBuilder,
     this.findController,
-  }) : _tabSize = tabSize ?? (useSpaceAsTab ? 2 : 1);
+  }) : _tabSize = tabSize ?? (codeForgeFeatures.useSpaceAsTab ? 2 : 1);
+
+  /// Use [CodeForge] as a powerful alternative to the default[TextField], without any IDE features.
+  CodeForge.plainTextField({
+    super.key,
+    this.controller,
+    this.undoController,
+    this.editorTheme,
+    this.language,
+    this.codeForgeFeatures = const CodeForgeFeatures(
+      enableGutter: false,
+      enableGuideLines: false,
+      enableFolding: false,
+      enableMinimap: false,
+      enableBracketPairMatching: false,
+    ),
+    this.codeForgeStyling = const CodeForgeStyling(),
+    this.filePath,
+    this.fileUrl,
+    this.initialText,
+    this.fileUri,
+    this.focusNode,
+    this.verticalScrollController,
+    this.horizontalScrollController,
+    this.verticalScrollPhysics = const ClampingScrollPhysics(),
+    this.innerPadding,
+    this.backgroundOpacity = 255,
+    this.keyboardShotcuts = const CodeForgeKeyboardShortcuts(),
+    this.customCodeSnippets,
+    this.customContextMenuItems,
+    this.tabSize,
+    this.keyboardType = TextInputType.multiline,
+    this.textDirection = TextDirection.ltr,
+    this.scrollbarDecoration,
+    this.gutterBuilder,
+    this.lspSuggestionBuilder,
+    this.extraLanguages = const [],
+    this.finderBuilder,
+    this.findController,
+  }) : _tabSize = tabSize ?? (codeForgeFeatures.useSpaceAsTab ? 2 : 1);
 
   @override
   State<CodeForge> createState() => _CodeForgeState();
@@ -414,6 +365,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
   ));
   final ValueNotifier<int> _scrollbarLineNumberIndicator = ValueNotifier(1);
   final ValueNotifier<int> _minimapSelectionRevision = ValueNotifier(0);
+  final ValueNotifier<bool> _hoverScrollNotifier = ValueNotifier(false);
   final _isMobile =
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
@@ -422,6 +374,9 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
   final Map<String, String> _suggestionDetailsCache = {};
   final _isMac = defaultTargetPlatform == TargetPlatform.macOS;
   final GlobalKey _codeFieldKey = GlobalKey();
+  final GlobalKey _editorViewportKey = GlobalKey();
+  final OverlayPortalController _suggestionPortal = OverlayPortalController();
+  final OverlayPortalController _hoverPortal = OverlayPortalController();
   final ScrollController _minimapScrollCtrl = ScrollController();
   TextInputConnection? _connection;
   StreamSubscription? _lspResponsesSubscription;
@@ -473,11 +428,13 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     _editorTheme = widget.editorTheme ?? lightfairTheme;
     _language = widget.language ?? Mode();
     _suggestionNotifier = _controller.suggestionsNotifier;
+    _suggestionNotifier.addListener(_syncSuggestionPortal);
     _prevSnippetTextLength = _controller.text.length;
     _diagnosticsNotifier = _controller.diagnosticsNotifier;
     _lspActionNotifier = _controller.codeActionsNotifier;
     _lspSignatureNotifier = _controller.signatureNotifier;
     _hoverNotifier = ValueNotifier(null);
+    _hoverNotifier.addListener(_syncHoverPortal);
     _hoverContentNotifier = ValueNotifier(null);
     _aiNotifier = ValueNotifier(null);
     _aiOffsetNotifier = ValueNotifier(null);
@@ -485,15 +442,17 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     _selectionActiveNotifier = ValueNotifier(false);
     _isHoveringPopup = ValueNotifier<bool>(false);
     _controller.userCodeAction = _fetchCodeActionsForCurrentPosition;
-    _selectionStyle = widget.selectionStyle ?? CodeSelectionStyle();
-    _bracketPairStyle = widget.bracketPairStyle ?? BracketPairStyle();
+    _selectionStyle =
+        widget.codeForgeStyling.selectionStyle ?? CodeSelectionStyle();
+    _bracketPairStyle =
+        widget.codeForgeStyling.bracketPairStyle ?? BracketPairStyle();
     _undoRedoController = widget.undoController ?? UndoRedoController();
     _fileUrl = widget.fileUrl;
     _syntaxHighlighter = SyntaxHighlighter(
       language: _language,
       extraLanguages: widget.extraLanguages,
       editorTheme: _editorTheme,
-      baseTextStyle: widget.textStyle,
+      baseTextStyle: widget.codeForgeStyling.textStyle,
       languageId: _controller.lspConfig?.languageId,
       documentText: _controller.text,
     );
@@ -541,17 +500,18 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
       return filePath;
     })();
 
-    _readOnly = widget.readOnly;
+    _readOnly = widget.codeForgeFeatures.readOnly;
     _deleteFoldRangeOnDeletingFirstLine =
-        widget.deleteFoldRangeOnDeletingFirstLine;
+        widget.codeForgeFeatures.deleteFoldRangeOnDeletingFirstLine;
     _controller.setUndoController(_undoRedoController);
-    _controller.enableLocalSuggestions = widget.enableLocalSuggestions;
+    _controller.enableLocalSuggestions =
+        widget.codeForgeFeatures.enableLocalSuggestions;
     _controller.deleteFoldRangeOnDeletingFirstLine =
         _deleteFoldRangeOnDeletingFirstLine;
 
-    if (widget.readOnly && !_controller.readOnly) {
+    if (widget.codeForgeFeatures.readOnly && !_controller.readOnly) {
       _controller.readOnly = true;
-    } else if (_controller.readOnly && !widget.readOnly) {
+    } else if (_controller.readOnly && !widget.codeForgeFeatures.readOnly) {
       _readOnly = true;
     }
 
@@ -559,8 +519,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
       _controller.tabSize = widget._tabSize;
     }
 
-    if (widget.useSpaceAsTab != _controller.useSpaceAsTab) {
-      _controller.useSpaceAsTab = widget.useSpaceAsTab;
+    if (widget.codeForgeFeatures.useSpaceAsTab != _controller.useSpaceAsTab) {
+      _controller.useSpaceAsTab = widget.codeForgeFeatures.useSpaceAsTab;
     }
 
     _scrollbarDecoration =
@@ -570,14 +530,16 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
           thickness: 15,
           lineNumberStyle: TextStyle(
             color: _editorTheme['root']?.backgroundColor ?? Colors.black,
-            fontSize: widget.textStyle?.fontSize ?? 14,
-            fontFamily: widget.textStyle?.fontFamily,
-            fontWeight: widget.textStyle?.fontWeight ?? FontWeight.bold,
+            fontSize: widget.codeForgeStyling.textStyle?.fontSize ?? 14,
+            fontFamily: widget.codeForgeStyling.textStyle?.fontFamily,
+            fontWeight:
+                widget.codeForgeStyling.textStyle?.fontWeight ??
+                FontWeight.bold,
           ),
         );
 
     _gutterStyle =
-        widget.gutterStyle ??
+        widget.codeForgeStyling.gutterStyle ??
         GutterStyle(
           lineNumberStyle: null,
           foldedIconColor: _editorTheme['root']?.color,
@@ -586,11 +548,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
         );
 
     _suggestionStyle =
-        widget.suggestionStyle ??
+        widget.codeForgeStyling.suggestionStyle ??
         SuggestionStyle(
           elevation: 8,
           textStyle: (() {
-            TextStyle style = widget.textStyle ?? TextStyle();
+            TextStyle style = widget.codeForgeStyling.textStyle ?? TextStyle();
             if (style.color == null) {
               style = style.copyWith(color: _editorTheme['root']!.color);
             }
@@ -621,16 +583,17 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
           variableIconColor: Color(0xFF61AFEF),
           keywordIconColor: Color(0xFFC678DD),
           labelTextStyle: TextStyle(
-            fontSize: widget.textStyle?.fontSize ?? 14,
+            fontSize: widget.codeForgeStyling.textStyle?.fontSize ?? 14,
             fontWeight: FontWeight.w500,
             color: _editorTheme['root']!.color,
           ),
           detailTextStyle: TextStyle(
-            fontSize: (widget.textStyle?.fontSize ?? 14) * 0.85,
+            fontSize:
+                (widget.codeForgeStyling.textStyle?.fontSize ?? 14) * 0.85,
             color: _editorTheme['root']!.color?.withAlpha(150),
           ),
           typeTextStyle: TextStyle(
-            fontSize: (widget.textStyle?.fontSize ?? 14) * 0.9,
+            fontSize: (widget.codeForgeStyling.textStyle?.fontSize ?? 14) * 0.9,
             fontStyle: FontStyle.italic,
             color: _editorTheme['root']!.color?.withAlpha(180),
           ),
@@ -646,7 +609,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
         );
 
     _hoverDetailsStyle =
-        widget.hoverDetailsStyle ??
+        widget.codeForgeStyling.hoverDetailsStyle ??
         HoverDetailsStyle(
           shape: BeveledRectangleBorder(
             side: BorderSide(
@@ -667,13 +630,10 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
           focusColor: Colors.blueAccent.withAlpha(50),
           hoverColor: Colors.grey.withAlpha(15),
           splashColor: Colors.blueAccent.withAlpha(50),
-          textStyle: (() {
-            TextStyle style = widget.textStyle ?? _editorTheme['root']!;
-            if (style.color == null) {
-              style = style.copyWith(color: _editorTheme['root']!.color);
-            }
-            return style;
-          })(),
+          textStyle: _editorTheme['root']!.copyWith(
+            backgroundColor: Colors.transparent,
+            fontWeight: .w500,
+          ),
         );
 
     _caretBlinkController = AnimationController(
@@ -696,23 +656,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     };
     _controller.semanticTokens.addListener(_semanticTokensListener);
 
-    _focusNode.addListener(() {
-      if (_focusNode.hasFocus && !_readOnly) {
-        if (_connection == null || !_connection!.attached) {
-          _connection = _attachImeConnection();
-
-          _controller.connection = _connection;
-        }
-        if (!_isMobile) _connection!.show();
-        _connection!.setEditingState(
-          _controller.currentTextEditingValue ??
-              TextEditingValue(
-                text: _controller.text,
-                selection: _controller.selection,
-              ),
-        );
-      }
-    });
+    _focusNode.addListener(_onFocusChanged);
 
     _controller.requestImeReset = _resetImeConnection;
 
@@ -816,6 +760,12 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
       }
     };
     _hoverNotifier.addListener(_hoverListener);
+    _hoverNotifier.addListener(() {
+      final hoverWidthNotifier = _controller.hoverWidthNotifier;
+      final hoverHeightNotifier = _controller.hoverHeightNotifier;
+      hoverWidthNotifier.value = (hoverWidthNotifier.value.$1, false);
+      hoverHeightNotifier.value = (hoverHeightNotifier.value.$1, false);
+    });
 
     _signatureListener = () {
       if (!mounted) return;
@@ -832,7 +782,10 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     _lspSignatureNotifier.addListener(_signatureListener);
 
     _isHoveringPopupListener = () {
-      if (!_isHoveringPopup.value && _hoverNotifier.value != null) {
+      if (!_isHoveringPopup.value &&
+          _hoverNotifier.value != null &&
+          !_controller.hoverWidthNotifier.value.$2 &&
+          !_controller.hoverHeightNotifier.value.$2) {
         _hoverNotifier.value = null;
       }
     };
@@ -907,7 +860,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateScrollbarLineNumberIndicator();
-      if (widget.autoFocus) {
+      if (widget.codeForgeFeatures.autoFocus) {
         _focusNode.requestFocus();
       } else {
         _connection = _attachImeConnection();
@@ -925,13 +878,31 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     });
   }
 
+  void _onFocusChanged() {
+    if (_focusNode.hasFocus && !_readOnly) {
+      if (_connection == null || !_connection!.attached) {
+        _connection = _attachImeConnection();
+
+        _controller.connection = _connection;
+      }
+      if (!_isMobile) _connection!.show();
+      _connection!.setEditingState(
+        _controller.currentTextEditingValue ??
+            TextEditingValue(
+              text: _controller.text,
+              selection: _controller.selection,
+            ),
+      );
+    }
+  }
+
   TextInputConnection _attachImeConnection() {
     return TextInput.attach(
       _controller,
       TextInputConfiguration(
-        readOnly: widget.readOnly,
+        readOnly: widget.codeForgeFeatures.readOnly,
         enableDeltaModel: true,
-        enableSuggestions: widget.enableKeyboardSuggestions,
+        enableSuggestions: widget.codeForgeFeatures.enableKeyboardSuggestions,
         inputType: widget.keyboardType,
         inputAction: TextInputAction.newline,
         autocorrect: false,
@@ -1335,8 +1306,9 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
   void didUpdateWidget(covariant CodeForge oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    final newTabSize = widget.tabSize ?? (widget.useSpaceAsTab ? 2 : 1);
-    _controller.useSpaceAsTab = widget.useSpaceAsTab;
+    final newTabSize =
+        widget.tabSize ?? (widget.codeForgeFeatures.useSpaceAsTab ? 2 : 1);
+    _controller.useSpaceAsTab = widget.codeForgeFeatures.useSpaceAsTab;
     _controller.tabSize = newTabSize;
 
     if (widget.language != oldWidget.language) {
@@ -1345,13 +1317,15 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     if (widget.editorTheme != oldWidget.editorTheme) {
       _editorTheme = widget.editorTheme ?? lightfairTheme;
     }
-    if (widget.readOnly != oldWidget.readOnly) {
-      _readOnly = widget.readOnly;
+    if (widget.codeForgeFeatures.readOnly !=
+        oldWidget.codeForgeFeatures.readOnly) {
+      _readOnly = widget.codeForgeFeatures.readOnly;
     }
   }
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
     _controller.removeListener(_controllerListener);
     _controller.semanticTokens.removeListener(_semanticTokensListener);
     _vscrollController.removeListener(_updateScrollbarLineNumberIndicator);
@@ -1365,6 +1339,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     );
     _controller.removeListener(_snippetSuggestionsListener);
     _suggestionNotifier.removeListener(_snippetNotifierListener);
+    _suggestionNotifier.removeListener(_syncSuggestionPortal);
+    _hoverNotifier.removeListener(_syncHoverPortal);
     _connection?.close();
     _lspResponsesSubscription?.cancel();
     _caretBlinkController.dispose();
@@ -1460,7 +1436,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     }
 
     final renderer = _codeFieldKey.currentContext?.findRenderObject();
-    if (widget.lineWrap && renderer is _CodeFieldRenderer) {
+    if (widget.codeForgeFeatures.lineWrap && renderer is _CodeFieldRenderer) {
       renderer.moveToWrappedLineStart(isShiftPressed: withShift);
     } else {
       _controller.pressHomeKey(isShiftPressed: withShift);
@@ -1473,7 +1449,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     }
 
     final renderer = _codeFieldKey.currentContext?.findRenderObject();
-    if (widget.lineWrap && renderer is _CodeFieldRenderer) {
+    if (widget.codeForgeFeatures.lineWrap && renderer is _CodeFieldRenderer) {
       renderer.moveToWrappedLineEnd(isShiftPressed: withShift);
     } else {
       _controller.pressEndKey(isShiftPressed: withShift);
@@ -1482,7 +1458,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
 
   void _moveVertical(bool down, bool withShift) {
     final renderer = _codeFieldKey.currentContext?.findRenderObject();
-    if (widget.lineWrap && renderer is _CodeFieldRenderer) {
+    if (widget.codeForgeFeatures.lineWrap && renderer is _CodeFieldRenderer) {
       renderer.moveVerticallyInWrappedText(
         down: down,
         isShiftPressed: withShift,
@@ -1881,6 +1857,944 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     );
   }
 
+  /// Shows or hides an overlay. [OverlayPortalController.show] and
+  /// [OverlayPortalController.hide] must not run while the tree is building, so
+  /// the change is deferred to the end of the current frame.
+  void _syncPortal(OverlayPortalController portal, bool visible) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (visible && !portal.isShowing) {
+        portal.show();
+      } else if (!visible && portal.isShowing) {
+        portal.hide();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _syncSuggestionPortal() {
+    _syncPortal(
+      _suggestionPortal,
+      _suggestionNotifier.value?.isNotEmpty ?? false,
+    );
+  }
+
+  void _syncHoverPortal() {
+    _syncPortal(_hoverPortal, _hoverNotifier.value != null);
+  }
+
+  Widget _buildSuggestionOverlay(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _offsetNotifier,
+      builder: (context, offset, child) {
+        if (offset.dy < 0 || offset.dx < 0) {
+          return SizedBox.shrink();
+        }
+        return ValueListenableBuilder(
+          valueListenable: _suggestionNotifier,
+          builder: (_, sugg, child) {
+            if (_aiNotifier.value != null) {
+              return SizedBox.shrink();
+            }
+            if (sugg == null || sugg.isEmpty) {
+              _sugSelIndex = 0;
+              _controller.currentlySelectedSuggestion = null;
+              return SizedBox.shrink();
+            }
+            final completionScrlCtrl = ScrollController();
+            final viewportRender = _editorViewportKey.currentContext
+                ?.findRenderObject();
+            if (viewportRender is! RenderBox || !viewportRender.hasSize) {
+              return const SizedBox.shrink();
+            }
+            final viewportOrigin = viewportRender.localToGlobal(Offset.zero);
+            final viewportRect = viewportOrigin & viewportRender.size;
+            final mediaQuery = MediaQuery.of(context);
+            final screenWidth = mediaQuery.size.width;
+            final screenHeight = mediaQuery.size.height;
+            final caret = viewportOrigin + offset;
+            final desiredWidth = screenWidth < 700
+                ? screenWidth * 0.63
+                : screenWidth * 0.3;
+            final suggestionWidth = min(
+              min(desiredWidth, 400.0),
+              viewportRect.width,
+            );
+            final itemExtent = _suggestionStyle.itemHeight ?? 24.0;
+            final estimatedHeight = min(sugg.length * itemExtent, 400.0);
+
+            double adjustedLeft = caret.dx;
+            if (adjustedLeft + suggestionWidth > viewportRect.right) {
+              adjustedLeft = viewportRect.right - suggestionWidth;
+            }
+            if (adjustedLeft < viewportRect.left) {
+              adjustedLeft = viewportRect.left;
+            }
+
+            final fontSize = widget.codeForgeStyling.textStyle?.fontSize ?? 14;
+            final spaceBelow = screenHeight - caret.dy - fontSize - 10;
+            final spaceAbove = caret.dy - 10;
+            final shouldPositionAbove =
+                estimatedHeight > spaceBelow && spaceAbove > estimatedHeight;
+
+            double top;
+            if (shouldPositionAbove) {
+              top = caret.dy - estimatedHeight - 10;
+            } else {
+              top = caret.dy + fontSize + 10;
+            }
+
+            return ValueListenableBuilder(
+              valueListenable: _controller.selectedSuggestionNotifier,
+              builder: (context, selected, child) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      width: suggestionWidth,
+                      top: top,
+                      left: adjustedLeft,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: 400,
+                          maxWidth: 400,
+                          minWidth: 70,
+                        ),
+                        child: Card(
+                          shape: _suggestionStyle.shape,
+                          elevation: _suggestionStyle.elevation,
+                          color: _suggestionStyle.backgroundColor,
+                          margin: EdgeInsets.zero,
+                          child: RawScrollbar(
+                            thumbVisibility: true,
+                            thumbColor: _editorTheme['root']!.color!.withAlpha(
+                              80,
+                            ),
+                            interactive: true,
+                            controller: _suggScrollController,
+                            child: ListView.builder(
+                              itemExtent: _suggestionStyle.itemHeight ?? 24.0,
+                              controller: _suggScrollController,
+                              padding: EdgeInsets.zero,
+                              shrinkWrap: true,
+                              itemCount: sugg.length,
+                              itemBuilder: (_, indx) {
+                                final item = sugg[indx];
+                                if ((item is LspCompletion) &&
+                                    (indx == _sugSelIndex ||
+                                        (_isMobile && _isMobileSuggActive))) {
+                                  final key = _getSuggestionCacheKey(item);
+                                  if (!_suggestionDetailsCache.containsKey(
+                                        key,
+                                      ) &&
+                                      _controller.lspConfig != null) {
+                                    (() async {
+                                      try {
+                                        final data = await _controller
+                                            .lspConfig!
+                                            .resolveCompletionItem(
+                                              item.completionItem,
+                                            );
+                                        final mdText =
+                                            "${data['detail'] ?? ''}\n${(() {
+                                              final doc = data['documentation'];
+                                              if (doc == null) {
+                                                return '';
+                                              }
+
+                                              if (doc is Map<String, dynamic> && doc.containsKey('value')) {
+                                                return doc['value'];
+                                              }
+
+                                              return doc;
+                                            })()}";
+                                        if (!mounted) return;
+                                        setState(() {
+                                          final edits =
+                                              data['additionalTextEdits'];
+                                          if (edits is List) {
+                                            try {
+                                              _extraText = edits
+                                                  .map(
+                                                    (e) =>
+                                                        Map<
+                                                          String,
+                                                          dynamic
+                                                        >.from(e as Map),
+                                                  )
+                                                  .toList();
+                                            } catch (_) {
+                                              _extraText = edits
+                                                  .cast<Map<String, dynamic>>();
+                                            }
+                                          } else {
+                                            _extraText = [];
+                                          }
+                                          _suggestionDetailsCache[key] = mdText;
+                                          _selectedSuggestionMd = mdText;
+                                        });
+                                      } catch (e) {
+                                        debugPrint(
+                                          "Completion Resolve failed: ${e.toString()}",
+                                        );
+                                      }
+                                    })();
+                                  } else if (_suggestionDetailsCache
+                                      .containsKey(key)) {
+                                    final cached = _suggestionDetailsCache[key];
+                                    if (_selectedSuggestionMd != cached) {
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                            if (!mounted) return;
+                                            setState(() {
+                                              _selectedSuggestionMd = cached;
+                                            });
+                                          });
+                                    }
+                                  }
+                                } else if ((item is! LspCompletion &&
+                                        widget
+                                            .codeForgeFeatures
+                                            .enableLocalSuggestions) &&
+                                    (indx == _sugSelIndex ||
+                                        (_isMobile && _isMobileSuggActive))) {
+                                  if (_selectedSuggestionMd != null) {
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                          if (!mounted) return;
+                                          setState(() {
+                                            _selectedSuggestionMd = null;
+                                          });
+                                        });
+                                  }
+                                }
+
+                                return Container(
+                                  height: _suggestionStyle.itemHeight,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        ((!_isMobile &&
+                                                (indx == _sugSelIndex)) ||
+                                            _controller
+                                                    .currentlySelectedSuggestion ==
+                                                indx)
+                                        ? (_suggestionStyle
+                                                  .selectedBackgroundColor ??
+                                              _suggestionStyle.focusColor)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: InkWell(
+                                    canRequestFocus: false,
+                                    hoverColor: _suggestionStyle.hoverColor,
+                                    focusColor: _suggestionStyle.focusColor,
+                                    splashColor: _suggestionStyle.splashColor,
+                                    borderRadius: BorderRadius.circular(3),
+                                    onTap: () {
+                                      if (mounted) {
+                                        setState(() {
+                                          if (_isMobileSuggActive) {
+                                            _controller
+                                                    .currentlySelectedSuggestion =
+                                                indx;
+                                          } else {
+                                            _sugSelIndex = indx;
+                                          }
+                                          if (item is _SnippetSuggestion) {
+                                            _insertSnippetWithCursors(item);
+                                            _isInjectingSnippets = true;
+                                            _suggestionNotifier.value = null;
+                                            _isInjectingSnippets = false;
+                                          } else {
+                                            final text = item is LspCompletion
+                                                ? item.label
+                                                : item as String;
+                                            _controller.insertAtCurrentCursor(
+                                              text,
+                                              replaceTypedChar: true,
+                                            );
+                                            if (_extraText.isNotEmpty) {
+                                              _controller.applyWorkspaceEdit(
+                                                _extraText,
+                                              );
+                                            }
+                                            _suggestionNotifier.value = null;
+                                          }
+                                          _isSignatureInvoked = true;
+                                          _controller.callSignatureHelp();
+                                        });
+                                      }
+                                    },
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        if (item is LspCompletion &&
+                                            widget.lspSuggestionBuilder != null)
+                                          Expanded(
+                                            child: widget.lspSuggestionBuilder!(
+                                              context,
+                                              item,
+                                              ((!_isMobile &&
+                                                      (indx == _sugSelIndex)) ||
+                                                  _controller
+                                                          .currentlySelectedSuggestion ==
+                                                      indx),
+                                            ),
+                                          )
+                                        else if (item is LspCompletion) ...[
+                                          item.icon,
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              item.label,
+                                              style:
+                                                  _suggestionStyle
+                                                      .labelTextStyle
+                                                      ?.copyWith(
+                                                        color:
+                                                            ((!_isMobile &&
+                                                                    (indx ==
+                                                                        _sugSelIndex)) ||
+                                                                _controller
+                                                                        .currentlySelectedSuggestion ==
+                                                                    indx)
+                                                            ? Colors.white
+                                                            : _suggestionStyle
+                                                                  .labelTextStyle
+                                                                  ?.color,
+                                                      ) ??
+                                                  _suggestionStyle.textStyle.copyWith(
+                                                    color:
+                                                        ((!_isMobile &&
+                                                                (indx ==
+                                                                    _sugSelIndex)) ||
+                                                            _controller
+                                                                    .currentlySelectedSuggestion ==
+                                                                indx)
+                                                        ? Colors.white
+                                                        : _suggestionStyle
+                                                              .textStyle
+                                                              .color,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (item.importUri?[0] != null) ...[
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(
+                                                item.importUri![0],
+                                                style:
+                                                    _suggestionStyle
+                                                        .detailTextStyle ??
+                                                    _suggestionStyle.textStyle
+                                                        .copyWith(
+                                                          color:
+                                                              _suggestionStyle
+                                                                  .textStyle
+                                                                  .color
+                                                                  ?.withAlpha(
+                                                                    150,
+                                                                  ),
+                                                        ),
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.right,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                        if (item is _SnippetSuggestion) ...[
+                                          Icon(
+                                            completionItemIcons[CompletionItemType
+                                                    .snippet]!
+                                                .icon,
+                                            color:
+                                                completionItemIcons[CompletionItemType
+                                                        .snippet]!
+                                                    .color,
+                                            size:
+                                                _suggestionStyle.iconSize ??
+                                                16.0,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              item.label,
+                                              style:
+                                                  (_suggestionStyle
+                                                              .labelTextStyle ??
+                                                          _suggestionStyle
+                                                              .textStyle)
+                                                      .copyWith(
+                                                        color:
+                                                            ((!_isMobile &&
+                                                                    (indx ==
+                                                                        _sugSelIndex)) ||
+                                                                _controller
+                                                                        .currentlySelectedSuggestion ==
+                                                                    indx)
+                                                            ? Colors.white
+                                                            : (_suggestionStyle
+                                                                          .labelTextStyle ??
+                                                                      _suggestionStyle
+                                                                          .textStyle)
+                                                                  .color,
+                                                      ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                        if (item is String)
+                                          Expanded(
+                                            child: Text(
+                                              item,
+                                              style:
+                                                  _suggestionStyle
+                                                      .labelTextStyle ??
+                                                  _suggestionStyle.textStyle,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_selectedSuggestionMd != null &&
+                        _lspSignatureNotifier.value == null)
+                      Positioned(
+                        width: screenWidth < 700 ? screenWidth * 0.63 : null,
+                        top:
+                            top +
+                            (screenWidth < 700
+                                ? (caret.dy < screenHeight / 2 &&
+                                          400 < screenHeight)
+                                      ? estimatedHeight
+                                      : -100
+                                : 0),
+                        left: screenWidth < 700
+                            ? caret.dx
+                            : ((adjustedLeft + suggestionWidth + 420) >
+                                      screenWidth
+                                  ? adjustedLeft - 420 - 10
+                                  : adjustedLeft + suggestionWidth),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 420,
+                            maxHeight: 400,
+                            minWidth: 70,
+                          ),
+                          child: Card(
+                            color: _hoverDetailsStyle.backgroundColor,
+                            shape: _hoverDetailsStyle.shape,
+                            child: Padding(
+                              padding: EdgeInsets.all(
+                                _selectedSuggestionMd!.trim().isEmpty ? 0 : 8.0,
+                              ),
+                              child: RawScrollbar(
+                                interactive: true,
+                                controller: completionScrlCtrl,
+                                thumbVisibility: true,
+                                thumbColor: _editorTheme['root']!.color!
+                                    .withAlpha(100),
+                                child: SingleChildScrollView(
+                                  controller: completionScrlCtrl,
+                                  child: SelectableRegion(
+                                    selectionControls:
+                                        materialTextSelectionControls,
+                                    contextMenuBuilder: (context, state) {
+                                      return AdaptiveTextSelectionToolbar(
+                                        anchors: state.contextMenuAnchors,
+                                        children: [],
+                                      );
+                                    },
+                                    child: MarkdownBlock(
+                                      selectable: false,
+                                      data: _selectedSuggestionMd!,
+                                      config: MarkdownConfig.darkConfig.copy(
+                                        configs: [
+                                          PConfig(
+                                            textStyle:
+                                                _hoverDetailsStyle.textStyle,
+                                          ),
+                                          PreConfig(
+                                            language:
+                                                _controller
+                                                    .lspConfig
+                                                    ?.languageId
+                                                    .toLowerCase() ??
+                                                'dart',
+                                            theme: _editorTheme,
+                                            textStyle: TextStyle(
+                                              fontSize: _hoverDetailsStyle
+                                                  .textStyle
+                                                  .fontSize,
+                                            ),
+                                            styleNotMatched: TextStyle(
+                                              color:
+                                                  _editorTheme['root']!.color,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _editorTheme['root']!
+                                                  .backgroundColor!,
+                                              borderRadius: BorderRadius.zero,
+                                              border: Border.all(
+                                                width: 0.2,
+                                                color:
+                                                    _editorTheme['root']!
+                                                        .color ??
+                                                    Colors.grey,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildHoverOverlay(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: _hoverNotifier,
+      builder: (_, hov, _) {
+        if (hov == null || _controller.lspConfig == null) {
+          return SizedBox.shrink();
+        }
+        final viewportRender = _editorViewportKey.currentContext
+            ?.findRenderObject();
+        if (viewportRender is! RenderBox || !viewportRender.hasSize) {
+          return const SizedBox.shrink();
+        }
+        final viewportOrigin = viewportRender.localToGlobal(Offset.zero);
+        final viewportRect = viewportOrigin & viewportRender.size;
+        final Offset position = viewportOrigin + hov.$1;
+        final mediaQuery = MediaQuery.of(context);
+        final screenWidth = mediaQuery.size.width;
+        final screenHeight = mediaQuery.size.height;
+        final width = _isMobile ? screenWidth * 0.63 : screenWidth * 0.3;
+        final maxHeight = _isMobile ? screenHeight * 0.4 : 550.0;
+
+        double adjustedLeft = position.dx;
+        if (adjustedLeft + width > viewportRect.right) {
+          adjustedLeft = viewportRect.right - width;
+        }
+        if (adjustedLeft < viewportRect.left) {
+          adjustedLeft = viewportRect.left;
+        }
+
+        final spaceBelow = screenHeight - position.dy;
+        final spaceAbove = position.dy - 10;
+        final shouldPositionAbove =
+            maxHeight > spaceBelow && spaceAbove > maxHeight;
+
+        double? adjustedTop;
+        double? adjustedBottom;
+
+        if (shouldPositionAbove) {
+          adjustedBottom = screenHeight - position.dy + 10;
+        } else {
+          adjustedTop = position.dy;
+        }
+
+        final hoverScrollController = ScrollController();
+        final errorSCrollController = ScrollController();
+
+        final hoverWidthNotifier = _controller.hoverWidthNotifier;
+        final hoverHeightNotifier = _controller.hoverHeightNotifier;
+
+        return ValueListenableBuilder(
+          valueListenable: hoverWidthNotifier,
+          builder: (_, hoverWidth, _) {
+            return ValueListenableBuilder(
+              valueListenable: hoverHeightNotifier,
+              builder: (context, hoverHeight, child) {
+                final targetWidth = hoverWidth.$1 ?? width;
+                return Positioned(
+                  top: adjustedTop,
+                  bottom: adjustedBottom,
+                  left: adjustedLeft,
+                  width: targetWidth.clamp(60, screenWidth - 20),
+                  child: MouseRegion(
+                    onEnter: (_) => _isHoveringPopup.value = true,
+                    onExit: (_) => _isHoveringPopup.value = false,
+                    child: ValueListenableBuilder<Map<String, dynamic>?>(
+                      valueListenable: _hoverContentNotifier,
+                      builder: (_, data, _) {
+                        if (data == null) {
+                          return ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: width,
+                              maxHeight: maxHeight,
+                            ),
+                            child: Card(
+                              color: _hoverDetailsStyle.backgroundColor,
+                              shape: _hoverDetailsStyle.shape,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: Text(
+                                  "Loading...",
+                                  style: _hoverDetailsStyle.textStyle,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final String diagnosticMessage =
+                            data['diagnostic'] ?? '';
+                        final int severity = data['severity'] ?? 0;
+                        final String hoverMessage = data['hover'] ?? '';
+
+                        if (diagnosticMessage.isEmpty && hoverMessage.isEmpty) {
+                          return SizedBox.shrink();
+                        }
+
+                        IconData diagnosticIcon;
+                        Color diagnosticColor;
+
+                        switch (severity) {
+                          case 1:
+                            diagnosticIcon = Icons.error_outline;
+                            diagnosticColor = Colors.red;
+                            break;
+                          case 2:
+                            diagnosticIcon = Icons.warning_amber_outlined;
+                            diagnosticColor = Colors.orange;
+                            break;
+                          case 3:
+                            diagnosticIcon = Icons.info_outline;
+                            diagnosticColor = Colors.blue;
+                            break;
+                          case 4:
+                            diagnosticIcon = Icons.lightbulb_outline;
+                            diagnosticColor = Colors.grey;
+                            break;
+                          default:
+                            diagnosticIcon = Icons.info_outline;
+                            diagnosticColor = Colors.grey;
+                        }
+
+                        final double targetHeight = hoverHeight.$1.clamp(
+                          80,
+                          maxHeight,
+                        );
+                        return ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: targetHeight),
+                          child: NotificationListener<ScrollMetricsNotification>(
+                            onNotification: (notification) {
+                              final extent =
+                                  notification.metrics.maxScrollExtent;
+                              if (_hoverScrollNotifier.value) return false;
+                              if (extent > 0) {
+                                _hoverScrollNotifier.value = true;
+                              }
+                              return false;
+                            },
+                            child: Stack(
+                              children: [
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (diagnosticMessage.isNotEmpty)
+                                      Card(
+                                        surfaceTintColor: diagnosticColor,
+                                        color:
+                                            _hoverDetailsStyle.backgroundColor,
+                                        shape: BeveledRectangleBorder(
+                                          side: BorderSide(
+                                            color: diagnosticColor,
+                                            width: 0.2,
+                                          ),
+                                        ),
+                                        margin: EdgeInsets.only(
+                                          bottom: hoverMessage.isNotEmpty
+                                              ? 4
+                                              : 0,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: RawScrollbar(
+                                            controller: errorSCrollController,
+                                            thumbVisibility: true,
+                                            thumbColor: _editorTheme['root']!
+                                                .color!
+                                                .withAlpha(100),
+                                            child: SingleChildScrollView(
+                                              scrollDirection: Axis.horizontal,
+                                              controller: errorSCrollController,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Icon(
+                                                    diagnosticIcon,
+                                                    color: diagnosticColor,
+                                                    size: 16,
+                                                  ),
+                                                  SizedBox(width: 8),
+                                                  Text(
+                                                    diagnosticMessage,
+                                                    style: _hoverDetailsStyle
+                                                        .textStyle,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+
+                                    if (hoverMessage.isNotEmpty)
+                                      Flexible(
+                                        child: Card(
+                                          color: _hoverDetailsStyle
+                                              .backgroundColor,
+                                          shape: _hoverDetailsStyle.shape,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: RawScrollbar(
+                                              controller: hoverScrollController,
+                                              thumbVisibility: true,
+                                              thumbColor: _editorTheme['root']!
+                                                  .color!
+                                                  .withAlpha(100),
+                                              child: SingleChildScrollView(
+                                                controller:
+                                                    hoverScrollController,
+                                                child: SelectableRegion(
+                                                  selectionControls:
+                                                      materialTextSelectionControls,
+                                                  contextMenuBuilder: (_, state) {
+                                                    return AdaptiveTextSelectionToolbar(
+                                                      anchors: state
+                                                          .contextMenuAnchors,
+                                                      children: [],
+                                                    );
+                                                  },
+                                                  child: MarkdownBlock(
+                                                    selectable: false,
+                                                    data: hoverMessage,
+                                                    config: MarkdownConfig.darkConfig.copy(
+                                                      configs: [
+                                                        PConfig(
+                                                          textStyle:
+                                                              _hoverDetailsStyle
+                                                                  .textStyle,
+                                                        ),
+                                                        PreConfig(
+                                                          language:
+                                                              _controller
+                                                                  .lspConfig
+                                                                  ?.languageId
+                                                                  .toLowerCase() ??
+                                                              "dart",
+                                                          theme: _editorTheme,
+                                                          textStyle: TextStyle(
+                                                            fontWeight: .w600,
+                                                            fontFamily:
+                                                                'monospace',
+                                                            fontSize:
+                                                                _hoverDetailsStyle
+                                                                    .textStyle
+                                                                    .fontSize,
+                                                          ),
+                                                          styleNotMatched:
+                                                              TextStyle(
+                                                                color:
+                                                                    _editorTheme['root']!
+                                                                        .color,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: _editorTheme['root']!
+                                                                .backgroundColor!,
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .zero,
+                                                            border: Border.all(
+                                                              width: 0.2,
+                                                              color:
+                                                                  _editorTheme['root']!
+                                                                      .color ??
+                                                                  Colors.grey,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                ValueListenableBuilder(
+                                  valueListenable: _hoverScrollNotifier,
+                                  builder: (_, hasScroll, _) {
+                                    if (hasScroll) {
+                                      return Positioned(
+                                        bottom: 0,
+                                        left: _isMobile
+                                            ? 3 * targetWidth / 8
+                                            : 0,
+                                        right: _isMobile ? null : 0,
+                                        height: 7,
+                                        width: _isMobile
+                                            ? targetWidth / 4
+                                            : null,
+                                        child: MouseRegion(
+                                          cursor:
+                                              SystemMouseCursors.resizeUpDown,
+                                          child: GestureDetector(
+                                            onVerticalDragUpdate: (details) {
+                                              hoverHeightNotifier.value = (
+                                                hoverHeightNotifier.value.$1 +
+                                                    details.delta.dy,
+                                                true,
+                                              );
+                                            },
+                                            onVerticalDragEnd: (_) {
+                                              hoverHeightNotifier.value = (
+                                                hoverHeightNotifier.value.$1,
+                                                false,
+                                              );
+                                            },
+                                            child: _isMobile
+                                                ? Container(
+                                                    decoration: BoxDecoration(
+                                                      color: hoverHeight.$2
+                                                          ? Colors.blue
+                                                          : _editorTheme['root']
+                                                                    ?.color ??
+                                                                Colors.grey,
+                                                      borderRadius: .circular(
+                                                        5,
+                                                      ),
+                                                    ),
+                                                  )
+                                                : Padding(
+                                                    padding: const .symmetric(
+                                                      horizontal: 3,
+                                                    ),
+                                                    child: Container(
+                                                      decoration: BoxDecoration(
+                                                        borderRadius: .circular(
+                                                          5,
+                                                        ),
+                                                        color: hoverHeight.$2
+                                                            ? Colors.blue
+                                                            : Colors
+                                                                  .transparent,
+                                                      ),
+                                                    ),
+                                                  ),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    return SizedBox.shrink();
+                                  },
+                                ),
+                                Positioned(
+                                  top: _isMobile
+                                      ? _hoverScrollNotifier.value
+                                            ? 3 * targetHeight / 8
+                                            : 70
+                                      : 0,
+                                  bottom: _isMobile ? null : 0,
+                                  right: 0,
+                                  width: 7,
+                                  height: _isMobile ? targetHeight / 4 : null,
+                                  child: MouseRegion(
+                                    cursor: SystemMouseCursors.resizeLeftRight,
+                                    child: GestureDetector(
+                                      onHorizontalDragUpdate: (details) {
+                                        hoverWidthNotifier.value = (
+                                          (hoverWidthNotifier.value.$1 ??
+                                                  width) +
+                                              details.delta.dx,
+                                          true,
+                                        );
+                                      },
+                                      onHorizontalDragEnd: (_) {
+                                        hoverWidthNotifier.value = (
+                                          hoverWidthNotifier.value.$1,
+                                          false,
+                                        );
+                                      },
+                                      child: _isMobile
+                                          ? Container(
+                                              decoration: BoxDecoration(
+                                                color: hoverWidth.$2
+                                                    ? Colors.blue
+                                                    : _editorTheme['root']
+                                                              ?.color ??
+                                                          Colors.grey,
+                                                borderRadius: .circular(5),
+                                              ),
+                                            )
+                                          : Padding(
+                                              padding: const .symmetric(
+                                                vertical: 3,
+                                              ),
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  borderRadius: .circular(5),
+                                                  color: hoverWidth.$2
+                                                      ? Colors.blue
+                                                      : Colors.transparent,
+                                                ),
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -1900,6 +2814,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
               ),
             Expanded(
               child: Stack(
+                key: _editorViewportKey,
                 children: [
                   Directionality(
                     textDirection: widget.textDirection,
@@ -1937,8 +2852,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                             color:
                                 _editorTheme['root']?.backgroundColor ??
                                 Colors.black,
-                            fontSize: widget.textStyle?.fontSize ?? 14,
-                            fontFamily: widget.textStyle?.fontFamily,
+                            fontSize:
+                                widget.codeForgeStyling.textStyle?.fontSize ??
+                                14,
+                            fontFamily:
+                                widget.codeForgeStyling.textStyle?.fontFamily,
                           ),
                       child: Transform(
                         alignment: Alignment.center,
@@ -2007,7 +2925,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                             ? AxisDirection.left
                                             : AxisDirection.right,
                                         mainAxis: Axis.vertical,
-                                        lineWrap: widget.lineWrap,
+                                        lineWrap:
+                                            widget.codeForgeFeatures.lineWrap,
                                         delegate: TwoDimensionalChildBuilderDelegate(
                                           maxXIndex: 0,
                                           maxYIndex: 0,
@@ -2098,6 +3017,15 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                         null;
                                                     await _fetchCodeActionsForCurrentPosition();
                                                   })();
+                                                  return KeyEventResult.handled;
+                                                }
+
+                                                if (shrtCt.showCompletions
+                                                    .accepts(
+                                                      event,
+                                                      HardwareKeyboard.instance,
+                                                    )) {
+                                                  _controller.showCompletions();
                                                   return KeyEventResult.handled;
                                                 }
 
@@ -2817,6 +3745,23 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                         .handled;
                                                   }
 
+                                                  if (kIsWeb &&
+                                                      event.logicalKey ==
+                                                          LogicalKeyboardKey
+                                                              .space &&
+                                                      !isCtrlPressed &&
+                                                      !isAltPressed) {
+                                                    if (!_readOnly) {
+                                                      _controller
+                                                          .insertAtCurrentCursor(
+                                                            ' ',
+                                                          );
+                                                      _commonKeyFunctions();
+                                                    }
+                                                    return KeyEventResult
+                                                        .handled;
+                                                  }
+
                                                   switch (event.logicalKey) {
                                                     case LogicalKeyboardKey
                                                         .backspace:
@@ -3073,15 +4018,24 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                     _caretBlinkController,
                                                 lineHighlightController:
                                                     _lineHighlightController,
-                                                textStyle: widget.textStyle,
-                                                enableFolding:
-                                                    widget.enableFolding,
-                                                enableGuideLines:
-                                                    widget.enableGuideLines,
-                                                enableGutter:
-                                                    widget.enableGutter,
-                                                enableGutterDivider:
-                                                    widget.enableGutterDivider,
+                                                textStyle: widget
+                                                    .codeForgeStyling
+                                                    .textStyle,
+                                                enableFolding: widget
+                                                    .codeForgeFeatures
+                                                    .enableFolding,
+                                                enableBracketMatching: widget
+                                                    .codeForgeFeatures
+                                                    .enableBracketPairMatching,
+                                                enableGuideLines: widget
+                                                    .codeForgeFeatures
+                                                    .enableGuideLines,
+                                                enableGutter: widget
+                                                    .codeForgeFeatures
+                                                    .enableGutter,
+                                                enableGutterDivider: widget
+                                                    .codeForgeFeatures
+                                                    .enableGutterDivider,
                                                 gutterStyle: _gutterStyle,
                                                 selectionStyle: _selectionStyle,
                                                 bracketPairStyle:
@@ -3089,6 +4043,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                 diagnosticsNotifier:
                                                     _diagnosticsNotifier,
                                                 isMobile: _isMobile,
+                                                bgOpacity:
+                                                    widget.backgroundOpacity,
                                                 selectionActiveNotifier:
                                                     _selectionActiveNotifier,
                                                 contextMenuOffsetNotifier:
@@ -3096,7 +4052,9 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                 hoverNotifier: _hoverNotifier,
                                                 hoverContentNotifier:
                                                     _hoverContentNotifier,
-                                                lineWrap: widget.lineWrap,
+                                                lineWrap: widget
+                                                    .codeForgeFeatures
+                                                    .lineWrap,
                                                 offsetNotifier: _offsetNotifier,
                                                 aiNotifier: _aiNotifier,
                                                 aiOffsetNotifier:
@@ -3105,10 +4063,12 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                     _isHoveringPopup,
                                                 suggestionNotifier:
                                                     _suggestionNotifier,
-                                                ghostTextStyle:
-                                                    widget.ghostTextStyle,
-                                                matchedWordStyle:
-                                                    widget.matchedWordStyle,
+                                                ghostTextStyle: widget
+                                                    .codeForgeStyling
+                                                    .ghostTextStyle,
+                                                matchedWordStyle: widget
+                                                    .codeForgeStyling
+                                                    .matchedWordStyle,
                                                 lspActionNotifier:
                                                     _lspActionNotifier,
                                                 lspActionOffsetNotifier:
@@ -3158,7 +4118,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                               ? screenWidth * 0.63
                               : 420.0;
                           final maxBoxHeight = 400.0;
-                          final fontSize = widget.textStyle?.fontSize ?? 14;
+                          final fontSize =
+                              widget.codeForgeStyling.textStyle?.fontSize ?? 14;
 
                           double adjustedLeft = offset.dx;
                           if (adjustedLeft + desiredWidth > screenWidth) {
@@ -3250,6 +4211,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                   style: TextStyle(
                                                     fontSize:
                                                         (widget
+                                                                .codeForgeStyling
                                                                 .textStyle
                                                                 ?.fontSize ??
                                                             15) +
@@ -3290,6 +4252,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                     style: TextStyle(
                                                       fontSize:
                                                           (widget
+                                                                  .codeForgeStyling
                                                                   .textStyle
                                                                   ?.fontSize ??
                                                               15) +
@@ -3319,6 +4282,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                                 style: TextStyle(
                                                   fontSize:
                                                       (widget
+                                                              .codeForgeStyling
                                                               .textStyle
                                                               ?.fontSize ??
                                                           15) +
@@ -3341,46 +4305,63 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                           padding: const EdgeInsets.only(
                                             left: 6.5,
                                           ),
-                                          child: MarkdownBlock(
-                                            data: signature.documentation,
-                                            config: MarkdownConfig.darkConfig.copy(
-                                              configs: [
-                                                PConfig(
-                                                  textStyle: _hoverDetailsStyle
-                                                      .textStyle,
-                                                ),
-                                                PreConfig(
-                                                  language:
-                                                      _controller
-                                                          .lspConfig
-                                                          ?.languageId
-                                                          .toLowerCase() ??
-                                                      'dart',
-                                                  theme: _editorTheme,
-                                                  textStyle: TextStyle(
-                                                    fontSize: _hoverDetailsStyle
-                                                        .textStyle
-                                                        .fontSize,
+                                          child: SelectableRegion(
+                                            selectionControls:
+                                                materialTextSelectionControls,
+                                            contextMenuBuilder: (context, state) {
+                                              return AdaptiveTextSelectionToolbar(
+                                                anchors:
+                                                    state.contextMenuAnchors,
+                                                children: [],
+                                              );
+                                            },
+                                            child: MarkdownBlock(
+                                              selectable: false,
+                                              data: signature.documentation,
+                                              config: MarkdownConfig.darkConfig.copy(
+                                                configs: [
+                                                  PConfig(
+                                                    textStyle:
+                                                        _hoverDetailsStyle
+                                                            .textStyle,
                                                   ),
-                                                  styleNotMatched: TextStyle(
-                                                    color: _editorTheme['root']!
-                                                        .color,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: _editorTheme['root']!
-                                                        .backgroundColor!,
-                                                    borderRadius:
-                                                        BorderRadius.zero,
-                                                    border: Border.all(
-                                                      width: 0.2,
+                                                  PreConfig(
+                                                    language:
+                                                        _controller
+                                                            .lspConfig
+                                                            ?.languageId
+                                                            .toLowerCase() ??
+                                                        'dart',
+                                                    theme: _editorTheme,
+                                                    textStyle: TextStyle(
+                                                      fontFamily: 'monospace',
+                                                      fontSize:
+                                                          _hoverDetailsStyle
+                                                              .textStyle
+                                                              .fontSize,
+                                                    ),
+                                                    styleNotMatched: TextStyle(
                                                       color:
                                                           _editorTheme['root']!
-                                                              .color ??
-                                                          Colors.grey,
+                                                              .color,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          _editorTheme['root']!
+                                                              .backgroundColor!,
+                                                      borderRadius:
+                                                          BorderRadius.zero,
+                                                      border: Border.all(
+                                                        width: 0.2,
+                                                        color:
+                                                            _editorTheme['root']!
+                                                                .color ??
+                                                            Colors.grey,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -3395,819 +4376,21 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                       );
                     },
                   ),
-                  ValueListenableBuilder(
-                    valueListenable: _offsetNotifier,
-                    builder: (context, offset, child) {
-                      if (offset.dy < 0 || offset.dx < 0) {
-                        return SizedBox.shrink();
-                      }
-                      return ValueListenableBuilder(
-                        valueListenable: _suggestionNotifier,
-                        builder: (_, sugg, child) {
-                          if (_aiNotifier.value != null) {
-                            return SizedBox.shrink();
-                          }
-                          if (sugg == null || sugg.isEmpty) {
-                            _sugSelIndex = 0;
-                            _controller.currentlySelectedSuggestion = null;
-                            return SizedBox.shrink();
-                          }
-                          final completionScrlCtrl = ScrollController();
-                          final mediaQuery = MediaQuery.of(context);
-                          final screenWidth = mediaQuery.size.width;
-                          final screenHeight = mediaQuery.size.height;
-                          final desiredWidth = screenWidth < 700
-                              ? screenWidth * 0.63
-                              : screenWidth * 0.3;
-                          final suggestionWidth = min(desiredWidth, 400.0);
-                          final itemExtent =
-                              _suggestionStyle.itemHeight ?? 24.0;
-                          final estimatedHeight = min(
-                            sugg.length * itemExtent,
-                            400.0,
-                          );
-                          double adjustedLeft = offset.dx;
-                          if (adjustedLeft + suggestionWidth > screenWidth) {
-                            adjustedLeft = screenWidth - suggestionWidth;
-                          }
-                          if (adjustedLeft < 0) {
-                            adjustedLeft = 0;
-                          }
-                          final fontSize = widget.textStyle?.fontSize ?? 14;
-                          final spaceBelow =
-                              editorHeight - offset.dy - fontSize - 10;
-                          final spaceAbove = offset.dy - 10;
-                          final shouldPositionAbove =
-                              estimatedHeight > spaceBelow &&
-                              spaceAbove > estimatedHeight;
-
-                          double? adjustedTop;
-                          double? adjustedBottom;
-
-                          if (shouldPositionAbove) {
-                            adjustedBottom = editorHeight - offset.dy + 10;
-                          } else {
-                            adjustedTop = offset.dy + fontSize + 10;
-                          }
-
-                          return ValueListenableBuilder(
-                            valueListenable:
-                                _controller.selectedSuggestionNotifier,
-                            builder: (context, selected, child) {
-                              return Stack(
-                                children: [
-                                  Positioned(
-                                    width: suggestionWidth,
-                                    top: adjustedTop,
-                                    bottom: adjustedBottom,
-                                    left: adjustedLeft,
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxHeight: 400,
-                                        maxWidth: 400,
-                                        minWidth: 70,
-                                      ),
-                                      child: Card(
-                                        shape: _suggestionStyle.shape,
-                                        elevation: _suggestionStyle.elevation,
-                                        color: _suggestionStyle.backgroundColor,
-                                        margin: EdgeInsets.zero,
-                                        child: RawScrollbar(
-                                          thumbVisibility: true,
-                                          thumbColor: _editorTheme['root']!
-                                              .color!
-                                              .withAlpha(80),
-                                          interactive: true,
-                                          controller: _suggScrollController,
-                                          child: ListView.builder(
-                                            itemExtent:
-                                                _suggestionStyle.itemHeight ??
-                                                24.0,
-                                            controller: _suggScrollController,
-                                            padding: EdgeInsets.zero,
-                                            shrinkWrap: true,
-                                            itemCount: sugg.length,
-                                            itemBuilder: (_, indx) {
-                                              final item = sugg[indx];
-                                              if ((item is LspCompletion) &&
-                                                  (indx == _sugSelIndex ||
-                                                      (_isMobile &&
-                                                          _isMobileSuggActive))) {
-                                                final key =
-                                                    _getSuggestionCacheKey(
-                                                      item,
-                                                    );
-                                                if (!_suggestionDetailsCache
-                                                        .containsKey(key) &&
-                                                    _controller.lspConfig !=
-                                                        null) {
-                                                  (() async {
-                                                    try {
-                                                      final data = await _controller
-                                                          .lspConfig!
-                                                          .resolveCompletionItem(
-                                                            item.completionItem,
-                                                          );
-                                                      final mdText =
-                                                          "${data['detail'] ?? ''}\n${(() {
-                                                            final doc = data['documentation'];
-                                                            if (doc == null) {
-                                                              return '';
-                                                            }
-
-                                                            if (doc is Map<String, dynamic> && doc.containsKey('value')) {
-                                                              return doc['value'];
-                                                            }
-
-                                                            return doc;
-                                                          })()}";
-                                                      if (!mounted) return;
-                                                      setState(() {
-                                                        final edits =
-                                                            data['additionalTextEdits'];
-                                                        if (edits is List) {
-                                                          try {
-                                                            _extraText = edits
-                                                                .map(
-                                                                  (e) =>
-                                                                      Map<
-                                                                        String,
-                                                                        dynamic
-                                                                      >.from(
-                                                                        e as Map,
-                                                                      ),
-                                                                )
-                                                                .toList();
-                                                          } catch (_) {
-                                                            _extraText = edits
-                                                                .cast<
-                                                                  Map<
-                                                                    String,
-                                                                    dynamic
-                                                                  >
-                                                                >();
-                                                          }
-                                                        } else {
-                                                          _extraText = [];
-                                                        }
-                                                        _suggestionDetailsCache[key] =
-                                                            mdText;
-                                                        _selectedSuggestionMd =
-                                                            mdText;
-                                                      });
-                                                    } catch (e) {
-                                                      debugPrint(
-                                                        "Completion Resolve failed: ${e.toString()}",
-                                                      );
-                                                    }
-                                                  })();
-                                                } else if (_suggestionDetailsCache
-                                                    .containsKey(key)) {
-                                                  final cached =
-                                                      _suggestionDetailsCache[key];
-                                                  if (_selectedSuggestionMd !=
-                                                      cached) {
-                                                    WidgetsBinding.instance
-                                                        .addPostFrameCallback((
-                                                          _,
-                                                        ) {
-                                                          if (!mounted) return;
-                                                          setState(() {
-                                                            _selectedSuggestionMd =
-                                                                cached;
-                                                          });
-                                                        });
-                                                  }
-                                                }
-                                              } else if ((item
-                                                          is! LspCompletion &&
-                                                      widget
-                                                          .enableLocalSuggestions) &&
-                                                  (indx == _sugSelIndex ||
-                                                      (_isMobile &&
-                                                          _isMobileSuggActive))) {
-                                                if (_selectedSuggestionMd !=
-                                                    null) {
-                                                  WidgetsBinding.instance
-                                                      .addPostFrameCallback((
-                                                        _,
-                                                      ) {
-                                                        if (!mounted) return;
-                                                        setState(() {
-                                                          _selectedSuggestionMd =
-                                                              null;
-                                                        });
-                                                      });
-                                                }
-                                              }
-
-                                              return Container(
-                                                height:
-                                                    _suggestionStyle.itemHeight,
-                                                padding: EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      ((!_isMobile &&
-                                                              (indx ==
-                                                                  _sugSelIndex)) ||
-                                                          _controller
-                                                                  .currentlySelectedSuggestion ==
-                                                              indx)
-                                                      ? (_suggestionStyle
-                                                                .selectedBackgroundColor ??
-                                                            _suggestionStyle
-                                                                .focusColor)
-                                                      : Colors.transparent,
-                                                  borderRadius:
-                                                      BorderRadius.circular(3),
-                                                ),
-                                                child: InkWell(
-                                                  canRequestFocus: false,
-                                                  hoverColor: _suggestionStyle
-                                                      .hoverColor,
-                                                  focusColor: _suggestionStyle
-                                                      .focusColor,
-                                                  splashColor: _suggestionStyle
-                                                      .splashColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(3),
-                                                  onTap: () {
-                                                    if (mounted) {
-                                                      setState(() {
-                                                        if (_isMobileSuggActive) {
-                                                          _controller
-                                                                  .currentlySelectedSuggestion =
-                                                              indx;
-                                                        } else {
-                                                          _sugSelIndex = indx;
-                                                        }
-                                                        if (item
-                                                            is _SnippetSuggestion) {
-                                                          _insertSnippetWithCursors(
-                                                            item,
-                                                          );
-                                                          _isInjectingSnippets =
-                                                              true;
-                                                          _suggestionNotifier
-                                                                  .value =
-                                                              null;
-                                                          _isInjectingSnippets =
-                                                              false;
-                                                        } else {
-                                                          final text =
-                                                              item
-                                                                  is LspCompletion
-                                                              ? item.label
-                                                              : item as String;
-                                                          _controller
-                                                              .insertAtCurrentCursor(
-                                                                text,
-                                                                replaceTypedChar:
-                                                                    true,
-                                                              );
-                                                          if (_extraText
-                                                              .isNotEmpty) {
-                                                            _controller
-                                                                .applyWorkspaceEdit(
-                                                                  _extraText,
-                                                                );
-                                                          }
-                                                          _suggestionNotifier
-                                                                  .value =
-                                                              null;
-                                                        }
-                                                        _isSignatureInvoked =
-                                                            true;
-                                                        _controller
-                                                            .callSignatureHelp();
-                                                      });
-                                                    }
-                                                  },
-                                                  child: Row(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      if (item
-                                                              is LspCompletion &&
-                                                          widget.lspSuggestionBuilder !=
-                                                              null)
-                                                        Expanded(
-                                                          child: widget.lspSuggestionBuilder!(
-                                                            context,
-                                                            item,
-                                                            ((!_isMobile &&
-                                                                    (indx ==
-                                                                        _sugSelIndex)) ||
-                                                                _controller
-                                                                        .currentlySelectedSuggestion ==
-                                                                    indx),
-                                                          ),
-                                                        )
-                                                      else if (item
-                                                          is LspCompletion) ...[
-                                                        item.icon,
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Expanded(
-                                                          flex: 3,
-                                                          child: Text(
-                                                            item.label,
-                                                            style:
-                                                                _suggestionStyle.labelTextStyle?.copyWith(
-                                                                  color:
-                                                                      ((!_isMobile &&
-                                                                              (indx ==
-                                                                                  _sugSelIndex)) ||
-                                                                          _controller.currentlySelectedSuggestion ==
-                                                                              indx)
-                                                                      ? Colors
-                                                                            .white
-                                                                      : _suggestionStyle
-                                                                            .labelTextStyle
-                                                                            ?.color,
-                                                                ) ??
-                                                                _suggestionStyle.textStyle.copyWith(
-                                                                  color:
-                                                                      ((!_isMobile &&
-                                                                              (indx ==
-                                                                                  _sugSelIndex)) ||
-                                                                          _controller.currentlySelectedSuggestion ==
-                                                                              indx)
-                                                                      ? Colors
-                                                                            .white
-                                                                      : _suggestionStyle
-                                                                            .textStyle
-                                                                            .color,
-                                                                ),
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                        if (item.importUri?[0] !=
-                                                            null) ...[
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          Expanded(
-                                                            flex: 2,
-                                                            child: Text(
-                                                              item.importUri![0],
-                                                              style:
-                                                                  _suggestionStyle
-                                                                      .detailTextStyle ??
-                                                                  _suggestionStyle
-                                                                      .textStyle
-                                                                      .copyWith(
-                                                                        color: _suggestionStyle
-                                                                            .textStyle
-                                                                            .color
-                                                                            ?.withAlpha(
-                                                                              150,
-                                                                            ),
-                                                                      ),
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .right,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ],
-                                                      if (item
-                                                          is _SnippetSuggestion) ...[
-                                                        Icon(
-                                                          completionItemIcons[CompletionItemType
-                                                                  .snippet]!
-                                                              .icon,
-                                                          color:
-                                                              completionItemIcons[CompletionItemType
-                                                                      .snippet]!
-                                                                  .color,
-                                                          size:
-                                                              _suggestionStyle
-                                                                  .iconSize ??
-                                                              16.0,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            item.label,
-                                                            style: (_suggestionStyle.labelTextStyle ?? _suggestionStyle.textStyle).copyWith(
-                                                              color:
-                                                                  ((!_isMobile &&
-                                                                          (indx ==
-                                                                              _sugSelIndex)) ||
-                                                                      _controller
-                                                                              .currentlySelectedSuggestion ==
-                                                                          indx)
-                                                                  ? Colors.white
-                                                                  : (_suggestionStyle.labelTextStyle ??
-                                                                            _suggestionStyle.textStyle)
-                                                                        .color,
-                                                            ),
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      if (item is String)
-                                                        Expanded(
-                                                          child: Text(
-                                                            item,
-                                                            style:
-                                                                _suggestionStyle
-                                                                    .labelTextStyle ??
-                                                                _suggestionStyle
-                                                                    .textStyle,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (_selectedSuggestionMd != null &&
-                                      _lspSignatureNotifier.value == null)
-                                    Positioned(
-                                      width: screenWidth < 700
-                                          ? screenWidth * 0.63
-                                          : null,
-                                      top:
-                                          offset.dy +
-                                          (widget.textStyle?.fontSize ?? 14) +
-                                          10 +
-                                          (screenWidth < 700
-                                              ? (offset.dy <
-                                                            (screenWidth / 2) &&
-                                                        400 < screenHeight)
-                                                    ? (((widget.textStyle?.fontSize ??
-                                                                      14) +
-                                                                  6.5) *
-                                                              (_suggestionNotifier
-                                                                      .value
-                                                                      ?.length ??
-                                                                  0))
-                                                          .clamp(0, 400)
-                                                    : -100
-                                              : 0),
-                                      left: screenWidth < 700
-                                          ? offset.dx
-                                          : ((adjustedLeft +
-                                                        suggestionWidth +
-                                                        420) >
-                                                    screenWidth
-                                                ? adjustedLeft - 420 - 10
-                                                : adjustedLeft +
-                                                      suggestionWidth),
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          maxWidth: 420,
-                                          maxHeight: 400,
-                                          minWidth: 70,
-                                        ),
-                                        child: Card(
-                                          color: _hoverDetailsStyle
-                                              .backgroundColor,
-                                          shape: _hoverDetailsStyle.shape,
-                                          child: Padding(
-                                            padding: EdgeInsets.all(
-                                              _selectedSuggestionMd!
-                                                      .trim()
-                                                      .isEmpty
-                                                  ? 0
-                                                  : 8.0,
-                                            ),
-                                            child: RawScrollbar(
-                                              interactive: true,
-                                              controller: completionScrlCtrl,
-                                              thumbVisibility: true,
-                                              thumbColor: _editorTheme['root']!
-                                                  .color!
-                                                  .withAlpha(100),
-                                              child: SingleChildScrollView(
-                                                controller: completionScrlCtrl,
-                                                child: MarkdownBlock(
-                                                  data: _selectedSuggestionMd!,
-                                                  config: MarkdownConfig.darkConfig.copy(
-                                                    configs: [
-                                                      PConfig(
-                                                        textStyle:
-                                                            _hoverDetailsStyle
-                                                                .textStyle,
-                                                      ),
-                                                      PreConfig(
-                                                        language:
-                                                            _controller
-                                                                .lspConfig
-                                                                ?.languageId
-                                                                .toLowerCase() ??
-                                                            'dart',
-                                                        theme: _editorTheme,
-                                                        textStyle: TextStyle(
-                                                          fontSize:
-                                                              _hoverDetailsStyle
-                                                                  .textStyle
-                                                                  .fontSize,
-                                                        ),
-                                                        styleNotMatched: TextStyle(
-                                                          color:
-                                                              _editorTheme['root']!
-                                                                  .color,
-                                                        ),
-                                                        decoration: BoxDecoration(
-                                                          color: _editorTheme['root']!
-                                                              .backgroundColor!,
-                                                          borderRadius:
-                                                              BorderRadius.zero,
-                                                          border: Border.all(
-                                                            width: 0.2,
-                                                            color:
-                                                                _editorTheme['root']!
-                                                                    .color ??
-                                                                Colors.grey,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
+                  OverlayPortal(
+                    controller: _suggestionPortal,
+                    overlayLocation: OverlayChildLocation.rootOverlay,
+                    overlayChildBuilder: _buildSuggestionOverlay,
+                    child: const SizedBox.shrink(),
                   ),
-                  ValueListenableBuilder(
-                    valueListenable: _hoverNotifier,
-                    builder: (_, hov, c) {
-                      if (hov == null || _controller.lspConfig == null) {
-                        return SizedBox.shrink();
-                      }
-                      final Offset position = hov.$1;
-                      final mediaQuery = MediaQuery.of(context);
-                      final screenWidth = mediaQuery.size.width;
-                      final screenHeight = mediaQuery.size.height;
-                      final width = _isMobile
-                          ? screenWidth * 0.63
-                          : screenWidth * 0.3;
-                      final maxHeight = _isMobile ? screenHeight * 0.4 : 550.0;
-
-                      double adjustedLeft = position.dx;
-                      if (adjustedLeft + width > screenWidth) {
-                        adjustedLeft = screenWidth - width;
-                      }
-                      if (adjustedLeft < 0) {
-                        adjustedLeft = 0;
-                      }
-
-                      final spaceBelow = editorHeight - position.dy;
-                      final spaceAbove = position.dy - 10;
-                      final shouldPositionAbove =
-                          maxHeight > spaceBelow && spaceAbove > maxHeight;
-
-                      double? adjustedTop;
-                      double? adjustedBottom;
-
-                      if (shouldPositionAbove) {
-                        adjustedBottom = editorHeight - position.dy + 10;
-                      } else {
-                        adjustedTop = position.dy;
-                      }
-
-                      return Positioned(
-                        top: adjustedTop,
-                        bottom: adjustedBottom,
-                        left: adjustedLeft,
-                        width: width,
-                        child: MouseRegion(
-                          onEnter: (_) => _isHoveringPopup.value = true,
-                          onExit: (_) => _isHoveringPopup.value = false,
-                          child: ValueListenableBuilder<Map<String, dynamic>?>(
-                            valueListenable: _hoverContentNotifier,
-                            builder: (_, data, _) {
-                              if (data == null) {
-                                return ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: width,
-                                    maxHeight: maxHeight,
-                                  ),
-                                  child: Card(
-                                    color: _hoverDetailsStyle.backgroundColor,
-                                    shape: _hoverDetailsStyle.shape,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: Text(
-                                        "Loading...",
-                                        style: _hoverDetailsStyle.textStyle,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-
-                              final diagnosticMessage =
-                                  data['diagnostic'] ?? '';
-                              final severity = data['severity'] ?? 0;
-                              final hoverMessage = data['hover'] ?? '';
-
-                              if (diagnosticMessage.isEmpty &&
-                                  hoverMessage.isEmpty) {
-                                return SizedBox.shrink();
-                              }
-
-                              IconData diagnosticIcon;
-                              Color diagnosticColor;
-
-                              switch (severity) {
-                                case 1:
-                                  diagnosticIcon = Icons.error_outline;
-                                  diagnosticColor = Colors.red;
-                                  break;
-                                case 2:
-                                  diagnosticIcon = Icons.warning_amber_outlined;
-                                  diagnosticColor = Colors.orange;
-                                  break;
-                                case 3:
-                                  diagnosticIcon = Icons.info_outline;
-                                  diagnosticColor = Colors.blue;
-                                  break;
-                                case 4:
-                                  diagnosticIcon = Icons.lightbulb_outline;
-                                  diagnosticColor = Colors.grey;
-                                  break;
-                                default:
-                                  diagnosticIcon = Icons.info_outline;
-                                  diagnosticColor = Colors.grey;
-                              }
-
-                              final hoverScrollController = ScrollController();
-                              final errorSCrollController = ScrollController();
-
-                              return ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: width,
-                                  maxHeight: maxHeight,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (diagnosticMessage.isNotEmpty)
-                                      Card(
-                                        surfaceTintColor: diagnosticColor,
-                                        color:
-                                            _hoverDetailsStyle.backgroundColor,
-                                        shape: BeveledRectangleBorder(
-                                          side: BorderSide(
-                                            color: diagnosticColor,
-                                            width: 0.2,
-                                          ),
-                                        ),
-                                        margin: EdgeInsets.only(
-                                          bottom: hoverMessage.isNotEmpty
-                                              ? 4
-                                              : 0,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(8.0),
-                                          child: RawScrollbar(
-                                            controller: errorSCrollController,
-                                            thumbVisibility: true,
-                                            thumbColor: _editorTheme['root']!
-                                                .color!
-                                                .withAlpha(100),
-                                            child: SingleChildScrollView(
-                                              scrollDirection: Axis.horizontal,
-                                              controller: errorSCrollController,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Icon(
-                                                    diagnosticIcon,
-                                                    color: diagnosticColor,
-                                                    size: 16,
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                  Text(
-                                                    diagnosticMessage,
-                                                    style: _hoverDetailsStyle
-                                                        .textStyle,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-
-                                    if (hoverMessage.isNotEmpty)
-                                      Flexible(
-                                        child: Card(
-                                          color: _hoverDetailsStyle
-                                              .backgroundColor,
-                                          shape: _hoverDetailsStyle.shape,
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(8.0),
-                                            child: RawScrollbar(
-                                              controller: hoverScrollController,
-                                              thumbVisibility: true,
-                                              thumbColor: _editorTheme['root']!
-                                                  .color!
-                                                  .withAlpha(100),
-                                              child: SingleChildScrollView(
-                                                controller:
-                                                    hoverScrollController,
-                                                child: MarkdownBlock(
-                                                  data: hoverMessage,
-                                                  config: MarkdownConfig.darkConfig.copy(
-                                                    configs: [
-                                                      PConfig(
-                                                        textStyle:
-                                                            _hoverDetailsStyle
-                                                                .textStyle,
-                                                      ),
-                                                      PreConfig(
-                                                        language:
-                                                            _controller
-                                                                .lspConfig
-                                                                ?.languageId
-                                                                .toLowerCase() ??
-                                                            "dart",
-                                                        theme: _editorTheme,
-                                                        textStyle: TextStyle(
-                                                          fontSize:
-                                                              _hoverDetailsStyle
-                                                                  .textStyle
-                                                                  .fontSize,
-                                                        ),
-                                                        styleNotMatched: TextStyle(
-                                                          color:
-                                                              _editorTheme['root']!
-                                                                  .color,
-                                                        ),
-                                                        decoration: BoxDecoration(
-                                                          color: _editorTheme['root']!
-                                                              .backgroundColor!,
-                                                          borderRadius:
-                                                              BorderRadius.zero,
-                                                          border: Border.all(
-                                                            width: 0.2,
-                                                            color:
-                                                                _editorTheme['root']!
-                                                                    .color ??
-                                                                Colors.grey,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      );
-                    },
+                  OverlayPortal(
+                    controller: _hoverPortal,
+                    overlayLocation: OverlayChildLocation.rootOverlay,
+                    overlayChildBuilder: _buildHoverOverlay,
+                    child: const SizedBox.shrink(),
                   ),
                   ValueListenableBuilder<Offset?>(
                     valueListenable: _aiOffsetNotifier,
-                    builder: (context, offvalue, child) {
+                    builder: (_, offvalue, _) {
                       return _isMobile &&
                               _aiNotifier.value != null &&
                               offvalue != null &&
@@ -4215,13 +4398,21 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                           ? Positioned(
                               top:
                                   offvalue.dy +
-                                  (widget.textStyle?.fontSize ?? 14) *
+                                  (widget
+                                              .codeForgeStyling
+                                              .textStyle
+                                              ?.fontSize ??
+                                          14) *
                                       _aiNotifier.value!.split('\n').length +
                                   15,
                               left:
                                   offvalue.dx +
                                   (_aiNotifier.value!.split('\n')[0].length *
-                                      (widget.textStyle?.fontSize ?? 14) /
+                                      (widget
+                                              .codeForgeStyling
+                                              .textStyle
+                                              ?.fontSize ??
+                                          14) /
                                       2),
                               child: Row(
                                 children: [
@@ -4299,7 +4490,10 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                             ? screenWidth * 0.63
                             : screenWidth * 0.3,
                         top:
-                            offset.dy + (widget.textStyle?.fontSize ?? 14) + 10,
+                            offset.dy +
+                            (widget.codeForgeStyling.textStyle?.fontSize ??
+                                14) +
+                            10,
                         left: offset.dx,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -4425,7 +4619,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                       );
                     },
                   ),
-                  if (widget.enableMinimap)
+                  if (widget.codeForgeFeatures.enableMinimap)
                     Positioned(
                       right: widget.textDirection == .ltr
                           ? _scrollbarDecoration.thickness
@@ -4490,28 +4684,44 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                   physics: NeverScrollableScrollPhysics(),
                                   child: CustomPaint(
                                     size: Size(
-                                      widget.minimapStyle?.width ??
+                                      widget
+                                              .codeForgeStyling
+                                              .minimapStyle
+                                              ?.width ??
                                           constraints.maxWidth *
                                               (_isMobile ? 0.15 : 0.065),
                                       _controller.lineCount *
-                                          (widget.minimapStyle?.lineHeight ??
+                                          (widget
+                                                  .codeForgeStyling
+                                                  .minimapStyle
+                                                  ?.lineHeight ??
                                               3),
                                     ),
                                     painter: MiniMapPainter(
                                       fontSize:
-                                          widget.minimapStyle?.fontSize ?? 2.5,
+                                          widget
+                                              .codeForgeStyling
+                                              .minimapStyle
+                                              ?.fontSize ??
+                                          2.5,
                                       lineHeight:
-                                          widget.minimapStyle?.lineHeight ?? 3,
+                                          widget
+                                              .codeForgeStyling
+                                              .minimapStyle
+                                              ?.lineHeight ??
+                                          3,
                                       controller: _controller,
                                       bgColor:
                                           widget
+                                              .codeForgeStyling
                                               .minimapStyle
                                               ?.backgroundColor ??
                                           (_editorTheme['root']!.color ??
                                                   Colors.grey[400]!)
                                               .withAlpha(6),
                                       scrollCtrl: _minimapScrollCtrl,
-                                      lineWrap: widget.lineWrap,
+                                      lineWrap:
+                                          widget.codeForgeFeatures.lineWrap,
                                       highlighter: _syntaxHighlighter,
                                       textDirection: widget.textDirection,
                                       selectionColor:
@@ -4542,7 +4752,10 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                     return Positioned(
                                       top: miniMapVal.$1 * track,
                                       width:
-                                          widget.minimapStyle?.width ??
+                                          widget
+                                              .codeForgeStyling
+                                              .minimapStyle
+                                              ?.width ??
                                           constraints.maxWidth *
                                               (_isMobile ? 0.15 : 0.065),
                                       height: overlayHeight,
@@ -4590,9 +4803,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                               color:
                                                   (_minimapOverlayHover
                                                       ? widget
+                                                            .codeForgeStyling
                                                             .minimapStyle
                                                             ?.overlayHoverColor
                                                       : widget
+                                                            .codeForgeStyling
                                                             .minimapStyle
                                                             ?.overlayColor) ??
                                                   (_editorTheme['root']!
@@ -4742,6 +4957,8 @@ class _CodeField extends LeafRenderObjectWidget {
   final AnimationController lineHighlightController;
   final TextStyle? textStyle;
   final bool enableFolding, enableGuideLines, enableGutter, enableGutterDivider;
+  final bool enableBracketMatching;
+  final int bgOpacity;
   final GutterStyle gutterStyle;
   final CodeSelectionStyle selectionStyle;
   final BracketPairStyle bracketPairStyle;
@@ -4773,11 +4990,13 @@ class _CodeField extends LeafRenderObjectWidget {
     required this.hscrollController,
     required this.focusNode,
     required this.readOnly,
+    required this.bgOpacity,
     required this.caretBlinkController,
     required this.lineHighlightController,
     required this.enableFolding,
     required this.enableGuideLines,
     required this.enableGutter,
+    required this.enableBracketMatching,
     required this.enableGutterDivider,
     required this.gutterStyle,
     required this.gutterBuilder,
@@ -4828,6 +5047,7 @@ class _CodeField extends LeafRenderObjectWidget {
       hscrollController: hscrollController,
       focusNode: focusNode,
       readOnly: readOnly,
+      bgOpacity: bgOpacity,
       caretBlinkController: caretBlinkController,
       lineHighlightController: lineHighlightController,
       textStyle: textStyle,
@@ -4836,6 +5056,7 @@ class _CodeField extends LeafRenderObjectWidget {
       enableFolding: enableFolding,
       enableGuideLines: enableGuideLines,
       enableGutter: enableGutter,
+      enableBracketMatching: enableBracketMatching,
       enableGutterDivider: enableGutterDivider,
       gutterStyle: gutterStyle,
       gutterBuilder: gutterBuilder,
@@ -4903,6 +5124,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   final AnimationController caretBlinkController;
   final AnimationController lineHighlightController;
   final bool isMobile;
+  final int bgOpacity;
   final ValueNotifier<bool> selectionActiveNotifier, isHoveringPopup;
   final ValueNotifier<Offset> contextMenuOffsetNotifier, offsetNotifier;
   final ValueNotifier<(Offset, Map<String, int>)?> hoverNotifier;
@@ -4972,7 +5194,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   Offset? _pointerDownPosition;
   Offset _currentPosition = Offset.zero;
   bool _enableFolding, _enableGuideLines, _enableGutter, _enableGutterDivider;
-  bool _isFoldToggleInProgress = false, _lineWrap;
+  bool _isFoldToggleInProgress = false, _lineWrap, _enableBracketMatching;
   bool _foldRangesNeedsClear = false;
   Set<int> _foldedLineIndices = {};
   List<int> _sortedFoldedLines = [];
@@ -4981,6 +5203,8 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   bool _asyncFoldComputationPending = false;
   Timer? _foldComputeTimer, _semanticTokenTimer;
   bool _selectionActive = false, _isDragging = false;
+  bool _gutterPointerDown = false;
+  bool _gutterFoldToggled = false;
   bool _draggingStartHandle = false, _draggingEndHandle = false;
   bool _showBubble = false, _draggingCHandle = false, _readOnly;
   bool _openedLspActionFromBulbTap = false;
@@ -4993,9 +5217,6 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   double _longLineWidth = 0.0, _wrapWidth = double.infinity;
   List<double> _wrappedHeightDeltas = const [];
   int _wrappedHeightIndexLineCount = -1;
-  double _wrappedHeightEstimate = 0.0, _cachedRtlContentWidth = 0.0;
-  double _cachedTotalHeight = 0.0;
-  Timer? _resizeTimer, _layoutDebounceTimer, _bracketHighlightResumeTimer;
 
   /// 补全候选是否由 code_forge 自己拥有。
   ///
@@ -5008,6 +5229,10 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   void _clearSuggestionsIfOwned() {
     if (_ownsSuggestions) suggestionNotifier.value = null;
   }
+
+  double _wrappedHeightEstimate = 0.0, _cachedRtlContentWidth = 0.0;
+  double _cachedTotalHeight = 0.0;
+  Timer? _resizeTimer, _layoutDebounceTimer, _bracketHighlightResumeTimer;
   int _lastSemanticTokenRequestVersion = -1;
   int _lastSemanticTokenRequestStartLine = -1;
   int _lastSemanticTokenRequestEndLine = -1, _semanticTokenRequestSerial = 0;
@@ -5389,6 +5614,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     required this.caretBlinkController,
     required this.lineHighlightController,
     required this.isMobile,
+    required this.bgOpacity,
     required this.selectionActiveNotifier,
     required this.contextMenuOffsetNotifier,
     required this.offsetNotifier,
@@ -5411,6 +5637,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     required bool enableFolding,
     required this._enableGuideLines,
     required this._enableGutter,
+    required this._enableBracketMatching,
     required this._enableGutterDivider,
     required GutterStyle gutterStyle,
     required this.gutterBuilder,
@@ -5624,6 +5851,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
   bool get enableFolding => _enableFolding;
   bool get enableGuideLines => _enableGuideLines;
   bool get enableGutter => _enableGutter;
+  bool get enableBracketMatching => _enableBracketMatching;
   bool get enableGutterDivider => _enableGutterDivider;
   GutterStyle get gutterStyle => _gutterStyle;
   TextStyle? get ghostTextStyle => _ghostTextStyle;
@@ -8243,12 +8471,20 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     final bufferLineText = controller.bufferLineText;
     final bgColor = editorTheme['root']?.backgroundColor ?? Colors.white;
     final textColor = textStyle?.color ?? editorTheme['root']!.color!;
+    final viewportHeight = vscrollController.position.viewportDimension;
+    final gutterX = isRTL ? offset.dx + size.width - _gutterWidth : offset.dx;
+    final gutterRect = Rect.fromLTWH(
+      gutterX,
+      offset.dy,
+      _gutterWidth,
+      viewportHeight,
+    );
 
     canvas.save();
 
     canvas.drawPaint(
       Paint()
-        ..color = bgColor
+        ..color = bgColor.withAlpha(bgOpacity)
         ..style = PaintingStyle.fill,
     );
 
@@ -8436,7 +8672,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       hasActiveFolds,
     );
 
-    if (enableGuideLines && (lastVisibleLine - firstVisibleLine) < 200) {
+    if (enableGuideLines && (lastVisibleLine - firstVisibleLine) < 500) {
       _drawIndentGuides(
         canvas,
         offset,
@@ -8523,17 +8759,17 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
                 (innerPadding?.left ?? 0) -
                 (lineWrap ? 0 : _effectiveHScroll);
 
-      canvas.drawParagraph(
-        paragraph,
-        offset +
-            Offset(
-              textX,
-              (innerPadding?.top ?? 0) +
-                  contentTop +
-                  visualYOffset -
-                  vscrollController.offset,
-            ),
-      );
+      Offset textOffset =
+          offset +
+          Offset(
+            textX,
+            (innerPadding?.top ?? 0) +
+                contentTop +
+                visualYOffset -
+                vscrollController.offset,
+          );
+
+      canvas.drawParagraph(paragraph, textOffset);
 
       if (isFoldStart && foldRange.isFolded) {
         final foldIndicator = _buildParagraph(' ...');
@@ -8548,16 +8784,10 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
                   (innerPadding?.left ?? 0) +
                   paraWidth -
                   (lineWrap ? 0 : _effectiveHScroll);
+
         canvas.drawParagraph(
           foldIndicator,
-          offset +
-              Offset(
-                foldX,
-                (innerPadding?.top ?? 0) +
-                    contentTop +
-                    visualYOffset -
-                    vscrollController.offset,
-              ),
+          offset + Offset(foldX, textOffset.dy),
         );
       }
 
@@ -8635,6 +8865,9 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         viewBottom,
         lineCount,
         bgColor,
+        viewportHeight,
+        gutterX,
+        gutterRect,
         textStyle,
       );
     }
@@ -8663,7 +8896,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       );
     }
 
-    if (focusNode.hasFocus) {
+    if (focusNode.hasFocus && enableBracketMatching) {
       _drawBracketHighlight(
         canvas,
         offset,
@@ -9067,16 +9300,13 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     double viewBottom,
     int lineCount,
     Color bgColor,
+    double viewportHeight,
+    double gutterX,
+    Rect gutterRect,
     TextStyle? gutterTextStyle,
   ) {
-    final viewportHeight = vscrollController.position.viewportDimension;
-
     final gutterBgColor = gutterStyle.backgroundColor ?? bgColor;
-    final gutterX = isRTL ? offset.dx + size.width - _gutterWidth : offset.dx;
-    canvas.drawRect(
-      Rect.fromLTWH(gutterX, offset.dy, _gutterWidth, viewportHeight),
-      Paint()..color = gutterBgColor,
-    );
+    canvas.drawRect(gutterRect, Paint()..color = gutterBgColor);
 
     if (enableGutterDivider) {
       final dividerPaint = Paint()
@@ -12134,14 +12364,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     );
     final textOffset = _getTextOffsetFromPosition(contentPosition);
 
-    if (event is PointerHoverEvent) {
-      if (hoverNotifier.value == null) {
-        _hoverTimer?.cancel();
-      }
-      if (!(hoverNotifier.value != null && isHoveringPopup.value)) {
-        hoverNotifier.value = null;
-      }
-
+    if (event is PointerHoverEvent && controller.lspConfig != null) {
       if ((hoverNotifier.value == null || !isHoveringPopup.value) &&
           _isOffsetOverWord(textOffset)) {
         _hoverTimer?.cancel();
@@ -12177,6 +12400,42 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     }
 
     if (event is PointerDownEvent && event.buttons == kPrimaryButton) {
+      final gutterClickArea = isRTL
+          ? localPosition.dx > size.width - _gutterWidth
+          : localPosition.dx < _gutterWidth;
+      final isGutterPointer = enableGutter && gutterClickArea;
+
+      _openedLspActionFromBulbTap = false;
+      try {
+        _clearSuggestionsIfOwned();
+        signatureNotifier.value = null;
+      } catch (e) {
+        debugPrint(e.toString());
+      }
+      if (contextMenuOffsetNotifier.value.dx >= 0) {
+        contextMenuOffsetNotifier.value = const Offset(-1, -1);
+      }
+
+      if (isGutterPointer) {
+        _gutterPointerDown = true;
+        _gutterFoldToggled = false;
+        _pointerDownPosition = localPosition;
+        _dragStartOffset = null;
+        _isDragging = false;
+        if (enableFolding) {
+          if (clickY < 0) return;
+          final clickedLine = _findVisibleLineByYPosition(clickY);
+
+          final foldRange = _getFoldRangeAtLine(clickedLine);
+          if (foldRange != null && foldRange.endIndex > foldRange.startIndex) {
+            _gutterFoldToggled = true;
+            _toggleFold(foldRange);
+            return;
+          }
+        }
+        return;
+      }
+
       if (controller.connection == null ||
           !controller.connection!.attached ||
           !focusNode.hasFocus) {
@@ -12190,17 +12449,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
           );
         }
       }
-      _openedLspActionFromBulbTap = false;
       _onetap.addPointer(event);
-      try {
-        _clearSuggestionsIfOwned();
-        signatureNotifier.value = null;
-      } catch (e) {
-        debugPrint(e.toString());
-      }
-      if (contextMenuOffsetNotifier.value.dx >= 0) {
-        contextMenuOffsetNotifier.value = const Offset(-1, -1);
-      }
 
       if (lspActionNotifier.value != null && _actionBulbRects.isNotEmpty) {
         for (final entry in _actionBulbRects.entries) {
@@ -12220,22 +12469,6 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
             return;
           }
         }
-      }
-
-      final gutterClickArea = isRTL
-          ? localPosition.dx > size.width - _gutterWidth
-          : localPosition.dx < _gutterWidth;
-
-      if (enableFolding && enableGutter && gutterClickArea) {
-        if (clickY < 0) return;
-        final clickedLine = _findVisibleLineByYPosition(clickY);
-
-        final foldRange = _getFoldRangeAtLine(clickedLine);
-        if (foldRange != null && foldRange.endIndex > foldRange.startIndex) {
-          _toggleFold(foldRange);
-          return;
-        }
-        return;
       }
 
       if (isMobile) {
@@ -12356,6 +12589,15 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       }
     }
 
+    if (event is PointerMoveEvent && _gutterPointerDown) {
+      final start = _pointerDownPosition;
+      if (start != null &&
+          !_isDragging &&
+          (localPosition - start).distance > 10) {
+        _isDragging = true;
+      }
+    }
+
     if (event is PointerMoveEvent && _dragStartOffset != null) {
       if (isMobile) {
         if (_draggingCHandle) {
@@ -12451,7 +12693,27 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     }
 
     if (event is PointerUpEvent || event is PointerCancelEvent) {
-      if (!_isDragging && isMobile && !_selectionActive) {
+      final wasGutterPointer = _gutterPointerDown;
+      final wasGutterTap =
+          wasGutterPointer &&
+          event is PointerUpEvent &&
+          !_isDragging &&
+          !_gutterFoldToggled;
+
+      if (wasGutterTap) {
+        controller.selection = TextSelection.collapsed(offset: textOffset);
+        if (!readOnly) {
+          focusNode.requestFocus();
+          scheduleMicrotask(() {
+            if (controller.connection?.attached ?? false) {
+              controller.connection?.show();
+            }
+          });
+        }
+      } else if (!wasGutterPointer &&
+          !_isDragging &&
+          isMobile &&
+          !_selectionActive) {
         controller.selection = TextSelection.collapsed(offset: textOffset);
         if (controller.connection?.attached ?? false) {
           if (readOnly) return;
@@ -12475,16 +12737,20 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
 
       final wasDragging = _isDragging;
       _isDragging = false;
+      _gutterPointerDown = false;
+      _gutterFoldToggled = false;
       _selectionActive = selectionActiveNotifier.value = false;
 
       markNeedsPaint();
 
       if (readOnly) return;
-      if (!wasDragging) {
+      if (!wasDragging && (!wasGutterPointer || wasGutterTap)) {
         controller.notifyListeners();
       }
 
-      if (isMobile && controller.selection.isCollapsed) {
+      if ((!wasGutterPointer || wasGutterTap) &&
+          isMobile &&
+          controller.selection.isCollapsed) {
         _showBubble = true;
       }
     }

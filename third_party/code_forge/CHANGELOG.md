@@ -372,7 +372,7 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
 ## 9.5.0
   - FIX: [#57](https://github.com/heckmon/code_forge/issues/57)
   - FIX: [#58](https://github.com/heckmon/code_forge/issues/58)
-  
+
 ## 9.6.0
   - FIX: [#60](https://github.com/heckmon/code_forge/issues/60)
   - FEATURE: Empty `Mode` as default highlight grammar instead of dart grammar as requested in [#59](https://github.com/heckmon/code_forge/discussions/59)
@@ -461,7 +461,7 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
 
 ## 10.10.1
   - FIX: Implemented a possible fix for [#94](https://github.com/heckmon/code_forge/issues/94).
-  
+
 ## 10.10.2
   - FIX: Implemented a possible fix for [#94](https://github.com/heckmon/code_forge/issues/94).
 
@@ -488,7 +488,7 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
       - The rust ffi calls were very expensive.
       - The user should have the rust runtime installed in their system inoder to build code_forge
       - Many macos and ios builds were failing because of the flutter_rust_bridge dependency conflicts.
-  
+
   - ### Added web support
     - Because of the removal of Rust, now the code_forge can easily run on web platforms without the [code_forge_web](https://pub.dev/packages/code_forge_web) package
 
@@ -521,14 +521,14 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
   - FIX: [#112](https://github.com/heckmon/code_forge/issues/112)
   - FEATURE: Added VSCode like minimap
     <p align="left">
-      <img src="https://raw.githubusercontent.com/heckmon/code_forge/refs/heads/main/gifs/minimap.png" alt="Git diff" heihght="400" width="400"/>
+      <img src="https://raw.githubusercontent.com/heckmon/code_forge/refs/heads/main/gifs/minimap.png" alt="Git diff" height="400" width="400"/>
     </p>
 
 ## 11.6.0
   - ENHANCEMENT: Improved minimap scroll calculation.
   - Minimap enabled by default.
      <p align="left">
-      <img src="https://raw.githubusercontent.com/heckmon/code_forge/refs/heads/main/gifs/minimap.png" alt="Git diff" heihght="400" width="400"/>
+      <img src="https://raw.githubusercontent.com/heckmon/code_forge/refs/heads/main/gifs/minimap.png" alt="Git diff" height="400" width="400"/>
     </p>
 
 ## 11.6.1
@@ -555,10 +555,10 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
 ## 11.8.0
   - FIX: [#119](https://github.com/heckmon/code_forge/issues/119)
   - FIX: [#118](https://github.com/heckmon/code_forge/issues/118)
-  - FEATURE: 
+  - FEATURE:
     - ### New API! - `bracketPairStyle`:
       Change the color and styling of the matching bracket bracket pair.
-      ```dart
+      ```ts
       CodeForge(
         bracketPairStyle: BracketPairStyle(
           color: Colors.yellow.withAlpha(50),
@@ -569,5 +569,102 @@ This release establishes **CodeForge** as a powerful, production-ready code edit
     - ### API Change - `matchHighlightStyle`:
     The `MatchHighlightStyle? matchHighlightStyle` has been renamed to `MatchedWordStyle? matchedWordStyle`.
     This API can be used to style the appearance of words matched in the `controller.findWord()`.
-    
+
   - ENHANCEMENT: Migrated to material_ui as per the flutter 3.50.0 guide.
+
+## 12.0.0
+  - API Changes - To reduce complexity, some similar parameters are grouped together:
+    - All toggle flags are oraganized to a single class called `CodeForgeFeatures`:
+      ```ts
+        // eg:
+        CodeForge(
+          codeForgeFeatures: CodeForgeFeatures(
+            autoFocus: true,
+            lineWrap: false
+          )
+        )
+      ```
+
+      All available flags:
+      ```ts
+      const CodeForgeFeatures({
+        this.readOnly = false,
+        this.autoFocus = false,
+        this.lineWrap = false,
+        this.enableMinimap = true,
+        this.enableFolding = true,
+        this.enableGuideLines = true,
+        this.enableBracketPairMatching = true,
+        this.enableLocalSuggestions = false,
+        this.enableKeyboardSuggestions = true,
+        this.useSpaceAsTab = false,
+        this.enableGutter = true,
+        this.enableGutterDivider = false,
+        this.deleteFoldRangeOnDeletingFirstLine = false,
+      });
+      ```
+    - All styling options are oraganized to a single class called `CodeForgeStyling`:
+      ```ts
+      // eg:
+      CodeForge(
+        codeForgeStyling: CodeForgeStyling(
+          textStyle: GoogleFonts.jetBrainsMono(),
+
+          bracketPairStyle: BracketPairStyle(
+            style: .fill,
+            color: Colors.yellow.withAlpha(100),
+          ),
+
+          matchedWordStyle: const MatchedWordStyle(
+            currentMatchStyle: TextStyle(
+              backgroundColor: Color(0xFFFFA726),
+            ),
+            otherMatchStyle: TextStyle(
+              backgroundColor: Color(0x55FFFF00),
+            ),
+          ),
+        ),
+      )
+      ```
+
+      All available styling options:
+      ```ts
+        const CodeForgeStyling({
+          this.textStyle,
+          this.minimapStyle,
+          this.selectionStyle,
+          this.gutterStyle,
+          this.ghostTextStyle,
+          this.suggestionStyle,
+          this.hoverDetailsStyle,
+          this.matchedWordStyle,
+          this.bracketPairStyle,
+        });
+      ```
+  - FIX: Block quote pair closing issue.
+  - FIX: [#120](https://github.com/heckmon/code_forge/issues/120)
+  - FEATURE: New `backgroundOpacity` parameter.
+
+    Set a value between [0 - 255] to set the opacity.<br>
+    - 0: fully transparent
+    - 255: fully opaque.
+    <br>
+    <br>
+
+    ```ts
+      CodeForge(
+        backgroundOpacity: 200
+      )
+    ```
+  - FEATURE: Resizable hover panel.
+    <p align="left">
+      <img src="https://raw.githubusercontent.com/heckmon/code_forge/refs/heads/main/gifs/resize.png" alt="Git diff" height="400" width="400"/>
+    </p>
+
+## 12.1.0
+  - FIX: space bar does nothing in web apps.
+
+## 12.2.0
+  - FIX: Accidently set the default bracket pair paint to `PaintingStyle.fill`.
+  - FIX: Null check operator used on a null value via [#125](https://github.com/heckmon/code_forge/pull/125).
+  - FIX: Gutter drag was invoking keyword. Fixed it via [#124](https://github.com/heckmon/code_forge/pull/124).
