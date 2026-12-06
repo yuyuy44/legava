@@ -60,15 +60,11 @@ void mainTests() {
         }
       }
 
-      expect(
-        missing,
-        isEmpty,
-        reason: '以下版本没有迁移分支，会静默放行导致表结构与实体不一致: $missing',
-      );
+      expect(missing, isEmpty, reason: '以下版本没有迁移分支，会静默放行导致表结构与实体不一致: $missing');
     });
 
     test('当前 schemaVersion 与迁移链末端一致', () async {
-      expect(db.schemaVersion, 92, reason: 'schemaVersion 与迁移链末端应保持同步');
+      expect(db.schemaVersion, 93, reason: 'schemaVersion 与迁移链末端应保持同步');
 
       // 末端 88 → 89（书源新增事件监听/自定义按钮列）必须已覆盖
       AppLog().clear();

@@ -4,7 +4,9 @@
 library;
 
 import 'dart:async';
+
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/rss_article.dart' as ra;
 
@@ -48,7 +50,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       '''
       SELECT t1.link, t1.sort, t1.origin, t1."order", t1.title, t1.content,
              t1.description, t1.image, t1."group", t1.pub_date, t1.variable,
-             COALESCE(t2.read, 0) as read
+             t1.type, t1.dur_pos, COALESCE(t2.read, 0) as read
       FROM rssArticles as t1
       LEFT JOIN rssReadRecords as t2 ON t1.link = t2.record
       WHERE t1.origin = ? AND t1.sort = ?
@@ -71,6 +73,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
           content: row.data['content'] as String?,
           image: row.data['image'] as String?,
           type: row.data['type'] as int? ?? 0,
+          durPos: row.data['dur_pos'] as int? ?? 0,
           group: row.data['group'] as String? ?? '默认分组',
           read: (row.data['read'] as int? ?? 0) == 1,
           variable: row.data['variable'] as String?,
@@ -170,7 +173,9 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       if (article != null) {
         await (update(rssArticles)..where(
               (t) =>
-                  t.origin.equals(article.origin) & t.link.equals(article.link),
+                  t.origin.equals(article.origin) &
+                  t.link.equals(article.link) &
+                  t.sort.equals(article.sort),
             ))
             .write(_rssArticleToCompanion(article));
       }
@@ -182,7 +187,9 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
               rssArticles,
               _rssArticleToCompanion(item),
               where: (tbl) =>
-                  tbl.origin.equals(item.origin) & tbl.link.equals(item.link),
+                  tbl.origin.equals(item.origin) &
+                  tbl.link.equals(item.link) &
+                  tbl.sort.equals(item.sort),
             );
           }
         });

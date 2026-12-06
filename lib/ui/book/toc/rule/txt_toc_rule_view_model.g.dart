@@ -45,7 +45,7 @@ final class TxtTocRuleViewModelProvider
 }
 
 String _$txtTocRuleViewModelHash() =>
-    r'dbff411ab064199a1598ff973d310861b1b22a07';
+    r'b7408604a9576848c086b02aab49467d3eb6cbb0';
 
 /// TXT 目录规则 Notifier - 对应原 Android 项目的 TxtTocRuleViewModel.kt
 

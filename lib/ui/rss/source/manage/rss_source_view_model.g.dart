@@ -54,7 +54,7 @@ final class RssSourceViewModelProvider
 }
 
 String _$rssSourceViewModelHash() =>
-    r'b6e9f69c7ed9cfb0b14b008ab367d4cef26789fd';
+    r'2547e1614113777b4e23c8d1f7a528a040878bda';
 
 /// 订阅源管理 ViewModel
 ///

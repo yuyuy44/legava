@@ -45,7 +45,7 @@ final class OnLineImportViewModelProvider
 }
 
 String _$onLineImportViewModelHash() =>
-    r'269a25c73e64b0723a90898a151c9cf4f5299bf9';
+    r'f69e2f0bbfee6e7bf64278b6c8c6c2df06da8b1f';
 
 /// 在线导入 ViewModel
 

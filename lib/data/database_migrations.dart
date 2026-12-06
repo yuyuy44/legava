@@ -226,6 +226,9 @@ class DatabaseMigrations {
       case 91:
         await _migration_91_92(db);
         break;
+      case 92:
+        await _migration_92_93(db);
+        break;
 
       default:
         // 版本低于 10（v1~v9 的旧库）或高于当前支持范围：
@@ -1536,9 +1539,7 @@ class DatabaseMigrations {
     AppLog().put('执行数据库迁移 90 → 91: 补齐 RSS 实体字段');
 
     Future<void> addColumn(String table, String name, String definition) async {
-      final rows = await db
-          .customSelect("PRAGMA table_info('$table')")
-          .get();
+      final rows = await db.customSelect("PRAGMA table_info('$table')").get();
       final exists = rows.any((row) => row.data['name'] == name);
       if (exists) return;
       await db.customStatement(
@@ -1560,7 +1561,11 @@ class DatabaseMigrations {
 
     // ruleSubs
     // drift 为 RuleSubs 生成的表名是 snake_case：rule_subs
-    await addColumn('rule_subs', 'update_interval', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumn(
+      'rule_subs',
+      'update_interval',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
     await addColumn('rule_subs', 'silent_update', 'INTEGER NOT NULL DEFAULT 0');
     await addColumn('rule_subs', 'js', "TEXT NOT NULL DEFAULT ''");
     await addColumn('rule_subs', 'show_rule', 'TEXT NULL');
@@ -1586,5 +1591,47 @@ class DatabaseMigrations {
       )
     ''');
     AppLog().put('数据库迁移 91 → 92 完成');
+  }
+
+  /// 92 → 93：RSS 文章主键从 (origin, link) 扩展为 (origin, link, sort)。
+  ///
+  /// 对齐上游 Migration_80_81：同一订阅源下同一 link 可以属于不同 sort，
+  /// 旧主键会互相覆盖；必须重建表并搬运数据。
+  static Future<void> _migration_92_93(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 92 → 93: 重建 rssArticles 复合主键');
+    await db.customStatement(
+      'CREATE TABLE IF NOT EXISTS rssArticles_new ('
+      'origin TEXT NOT NULL DEFAULT \'\', '
+      'sort TEXT NOT NULL DEFAULT \'\', '
+      'title TEXT NOT NULL DEFAULT \'\', '
+      '"order" INTEGER NOT NULL DEFAULT 0, '
+      'link TEXT NOT NULL DEFAULT \'\', '
+      'pub_date TEXT, '
+      'description TEXT, '
+      'content TEXT, '
+      'image TEXT, '
+      'type INTEGER NOT NULL DEFAULT 0, '
+      '"group" TEXT NOT NULL DEFAULT \'默认分组\', '
+      'read INTEGER NOT NULL DEFAULT 0, '
+      'variable TEXT, '
+      'dur_pos INTEGER NOT NULL DEFAULT 0, '
+      'PRIMARY KEY (origin, link, sort))',
+    );
+    await db.customStatement(
+      'INSERT OR REPLACE INTO rssArticles_new '
+      '(origin, sort, title, "order", link, pub_date, description, content, '
+      'image, type, "group", read, variable, dur_pos) '
+      'SELECT origin, sort, title, "order", link, pub_date, description, content, '
+      'image, type, "group", read, variable, dur_pos FROM rssArticles',
+    );
+    await db.customStatement('DROP TABLE rssArticles');
+    await db.customStatement(
+      'ALTER TABLE rssArticles_new RENAME TO rssArticles',
+    );
+    await db.customStatement(
+      'CREATE INDEX index_rss_articles_origin_sort_order '
+      'ON rssArticles (origin, sort, "order")',
+    );
+    AppLog().put('数据库迁移 92 → 93 完成');
   }
 }

@@ -68,7 +68,7 @@ final class ChangeChapterSourceViewModelProvider
 }
 
 String _$changeChapterSourceViewModelHash() =>
-    r'a4b6309308047c7d3984effe8cb90c007d669e46';
+    r'11d09db43fe076a9c75853e99a6c6af1708c5262';
 
 /// 章节换源 Notifier（对应原项目 ChangeChapterSourceViewModel，继承自 ChangeBookSourceViewModel）
 

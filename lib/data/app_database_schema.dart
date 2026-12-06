@@ -387,7 +387,7 @@ class Bookmarks extends Table {
 /// 表名使用 camelCase（rssArticles）与原项目 Android 保持一致
 /// 对应原项目: @Entity(tableName = "rssArticles")
 // 文章列表主查询：WHERE origin = ? AND sort = ? ORDER BY `order` DESC
-// 主键是 (origin, link)，只能覆盖 origin 前缀，sort 与排序仍需额外索引。
+// 主键对齐上游为 (origin, link, sort)，同一链接可分别属于多个分类。
 @TableIndex(
   name: 'index_rss_articles_origin_sort_order',
   columns: {#origin, #sort, #order},
@@ -415,7 +415,7 @@ class RssArticles extends Table {
   IntColumn get durPos => integer().withDefault(const Constant(0))();
 
   @override
-  Set<Column> get primaryKey => {origin, link};
+  Set<Column> get primaryKey => {origin, link, sort};
 }
 
 // ==================== 12. RSS Read Records Table ====================
@@ -436,11 +436,14 @@ class RssReadRecords extends Table {
   // ===== 对齐上游 RssReadRecord.kt:15-26（原缺 6 列）=====
   /// 来源订阅源 URL，用于按源筛选（=0 时上游显示 menu_more）
   TextColumn get origin => text().withDefault(const Constant(''))();
+
   /// 分类
   TextColumn get sort => text().withDefault(const Constant(''))();
   TextColumn? get image => text().nullable()();
+
   /// 0 网页 / 1 图片 / 2 视频
   IntColumn get type => integer().withDefault(const Constant(0))();
+
   /// 阅读进度
   IntColumn get durPos => integer().withDefault(const Constant(0))();
   TextColumn? get pubDate => text().nullable()();
@@ -477,6 +480,7 @@ class RssStars extends Table {
   TextColumn? get variable => text().nullable()(); // 变量
   /// 0 网页 / 1 图片 / 2 视频（对齐上游 RssStar.kt:28-33）
   IntColumn get type => integer().withDefault(const Constant(0))();
+
   /// 阅读进度
   IntColumn get durPos => integer().withDefault(const Constant(0))();
 
@@ -657,6 +661,7 @@ class RuleSubs extends Table {
   // ===== 对齐上游 RuleSub.kt:16-24（原缺 4 列）=====
   /// 更新间隔
   IntColumn get updateInterval => integer().withDefault(const Constant(0))();
+
   /// 静默更新（不弹导入界面）
   IntColumn get silentUpdate => integer().withDefault(const Constant(0))();
   TextColumn get js => text().withDefault(const Constant(''))();
@@ -866,7 +871,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 92;
+  int get schemaVersion => 93;
 
   @override
   MigrationStrategy get migration {

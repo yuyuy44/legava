@@ -45,7 +45,7 @@ final class SearchModelNotifierProvider
 }
 
 String _$searchModelNotifierHash() =>
-    r'18341ee9fb14543ed7cc38442baafd5a707beaa1';
+    r'9dcb4db11a2cffc80dd6192234cbe21a14cebdf9';
 
 /// 搜索模型Notifier
 

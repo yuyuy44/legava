@@ -10708,7 +10708,7 @@ class $RssArticlesTable extends RssArticles
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {origin, link};
+  Set<GeneratedColumn> get $primaryKey => {origin, link, sort};
   @override
   RssArticle map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';

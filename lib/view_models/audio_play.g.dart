@@ -44,7 +44,7 @@ final class AudioPlayNotifierProvider
   }
 }
 
-String _$audioPlayNotifierHash() => r'4862cb53b082fd7ec10d4e18e3012398c94bafe3';
+String _$audioPlayNotifierHash() => r'87a5f82a7be68b53775f10a69f1577d5c32942d5';
 
 /// 音频播放Notifier
 

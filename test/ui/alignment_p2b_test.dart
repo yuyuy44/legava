@@ -31,6 +31,16 @@ void main() {
     expect(src.contains('AppPattern.splitGroupRegex.pattern'), isTrue);
   });
 
+  test('RSS 文章投影保留类型与播放进度', () {
+    final dao = File('lib/data/dao/rss_article_dao.dart').readAsStringSync();
+    final start = dao.indexOf('SELECT t1.link, t1.sort');
+    final end = dao.indexOf('FROM rssArticles as t1', start);
+    final projection = dao.substring(start, end);
+    expect(projection.contains('t1.type'), isTrue);
+    expect(projection.contains('t1.dur_pos'), isTrue);
+    expect(dao.contains("durPos: row.data['dur_pos'] as int? ?? 0"), isTrue);
+  });
+
   test('正文图片预览复用 PhotoDialog 的缓存与鉴权链路', () {
     final src = File('lib/ui/book/read/page/page_view.dart').readAsStringSync();
     expect(src.contains('PhotoDialog(src: imageUrl'), isTrue);
