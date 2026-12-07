@@ -7,7 +7,6 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
-import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +20,6 @@ import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/book_import_helper.dart';
-import 'package:legava/utils/drag_debug_log.dart' show writeDragDebugLog;
 
 /// 把纯文本拖入项落盘为 txt 文件。DropStringItem 没有 path，saveTo 对它无效。
 /// 源 App（如 Shu）可能不给 suggestedName，必须补默认名，否则整条导入链静默失败。
@@ -141,11 +139,6 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
   /// 必须在 onDrop 内 await 完成落盘：回调返回后插件会释放会话并删除
   /// 暂存文件（iOS/Android 皆是），异步脱离回调会导致 File 复制失败。
   Future<void> _handleDrop(DropDetails details) async {
-    unawaited(
-      writeDragDebugLog(
-        '书架收到 onDrop: ${details.files.map((f) => '${f.name}|${f.mimeType}|${f.path}').join(' ; ')}',
-      ),
-    );
     if (_isImporting || !mounted) return;
     setState(() => _isImporting = true);
     try {
@@ -174,11 +167,6 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     // DropStringItem 返回（无 path、saveTo 无效）。先把文本内容按插件
     // 透传的 suggestedName 落盘为真实 .txt，再走统一的文件导入流程。
     items = await materializeDroppedStringItems(items);
-    unawaited(
-      writeDragDebugLog(
-        '拖入落盘后条目: ${items.map((f) => '${f.name}|${f.mimeType}|${f.path}').join(' ; ')}',
-      ),
-    );
 
     final unsupported = <String>[];
     final imported = <String>[];

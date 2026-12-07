@@ -59,23 +59,22 @@ void main() {
     expect(src.contains('"item_\\(index)"'), isTrue);
   });
 
-  test('拖放诊断与坐标命中兜底', () {
+  test('拖放调试日志已清理，坐标命中兜底保留', () {
     final main = File('lib/main.dart').readAsStringSync();
-    expect(main.contains('addRawDropEventListener'), isTrue);
-    expect(main.contains('writeDragDebugLog'), isTrue);
-    final debug = File('lib/utils/drag_debug_log.dart').readAsStringSync();
-    expect(debug.contains('drag_debug_log.txt'), isTrue);
-    final appLog = File('lib/constants/app_log.dart').readAsStringSync();
-    expect(appLog.contains('drop-diagnostic'), isFalse);
-    expect(appLog.contains('putDropDiagnostic'), isFalse);
-    final channel = File(
-      'third_party/file_drop/lib/src/channel.dart',
-    ).readAsStringSync();
-    expect(channel.contains('_fallbackTargetHits(globalPosition, previews)'), isTrue);
+    expect(main.contains('addRawDropEventListener'), isFalse);
+    expect(main.contains('writeDragDebugLog'), isFalse);
     final target = File(
       'lib/ui/widget/book_file_drop_target.dart',
     ).readAsStringSync();
-    expect(target.contains('书架收到 onDrop'), isTrue);
+    expect(target.contains('writeDragDebugLog'), isFalse);
+    expect(File('lib/utils/drag_debug_log.dart').existsSync(), isFalse);
+    final channel = File(
+      'third_party/file_drop/lib/src/channel.dart',
+    ).readAsStringSync();
+    expect(
+      channel.contains('_fallbackTargetHits(globalPosition, previews)'),
+      isTrue,
+    );
   });
 
   test('纯文本无文件名也落盘为 txt，内容不丢失', () async {

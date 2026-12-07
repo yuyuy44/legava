@@ -6,7 +6,6 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart'
     as wkwebview;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:file_drop/desktop_drop.dart' show DesktopDrop, DropDoneEvent;
 import 'package:legava/utils/sync_http_rust.dart';
 import 'package:legava/bootstrap/app_container.dart'; // appContainer / initAppContainer
 import 'package:legava/constants/app_const.dart';
@@ -39,7 +38,6 @@ import 'models/shared_js_scope.dart'; // 共享 JS 作用域
 import 'utils/js_engine/worker_js_evaluator.dart'; // WorkerJsEvaluator（启动预热）
 import 'models/analyze_rule/rss_js_actions.dart'; // RssJsActions
 import 'utils/app_navigator.dart'; // AppNavigator
-import 'utils/drag_debug_log.dart' show writeDragDebugLog; // 拖放独立调试日志
 import 'utils/app_paths.dart'; // AppPaths
 import 'ui/app_navigator_impl.dart'; // AppNavigatorImpl
 import 'ui/book/source/manage/book_source_view_model.dart'; // 书源管理 Provider 预热
@@ -71,23 +69,9 @@ import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等�
 
 // RuleBigDataHelp - 规则大数据帮助
 
-/// 记录原生拖放回调是否真的到达 Dart，用于区分「原生没发」与「命中目标失败」。
-void _registerDropDiagnostics() {
-  DesktopDrop.instance.addRawDropEventListener((event) {
-    if (event is! DropDoneEvent) return;
-    final detail = event.files
-        .map(
-          (f) => '${f.name}|${f.mimeType}|${f.path}',
-        )
-        .join(' ; ');
-    unawaited(writeDragDebugLog('拖放已到达Dart: $detail'));
-  });
-}
-
 void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
-  _registerDropDiagnostics();
 
   // 本工程 iOS 使用自定义 FlutterImplicitEngineDelegate；GeneratedPluginRegistrant
   // 只负责原生 channel，Dart 侧 WebViewPlatform 实例可能仍是空的，导致
