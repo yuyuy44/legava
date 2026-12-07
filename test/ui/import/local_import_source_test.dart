@@ -19,6 +19,21 @@ void main() {
     expect(src.contains("label: Text('select_multiple_files'"), isFalse);
   });
 
+  test('中文文案使用「内部文件管理器」', () {
+    final expected = {
+      'zh': '内部文件管理器',
+      'zh_HK': '內部文件管理器',
+      'zh_TW': '內部資料夾管理器',
+    };
+    for (final entry in expected.entries) {
+      final json = read('assets/i18n/${entry.key}.json');
+      expect(json.contains('"app_file_picker": "${entry.value}"'), isTrue, reason: entry.key);
+      expect(json.contains('自带文件选择器'), isFalse, reason: entry.key);
+      expect(json.contains('自帶文件選擇器'), isFalse, reason: entry.key);
+      expect(json.contains('內建資料夾選擇器'), isFalse, reason: entry.key);
+    }
+  });
+
   test('内部文件管理器复用 FilePickerDialog 回调', () {
     final src = read('lib/ui/book/import/local/import_local_activity.dart');
     expect(src.contains('mode: HandleFileContract.file'), isTrue);

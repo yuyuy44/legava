@@ -83,9 +83,10 @@ void main() {
     ).readAsStringSync();
     expect(swift.contains('UTType.fileURL.identifier'), isTrue);
     expect(swift.contains('provider.loadObject(ofClass: NSURL.self)'), isFalse);
+    expect(swift.contains('isFileProviderItem(provider)'), isTrue);
     expect(
       RegExp(r'provider\.loadFileRepresentation\(').hasMatch(swift),
-      isFalse,
+      isTrue,
     );
     expect(swift.contains('application/x-legava-import-hint'), isTrue);
     final target = File(

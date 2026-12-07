@@ -946,6 +946,12 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
       }
     }
 
+    func isFileProviderItem(_ provider: NSItemProvider) -> Bool {
+      return provider.registeredTypeIdentifiers.contains {
+        $0.localizedCaseInsensitiveContains("fileprovider")
+      }
+    }
+
     func importHintEntry() -> [String: Any] {
       return [
         "kind": "string",
@@ -1026,10 +1032,41 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
             return
           }
 
-          // 非文本类型拿不到 file URL 时不再进入协调读，交给本端提示换入口。
+          // 非文本类型：FileProvider 条目不进入协调读，其它源（如 Shu）恢复原有文件读取
           guard UTType(typeIdentifier)?.conforms(to: .plainText) == true else {
-            storeEntry(importHintEntry(), at: index)
-            group.leave()
+            if isFileProviderItem(provider) {
+              storeEntry(importHintEntry(), at: index)
+              group.leave()
+              return
+            }
+            provider.loadFileRepresentation(
+              forTypeIdentifier: typeIdentifier
+            ) { [weak self] tempURL, _ in
+              defer { group.leave() }
+              guard let self = self, let tempURL = tempURL,
+                    let copiedURL = self.stageFileToDirectory(
+                      sourceURL: tempURL,
+                      batchDirectory: dropBatchDir,
+                      index: index,
+                      suggestedNameOverride: provider.suggestedName
+                    ) else {
+                storeEntry(importHintEntry(), at: index)
+                return
+              }
+              var isDir: ObjCBool = false
+              FileManager.default.fileExists(atPath: copiedURL.path, isDirectory: &isDir)
+              var map: [String: Any] = [
+                "path": copiedURL.path,
+                "name": copiedURL.lastPathComponent,
+                "isDirectory": isDir.boolValue,
+                "isPromised": false,
+              ]
+              if let mime = UTType(typeIdentifier)?.preferredMIMEType
+                ?? UTType(filenameExtension: copiedURL.pathExtension)?.preferredMIMEType {
+                map["mimeType"] = mime
+              }
+              storeEntry(map, at: index)
+            }
             return
           }
           provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
