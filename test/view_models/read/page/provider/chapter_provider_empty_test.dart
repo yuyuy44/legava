@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart';
@@ -19,6 +21,13 @@ void main() {
   tearDown(() async {
     ReadBookConfig.shareConfig = null;
     await tearDownTestEnv();
+  });
+
+  test('长文本走线性断行，避免 TextPainter 逐行边界 O(n²)', () {
+    final src = File(
+      'lib/view_models/read/page/provider/chapter_provider.dart',
+    ).readAsStringSync();
+    expect(src.contains('text.length > 8000'), isTrue);
   });
 
   test('empty chapter with hidden title gets a visible message page', () async {

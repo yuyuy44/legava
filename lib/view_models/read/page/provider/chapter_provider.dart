@@ -1572,7 +1572,11 @@ class ChapterProvider {
     // （上游 StaticLayout 接受 textWidths）。需要自定义字宽时（标点挤压或
     // 段首悬挂）改用逐字累加断行，这样这两个功能就不必依赖
     // 「使用自定义中文分行」开关——读中文但不换断行引擎也能调。
-    final needsCustomWidths = compressor != null || hangingWidth > 0.0;
+    // 超长单行文本用 TextPainter 逐行 getLineBoundary 会退化到 O(n²)，
+    // 实测 13 万字要 100 秒并卡死 UI；改用逐字累加的 WidthLayout 线性断行。
+    final needsCustomWidths = compressor != null ||
+        hangingWidth > 0.0 ||
+        text.length > 8000;
 
     final layout = useZhLayout
         ? ZhLayout.layout(
