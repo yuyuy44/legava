@@ -5,6 +5,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:async';
 import 'package:epub_plus/epub_plus.dart';
@@ -34,6 +35,15 @@ class EpubFile implements BaseLocalBookParse {
 
   // 读取 Completer，防止并发重复读取
   Completer<EpubBookRef?>? _readCompleter;
+
+  // 已解压的 XHTML 文本缓存：避免每次翻章都从 Zip 重新解出全部前置章节
+  final Map<String, String> _htmlTextCache = {};
+
+  // 成品正文缓存（最多 8 章）：预取/回翻不再重复 DOM 解析与正则格式化
+  final LinkedHashMap<String, String> _contentCache = LinkedHashMap();
+
+  // 图片字节缓存（最多 32 张）：避免同一张图反复从 Zip 拷贝
+  final LinkedHashMap<String, List<int>> _imageCache = LinkedHashMap();
 
   // 是否已初始化封面
   bool _coverInitialized = false;
@@ -128,6 +138,34 @@ class EpubFile implements BaseLocalBookParse {
       rethrow;
     }
     return _epubBook;
+  }
+
+  /// 读取并缓存单个 XHTML 文本，loader 用方法引用避免依赖隐蔽的内部类型。
+  Future<String> _readHtmlText(String href, Future<String> Function() loader) async {
+    final cached = _htmlTextCache[href];
+    if (cached != null) return cached;
+    final text = await loader();
+    _htmlTextCache[href] = text;
+    return text;
+  }
+
+  /// 只取当前章到下一章之间的资源；chapter href 顺序异常时退回全量遍历。
+  Iterable<MapEntry<String, T>> _sliceHtmlEntries<T>(
+    Map<String, T> htmlFiles,
+    List<String> orderedHrefs,
+    String currentHref,
+    String nextHref,
+  ) {
+    final currentIndex = orderedHrefs.indexOf(currentHref);
+    if (currentIndex < 0) return htmlFiles.entries;
+    final nextIndex = orderedHrefs.indexOf(nextHref);
+    final endIndex = nextIndex > currentIndex
+        ? nextIndex
+        : orderedHrefs.length - 1;
+    return orderedHrefs
+        .sublist(currentIndex, endIndex + 1)
+        .where((href) => htmlFiles.containsKey(href))
+        .map((href) => MapEntry(href, htmlFiles[href] as T));
   }
 
   /// 内部方法：获取章节列表（对应原项目 EpubFile.getChapterList Line 310-356）
@@ -239,10 +277,9 @@ class EpubFile implements BaseLocalBookParse {
       // 检查是否到达第一章
       if (href.split('#').first == firstRefHref) break;
 
-      final contentFile = entry.value;
       String content;
       try {
-        content = await contentFile.readContentAsText();
+        content = await _readHtmlText(href, entry.value.readContentAsText);
       } catch (_) {
         continue;
       }
@@ -341,10 +378,9 @@ class EpubFile implements BaseLocalBookParse {
     int index = 0;
     for (final entry in ordered) {
       final href = entry.key;
-      final contentFile = entry.value;
       String? content;
       try {
-        content = await contentFile.readContentAsText();
+        content = await _readHtmlText(href, entry.value.readContentAsText);
       } catch (_) {
         content = null;
       }
@@ -390,6 +426,13 @@ class EpubFile implements BaseLocalBookParse {
   /// 处理跨资源的章节内容
   Future<String?> _getContent(BookChapter chapter) async {
     try {
+      // 删除标签的偏好会影响正文，作为缓存键的一部分
+      final cacheKey = '${chapter.url}|${chapter.startFragmentId}|'
+          '${chapter.endFragmentId}|${_book.getDelTag(Book.hTag)}|'
+          '${_book.getDelTag(Book.rubyTag)}';
+      final cachedContent = _contentCache[cacheKey];
+      if (cachedContent != null) return cachedContent;
+
       final epubBook = await _getEpubBook();
       if (epubBook == null || epubBook.content?.html == null) {
         return null;
@@ -409,14 +452,22 @@ class EpubFile implements BaseLocalBookParse {
       final includeNextChapterResource =
           endFragmentId != null && endFragmentId.isNotEmpty;
 
-      // 遍历HTML资源文件，根据fragmentId精确截取章节内容
+      // 只解压当前章到下一章之间的资源，避免每翻一章都重解前面全部章节
       // 对应原项目 Line 136-159
-      for (final entry in htmlFiles.entries) {
+      final orderedHrefs = _orderedHtmlBySpine(epubBook, htmlFiles)
+          .map((entry) => entry.key)
+          .toList();
+      final entries = _sliceHtmlEntries(
+        htmlFiles,
+        orderedHrefs,
+        currentChapterFirstResourceHref,
+        nextChapterFirstResourceHref,
+      );
+      for (final entry in entries) {
         final href = entry.key;
-        final contentFile = entry.value;
         String content;
         try {
-          content = await contentFile.readContentAsText();
+          content = await _readHtmlText(href, entry.value.readContentAsText);
         } catch (_) {
           continue;
         }
@@ -485,7 +536,12 @@ class EpubFile implements BaseLocalBookParse {
 
       // 拼接HTML并格式化（对应原项目 Line 178-179）
       final html = elements.map((e) => e.outerHtml).join();
-      return HtmlFormatter.formatKeepImg(html);
+      final result = HtmlFormatter.formatKeepImg(html);
+      if (_contentCache.length >= 8) {
+        _contentCache.remove(_contentCache.keys.first);
+      }
+      _contentCache[cacheKey] = result;
+      return result;
     } catch (e) {
       return null;
     }
@@ -605,6 +661,8 @@ class EpubFile implements BaseLocalBookParse {
 
       // 解码URL（对应原项目 EpubFile.kt:254 URLDecoder.decode(href, "UTF-8")）
       final decodedHref = UrlEncoder.javaUrlDecode(href);
+      final cached = _imageCache[decodedHref];
+      if (cached != null) return cached;
 
       // 查找图片
       final image =
@@ -616,7 +674,12 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 惰性读取：只在真正用到这张图片时才解出字节
-      return await image.readContentAsBytes();
+      final bytes = await image.readContentAsBytes();
+      if (_imageCache.length >= 32) {
+        _imageCache.remove(_imageCache.keys.first);
+      }
+      _imageCache[decodedHref] = bytes;
+      return bytes;
     } catch (e) {
       return null;
     }

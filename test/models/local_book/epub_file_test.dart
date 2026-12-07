@@ -106,15 +106,22 @@ void main() {
       final content = await EpubFile.parseContent(book, chapters.first);
       expect(content, isNotNull);
       expect(content, contains('第一章正文内容'));
+
+      // 预取/回翻会重复取同一章，缓存后结果必须一致
+      final again = await EpubFile.parseContent(book, chapters.first);
+      expect(again, content);
     });
 
     test('EpubFile 惰性读取：不预解码整本书的图片与全部章节', () {
       final src = File('lib/models/local_book/epub_file.dart').readAsStringSync();
       expect(src.contains('EpubReader.openBook('), isTrue);
       expect(src.contains('EpubReader.readBook('), isFalse);
-      expect(src.contains('readContentAsText()'), isTrue);
+      expect(src.contains('readContentAsText'), isTrue);
       expect(src.contains('readContentAsBytes()'), isTrue);
       expect(src.contains('epubBook.readCover()'), isTrue);
+      expect(src.contains('_htmlTextCache'), isTrue);
+      expect(src.contains('_contentCache'), isTrue);
+      expect(src.contains('_sliceHtmlEntries('), isTrue);
     });
   });
 }
