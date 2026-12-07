@@ -951,14 +951,17 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
       case .file(let typeIdentifier):
         group.enter()
         provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] tempURL, _ in
-          defer { group.leave() }
-          guard let self = self, let tempURL = tempURL else { return }
-          if let copiedURL = self.stageFileToDirectory(
-            sourceURL: tempURL,
-            batchDirectory: dropBatchDir,
-            index: index,
-            suggestedNameOverride: provider.suggestedName
-          ) {
+          guard let self = self else {
+            group.leave()
+            return
+          }
+          if let tempURL = tempURL,
+             let copiedURL = self.stageFileToDirectory(
+               sourceURL: tempURL,
+               batchDirectory: dropBatchDir,
+               index: index,
+               suggestedNameOverride: provider.suggestedName
+             ) {
             var isDir: ObjCBool = false
             FileManager.default.fileExists(atPath: copiedURL.path, isDirectory: &isDir)
             let resolvedMime = UTType(typeIdentifier)?.preferredMIMEType
@@ -970,6 +973,39 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
               "isPromised": false,
             ]
             if let mime = resolvedMime {
+              map["mimeType"] = mime
+            }
+            storeEntry(map, at: index)
+            group.leave()
+            return
+          }
+
+          // LEGAVA PATCH: 有些源 App 只提供 data 表示（无文件 URL），
+          // loadFileRepresentation 会返回 nil，拖入表现为完全无反应。
+          provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
+            defer { group.leave() }
+            guard let data = data else { return }
+            let fallbackName: String
+            if let suggested = provider.suggestedName, !suggested.isEmpty {
+              fallbackName = suggested
+            } else if UTType(typeIdentifier)?.conforms(to: .plainText) == true {
+              fallbackName = "dropped_book.txt"
+            } else {
+              fallbackName = "item_\(index)"
+            }
+            guard let copiedURL = self.stageDataToDirectory(
+              data,
+              batchDirectory: dropBatchDir,
+              index: index,
+              name: fallbackName
+            ) else { return }
+            var map: [String: Any] = [
+              "path": copiedURL.path,
+              "name": copiedURL.lastPathComponent,
+              "isDirectory": false,
+              "isPromised": false,
+            ]
+            if let mime = UTType(typeIdentifier)?.preferredMIMEType {
               map["mimeType"] = mime
             }
             storeEntry(map, at: index)
@@ -1037,9 +1073,10 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
             "mimeType": "text/plain",
             "value": text,
           ]
-          if let name = provider.suggestedName, !name.isEmpty {
-            entry["name"] = name
-          }
+          // LEGAVA PATCH: 无 suggestedName 时给默认名，避免本端无法落盘导入。
+          entry["name"] = (provider.suggestedName?.isEmpty == false)
+            ? provider.suggestedName!
+            : "dropped_book.txt"
           storeEntry(entry, at: index, rawTextCandidate: text)
         }
       }
@@ -1233,6 +1270,26 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
         try fm.removeItem(at: destURL)
       }
       try fm.copyItem(at: sourceURL, to: destURL)
+      return destURL
+    } catch {
+      return nil
+    }
+  }
+
+  private func stageDataToDirectory(
+    _ data: Data,
+    batchDirectory: URL,
+    index: Int,
+    name: String
+  ) -> URL? {
+    let slotDir = batchDirectory.appendingPathComponent("\(index)", isDirectory: true)
+    let fm = FileManager.default
+    do {
+      try fm.createDirectory(at: slotDir, withIntermediateDirectories: true, attributes: nil)
+      let destURL = slotDir.appendingPathComponent(
+        Self.sanitizeFileName(name, fallback: "item_\(index)")
+      )
+      try data.write(to: destURL, options: .atomic)
       return destURL
     } catch {
       return nil

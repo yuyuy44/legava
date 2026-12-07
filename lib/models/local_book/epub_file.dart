@@ -29,11 +29,11 @@ class EpubFile implements BaseLocalBookParse {
   // 单例模式
   static EpubFile? _instance;
 
-  // EPUB书籍对象
-  EpubBook? _epubBook;
+  // EPUB书籍对象：openBook 惰性读取，不预解码全部图片/字体
+  EpubBookRef? _epubBook;
 
   // 读取 Completer，防止并发重复读取
-  Completer<EpubBook?>? _readCompleter;
+  Completer<EpubBookRef?>? _readCompleter;
 
   // 是否已初始化封面
   bool _coverInitialized = false;
@@ -96,7 +96,9 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 内部方法：读取EPUB文件
-  Future<EpubBook?> _readEpub() async {
+  ///
+  /// readBook 会把整本书的图片/字体全部解码进内存，大 epub 会卡住 UI 并 OOM 闪退。
+  Future<EpubBookRef?> _readEpub() async {
     try {
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
@@ -104,9 +106,7 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       final bytes = await file.readAsBytes();
-      final epubBook = await EpubReader.readBook(bytes);
-
-      return epubBook;
+      return await EpubReader.openBook(bytes);
     } catch (e) {
       AppLog().put('读取Epub文件失败', error: e);
       return null;
@@ -114,11 +114,11 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 内部方法：获取EPUB书籍对象（懒加载，使用 Completer 防止并发重复读取）
-  Future<EpubBook?> _getEpubBook() async {
+  Future<EpubBookRef?> _getEpubBook() async {
     if (_epubBook != null) return _epubBook;
     if (_readCompleter != null) return _readCompleter!.future;
 
-    _readCompleter = Completer<EpubBook?>();
+    _readCompleter = Completer<EpubBookRef?>();
     try {
       _epubBook = await _readEpub();
       _readCompleter!.complete(_epubBook);
@@ -141,17 +141,18 @@ class EpubFile implements BaseLocalBookParse {
       final chapters = <BookChapter>[];
 
       // 从TOC（目录）中获取章节
-      if (epubBook.chapters.isNotEmpty) {
+      final tocChapters = epubBook.getChapters();
+      if (tocChapters.isNotEmpty) {
         // 对应原项目 parseFirstPage + parseMenu
-        _parseFirstPage(epubBook, chapters);
-        _parseMenu(epubBook.chapters, chapters);
+        await _parseFirstPage(epubBook, chapters, tocChapters);
+        _parseMenu(tocChapters, chapters);
         // 设置章节索引（对应原项目 Line 350-352）
         for (int i = 0; i < chapters.length; i++) {
           chapters[i].index = i;
         }
       } else if (epubBook.content?.html != null) {
         // 如果没有TOC，从HTML文件中提取（对应原项目 spineReferences 逻辑）
-        _parseChaptersFromHtml(epubBook, chapters);
+        await _parseChaptersFromHtml(epubBook, chapters);
       }
 
       // 设置书籍URL和生成唯一URL
@@ -169,9 +170,9 @@ class EpubFile implements BaseLocalBookParse {
   ///
   /// spine 项给的是 `idRef`，manifest 项给的是 `id` + `href`，
   /// 两者对不上时（比如 href 带了 contentDirectoryPath 前缀）再试一次带前缀的键。
-  List<MapEntry<String, EpubTextContentFile>> _orderedHtmlBySpine(
-    EpubBook epubBook,
-    Map<String, EpubTextContentFile> htmlFiles,
+  List<MapEntry<String, T>> _orderedHtmlBySpine<T>(
+    EpubBookRef epubBook,
+    Map<String, T> htmlFiles,
   ) {
     final spineItems = epubBook.schema?.package?.spine?.items;
     final manifestItems = epubBook.schema?.package?.manifest?.items;
@@ -191,7 +192,7 @@ class EpubFile implements BaseLocalBookParse {
     }
 
     final contentDir = epubBook.schema?.contentDirectoryPath;
-    final result = <MapEntry<String, EpubTextContentFile>>[];
+    final result = <MapEntry<String, T>>[];
     for (final s in spineItems) {
       final idRef = s.idRef;
       if (idRef == null) continue;
@@ -214,14 +215,18 @@ class EpubFile implements BaseLocalBookParse {
   /// 获取书籍起始页内容（对应原项目 parseFirstPage Line 361-407）
   ///
   /// 部分书籍第一章之前存在封面、引言、扉页等内容
-  void _parseFirstPage(EpubBook epubBook, List<BookChapter> chapters) {
+  Future<void> _parseFirstPage(
+    EpubBookRef epubBook,
+    List<BookChapter> chapters,
+    List<EpubChapterRef> tocChapters,
+  ) async {
     final htmlFiles = epubBook.content?.html;
-    if (htmlFiles == null || epubBook.chapters.isEmpty) return;
+    if (htmlFiles == null || tocChapters.isEmpty) return;
 
     // 找到第一个有资源的TOC章节
-    final firstTocChapter = epubBook.chapters.firstWhere(
+    final firstTocChapter = tocChapters.firstWhere(
       (ch) => ch.contentFileName != null,
-      orElse: () => epubBook.chapters.first,
+      orElse: () => tocChapters.first,
     );
 
     // 获取第一个TOC章节的href（不含fragment）
@@ -235,8 +240,13 @@ class EpubFile implements BaseLocalBookParse {
       if (href.split('#').first == firstRefHref) break;
 
       final contentFile = entry.value;
-      final content = contentFile.content;
-      if (content == null || content.isEmpty) continue;
+      String content;
+      try {
+        content = await contentFile.readContentAsText();
+      } catch (_) {
+        continue;
+      }
+      if (content.isEmpty) continue;
 
       final chapter = BookChapter();
       chapter.bookUrl = _book.bookUrl;
@@ -274,7 +284,10 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 从TOC解析章节（对应原项目 parseMenu Line 409-431）
-  void _parseMenu(List<EpubChapter> tocChapters, List<BookChapter> chapters) {
+  void _parseMenu(
+    List<EpubChapterRef> tocChapters,
+    List<BookChapter> chapters,
+  ) {
     for (final tocChapter in tocChapters) {
       if (tocChapter.contentFileName != null) {
         final chapter = BookChapter();
@@ -316,7 +329,10 @@ class EpubFile implements BaseLocalBookParse {
   /// 本端早期直接遍历 `content.html` 这个 Map，那是 manifest/插入顺序，
   /// 与 spine 顺序不一定相同——无 NCX 目录的 epub 会因此章节顺序错乱。
   /// spine 里是 `idRef`，要经 manifest 的 `id` 换回 `href`。
-  void _parseChaptersFromHtml(EpubBook epubBook, List<BookChapter> chapters) {
+  Future<void> _parseChaptersFromHtml(
+    EpubBookRef epubBook,
+    List<BookChapter> chapters,
+  ) async {
     final htmlFiles = epubBook.content?.html;
     if (htmlFiles == null) return;
 
@@ -326,7 +342,12 @@ class EpubFile implements BaseLocalBookParse {
     for (final entry in ordered) {
       final href = entry.key;
       final contentFile = entry.value;
-      final content = contentFile.content;
+      String? content;
+      try {
+        content = await contentFile.readContentAsText();
+      } catch (_) {
+        content = null;
+      }
 
       // 尝试获取标题
       String? title;
@@ -393,8 +414,13 @@ class EpubFile implements BaseLocalBookParse {
       for (final entry in htmlFiles.entries) {
         final href = entry.key;
         final contentFile = entry.value;
-        final content = contentFile.content;
-        if (content == null || content.isEmpty) continue;
+        String content;
+        try {
+          content = await contentFile.readContentAsText();
+        } catch (_) {
+          continue;
+        }
+        if (content.isEmpty) continue;
 
         if (!findChapterFirstSource) {
           if (currentChapterFirstResourceHref != href) continue;
@@ -589,8 +615,8 @@ class EpubFile implements BaseLocalBookParse {
         return null;
       }
 
-      // epub_plus中，EpubByteContentFile的content字段是Uint8List
-      return image.content;
+      // 惰性读取：只在真正用到这张图片时才解出字节
+      return await image.readContentAsBytes();
     } catch (e) {
       return null;
     }
@@ -657,9 +683,9 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       final epubBook = await _getEpubBook();
-      if (epubBook == null || epubBook.coverImage == null) {
-        return;
-      }
+      if (epubBook == null) return;
+      var coverImage = await epubBook.readCover();
+      if (coverImage == null) return;
 
       // 获取封面路径（与原项目一致）
       if (_book.coverUrl == null || _book.coverUrl!.isEmpty) {
@@ -672,10 +698,20 @@ class EpubFile implements BaseLocalBookParse {
         return;
       }
 
-      // 解码 EPUB 封面图片（epub_plus的coverImage是Image类型）
-      final coverImage = epubBook.coverImage!;
-
-      // Image类型可以直接编码为JPEG
+      // 只解码封面，不触碰正文中上百张图片
+      // 超大封面先缩小再编码，避免同步 encodeJpg 在 UI isolate 上 OOM
+      const maxCoverSize = 1200;
+      if (coverImage.width > maxCoverSize || coverImage.height > maxCoverSize) {
+        final scale = maxCoverSize /
+            (coverImage.width > coverImage.height
+                ? coverImage.width
+                : coverImage.height);
+        coverImage = img.copyResize(
+          coverImage,
+          width: (coverImage.width * scale).round(),
+          height: (coverImage.height * scale).round(),
+        );
+      }
       final jpegBytes = img.encodeJpg(coverImage, quality: 90);
 
       // 保存封面文件

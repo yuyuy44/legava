@@ -410,6 +410,8 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
   // 由本 mixin 持有：母类的 releaseAndCancel() 需要读写它。
   Completer<void>? _changeSourceCompleter;
 
+  bool get isChangingSource => _changeSourceCompleter != null;
+
   void upMsg(String? message);
 
   /// 换源前把当前阅读进度快照写入阅读记录（由母类实现）
@@ -709,6 +711,10 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
 
   void onChapterListUpdated(Book newBook, {bool loadContent = true});
 
+  void upMsg(String? message);
+
+  bool get isChangingSource;
+
   _SimpleMutex _getChapterLoadingLock(int offset);
 
   /// 每个章节最近一次加载请求的序号。
@@ -983,6 +989,13 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
       // 产生误导性的"章节索引超出范围"日志，实际是章节未加载而非索引错误
       final chapter = await _chapterDao.getChapterByIndex(book.bookUrl, index);
       if (chapter == null) {
+        // 上游静默返回会让阅读页永远停在「数据加载中」，本端给出可见错误
+        if (ref.mounted &&
+            upContent &&
+            index == state.durChapterIndex &&
+            !isChangingSource) {
+          upMsg(AppI18n.t('error_load_toc'));
+        }
         return;
       }
 
@@ -1013,10 +1026,14 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
       success?.call();
     } catch (e) {
       if (!ref.mounted) rethrow;
-      // 对齐原项目 loadContentAwait catch:
-      //   AppLog.put("加载正文出错\n${e.localizedMessage}")
-      // 原项目不设置 error 状态，仅记录 AppLog。原始异常不显示给用户。
+      // 上游只记日志，阅读页会一直停在「数据加载中」；本端补可见错误提示。
+      // 换源/后台预取有自己的错误处理，避免错误信息残留或误报。
       AppLog().put('加载正文出错\n$e', error: e);
+      if (upContent &&
+          index == state.durChapterIndex &&
+          !isChangingSource) {
+        upMsg(I18nFmt.loadContentFailedArg(e));
+      }
     } finally {
       // 移除加载标记（对应原项目 removeLoading Line 152-154）。
       // 只有最新请求才能移除：旧请求结束时新请求可能仍在加载，提前移除会让

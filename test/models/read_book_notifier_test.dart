@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:legava/view_models/read_book.dart';
@@ -59,6 +61,17 @@ void main() {
           .contentLoadFinish,
       isFalse,
     );
+  });
+
+  test('正文加载失败会给出可见错误，不会无限停在「数据加载中」', () {
+    final src = File('lib/view_models/read_book_parts.dart').readAsStringSync();
+    final start = src.indexOf(
+      'final chapter = await _chapterDao.getChapterByIndex',
+    );
+    final body = src.substring(start, start + 3000);
+    expect(body.contains('upMsg(AppI18n.t(\'error_load_toc\'))'), isTrue);
+    expect(body.contains('upMsg(I18nFmt.loadContentFailedArg(e))'), isTrue);
+    expect(body.contains('!isChangingSource'), isTrue);
   });
 
   test('closeBook 重置为初始 idle 状态', () {

@@ -107,5 +107,14 @@ void main() {
       expect(content, isNotNull);
       expect(content, contains('第一章正文内容'));
     });
+
+    test('EpubFile 惰性读取：不预解码整本书的图片与全部章节', () {
+      final src = File('lib/models/local_book/epub_file.dart').readAsStringSync();
+      expect(src.contains('EpubReader.openBook('), isTrue);
+      expect(src.contains('EpubReader.readBook('), isFalse);
+      expect(src.contains('readContentAsText()'), isTrue);
+      expect(src.contains('readContentAsBytes()'), isTrue);
+      expect(src.contains('epubBook.readCover()'), isTrue);
+    });
   });
 }

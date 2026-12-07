@@ -14,12 +14,48 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_drop/desktop_drop.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/book_import_helper.dart';
+
+/// 把纯文本拖入项落盘为 txt 文件。DropStringItem 没有 path，saveTo 对它无效。
+/// 源 App（如 Shu）可能不给 suggestedName，必须补默认名，否则整条导入链静默失败。
+Future<List<FileDropItem>> materializeDroppedStringItems(
+  List<FileDropItem> items, {
+  String fallbackName = 'dropped_book.txt',
+}) async {
+  final result = <FileDropItem>[];
+  for (final item in items) {
+    if (item is! DropStringItem ||
+        item.mimeType == 'text/uri-list' ||
+        item.value.trim().isEmpty) {
+      result.add(item);
+      continue;
+    }
+    var name = item.name.trim();
+    if (name.isEmpty) {
+      name = fallbackName;
+    } else if (!name.toLowerCase().endsWith('.txt')) {
+      final ext = p.extension(name);
+      name = ext.isEmpty ? '$name.txt' : '${name.substring(0, name.length - ext.length)}.txt';
+    }
+    name = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
+    try {
+      final dir = await Directory.systemTemp.createTemp('legava_drop_txt_');
+      final file = File('${dir.path}${Platform.pathSeparator}$name');
+      await file.writeAsBytes(await item.readAsBytes());
+      result.add(FileDropItem.fileSystem(path: file.path));
+    } catch (e) {
+      AppLog().put('纯文本拖入落盘失败', error: e);
+      result.add(item);
+    }
+  }
+  return result;
+}
 
 /// 拖入书籍文件的容器
 class BookFileDropTarget extends ConsumerStatefulWidget {
@@ -125,46 +161,13 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     }
   }
 
-  /// 把纯文本拖入项落盘为真实文件，使其能走统一的文件导入流程。
-  ///
-  /// DropStringItem 只有文本内容、没有 path，saveTo 对它是无效的；
-  /// 插件已透传源 App 的 suggestedName（如 `xxx.txt`），据此落盘。
-  Future<List<FileDropItem>> _materializeStringItems(
-    List<FileDropItem> items,
-  ) async {
-    final result = <FileDropItem>[];
-    for (final item in items) {
-      if (item is! DropStringItem) {
-        result.add(item);
-        continue;
-      }
-      var name = item.name.trim();
-      if (name.isEmpty || !name.toLowerCase().endsWith('.txt')) {
-        // 无文件名或非 txt 的纯文本不当书导入，保持原样交给宿主处理
-        result.add(item);
-        continue;
-      }
-      // 只保留安全文件名部分，避免路径穿越
-      name = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
-      try {
-        final dir = await Directory.systemTemp.createTemp('legava_drop_txt_');
-        final file = File('${dir.path}${Platform.pathSeparator}$name');
-        await file.writeAsBytes(await item.readAsBytes());
-        result.add(FileDropItem.fileSystem(path: file.path));
-      } catch (e) {
-        // 落盘失败则保留原 item，由后续流程处理
-        result.add(item);
-      }
-    }
-    return result;
-  }
 
   /// 导入一批拖入项并刷新书架
   Future<void> _importDropped(List<FileDropItem> items) async {
     // 源 App（如 Shu）拖 txt 时只注册 public.plain-text，插件把它当
     // DropStringItem 返回（无 path、saveTo 无效）。先把文本内容按插件
     // 透传的 suggestedName 落盘为真实 .txt，再走统一的文件导入流程。
-    items = await _materializeStringItems(items);
+    items = await materializeDroppedStringItems(items);
 
     final unsupported = <String>[];
     final imported = <String>[];

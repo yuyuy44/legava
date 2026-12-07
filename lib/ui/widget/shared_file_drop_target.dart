@@ -13,10 +13,15 @@ import 'package:material_ui/material_ui.dart';
 import '../app_router.dart' show appRouter;
 import '../../constants/app_log.dart';
 import '../../utils/app_paths.dart';
+import 'book_file_drop_target.dart' show materializeDroppedStringItems;
 
 /// 把非书籍拖入项落盘到 legava/import，再弹统一接收窗口。
 /// 书架页与本地导入页共用，避免两处行为分叉。
 Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) async {
+  items = await materializeDroppedStringItems(
+    items,
+    fallbackName: 'dropped_text.txt',
+  );
   final dir = Directory(
     '${await AppPaths.root}${Platform.pathSeparator}import',
   );
@@ -103,7 +108,11 @@ class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
       );
       if (!await dir.exists()) await dir.create(recursive: true);
       final paths = <String>[];
-      for (final item in details.files) {
+      final files = await materializeDroppedStringItems(
+        details.files,
+        fallbackName: 'dropped_text.txt',
+      );
+      for (final item in files) {
         var target = File('${dir.path}${Platform.pathSeparator}${item.name}');
         if (await target.exists()) {
           final dot = item.name.lastIndexOf('.');
