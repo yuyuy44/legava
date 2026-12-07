@@ -77,6 +77,31 @@ void main() {
     );
   });
 
+  test('FileProvider 拖入避开协调读，失败时提示换导入入口', () {
+    final swift = File(
+      'third_party/file_drop/ios/file_drop/Sources/file_drop/FileDropPlugin.swift',
+    ).readAsStringSync();
+    expect(swift.contains('UTType.fileURL.identifier'), isTrue);
+    expect(swift.contains('provider.loadObject(ofClass: NSURL.self)'), isFalse);
+    expect(
+      RegExp(r'provider\.loadFileRepresentation\(').hasMatch(swift),
+      isFalse,
+    );
+    expect(swift.contains('application/x-legava-import-hint'), isTrue);
+    final target = File(
+      'lib/ui/widget/book_file_drop_target.dart',
+    ).readAsStringSync();
+    expect(target.contains('drop_use_share_import'), isTrue);
+    final shared = File(
+      'lib/ui/widget/shared_file_drop_target.dart',
+    ).readAsStringSync();
+    expect(shared.contains('_filterImportHints'), isTrue);
+    for (final lang in ['en', 'es', 'ja', 'pt', 'vi', 'zh', 'zh_HK', 'zh_TW']) {
+      final json = File('assets/i18n/$lang.json').readAsStringSync();
+      expect(json.contains('"drop_use_share_import"'), isTrue);
+    }
+  });
+
   test('纯文本无文件名也落盘为 txt，内容不丢失', () async {
     final items = await materializeDroppedStringItems([
       const DropStringItem(

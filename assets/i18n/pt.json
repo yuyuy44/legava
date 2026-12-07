@@ -351,6 +351,7 @@
   "book_file_selector": "Adicionar livros",
   "book_import_error": "Erro de importação de livro",
   "book_import_failed": "Falha na importação de livro",
+  "drop_use_share_import": "Importe por Compartilhar ou Arquivos",
   "book_memo": "Nota",
   "show_book_memo": "Mostrar entrada de notas",
   "show_book_memo_summary": "Adicionar um botão de nota ao menu inferior de leitura",

@@ -12,12 +12,30 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_router.dart' show appRouter;
 import '../../constants/app_log.dart';
+import '../../utils/app_i18n.dart';
 import '../../utils/app_paths.dart';
+import '../../utils/app_toast.dart';
 import 'book_file_drop_target.dart' show materializeDroppedStringItems;
+
+/// iOS 插件对无法安全读取的 FileProvider 条目发来的提示项：不落盘，只提示换入口。
+List<FileDropItem> _filterImportHints(List<FileDropItem> items) {
+  final hints = items
+      .where(
+        (f) =>
+            f is DropStringItem &&
+            f.mimeType == 'application/x-legava-import-hint',
+      )
+      .toList();
+  if (hints.isEmpty) return items;
+  AppToast.showMessage(AppI18n.t('drop_use_share_import'));
+  return items.where((f) => !hints.contains(f)).toList();
+}
 
 /// 把非书籍拖入项落盘到 legava/import，再弹统一接收窗口。
 /// 书架页与本地导入页共用，避免两处行为分叉。
 Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) async {
+  items = _filterImportHints(items);
+  if (items.isEmpty) return;
   items = await materializeDroppedStringItems(
     items,
     fallbackName: 'dropped_text.txt',
@@ -109,7 +127,7 @@ class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
       if (!await dir.exists()) await dir.create(recursive: true);
       final paths = <String>[];
       final files = await materializeDroppedStringItems(
-        details.files,
+        _filterImportHints(details.files),
         fallbackName: 'dropped_text.txt',
       );
       for (final item in files) {

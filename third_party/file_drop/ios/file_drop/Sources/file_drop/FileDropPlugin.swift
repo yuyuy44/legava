@@ -915,49 +915,95 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
       slotLock.unlock()
     }
 
+    // LEGAVA PATCH: loadFileRepresentation 会让 FileProvider 条目进入
+    // NSFileCoordinator 协调读并在 iOS 16.1.2 崩溃；只取 file-url 的 data 表示。
+    func fileURL(
+      for provider: NSItemProvider,
+      completion: @escaping (URL?) -> Void
+    ) {
+      guard provider.hasItemConformingToTypeIdentifier(
+        UTType.fileURL.identifier
+      ) else {
+        completion(nil)
+        return
+      }
+      provider.loadDataRepresentation(
+        forTypeIdentifier: UTType.fileURL.identifier
+      ) { data, _ in
+        guard let data = data else {
+          completion(nil)
+          return
+        }
+        let url = URL(dataRepresentation: data, relativeTo: nil)
+          ?? String(data: data, encoding: .utf8)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { URL(string: $0) }
+        guard let resolved = url, resolved.isFileURL else {
+          completion(nil)
+          return
+        }
+        completion(resolved)
+      }
+    }
+
+    func importHintEntry() -> [String: Any] {
+      return [
+        "kind": "string",
+        "mimeType": "application/x-legava-import-hint",
+        "value": "share_import_required",
+      ]
+    }
+
     for (index, dragItem) in dragItems.enumerated() {
       let provider = dragItem.itemProvider
       let classification = classifyItemProvider(provider)
 
       switch classification {
-      case .directory(let typeIdentifier):
+      case .directory:
         group.enter()
-        provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] tempURL, _ in
+        fileURL(for: provider) { [weak self] url in
           defer { group.leave() }
-          guard let self = self, let tempURL = tempURL else { return }
-          if let copiedURL = self.stageFileToDirectory(
-            sourceURL: tempURL,
-            batchDirectory: dropBatchDir,
-            index: index,
-            suggestedNameOverride: provider.suggestedName
-          ) {
-            var map: [String: Any] = [
-              "path": copiedURL.path,
-              "name": copiedURL.lastPathComponent,
-              "isDirectory": true,
-              "isPromised": false,
-            ]
-            if let bookmark = try? copiedURL.bookmarkData(
-              options: .minimalBookmark,
-              includingResourceValuesForKeys: nil,
-              relativeTo: nil
-            ) {
-              map["appleBookmark"] = FlutterStandardTypedData(bytes: bookmark)
-            }
-            storeEntry(map, at: index)
+          guard let self = self, let url = url,
+                let copiedURL = self.stageFileToDirectory(
+                  sourceURL: url,
+                  batchDirectory: dropBatchDir,
+                  index: index,
+                  suggestedNameOverride: provider.suggestedName
+                ) else {
+            storeEntry(importHintEntry(), at: index)
+            return
           }
+          var map: [String: Any] = [
+            "path": copiedURL.path,
+            "name": copiedURL.lastPathComponent,
+            "isDirectory": true,
+            "isPromised": false,
+          ]
+          if let bookmark = try? copiedURL.bookmarkData(
+            options: .minimalBookmark,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+          ) {
+            map["appleBookmark"] = FlutterStandardTypedData(bytes: bookmark)
+          }
+          storeEntry(map, at: index)
         }
 
       case .file(let typeIdentifier):
+        // public.item 不能作为具体类型请求，否则 FileProvider 会构造非法 intent。
+        if typeIdentifier == UTType.item.identifier {
+          storeEntry(importHintEntry(), at: index)
+          break
+        }
         group.enter()
-        provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] tempURL, _ in
+        fileURL(for: provider) { [weak self] url in
           guard let self = self else {
             group.leave()
             return
           }
-          if let tempURL = tempURL,
+          if let url = url,
              let copiedURL = self.stageFileToDirectory(
-               sourceURL: tempURL,
+               sourceURL: url,
                batchDirectory: dropBatchDir,
                index: index,
                suggestedNameOverride: provider.suggestedName
@@ -980,35 +1026,30 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
             return
           }
 
-          // LEGAVA PATCH: 有些源 App 只提供 data 表示（无文件 URL），
-          // loadFileRepresentation 会返回 nil，拖入表现为完全无反应。
+          // 非文本类型拿不到 file URL 时不再进入协调读，交给本端提示换入口。
+          guard UTType(typeIdentifier)?.conforms(to: .plainText) == true else {
+            storeEntry(importHintEntry(), at: index)
+            group.leave()
+            return
+          }
           provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
             defer { group.leave() }
-            guard let data = data else { return }
-            let fallbackName: String
-            if let suggested = provider.suggestedName, !suggested.isEmpty {
-              fallbackName = suggested
-            } else if UTType(typeIdentifier)?.conforms(to: .plainText) == true {
-              fallbackName = "dropped_book.txt"
-            } else {
-              fallbackName = "item_\(index)"
+            guard let data = data,
+                  let text = String(data: data, encoding: .utf8)
+                    ?? String(data: data, encoding: .utf16)
+            else {
+              storeEntry(importHintEntry(), at: index)
+              return
             }
-            guard let copiedURL = self.stageDataToDirectory(
-              data,
-              batchDirectory: dropBatchDir,
-              index: index,
-              name: fallbackName
-            ) else { return }
-            var map: [String: Any] = [
-              "path": copiedURL.path,
-              "name": copiedURL.lastPathComponent,
-              "isDirectory": false,
-              "isPromised": false,
+            var entry: [String: Any] = [
+              "kind": "string",
+              "mimeType": "text/plain",
+              "value": text,
             ]
-            if let mime = UTType(typeIdentifier)?.preferredMIMEType {
-              map["mimeType"] = mime
-            }
-            storeEntry(map, at: index)
+            entry["name"] = (provider.suggestedName?.isEmpty == false)
+              ? provider.suggestedName!
+              : "dropped_book.txt"
+            storeEntry(entry, at: index, rawTextCandidate: text)
           }
         }
 
@@ -1063,6 +1104,7 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
                 let text = String(data: data, encoding: .utf8)
                   ?? String(data: data, encoding: .utf16)
           else {
+            storeEntry(importHintEntry(), at: index)
             return
           }
           // LEGAVA PATCH: 源 App（如 Shu）拖 txt 时只注册 public.plain-text，

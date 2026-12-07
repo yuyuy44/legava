@@ -1516,6 +1516,15 @@ mixin _ReadBookInitMixin on _$ReadBookNotifier, _ReadBookChangeSourceMixin {
   Future<bool> loadChapterListAwait(Book book) async {
     try {
       if (book.isLocal) {
+        // 上游每次打开都重扫全文；大 txt 首开会卡住 UI 动画。
+        // 导入时已入库且文件未改动时直接复用，文件变了才重新解析。
+        if (!await book.isLocalModified()) {
+          final cached = await _chapterDao.getChapterList(book.bookUrl);
+          if (cached.isNotEmpty) {
+            state = state.copyWith(chapterList: cached);
+            return true;
+          }
+        }
         // 本地书籍：从本地文件解析章节列表
         try {
           final parsedChapters = await LocalBookUtils.getChapterList(book);

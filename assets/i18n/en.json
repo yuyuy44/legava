@@ -351,6 +351,7 @@
   "book_file_selector": "Add books",
   "book_import_error": "Book import error",
   "book_import_failed": "Book import failed",
+  "drop_use_share_import": "Please import via Share or Files",
   "book_memo": "Memo",
   "show_book_memo": "Show book memo",
   "show_book_memo_summary": "Add a memo button to the bottom reading menu",

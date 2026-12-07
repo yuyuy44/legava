@@ -351,6 +351,7 @@
   "book_file_selector": "添加書輯",
   "book_import_error": "書籍匯入異常",
   "book_import_failed": "書籍匯入失敗",
+  "drop_use_share_import": "請用分享選單或檔案選擇器匯入",
   "book_memo": "備忘",
   "show_book_memo": "顯示備忘入口",
   "show_book_memo_summary": "在閱讀底部選單增加備忘按鈕",

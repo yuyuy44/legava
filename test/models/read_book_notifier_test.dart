@@ -74,6 +74,15 @@ void main() {
     expect(body.contains('!isChangingSource'), isTrue);
   });
 
+  test('本地书目录优先复用已入库章节，避免首开全文件扫描', () {
+    final src = File('lib/view_models/read_book_parts.dart').readAsStringSync();
+    final start = src.indexOf('Future<bool> loadChapterListAwait(');
+    final body = src.substring(start, start + 1200);
+    expect(body.contains('isLocalModified()'), isTrue);
+    expect(body.contains('_chapterDao.getChapterList(book.bookUrl)'), isTrue);
+    expect(body.indexOf('getChapterList') < body.indexOf('LocalBookUtils.getChapterList'), isTrue);
+  });
+
   test('closeBook 重置为初始 idle 状态', () {
     final notifier = makeNotifier();
     notifier.state = notifier.state.copyWith(
