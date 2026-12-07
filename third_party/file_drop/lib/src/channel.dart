@@ -532,11 +532,15 @@ class DesktopDrop {
     String? rawText,
   ) async {
     final previews = _previewsFromDropItems(items);
-    final hits = _hitTestTargets(
+    var hits = _hitTestTargets(
       globalPosition,
       previews: previews,
       isComplete: true,
     );
+    // iOS 自定义引擎下坐标命中可能落空：按 renderBox 边界兜底，避免整次拖入静默丢弃。
+    if (hits.isEmpty) {
+      hits = _fallbackTargetHits(globalPosition, previews);
+    }
 
     // Exit any hovered targets before completing the drop so hover highlights
     // always reset cleanly across all platforms.
@@ -679,6 +683,41 @@ class DesktopDrop {
       }
     }
     return winners;
+  }
+
+  List<_TargetHit> _fallbackTargetHits(
+    Offset globalPosition,
+    List<DropItemPreview> previews,
+  ) {
+    for (final target in List<DropTargetNode>.of(_targets).reversed) {
+      if (!target.isEnabled) continue;
+      final box = target.renderBox;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final local = box.globalToLocal(globalPosition);
+      if (!box.paintBounds.contains(local)) continue;
+      if (!_matchesAcceptedKinds(target.acceptedKinds, previews, true)) continue;
+      final details = DragDetails(
+        items: previews,
+        localPosition: local,
+        globalPosition: globalPosition,
+      );
+      bool accepted;
+      try {
+        accepted = target.accepts(details);
+      } catch (_) {
+        accepted = false;
+      }
+      if (accepted) {
+        return <_TargetHit>[
+          _TargetHit(
+            target: target,
+            localPosition: local,
+            dragDetails: details,
+          ),
+        ];
+      }
+    }
+    return const <_TargetHit>[];
   }
 
   static bool _matchesAcceptedKinds(
