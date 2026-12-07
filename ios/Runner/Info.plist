@@ -108,10 +108,11 @@
 			</array>
 		</dict>
 	</array>
-	<!-- false = 系统把文件复制进本应用沙盒后再递给 App，拿到的是普通文件路径，
-	     无需 security-scoped URL；true 则要处理临时授权，容易读到一半失效。 -->
+	<!-- true = 从「文件」App 拖入/打开时直接给 security-scoped 文件 URL，
+	     不再走 NSFileCoordinator 协调复制（iOS 16.1.2 上会抛异常闪退）。
+	     本端本来就会 startAccessingSecurityScopedResource 后复制进 inbox。 -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
+	<true/>
 	<!-- audio_service 要求：声明后台音频模式。
 	     缺失时 App 退到后台后朗读会中断，且音频服务无法正常工作。 -->
 	<key>UIBackgroundModes</key>

@@ -29,6 +29,16 @@ void main() {
     }
   });
 
+  test('声明支持原地打开，避免 Files App 拖入走协调复制崩溃', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    final start = plist.indexOf('<key>LSSupportsOpeningDocumentsInPlace</key>');
+    expect(start, greaterThanOrEqualTo(0));
+    expect(
+      plist.substring(start, start + 120).contains('<true/>'),
+      isTrue,
+    );
+  });
+
   test('接收窗口按 temp 标记清理临时副本', () {
     final src = File('lib/ui/association/shared_files_activity.dart')
         .readAsStringSync();
