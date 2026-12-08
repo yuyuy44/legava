@@ -163,22 +163,6 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
 
   /// 导入一批拖入项并刷新书架
   Future<void> _importDropped(List<FileDropItem> items) async {
-    // iOS 插件对 FileProvider 条目不会进入会崩溃的协调读，改发这个提示项
-    final hints = items
-        .where(
-          (f) =>
-              f is DropStringItem &&
-              f.mimeType == 'application/x-legava-import-hint',
-        )
-        .toList();
-    if (hints.isNotEmpty) {
-      if (mounted) {
-        AppToast.showMessage(AppI18n.t('drop_use_share_import'));
-      }
-      if (hints.length == items.length) return;
-      items = items.where((f) => !hints.contains(f)).toList();
-    }
-
     // 源 App（如 Shu）拖 txt 时只注册 public.plain-text，插件把它当
     // DropStringItem 返回（无 path、saveTo 无效）。先把文本内容按插件
     // 透传的 suggestedName 落盘为真实 .txt，再走统一的文件导入流程。

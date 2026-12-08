@@ -353,7 +353,6 @@
   "book_file_selector": "添加书籍",
   "book_import_error": "书籍导入异常",
   "book_import_failed": "书籍导入失败",
-  "drop_use_share_import": "请用分享菜单或文件选择器导入",
   "book_memo": "备忘",
   "show_book_memo": "显示备忘入口",
   "show_book_memo_summary": "在阅读底部菜单增加备忘按钮",

@@ -351,7 +351,6 @@
   "book_file_selector": "Add books",
   "book_import_error": "書籍インポートエラー",
   "book_import_failed": "書籍のインポートに失敗しました",
-  "drop_use_share_import": "共有メニューまたは「ファイル」から読み込んでください",
   "book_memo": "メモ",
   "show_book_memo": "メモ入口を表示",
   "show_book_memo_summary": "読書の下部メニューにメモボタンを追加",
