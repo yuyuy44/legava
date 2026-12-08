@@ -89,6 +89,15 @@ void main() {
       isTrue,
     );
     expect(swift.contains('application/x-legava-import-hint'), isTrue);
+    final start = swift.indexOf('private func classifyItemProvider');
+    final end = swift.indexOf('private func buildHoverOffer');
+    final classify = swift.substring(start, end);
+    expect(
+      classify.indexOf('conforms(to: .plainText)') <
+          classify.indexOf('conforms(to: .data)'),
+      isTrue,
+    );
+    expect(classify.contains('type == .item || type == .data || type == .content'), isTrue);
     final target = File(
       'lib/ui/widget/book_file_drop_target.dart',
     ).readAsStringSync();

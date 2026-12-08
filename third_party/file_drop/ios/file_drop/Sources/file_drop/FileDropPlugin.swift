@@ -1194,15 +1194,28 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
       }
     }
 
-    // Prefer concrete file/media/document content types before generic URL or text representations.
+    // 文本/URL 表示优先于抽象父类型：FileProvider 条目常同时注册
+    // public.plain-text 与 public.data/public.item，按文件类型请求会触发协调读崩溃。
     for id in identifiers {
       guard let type = UTType(id) else { continue }
+      if type.conforms(to: .plainText) {
+        return .string(id)
+      }
+      if type.conforms(to: .url) && !type.conforms(to: .fileURL) {
+        return .url(id)
+      }
       if type == .fileURL {
         return .file(id)
       }
-      let isTextOrWebURL = type.conforms(to: .plainText)
-        || (type.conforms(to: .url) && !type.conforms(to: .fileURL))
-      if !isTextOrWebURL && (type.conforms(to: .content) || type.conforms(to: .data) || type.conforms(to: .item)) {
+    }
+
+    // 只接受具体文件类型；抽象父类型不能作为 loadFileRepresentation 的 UTI。
+    for id in identifiers {
+      guard let type = UTType(id) else { continue }
+      if type == .item || type == .data || type == .content {
+        continue
+      }
+      if type.conforms(to: .content) || type.conforms(to: .data) || type.conforms(to: .item) {
         return .file(id)
       }
     }
@@ -1210,16 +1223,13 @@ public class FileDropPlugin: NSObject, FlutterPlugin, UIDropInteractionDelegate 
     if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
       return .file(UTType.fileURL.identifier)
     }
-    if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-      return .url(UTType.url.identifier)
-    }
-    if provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier) {
-      return .string(UTType.utf8PlainText.identifier)
-    }
     if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
       return .string(UTType.plainText.identifier)
     }
-    if let first = identifiers.first {
+    if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+      return .url(UTType.url.identifier)
+    }
+    if let first = identifiers.first, UTType(first) != nil {
       return .file(first)
     }
     return .file(UTType.item.identifier)
