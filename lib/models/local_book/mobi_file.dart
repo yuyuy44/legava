@@ -11,11 +11,13 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:legava/helpers/html_formatter.dart';
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
@@ -28,6 +30,7 @@ import '../../libs/mobi/kf6_book.dart';
 import '../../libs/mobi/kf8_book.dart';
 import '../../libs/mobi/entities/toc.dart';
 import '../../libs/mobi/entities/kf8_pos.dart';
+import 'kindle_unpack_fallback.dart';
 
 /// MOBI 文件解析器
 class MobiFile implements BaseLocalBookParse {
@@ -39,6 +42,11 @@ class MobiFile implements BaseLocalBookParse {
 
   /// PDB 文件对象
   PDBFile? _pdbFile;
+
+  /// 主解析器失败时的 kindle_unpack 兜底数据
+  KindleUnpackFallbackBook? _fallback;
+
+  bool _loadAttempted = false;
 
   /// 获取或创建 MobiFile 实例（单例模式，对应原项目 Line 15-25）
   static MobiFile? _instance;
@@ -61,6 +69,8 @@ class MobiFile implements BaseLocalBookParse {
   void _updateBook(Book book) {
     // 重置缓存数据
     _mobiBook = null;
+    _fallback = null;
+    _loadAttempted = false;
     _pdbFile?.close();
     _pdbFile = null;
   }
@@ -79,16 +89,18 @@ class MobiFile implements BaseLocalBookParse {
 
       return _mobiBook;
     } catch (e) {
-      AppLog().put('读取Mobi文件失败', error: e);
+      AppLog().put('读取Mobi文件失败，尝试 kindle_unpack 兜底', error: e);
+      _fallback = await KindleUnpackFallbackBook.tryLoad(book);
       return null;
     }
   }
 
   /// 获取 MOBI 书籍数据（懒加载，异步）
   Future<MobiBook?> get _mobiBookData async {
-    if (_mobiBook != null) {
+    if (_mobiBook != null || _loadAttempted) {
       return _mobiBook;
     }
+    _loadAttempted = true;
     _mobiBook = await _readMobi();
     return _mobiBook;
   }
@@ -96,7 +108,24 @@ class MobiFile implements BaseLocalBookParse {
   @override
   Future<void> upBookInfo(Book book) async {
     try {
-      final mobiData = await _getInstance(book)._mobiBookData;
+      final instance = _getInstance(book);
+      final mobiData = await instance._mobiBookData;
+
+      if (instance._fallback case final fallback?) {
+        book.name = fallback.title.isNotEmpty
+            ? fallback.title
+            : book.originName.replaceAll(
+                RegExp(r'\.(mobi|azw|azw3)$', caseSensitive: false),
+                '',
+              );
+        book.author =
+            fallback.authors.firstOrNull ?? AppI18n.t('unknown_author');
+        if (fallback.description.isNotEmpty) {
+          book.intro = HtmlFormatter.format(fallback.description);
+        }
+        await instance._writeCoverBytes(fallback.cover);
+        return;
+      }
 
       if (mobiData == null) {
         // 重置单例（对应原项目 mFile = null）
@@ -121,14 +150,20 @@ class MobiFile implements BaseLocalBookParse {
 
       // 书名为空时使用 originName 去掉扩展名作为备选（对应原项目 Line 306-307）
       if (book.name.isEmpty) {
-        book.name = book.originName.replaceAll(RegExp(r'\.(mobi|azw3)$', caseSensitive: false), '');
+        book.name = book.originName.replaceAll(
+          RegExp(r'\.(mobi|azw3)$', caseSensitive: false),
+          '',
+        );
       }
 
       // 更新作者（对应原项目 Line 308-309）
       // EXTH中creator字段存储作者信息，many=true表示可能有多个
       final creatorData = exth['creator'];
       if (creatorData is List && creatorData.isNotEmpty) {
-        book.author = creatorData.first.toString().replaceAll(RegExp(r'^, |, $'), '');
+        book.author = creatorData.first.toString().replaceAll(
+          RegExp(r'^, |, $'),
+          '',
+        );
       } else if (creatorData is String && creatorData.isNotEmpty) {
         book.author = creatorData.replaceAll(RegExp(r'^, |, $'), '');
       } else {
@@ -161,13 +196,20 @@ class MobiFile implements BaseLocalBookParse {
       }
 
       // 提取封面图片
-      final coverBytes = await _extractCover(mobiData);
-      if (coverBytes != null && coverBytes.isNotEmpty) {
-        await FileUtils.writeBytesAsync(coverPath, coverBytes);
-      }
+      await _writeCoverBytes(await _extractCover(mobiData));
     } catch (e) {
       AppLog().put('加载书籍封面失败', error: e);
     }
+  }
+
+  Future<void> _writeCoverBytes(Uint8List? coverBytes) async {
+    if (coverBytes == null || coverBytes.isEmpty) return;
+    if (book.coverUrl == null || book.coverUrl!.isEmpty) {
+      book.coverUrl = await _getCoverPath(book);
+    }
+    final coverPath = book.coverUrl;
+    if (coverPath == null) return;
+    await FileUtils.writeBytesAsync(coverPath, coverBytes);
   }
 
   /// 获取封面路径（对应原项目 LocalBook.getCoverPath Line 205-215）
@@ -177,17 +219,17 @@ class MobiFile implements BaseLocalBookParse {
     if (externalDir == null) {
       // 降级方案：使用应用文档目录
       final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(
-        docDir.path,
-        ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
-      );
+      return FileUtils.getPath(docDir.path, [
+        'covers',
+        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+      ]);
     }
 
     // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(
-      externalDir.path,
-      ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
-    );
+    return FileUtils.getPath(externalDir.path, [
+      'covers',
+      '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+    ]);
   }
 
   @override
@@ -200,6 +242,10 @@ class MobiFile implements BaseLocalBookParse {
   Future<List<BookChapter>> _getChapterList() async {
     final chapterList = <BookChapter>[];
     final mobiData = await _mobiBookData;
+
+    if (_fallback != null) {
+      return _fallback!.chapters;
+    }
 
     if (mobiData == null) {
       return chapterList;
@@ -230,7 +276,8 @@ class MobiFile implements BaseLocalBookParse {
         // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
         final document = html_parser.parse(content);
         final titleElement = document.querySelector('title');
-        final title = titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
+        final title =
+            titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
         final chapter = BookChapter();
         chapter.bookUrl = book.bookUrl;
         chapter.title = title;
@@ -283,7 +330,8 @@ class MobiFile implements BaseLocalBookParse {
         // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
         final document = html_parser.parse(content);
         final titleElement = document.querySelector('title');
-        final title = titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
+        final title =
+            titleElement?.text.trim() ?? AppI18n.t('volume_start_simple');
         final chapter = BookChapter();
         chapter.bookUrl = book.bookUrl;
         chapter.title = title;
@@ -328,6 +376,10 @@ class MobiFile implements BaseLocalBookParse {
   /// 获取章节内容（对应原项目 Line 180-250）
   Future<String?> _getContent(BookChapter chapter) async {
     final mobiData = await _mobiBookData;
+
+    if (_fallback != null) {
+      return _fallback!.content(chapter);
+    }
 
     if (mobiData == null) {
       return null;
@@ -477,6 +529,10 @@ class MobiFile implements BaseLocalBookParse {
   Future<Uint8List?> _getImage(String href) async {
     final mobiData = await _mobiBookData;
 
+    if (_fallback != null) {
+      return _fallback!.image(href);
+    }
+
     if (mobiData == null) {
       return null;
     }
@@ -502,19 +558,14 @@ class MobiFile implements BaseLocalBookParse {
   }
 
   /// 提取封面图片
+  ///
+  /// EXTH coverOffset 是资源块索引，必须经 MobiBook.getCover() 加
+  /// resourceStart 才能取到正确的 PDB record；直接读 coverOffset 会错位。
   Future<Uint8List?> _extractCover(MobiBook mobiData) async {
     try {
-      // 从 EXTH 头中获取封面偏移量
-      final exth = mobiData.headers.exth;
-      final coverOffset = exth['coverOffset'] as int?;
-
-      if (coverOffset == null || coverOffset < 0) {
-        return null;
-      }
-
-      // 从 PDB 文件中提取封面图片
-      final coverRecord = mobiData.pdbFile.getRecordData(coverOffset);
-      return Uint8List.fromList(coverRecord);
+      final cover = mobiData.getCover();
+      if (cover == null || cover.isEmpty) return null;
+      return Uint8List.fromList(cover);
     } catch (e) {
       // 提取 MOBI 封面失败
       return null;
@@ -524,6 +575,8 @@ class MobiFile implements BaseLocalBookParse {
   /// 清除缓存
   static void clear() {
     _instance?._pdbFile?.close();
+    _instance?._fallback = null;
+    _instance?._loadAttempted = false;
     _instance = null;
     _instanceBookUrl = null;
   }

@@ -15,7 +15,6 @@ import 'decompress/plain_decompressor.dart';
 import 'decompress/lz77_decompressor.dart';
 import 'decompress/huffcdic_decompressor.dart';
 import 'index_parser.dart';
-import 'ncx_parser.dart';
 
 /// KF8书籍（Kindle Format 8）
 ///
@@ -222,22 +221,14 @@ class KF8Book extends MobiBook {
   /// 处理NCX目录
   void _processNCX() {
     try {
-      // 尝试从EXTH获取NCX记录索引
-      final ncxIndex = headers.exth['ncx'] as int?;
-      if (ncxIndex == null || ncxIndex == -1) {
+      // 上游 KF8 与本端 KF6 都从 MOBI 头的 indx 字段读取 NCX INDX；
+      // headers.exth['ncx'] 在本端 EXTH 表中并不存在，旧写法会让 KF8 目录为空。
+      final ncx = getNCX();
+      if (ncx == null || ncx.isEmpty) {
         toc = [];
         return;
       }
-
-      // 读取NCX记录（需要加上kf8BoundaryOffset）
-      final ncxRecord = getRecord(ncxIndex);
-      if (ncxRecord.isEmpty) {
-        toc = [];
-        return;
-      }
-
-      // 解析NCX
-      final ncxList = NcxParser.parseNcx(ncxRecord);
+      final ncxList = ncx;
 
       // 转换NCX为TOC（KF8使用kindle:pos:fid格式）
       toc = ncxList.map((ncx) {
@@ -486,9 +477,8 @@ class KF8Book extends MobiBook {
 
   /// 解析 kindle:resource 格式的 URI（对应原项目 parseResourceURI）
   KF8Resource? _parseResourceURI(String href) {
-    final match = RegExp(
-      r'kindle:resource:(\w+):id:(\w+):type:(\w+)',
-    ).firstMatch(href);
+    final match = RegExp(r'kindle:resource:(\w+):id:(\w+):type:(\w+)')
+        .firstMatch(href);
     if (match == null) return null;
 
     final resourceType = match.group(1)!;

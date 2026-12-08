@@ -184,6 +184,9 @@ dependencies:
 
   # 电子书格式
   epub_plus: ^5.1.0 # EPUB解析（活跃维护，替代epubx）
+  # MOBI/AZW3 解析失败兜底；保持上游自研解析器为主链路。
+  # 0.2.0 为 GPL-3.0，纯 Dart，仅依赖 archive。
+  kindle_unpack: ^0.2.0
   pdfrx: ^3.2.0 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================

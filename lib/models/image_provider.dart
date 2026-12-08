@@ -126,16 +126,23 @@ class ImageProviderManager {
       // 根据书籍类型获取图片流（对应原项目 Line 132-140）
       List<int>? imageData;
 
-      if (book.isLocal && book.originName.toLowerCase().endsWith('.epub')) {
+      final lowerBookUrl = book.bookUrl.toLowerCase();
+      final lowerOriginName = book.originName.toLowerCase();
+      bool localNameMatches(String extension) =>
+          lowerBookUrl.endsWith(extension) ||
+          lowerOriginName.endsWith(extension);
+
+      if (book.isLocal && localNameMatches('.epub')) {
         // EPUB 书籍（对应原项目 Line 133）
         imageData = await EpubFile.parseImage(book, src);
-      } else if (book.isLocal &&
-          book.originName.toLowerCase().endsWith('.pdf')) {
+      } else if (book.isLocal && localNameMatches('.pdf')) {
         // PDF 书籍（对应原项目 Line 134）
         imageData = await PdfFile.parseImage(book, src);
       } else if (book.isLocal &&
-          book.originName.toLowerCase().endsWith('.mobi')) {
-        // MOBI 书籍（对应原项目 Line 135）
+          (localNameMatches('.mobi') ||
+              localNameMatches('.azw') ||
+              localNameMatches('.azw3'))) {
+        // MOBI/AZW/AZW3 书籍（对应原项目 Line 135）
         final mobiFile = MobiFile(book);
         imageData = await mobiFile.getImage(book, src);
       } else {
