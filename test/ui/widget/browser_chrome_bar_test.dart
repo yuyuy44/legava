@@ -36,12 +36,32 @@ void main() {
     expect(source.contains('onUrlSubmitted: _navigateTo'), isTrue);
   });
 
+  test('底栏更多菜单可切换移动/桌面网站', () {
+    final source = read('lib/ui/widget/browser/browser_chrome_bar.dart');
+    expect(source.contains("case 'siteMode':"), isTrue);
+    expect(source.contains("AppConfig.instance.browserMobileSite"), isTrue);
+    expect(source.contains("'desktop_site'"), isTrue);
+    expect(source.contains("'mobile_site'"), isTrue);
+    expect(source.contains('onUserAgentModeChanged'), isTrue);
+    final config = read('lib/helpers/config/app_config.dart');
+    expect(config.contains('bool get browserMobileSite'), isTrue);
+    expect(config.contains('String get browserUserAgent'), isTrue);
+    for (final lang in ['en', 'es', 'ja', 'pt', 'vi', 'zh', 'zh_HK', 'zh_TW']) {
+      final json = read('assets/i18n/$lang.json');
+      expect(json.contains('"mobile_site"'), isTrue, reason: lang);
+      expect(json.contains('"desktop_site"'), isTrue, reason: lang);
+    }
+  });
+
   test('通用浏览器页接入共用底栏并有真实进度与停止', () {
     final source = read('lib/ui/browser/browser_page.dart');
     expect(source.contains('BrowserChromeBar('), isTrue);
     expect(source.contains('onProgress: (progress)'), isTrue);
     expect(source.contains('stopLoading()'), isTrue);
-    expect(source.contains('userAgent: AppConfig.instance.userAgent'), isTrue);
+    expect(
+      source.contains('userAgent: AppConfig.instance.browserUserAgent'),
+      isTrue,
+    );
     expect(source.contains('cookieStore.getCookie(initialUrl)'), isTrue);
     expect(source.contains('static String _resolveInput'), isTrue);
     expect(source.contains('AppConfig.instance.searchEngineUrl'), isTrue);

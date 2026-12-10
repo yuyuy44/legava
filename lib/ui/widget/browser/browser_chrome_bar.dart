@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/config/app_config.dart';
 import '../../../helpers/ui/display_safety.dart';
 import '../../../utils/app_i18n.dart';
 import '../keyboard/keyboard_shortcut_bar.dart';
@@ -30,6 +31,7 @@ class BrowserChromeBar extends StatefulWidget {
     this.onShare,
     this.onOpenExternal,
     this.onUrlSubmitted,
+    this.onUserAgentModeChanged,
   });
 
   final String url;
@@ -49,6 +51,7 @@ class BrowserChromeBar extends StatefulWidget {
   final VoidCallback? onShare;
   final VoidCallback? onOpenExternal;
   final ValueChanged<String>? onUrlSubmitted;
+  final ValueChanged<bool>? onUserAgentModeChanged;
 
   @override
   State<BrowserChromeBar> createState() => _BrowserChromeBarState();
@@ -211,6 +214,10 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                         widget.onShare?.call();
                       case 'external':
                         widget.onOpenExternal?.call();
+                      case 'siteMode':
+                        final mobile = !AppConfig.instance.browserMobileSite;
+                        AppConfig.instance.browserMobileSite = mobile;
+                        widget.onUserAgentModeChanged?.call(mobile);
                     }
                   },
                   itemBuilder: (_) => [
@@ -229,6 +236,16 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                         value: 'external',
                         child: Text(AppI18n.t('open_in_external_browser')),
                       ),
+                    PopupMenuItem(
+                      value: 'siteMode',
+                      child: Text(
+                        AppI18n.t(
+                          AppConfig.instance.browserMobileSite
+                              ? 'desktop_site'
+                              : 'mobile_site',
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],

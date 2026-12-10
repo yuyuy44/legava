@@ -7,6 +7,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/constants/app_log.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/ui/association/on_line_import_activity.dart';
@@ -136,7 +137,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
     _currentUrl = widget.url ?? '';
     try {
       final controller = await wv.createWebViewController(
-        userAgent: widget.userAgent,
+        userAgent: widget.userAgent ?? AppConfig.instance.browserUserAgent,
       );
       if (!mounted) return;
       await controller.setNavigationDelegate(
@@ -282,6 +283,13 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
     } catch (_) {}
   }
 
+  Future<void> _applyUserAgentAndReload() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.setUserAgent(AppConfig.instance.browserUserAgent);
+    await _reload();
+  }
+
   Future<void> _reload() async {
     final controller = _controller;
     if (controller == null) return;
@@ -394,6 +402,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
           onShare: _share,
           onOpenExternal: _openExternal,
           onUrlSubmitted: _navigateTo,
+          onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
         ),
         ],
       ),

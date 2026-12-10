@@ -588,6 +588,20 @@ class AppConfig {
       prefs.getString(PreferKey.userAgent) ?? _getDefaultUserAgent();
   set userAgent(String value) => prefs.setString(PreferKey.userAgent, value);
 
+  /// 浏览器是否请求移动版网站（默认开，让页面适配 WebView 宽度）。
+  /// 书源 HTTP 请求仍用 [userAgent]，不受此开关影响。
+  bool get browserMobileSite =>
+      prefs.getBool(PreferKey.browserMobileSite) ?? true;
+  set browserMobileSite(bool value) =>
+      prefs.setBool(PreferKey.browserMobileSite, value);
+
+  /// 浏览器 WebView 实际使用的 UA。
+  String get browserUserAgent => browserMobileSite
+      ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) '
+          'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 '
+          'Mobile/15E148 Safari/604.1'
+      : userAgent;
+
   // （已移除）Cronet 开关：Cronet 是 Android 的 Chromium 网络栈，
   // Flutter 端无对应实现，该设置项永不生效，故移除。
 

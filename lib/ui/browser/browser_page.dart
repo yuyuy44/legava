@@ -126,8 +126,8 @@ class _BrowserPageState extends State<BrowserPage> {
   Future<void> _initWebView() async {
     final initialUrl = _normalize(widget.url);
     final controller = await wv.createWebViewController(
-      // 与其它 WebView 页一致：使用用户配置的 UA，避免站点返回移动/降级页面。
-      userAgent: AppConfig.instance.userAgent,
+      // 默认请求移动版网站，页面宽度才适配 WebView；可在底栏菜单切换。
+      userAgent: AppConfig.instance.browserUserAgent,
     );
     if (!mounted) return;
     _controller = controller;
@@ -421,6 +421,16 @@ class _BrowserPageState extends State<BrowserPage> {
     await wv.loadUrl(controller, url);
   }
 
+  /// 切换移动/桌面 UA 后立刻重载当前页，避免菜单点了没反应。
+  Future<void> _applyUserAgentAndReload() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.setUserAgent(AppConfig.instance.browserUserAgent);
+    final url = _currentUrl ?? _normalize(widget.url);
+    if (url.isEmpty) return;
+    await wv.loadUrl(controller, url);
+  }
+
   Future<void> _copyUrl() async {
     final url = _currentUrl ?? widget.url;
     if (url.isEmpty) return;
@@ -581,6 +591,7 @@ class _BrowserPageState extends State<BrowserPage> {
         onShare: _share,
         onOpenExternal: _openExternal,
         onUrlSubmitted: _navigateTo,
+        onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
       ),
       ),
     );

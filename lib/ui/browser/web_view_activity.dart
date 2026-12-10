@@ -131,7 +131,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   /// 创建控制器并加载页面（html 优先，对应原项目 loadDataWithBaseURL）
   Future<void> _initWebView() async {
     final controller = await wv.createWebViewController(
-      userAgent: widget.headerMap['User-Agent'],
+      userAgent: widget.headerMap['User-Agent'] ??
+          AppConfig.instance.browserUserAgent,
     );
     if (!mounted) return;
     _controller = controller;
@@ -607,6 +608,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           onReload: () => unawaited(_controller?.reload()),
           onHistory: () => _showHistory(context),
           onUrlSubmitted: _navigateTo,
+          onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
         ),
       ),
     );
@@ -708,6 +710,17 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         await wv.loadUrl(controller, url);
       },
     );
+  }
+
+  /// 切换移动/桌面 UA 后立刻重载当前页
+  Future<void> _applyUserAgentAndReload() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.setUserAgent(AppConfig.instance.browserUserAgent);
+    final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+    if (url.isEmpty) return;
+    await wv.loadUrl(controller, url);
+    await _updateNavState();
   }
 
   /// 底部地址栏输入后加载目标 URL

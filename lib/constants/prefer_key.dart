@@ -84,6 +84,7 @@ class PreferKey {
 
   // ==================== 网络相关 ====================
   static const String userAgent = 'userAgent';
+  static const String browserMobileSite = 'browserMobileSite';
 
   /// 是否允许不安全的 HTTPS 连接（信任任意证书）
   ///

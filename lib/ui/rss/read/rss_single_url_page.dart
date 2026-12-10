@@ -12,6 +12,7 @@
 ///   因此不放，避免出现点击无反应的按钮。
 library;
 
+import '../../../helpers/config/app_config.dart';
 import '../../../helpers/source/source_login_visibility.dart';
 
 import 'dart:async';
@@ -229,6 +230,7 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         onHistory: _showHistory,
         onCopy: _copyUrl,
         onUrlSubmitted: _navigateTo,
+        onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
       ),
       ),
     );
@@ -276,6 +278,13 @@ class _RssSingleUrlPageState extends State<RssSingleUrlPage> {
         await _updateNavState();
       }
     } catch (_) {}
+  }
+
+  Future<void> _applyUserAgentAndReload() async {
+    final controller = _controller;
+    if (controller == null) return;
+    await controller.setUserAgent(AppConfig.instance.browserUserAgent);
+    await _reload();
   }
 
   Future<void> _reload() async {
