@@ -7,6 +7,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -21,39 +22,110 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/utils/book_import_helper.dart';
 
-/// 把纯文本拖入项落盘为 txt 文件。DropStringItem 没有 path，saveTo 对它无效。
-/// 源 App（如 Shu）可能不给 suggestedName，必须补默认名，否则整条导入链静默失败。
-Future<List<FileDropItem>> materializeDroppedStringItems(
+/// 规范化 MIME/UTI：去掉 `;charset=...` 等参数并统一大小写。
+String normalizedDropMimeType(String mimeType) {
+  final raw = mimeType.toLowerCase().trim();
+  final separator = raw.indexOf(';');
+  return (separator < 0 ? raw : raw.substring(0, separator)).trim();
+}
+
+/// URI 列表是链接，不是可保存的文本文件内容。
+bool isDropUriListItem(FileDropItem item) {
+  if (item is! DropStringItem) return false;
+  final mimeType = normalizedDropMimeType(item.mimeType);
+  return mimeType == 'text/uri-list' || mimeType == 'public.url';
+}
+
+/// 已物化的拖放内容。临时文件必须在 onDrop 完成前复制到正式目录，
+/// 随后清理本函数创建的临时目录，避免长期堆积。
+class MaterializedDropItems {
+  MaterializedDropItems(this.items, this._temporaryDirectories);
+
+  final List<FileDropItem> items;
+  final List<Directory> _temporaryDirectories;
+
+  Future<void> dispose() async {
+    for (final directory in _temporaryDirectories) {
+      try {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+      } catch (e) {
+        AppLog().put('清理拖放临时目录失败: ${directory.path}', error: e);
+      }
+    }
+  }
+}
+
+/// 将可识别的文本拖放项物化为临时文件；URI 列表保持为链接。
+Future<MaterializedDropItems> materializeDroppedStringItems(
   List<FileDropItem> items, {
   String fallbackName = 'dropped_book.txt',
 }) async {
   final result = <FileDropItem>[];
+  final temporaryDirectories = <Directory>[];
+
   for (final item in items) {
-    if (item is! DropStringItem ||
-        item.mimeType == 'text/uri-list' ||
-        item.value.trim().isEmpty) {
+    if (item is! DropStringItem || item.value.trim().isEmpty) {
       result.add(item);
       continue;
     }
-    var name = item.name.trim();
-    if (name.isEmpty) {
-      name = fallbackName;
-    } else if (!name.toLowerCase().endsWith('.txt')) {
-      final ext = p.extension(name);
-      name = ext.isEmpty ? '$name.txt' : '${name.substring(0, name.length - ext.length)}.txt';
+
+    final mimeType = normalizedDropMimeType(item.mimeType);
+    // URI 列表是链接而不是文件内容，保持原样交给接收流程。
+    if (mimeType == 'text/uri-list' || mimeType == 'public.url') {
+      result.add(item);
+      continue;
     }
-    name = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
+
+    // 将可识别的文本 representation 保存为对应扩展名，避免 HTML/RTF
+    // 被错误标成 TXT；纯文本始终使用 .txt，不信任来源提供的扩展名。
+    const extensionByMime = <String, String>{
+      'text/plain': '.txt',
+      'public.plain-text': '.txt',
+      'public.utf8-plain-text': '.txt',
+      'text/html': '.html',
+      'public.html': '.html',
+      'text/rtf': '.rtf',
+      'application/rtf': '.rtf',
+      'public.rtf': '.rtf',
+      'text/markdown': '.md',
+      'text/x-markdown': '.md',
+      'public.markdown': '.md',
+    };
+    final targetExtension = extensionByMime[mimeType];
+    if (targetExtension == null) {
+      result.add(item);
+      continue;
+    }
+
+    var name = item.name.trim();
+    if (name.isEmpty) name = fallbackName;
+    name = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_').trim();
+    if (name.isEmpty) name = fallbackName;
+    final extension = p.extension(name);
+    if (extension.toLowerCase() != targetExtension) {
+      name = extension.isEmpty
+          ? '$name$targetExtension'
+          : '${name.substring(0, name.length - extension.length)}$targetExtension';
+    }
+
     try {
-      final dir = await Directory.systemTemp.createTemp('legava_drop_txt_');
-      final file = File('${dir.path}${Platform.pathSeparator}$name');
-      await file.writeAsBytes(await item.readAsBytes());
+      final directory = await Directory.systemTemp.createTemp(
+        'legava_drop_text_',
+      );
+      temporaryDirectories.add(directory);
+      final file = File(p.join(directory.path, name));
+      await file.writeAsBytes(await item.readAsBytes(), flush: true);
       result.add(FileDropItem.fileSystem(path: file.path));
     } catch (e) {
-      AppLog().put('纯文本拖入落盘失败', error: e);
+      AppLog().put('文本拖入落盘失败', error: e);
+      // 物化失败时保留原项，交由后续流程明确处理，而不是静默丢弃。
       result.add(item);
     }
   }
-  return result;
+
+  return MaterializedDropItems(result, temporaryDirectories);
 }
 
 /// 拖入书籍文件的容器
@@ -160,14 +232,19 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     }
   }
 
-
   /// 导入一批拖入项并刷新书架
   Future<void> _importDropped(List<FileDropItem> items) async {
-    // 源 App（如 Shu）拖 txt 时只注册 public.plain-text，插件把它当
-    // DropStringItem 返回（无 path、saveTo 无效）。先把文本内容按插件
-    // 透传的 suggestedName 落盘为真实 .txt，再走统一的文件导入流程。
-    items = await materializeDroppedStringItems(items);
+    // DropStringItem 没有文件路径；先物化为临时 TXT，并在所有导入/转交完成后清理。
+    final materialized = await materializeDroppedStringItems(items);
+    try {
+      items = materialized.items;
+      await _importMaterializedItems(items);
+    } finally {
+      await materialized.dispose();
+    }
+  }
 
+  Future<void> _importMaterializedItems(List<FileDropItem> items) async {
     final unsupported = <String>[];
     final imported = <String>[];
     final nonBooks = <FileDropItem>[];
@@ -240,8 +317,7 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            I18nFmt.importCompleteArg('${imported.length}',
-              '$failCount',),
+            I18nFmt.importCompleteArg('${imported.length}', '$failCount'),
           ),
           duration: const Duration(seconds: 3),
         ),

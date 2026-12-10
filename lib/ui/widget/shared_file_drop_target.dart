@@ -13,45 +13,60 @@ import 'package:material_ui/material_ui.dart';
 import '../app_router.dart' show appRouter;
 import '../../constants/app_log.dart';
 import '../../utils/app_paths.dart';
-import 'book_file_drop_target.dart' show materializeDroppedStringItems;
+import 'book_file_drop_target.dart'
+    show isDropUriListItem, materializeDroppedStringItems;
 
 /// 把非书籍拖入项落盘到 legava/import，再弹统一接收窗口。
 /// 书架页与本地导入页共用，避免两处行为分叉。
-Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) async {
-  items = await materializeDroppedStringItems(
+Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) =>
+    _saveItemsAndOpenSharedFiles(items);
+
+Future<void> _saveItemsAndOpenSharedFiles(List<FileDropItem> items) async {
+  final materialized = await materializeDroppedStringItems(
     items,
     fallbackName: 'dropped_text.txt',
   );
-  final dir = Directory(
-    '${await AppPaths.root}${Platform.pathSeparator}import',
-  );
-  if (!await dir.exists()) await dir.create(recursive: true);
-  final paths = <String>[];
-  for (final item in items) {
-    final safeName = item.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    var target = File('${dir.path}${Platform.pathSeparator}$safeName');
-    if (await target.exists()) {
-      final dot = safeName.lastIndexOf('.');
-      final base = dot > 0 ? safeName.substring(0, dot) : safeName;
-      final ext = dot > 0 ? safeName.substring(dot) : '';
-      var i = 1;
-      while (await target.exists()) {
-        target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
-        i++;
+  try {
+    final dir = Directory(
+      '${await AppPaths.root}${Platform.pathSeparator}import',
+    );
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final paths = <String>[];
+    for (final item in materialized.items) {
+      // URI 列表是链接，不能被保存成 dropped_file 伪装成文件。
+      if (isDropUriListItem(item)) continue;
+      var safeName = item.name
+          .replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_')
+          .trim();
+      if (safeName.isEmpty || safeName == '.' || safeName == '..') {
+        safeName = 'dropped_file';
       }
+      var target = File('${dir.path}${Platform.pathSeparator}$safeName');
+      if (await target.exists()) {
+        final dot = safeName.lastIndexOf('.');
+        final base = dot > 0 ? safeName.substring(0, dot) : safeName;
+        final ext = dot > 0 ? safeName.substring(dot) : '';
+        var i = 1;
+        while (await target.exists()) {
+          target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
+          i++;
+        }
+      }
+      await item.saveTo(target.path);
+      paths.add(target.path);
     }
-    await item.saveTo(target.path);
-    paths.add(target.path);
+    if (paths.isEmpty) return;
+    unawaited(
+      appRouter.push<void>(
+        Uri(
+          path: '/sharedFiles',
+          queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
+        ).toString(),
+      ),
+    );
+  } finally {
+    await materialized.dispose();
   }
-  if (paths.isEmpty) return;
-  unawaited(
-    appRouter.push<void>(
-      Uri(
-        path: '/sharedFiles',
-        queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
-      ).toString(),
-    ),
-  );
 }
 
 class SharedFileDropTarget extends StatefulWidget {
@@ -85,9 +100,8 @@ class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
             Positioned.fill(
               child: IgnorePointer(
                 child: Container(
-                  color: Theme.of(context).colorScheme.primary.withValues(
-                    alpha: 0.12,
-                  ),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.12),
                   alignment: Alignment.center,
                   child: const Icon(Icons.file_upload_outlined, size: 48),
                 ),
@@ -102,40 +116,8 @@ class _SharedFileDropTargetState extends State<SharedFileDropTarget> {
     if (_busy || details.files.isEmpty) return;
     setState(() => _busy = true);
     try {
-      // 回调返回后插件会删暂存文件，必须先落盘
-      final dir = Directory(
-        '${await AppPaths.root}${Platform.pathSeparator}import',
-      );
-      if (!await dir.exists()) await dir.create(recursive: true);
-      final paths = <String>[];
-      final files = await materializeDroppedStringItems(
-        details.files,
-        fallbackName: 'dropped_text.txt',
-      );
-      for (final item in files) {
-        var target = File('${dir.path}${Platform.pathSeparator}${item.name}');
-        if (await target.exists()) {
-          final dot = item.name.lastIndexOf('.');
-          final base = dot > 0 ? item.name.substring(0, dot) : item.name;
-          final ext = dot > 0 ? item.name.substring(dot) : '';
-          var i = 1;
-          while (await target.exists()) {
-            target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
-            i++;
-          }
-        }
-        await item.saveTo(target.path);
-        paths.add(target.path);
-      }
-      if (paths.isEmpty) return;
-      unawaited(
-        appRouter.push<void>(
-          Uri(
-            path: '/sharedFiles',
-            queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
-          ).toString(),
-        ),
-      );
+      // 统一复用落盘逻辑；所有 provider 读取和复制均在 onDrop 返回前完成。
+      await _saveItemsAndOpenSharedFiles(details.files);
     } catch (e) {
       AppLog().put('拖入文件处理失败', error: e);
     } finally {
