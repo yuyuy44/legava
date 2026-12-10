@@ -5,6 +5,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legava/ui/association/shared_files_activity.dart'
+    show localPathFromSharedUri;
 
 void main() {
   String read(String p) => File(p).readAsStringSync();
@@ -53,6 +55,20 @@ void main() {
     expect(src.contains('RegExp('), isTrue);
     expect(src.contains('shared_file'), isTrue);
   });
+
+  test('分享路径含裸百分号仍能生成本地路径', () {
+    expect(localPathFromSharedUri('/tmp/100%完成.txt'), '/tmp/100%完成.txt');
+    expect(localPathFromSharedUri('/tmp/a%20b.txt'), '/tmp/a b.txt');
+    expect(
+      localPathFromSharedUri('file:///tmp/a%20b.txt'),
+      contains('a b.txt'),
+    );
+    expect(
+      localPathFromSharedUri('file:///tmp/bad%ZZ.txt'),
+      contains('bad%ZZ.txt'),
+    );
+  });
+
 
   test('本地导入页与书架页都接上非书籍拖入处理器', () {
     for (final p in [

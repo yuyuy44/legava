@@ -23,6 +23,25 @@ import '../../utils/app_i18n.dart';
 import '../../utils/app_paths.dart';
 import '../../utils/app_toast.dart';
 
+/// 把分享 URI 转成可打开的本地路径。
+///
+/// iOS 分享的路径可能含裸 `%`（如 `100%完成.txt`），直接 decodeComponent
+/// 会抛「Illegal percent encoding」；file:// 也要先按 URI 规则转换。
+String localPathFromSharedUri(String uri) {
+  if (uri.startsWith('file://')) {
+    try {
+      return Uri.parse(uri).toFilePath();
+    } catch (_) {
+      return uri.substring(7);
+    }
+  }
+  try {
+    return Uri.decodeComponent(uri);
+  } catch (_) {
+    return uri;
+  }
+}
+
 /// 分享文件接收页
 class SharedFilesActivity extends ConsumerStatefulWidget {
   const SharedFilesActivity({
@@ -143,7 +162,7 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
       if (bytes == null) throw Exception('SAF read failed');
       return Uint8List.fromList(bytes);
     }
-    return File(Uri.decodeComponent(uri)).readAsBytes();
+    return File(localPathFromSharedUri(uri)).readAsBytes();
   }
 
   /// 从 URI 提取安全文件名。content:// 可能没有可读名字，
@@ -167,7 +186,7 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
         raw = (parts != null && parts.isNotEmpty) ? parts.last : 'shared_file';
       }
     } else {
-      raw = uri.split(Platform.pathSeparator).last;
+      raw = localPathFromSharedUri(uri).split(Platform.pathSeparator).last;
     }
     // 去掉路径分隔符与 Windows 非法字符，避免写盘失败
     final safe = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_').trim();
