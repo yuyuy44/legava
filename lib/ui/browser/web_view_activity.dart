@@ -24,6 +24,7 @@ import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
+import '../widget/browser/browser_chrome_bar.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -596,7 +597,17 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           ],
         ),
         // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
-        bottomNavigationBar: _buildNavToolbar(context),
+        bottomNavigationBar: BrowserChromeBar(
+          url: _currentUrl.isNotEmpty ? _currentUrl : widget.url,
+          canGoBack: _canGoBack,
+          canGoForward: _canGoForward,
+          isLoading: _progress < 1.0,
+          onBack: _goBack,
+          onForward: _goForward,
+          onReload: () => unawaited(_controller?.reload()),
+          onHistory: () => _showHistory(context),
+          onUrlSubmitted: _navigateTo,
+        ),
       ),
     );
   }
@@ -677,43 +688,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     });
   }
 
-  /// 底部导航工具栏：后退 / 前进 / 历史记录
-  ///
-  /// 作为 Scaffold 的 bottomNavigationBar，占据独立空间（内容区自动上移），
-  /// 不遮挡内容；按钮靠左排列。
-  Widget _buildNavToolbar(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // 无上一页/下一页时置灰不可点，不再点击后弹提示
-          // （提示出现在底部会遮挡工具栏）
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'prev_page'.getString(context),
-            onPressed: _canGoBack ? _goBack : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.arrow_forward),
-            tooltip: 'next_page'.getString(context),
-            onPressed: _canGoForward ? _goForward : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: 'history'.getString(context),
-            onPressed: () => _showHistory(context),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _goForward() async {
     final controller = _controller;
     if (controller == null) return;
@@ -734,6 +708,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         await wv.loadUrl(controller, url);
       },
     );
+  }
+
+  /// 底部地址栏输入后加载目标 URL
+  Future<void> _navigateTo(String url) async {
+    final controller = _controller;
+    if (controller == null) return;
+    await wv.loadUrl(controller, url);
+    await _updateNavState();
   }
 
   /// 返回上一页（仅回退 WebView 历史，不退出页面）

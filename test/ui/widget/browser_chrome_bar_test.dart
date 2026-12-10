@@ -22,6 +22,20 @@ void main() {
     expect(source.contains("value: 'external'"), isTrue);
   });
 
+  test('底栏背景铺到底并按安全区抬高按钮', () {
+    final source = read('lib/ui/widget/browser/browser_chrome_bar.dart');
+    expect(source.contains('DisplaySafety.bottomContentInsetOf(context)'), isTrue);
+    expect(source.contains('SafeArea('), isFalse);
+    expect(source.contains('height: 52'), isTrue);
+  });
+
+  test('WebView 验证页也接入统一底栏', () {
+    final source = read('lib/ui/browser/web_view_activity.dart');
+    expect(source.contains('BrowserChromeBar('), isTrue);
+    expect(source.contains('_buildNavToolbar'), isFalse);
+    expect(source.contains('onUrlSubmitted: _navigateTo'), isTrue);
+  });
+
   test('通用浏览器页接入共用底栏并有真实进度与停止', () {
     final source = read('lib/ui/browser/browser_page.dart');
     expect(source.contains('BrowserChromeBar('), isTrue);

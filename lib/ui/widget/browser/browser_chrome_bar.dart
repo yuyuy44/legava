@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/ui/display_safety.dart';
 import '../../../utils/app_i18n.dart';
 import '../keyboard/keyboard_shortcut_bar.dart';
 
@@ -108,14 +109,19 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
                   ),
           ),
         Container(
-          height: 52,
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             border: Border(top: BorderSide(color: theme.dividerColor)),
           ),
-          child: SafeArea(
-            top: false,
-            child: Row(
+          // 背景铺到屏幕底，内容整体抬到 Home Indicator 以上；
+          // 固定 52 高度再套 SafeArea 会把按钮压缩到十几像素。
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: DisplaySafety.bottomContentInsetOf(context),
+            ),
+            child: SizedBox(
+              height: 52,
+              child: Row(
               children: [
                 const SizedBox(width: 4),
                 IconButton(
@@ -228,6 +234,7 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
               ],
             ),
           ),
+        ),
         ),
       ],
     );
