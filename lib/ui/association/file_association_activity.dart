@@ -53,6 +53,7 @@ class FileAssociationActivity extends ConsumerStatefulWidget {
 class _FileAssociationActivityState
     extends ConsumerState<FileAssociationActivity> {
   bool _isLoading = true;
+  bool _success = false;
   String? _errorMessage;
 
   @override
@@ -97,10 +98,16 @@ class _FileAssociationActivityState
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  Icon(
+                    _success ? Icons.check_circle_outline : Icons.error_outline,
+                    size: 64,
+                    color: _success ? Colors.green : Colors.red,
+                  ),
                   const SizedBox(height: 16),
                   Text(
-                    _errorMessage ?? 'unknown_error'.getString(context),
+                    _success
+                        ? AppI18n.t('success')
+                        : (_errorMessage ?? 'unknown_error'.getString(context)),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16),
                   ),
@@ -232,11 +239,9 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
+        _success = true;
+        _errorMessage = null;
       });
-
-      // 4. 跳转到书籍详情页（Line 93-94）
-      // 使用 go_router 导航到书籍详情页
-      if (!mounted) return;
 
       // 显示成功提示；点「完成」后直接回到书架，同时关闭接收分享窗口。
       // 不跳书籍详情页：分享导入的冷启动场景没有书架作为返回目标。
@@ -250,6 +255,7 @@ class _FileAssociationActivityState
 
       setState(() {
         _isLoading = false;
+        _success = false;
         _errorMessage = I18nFmt.importBookFailedFormat(e);
       });
     }

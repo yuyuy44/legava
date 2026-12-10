@@ -7,6 +7,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// 冷启动时 Flutter 侧还没注册通道，先把文件路径缓存下来
   private var pendingFiles: [String] = []
+  private var seenIncomingFiles: Set<String> = []
   private var fileOpenChannel: FlutterMethodChannel?
 
   override func application(
@@ -74,6 +75,11 @@ import UserNotifications
         index += 1
       }
       try fm.copyItem(at: url, to: dest)
+      // 系统 Inbox 里的原件不会被系统及时清理，复制成功后主动删掉；
+      // 只删 Inbox 下的，绝不碰用户在「文件」App 里选中的原文件。
+      if url.path.contains("/Inbox/") {
+        try? fm.removeItem(at: url)
+      }
 
       queueFile(dest.path)
       return true
@@ -87,6 +93,7 @@ import UserNotifications
   /// 统一入队 + 通知：只发「有新文件」信号，路径由 Dart 主动拉取。
   /// 这样冷启动（Dart 未注册处理器）与热启动都不会丢事件或重复导入。
   private func queueFile(_ path: String) {
+    guard seenIncomingFiles.insert(path).inserted else { return }
     pendingFiles.append(path)
     fileOpenChannel?.invokeMethod("onFilesAvailable", arguments: nil)
   }

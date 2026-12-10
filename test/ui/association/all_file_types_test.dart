@@ -79,6 +79,13 @@ void main() {
     expect(src.contains("context.push('/book/"), isFalse);
   });
 
+  test('导入成功背景不再显示错误态', () {
+    final src = read('lib/ui/association/file_association_activity.dart');
+    expect(src.contains('bool _success = false'), isTrue);
+    expect(src.contains('Icons.check_circle_outline'), isTrue);
+    expect(src.contains('_success = true'), isTrue);
+  });
+
   test('冷启动 file scheme 不被当成分享文本', () {
     final recv = read('lib/receivers/shared_receiver_activity.dart');
     expect(recv.contains("if (scheme == 'file') return;"), isTrue);
