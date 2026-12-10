@@ -13,15 +13,13 @@ import 'package:legava/generated/i18n_keys.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:legava/utils/markdown_theme_bridge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'association_import_helper.dart';
-import '../../utils/book_import_helper.dart' show kSupportedBookExtensions;
+import '../../utils/book_import_helper.dart'
+    show importBookFile, kSupportedBookExtensions;
 
 import 'package:legava/ui/association/import_book_source_dialog.dart';
 import 'package:legava/ui/association/import_dict_rule_dialog.dart';
@@ -36,12 +34,8 @@ import 'package:legava/ui/highlight/import_highlight_rule_dialog.dart';
 
 import 'import_data_dialog.dart';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:legava/utils/app_i18n.dart';
 
-import '../../constants/prefer_key.dart';
-import '../../helpers/config/app_config.dart';
-import '../../view_models/local_book.dart';
 import 'file_association_view_model.dart';
 
 /// 文件关联 Screen
@@ -230,33 +224,9 @@ class _FileAssociationActivityState
   /// 导入书籍文件
   Future<void> _importBookFile(String filePath) async {
     try {
-      // 1. 检查是否已设置默认书籍目录（Line 134-145）
-      final defaultBookTreeUri = AppConfig.instance.prefs.getString(
-        PreferKey.defaultBookTreeUri,
-      );
-
-      if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
-        // 2. 如果没有默认目录，显示目录选择对话框（localBookTreeSelect）
-        if (!mounted) return;
-        final confirmed = await _showDirectorySelectionDialog();
-        if (!confirmed) return;
-
-        // 使用系统默认目录（Line 134-145）
-        // 跨平台实现：使用 path_provider 获取应用文档目录
-        final appDocDir = await getApplicationDocumentsDirectory();
-        final defaultDir = appDocDir.path;
-
-        // 保存默认目录配置
-        unawaited(
-          AppConfig.instance.prefs.setString(
-            PreferKey.defaultBookTreeUri,
-            defaultDir,
-          ),
-        );
-      }
-
-      // 3. 调用 LocalBookUtils.importFile 导入书籍（Line 153, 177, 195）
-      final book = await LocalBookUtils.importFile(filePath);
+      // 跨平台统一先复制到内部 books 目录再入库；临时 inbox 文件退出即删，
+      // 直接把 inbox 路径写进书籍表会导致重启后文件不存在。
+      final book = await importBookFile(filePath);
 
       if (!mounted) return;
 
@@ -268,22 +238,13 @@ class _FileAssociationActivityState
       // 使用 go_router 导航到书籍详情页
       if (!mounted) return;
 
-      // 显示成功提示
+      // 显示成功提示；点「完成」后直接回到书架，同时关闭接收分享窗口。
+      // 不跳书籍详情页：分享导入的冷启动场景没有书架作为返回目标。
       _showSuccessDialog(
         AppI18n.t('success'),
         I18nFmt.bookImportedFormat(book.name),
+        onConfirm: () => context.go('/'),
       );
-
-      // 延迟关闭对话框并跳转到书籍详情页
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted) {
-        // 先关闭当前对话框
-        Navigator.of(context).pop();
-        // 再关闭 FileAssociationActivity
-        Navigator.of(context).pop();
-        // 跳转到书籍详情页
-        unawaited(context.push('/book/${Uri.encodeComponent(book.bookUrl)}'));
-      }
     } catch (e) {
       if (!mounted) return;
 
@@ -295,20 +256,24 @@ class _FileAssociationActivityState
   }
 
   /// 显示成功对话框
-  void _showSuccessDialog(String title, String message) {
+  void _showSuccessDialog(
+    String title,
+    String message, {
+    required VoidCallback onConfirm,
+  }) {
     unawaited(
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (dialogContext) => AlertDialog(
           title: Text(title),
           content: Text(message),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
+                onConfirm();
               },
-              child: Text('confirm'.getString(context)),
+              child: Text('confirm'.getString(dialogContext)),
             ),
           ],
         ),
@@ -405,61 +370,4 @@ class _FileAssociationActivityState
     );
   }
 
-  /// 显示目录选择对话框
-  ///
-  /// : FileAssociationActivity.localBookTreeSelect L41-52
-  ///
-  /// 逻辑:
-  /// - 用户选择目录树(treeUri)成功 -> 保存 defaultBookTreeUri, 调用 importBook(treeUri, uri)
-  /// - 用户未选择目录树(treeUri == null) -> 读取 storageHelp.md 作为 toastOnUi 提示, 调用 importBook(null, uri)
-  ///
-  /// Flutter 实现: 由于跨平台目录选择器需要 FilePickerDialog, 此处先显示 storageHelp.md 内容的
-  /// 确认对话框, 用户确认后通过 path_provider 获取应用文档目录作为默认存储位置.
-  Future<bool> _showDirectorySelectionDialog() async {
-    // 加载 storageHelp.md 内容（Line 47: String(assets.open("storageHelp.md").readBytes())）
-    final storageHelp = await _loadStorageHelp();
-
-    if (!mounted) return false;
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('select_book_dir'.getString(dialogContext)),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 240,
-          child: SingleChildScrollView(
-            child: MarkdownBody(
-              data: storageHelp,
-              selectable: true,
-              styleSheet: markdownStyleSheet(Theme.of(context)),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text('cancel'.getString(dialogContext)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('resume'.getString(dialogContext)),
-          ),
-        ],
-      ),
-    );
-
-    return result ?? false;
-  }
-
-  /// 加载 storageHelp.md 内容（assets.open("storageHelp.md").readBytes()）
-  ///
-  /// 加载失败时返回兜底提示文本
-  Future<String> _loadStorageHelp() async {
-    try {
-      return await rootBundle.loadString('assets/docs/storageHelp.md');
-    } catch (_) {
-      return AppI18n.t('storage_help_fallback');
-    }
-  }
 }

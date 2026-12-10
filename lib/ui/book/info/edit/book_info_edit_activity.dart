@@ -241,12 +241,6 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                             focusedBorder: const UnderlineInputBorder(),
                             isDense: true,
                           ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return AppI18n.t('please_input_author');
-                            }
-                            return null;
-                          },
                         ),
                       ],
                     ),

@@ -70,6 +70,20 @@ void main() {
   });
 
 
+  test('分享导入不再弹目录选择且不再跳无返回的详情页', () {
+    final src = read('lib/ui/association/file_association_activity.dart');
+    expect(src.contains('_showDirectorySelectionDialog'), isFalse);
+    expect(src.contains('defaultBookTreeUri'), isFalse);
+    expect(src.contains('importBookFile(filePath)'), isTrue);
+    expect(src.contains("context.go('/')"), isTrue);
+    expect(src.contains("context.push('/book/"), isFalse);
+  });
+
+  test('冷启动 file scheme 不被当成分享文本', () {
+    final recv = read('lib/receivers/shared_receiver_activity.dart');
+    expect(recv.contains("if (scheme == 'file') return;"), isTrue);
+  });
+
   test('本地导入页与书架页都接上非书籍拖入处理器', () {
     for (final p in [
       'lib/ui/main/main_activity.dart',

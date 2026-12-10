@@ -14,6 +14,12 @@ void main() {
     expect(source.contains('_refreshBookInfoSubscription?.call()'), isTrue);
   });
 
+  test('编辑书籍信息允许作者为空', () {
+    final edit = read('lib/ui/book/info/edit/book_info_edit_activity.dart');
+    expect(edit.contains('please_input_author'), isFalse);
+    expect(edit.contains('author: book.author'), isTrue);
+  });
+
   test('按 sourceKey 过滤，避免别的书源脚本误刷当前页', () {
     final source = read('lib/ui/book/info/book_info_activity.dart');
     final start = source.indexOf('_refreshBookInfoSubscription = observeEvent(');

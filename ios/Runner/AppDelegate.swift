@@ -59,10 +59,20 @@ import UserNotifications
       )
       let inbox = support.appendingPathComponent("legava/inbox", isDirectory: true)
       try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
-      let dest = inbox.appendingPathComponent(
-        "\(UUID().uuidString)-\(url.lastPathComponent)"
-      )
-      try? fm.removeItem(at: dest)
+      // 保留原始文件名；同名时用序号区分，不加 UUID 前缀，
+      // 否则接收窗口展示和落盘都会带上系统生成的一串字符。
+      let name = url.lastPathComponent
+      let base = (name as NSString).deletingPathExtension
+      let ext = (name as NSString).pathExtension
+      var dest = inbox.appendingPathComponent(name)
+      var index = 1
+      while fm.fileExists(atPath: dest.path) {
+        let candidate = ext.isEmpty
+          ? "\(base) (\(index))"
+          : "\(base) (\(index)).\(ext)"
+        dest = inbox.appendingPathComponent(candidate)
+        index += 1
+      }
       try fm.copyItem(at: url, to: dest)
 
       queueFile(dest.path)

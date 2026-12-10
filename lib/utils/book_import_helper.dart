@@ -10,6 +10,7 @@ import 'package:file_drop/file_drop.dart' show FileDropItem;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:legava/data/entities/book.dart';
 import 'package:legava/view_models/local_book.dart';
 
 /// 支持的书籍扩展名（与原项目 ImportBookActivity 一致）
@@ -68,8 +69,8 @@ Future<Directory> getInternalBooksDir() async {
 /// 1. 复制到应用内部存储（应用只操作内部数据，不依赖外部路径）
 /// 2. 委托 [LocalBookUtils.importFile] 完成解析与入库
 ///
-/// 返回导入后的内部路径；失败时抛出异常由调用方处理。
-Future<String> importBookFile(String filePath) async {
+/// 返回入库后的书籍；失败时抛出异常由调用方处理。
+Future<Book> importBookFile(String filePath) async {
   final fileName = path.basenameWithoutExtension(filePath);
   final extension = path.extension(filePath).toLowerCase();
 
@@ -87,8 +88,7 @@ Future<String> importBookFile(String filePath) async {
   }
 
   await File(filePath).copy(finalInternalPath);
-  await LocalBookUtils.importFile(finalInternalPath);
-  return finalInternalPath;
+  return LocalBookUtils.importFile(finalInternalPath);
 }
 
 /// 导入拖入的文件项

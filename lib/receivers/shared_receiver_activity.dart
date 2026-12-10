@@ -109,6 +109,10 @@ class SharedReceiverActivity {
   static void _handleDeepLink(Uri uri) {
     final scheme = uri.scheme;
 
+    // iOS 文件分享的 file:// 由 IosFileReceiver 复制到 inbox 后走接收窗口。
+    // app_links 冷启动时也会把它当 initialLink 送来，按文本处理会误跳搜索页。
+    if (scheme == 'file') return;
+
     // 根据不同的 link 类型处理
     if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
       // legado:// 或 yuedu:// 协议的 links（对应原项目 Line 318, 505）
