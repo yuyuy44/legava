@@ -4,6 +4,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -302,6 +303,8 @@ class ReadBookNotifier extends _$ReadBookNotifier
       if (_instance == this) {
         _instance = null;
       }
+      // PDFium 文档持有原生资源，阅读页销毁后必须释放。
+      PdfFile.clearCache();
     });
     return const ReadBookState();
   }
@@ -680,9 +683,10 @@ class ReadBookNotifier extends _$ReadBookNotifier
     if (!_preloadingChapters.add(index)) return;
 
     unawaited(
-      loadContentAwait(index, upContent: false).whenComplete(
-        () => _preloadingChapters.remove(index),
-      ),
+      loadContentAwait(
+        index,
+        upContent: false,
+      ).whenComplete(() => _preloadingChapters.remove(index)),
     );
   }
 

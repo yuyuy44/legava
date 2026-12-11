@@ -41,8 +41,12 @@ class EpubFile implements BaseLocalBookParse {
   // 读取 Completer，防止并发重复读取
   Completer<EpubBookRef?>? _readCompleter;
 
-  // 已解压的 XHTML 文本缓存：避免每次翻章都从 Zip 重新解出全部前置章节
-  final Map<String, String> _htmlTextCache = {};
+  // 已解压的 XHTML 文本缓存：避免每次翻章都从 Zip 重新解出全部前置章节。
+  // 原实现无上限，大部头连续翻章会持续增长；这里按条目数与字符数双重限制。
+  final LinkedHashMap<String, String> _htmlTextCache = LinkedHashMap();
+  int _htmlTextChars = 0;
+  static const int _maxHtmlTextEntries = 32;
+  static const int _maxHtmlTextChars = 8 * 1024 * 1024;
 
   // 成品正文缓存（最多 8 章）：预取/回翻不再重复 DOM 解析与正则格式化
   final LinkedHashMap<String, String> _contentCache = LinkedHashMap();
@@ -151,9 +155,21 @@ class EpubFile implements BaseLocalBookParse {
     Future<String> Function() loader,
   ) async {
     final cached = _htmlTextCache[href];
-    if (cached != null) return cached;
+    if (cached != null) {
+      // LinkedHashMap 更新不会移动顺序，先删后插以维持 LRU 语义。
+      _htmlTextCache.remove(href);
+      _htmlTextCache[href] = cached;
+      return cached;
+    }
     final text = await loader();
     _htmlTextCache[href] = text;
+    _htmlTextChars += text.length;
+    while (_htmlTextCache.length > _maxHtmlTextEntries ||
+        _htmlTextChars > _maxHtmlTextChars) {
+      final oldest = _htmlTextCache.keys.first;
+      final removed = _htmlTextCache.remove(oldest);
+      if (removed != null) _htmlTextChars -= removed.length;
+    }
     return text;
   }
 

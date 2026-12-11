@@ -173,10 +173,14 @@ class AppPaths {
   static Future<void> migrateLegacyLayout() async {
     try {
       final target = await root;
+      final docs = await getApplicationDocumentsDirectory();
+
+      // 封面迁移后来才加入，必须独立于早期 .migrated 标记执行；
+      // _copyContents 跳过已存在文件，重复执行是幂等的。
+      await _migrateLegacyCovers();
+
       final marker = File(p.join(target, _migrationMarker));
       if (await marker.exists()) return;
-
-      final docs = await getApplicationDocumentsDirectory();
       var migrated = false;
 
       // 1) 旧品牌目录：各平台 <docs>/legado → 新根目录。
@@ -188,11 +192,7 @@ class AppPaths {
         migrated = true;
       }
 
-      // 2) 旧封面目录：<文档>/covers 与 Android externalFiles/covers。
-      //    DB 里存的是绝对路径，因此这里只复制不移动，旧路径继续可用。
-      await _migrateLegacyCovers();
-
-      // 3) Windows 上曾直接写在文档根目录的日志与备份。
+      // 2) Windows 上曾直接写在文档根目录的日志与备份。
       if (Platform.isWindows) {
         for (final entry in <String, String>{
           'log': 'log',
@@ -205,7 +205,7 @@ class AppPaths {
           }
         }
 
-        // 4) 数据库在桌面端曾放在可执行文件同级目录。
+        // 3) 数据库在桌面端曾放在可执行文件同级目录。
         //    那里通常不可写（安装到 Program Files），且会让卸载连带删库，
         //    因此改为「复制」而不是移动：源文件缺失或只读都不会中断启动。
         final exeDbDir = Directory(
@@ -217,7 +217,7 @@ class AppPaths {
         }
       }
 
-      // 5) 数据库文件名从 legado.db 统一为 legava.db。
+      // 4) 数据库文件名从 legado.db 统一为 legava.db。
       await _renameLegacyDatabase(target);
 
       if (migrated) {

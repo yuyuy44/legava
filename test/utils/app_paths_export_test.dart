@@ -24,6 +24,16 @@ void main() {
     expect(Directory(dir).existsSync(), isTrue);
   });
 
+  test('封面迁移不受旧总体迁移标记阻断', () {
+    final src = File('lib/utils/app_paths.dart').readAsStringSync();
+    final start = src.indexOf('static Future<void> migrateLegacyLayout()');
+    final cover = src.indexOf('_migrateLegacyCovers()', start);
+    final marker = src.indexOf('if (await marker.exists()) return;', start);
+    expect(cover, greaterThan(start));
+    expect(marker, greaterThan(start));
+    expect(cover, lessThan(marker), reason: '后来加入的封面迁移必须独立于早期 .migrated 标记执行');
+  });
+
   test('封面路径生成点统一走 AppPaths.coversDir', () {
     for (final path in [
       'lib/models/local_book/epub_file.dart',

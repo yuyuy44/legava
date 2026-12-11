@@ -8,6 +8,7 @@ import '../../utils/app_paths.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
 
@@ -1669,21 +1670,29 @@ class LocalBookNotifier extends _$LocalBookNotifier {
       Archive? archive;
 
       if (fileName.endsWith('.zip')) {
-        // ✅ ZIP格式 - 使用内置ZipDecoder
-        archive = ZipDecoder().decodeBytes(bytes);
+        // ZIP 解码是 CPU 密集操作，放到 isolate，避免大包冻结 UI。
+        try {
+          archive = await Isolate.run(() => ZipDecoder().decodeBytes(bytes));
+        } catch (_) {
+          archive = ZipDecoder().decodeBytes(bytes);
+        }
       } else if (fileName.endsWith('.tar.gz') || fileName.endsWith('.tgz')) {
-        // ✅ TAR.GZ格式 - 先GZIP解压，再TAR解压
-        final gzipBytes = const GZipDecoder().decodeBytes(bytes);
-        archive = TarDecoder().decodeBytes(gzipBytes);
+        final gzipBytes = await Isolate.run(
+          () => const GZipDecoder().decodeBytes(bytes),
+        );
+        archive = await Isolate.run(() => TarDecoder().decodeBytes(gzipBytes));
       } else if (fileName.endsWith('.tar')) {
-        // ✅ TAR格式 - 直接使用TarDecoder
-        archive = TarDecoder().decodeBytes(bytes);
+        try {
+          archive = await Isolate.run(() => TarDecoder().decodeBytes(bytes));
+        } catch (_) {
+          archive = TarDecoder().decodeBytes(bytes);
+        }
       } else {
         // ❌ RAR/7Z等格式暂不支持（pub.dev上没有成熟的解码库）
         return [];
       }
 
-      if (archive.isEmpty) {
+      if (archive == null || archive.isEmpty) {
         return [];
       }
 

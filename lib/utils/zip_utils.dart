@@ -8,6 +8,8 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
+
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as path;
 
@@ -47,7 +49,12 @@ class ZipUtils {
   /// [outputDir] 输出目录
   static Future<void> unzip(String zipFilePath, String outputDir) async {
     final bytes = await File(zipFilePath).readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
+    Archive archive;
+    try {
+      archive = await Isolate.run(() => ZipDecoder().decodeBytes(bytes));
+    } catch (_) {
+      archive = ZipDecoder().decodeBytes(bytes);
+    }
 
     final outputDirectory = Directory(outputDir);
     if (!await outputDirectory.exists()) {

@@ -10,6 +10,7 @@ import '../../utils/app_paths.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -24,6 +25,20 @@ import '../../data/entities/book_chapter.dart';
 import '../local_book/base_local_book_parse.dart';
 import '../../utils/md5_utils.dart';
 import '../../utils/app_i18n.dart'; // AppI18n
+
+/// 在 isolate 内把 RGBA 像素编码为 JPEG（质量 90，与原项目一致）。
+Future<Uint8List> _encodeJpeg(Uint8List pixels, int width, int height) =>
+    Isolate.run(() {
+      // 复制成独立 buffer，避免原像素是带 offset 的子视图时被误读。
+      final safePixels = Uint8List.fromList(pixels);
+      final image = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: safePixels.buffer,
+        order: img.ChannelOrder.rgba,
+      );
+      return Uint8List.fromList(img.encodeJpg(image, quality: 90));
+    });
 
 /// PDF文件解析器
 class PdfFile implements BaseLocalBookParse {
@@ -42,6 +57,8 @@ class PdfFile implements BaseLocalBookParse {
   /// 如果缓存实例的 bookUrl 与当前 book 不一致，则重新创建
   static PdfFile _getPFile(Book book) {
     if (_pFile == null || _pFile!._book.bookUrl != book.bookUrl) {
+      // 切书时必须关闭旧 PdfDocument，否则 PDFium 原生资源会一直占用。
+      _pFile?._closePdf();
       _pFile = PdfFile._internal(book);
       return _pFile!;
     }
@@ -207,16 +224,12 @@ class PdfFile implements BaseLocalBookParse {
         return null;
       }
 
-      // 将原始像素数据转换为 JPEG
-      final image = img.Image.fromBytes(
-        width: pageImage.width,
-        height: pageImage.height,
-        bytes: pageImage.pixels.buffer,
-        order: img.ChannelOrder.rgba,
+      // JPEG 编码是纯 CPU 工作，放到 isolate 避免阻塞主 isolate。
+      return await _encodeJpeg(
+        pageImage.pixels,
+        pageImage.width,
+        pageImage.height,
       );
-
-      // 返回JPEG字节数据（质量90，与原项目一致）
-      return Uint8List.fromList(img.encodeJpg(image, quality: 90));
     } catch (e) {
       AppLog().put('获取PDF图片失败', error: e);
       return null;
@@ -254,19 +267,13 @@ class PdfFile implements BaseLocalBookParse {
         );
 
         if (pageImage != null) {
-          // 将原始像素数据转换为 JPEG
-          final image = img.Image.fromBytes(
-            width: pageImage.width,
-            height: pageImage.height,
-            bytes: pageImage.pixels.buffer,
-            order: img.ChannelOrder.rgba,
+          final jpeg = await _encodeJpeg(
+            pageImage.pixels,
+            pageImage.width,
+            pageImage.height,
           );
-
-          // 保存封面文件（JPEG质量90）
           final coverFile = File(_book.coverUrl!);
-          await coverFile.writeAsBytes(
-            Uint8List.fromList(img.encodeJpg(image, quality: 90)),
-          );
+          await coverFile.writeAsBytes(jpeg);
         }
       }
     } catch (e) {
