@@ -1,7 +1,10 @@
 /// 启动页设置页面 - 对应原 Android 项目的 WelcomeConfigFragment.kt
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -17,7 +20,7 @@ import 'package:file_drop/file_selector.dart';
 import 'dart:io';
 
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:legava/utils/app_toast.dart';
@@ -260,14 +263,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
       final suffix = path.extension(file.path);
       final fileName = '$md5Hash$suffix';
 
-      // 获取外部存储目录
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final coverDir = Directory(path.join(appDocDir.path, 'covers'));
-
-      // 创建目录（如果不存在）
-      if (!await coverDir.exists()) {
-        await coverDir.create(recursive: true);
-      }
+      final coverDir = Directory(await AppPaths.coversDir);
 
       // 保存文件
       final coverFile = File(path.join(coverDir.path, fileName));

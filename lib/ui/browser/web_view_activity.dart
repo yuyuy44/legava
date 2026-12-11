@@ -8,6 +8,9 @@ library;
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
+
+import '../../constants/app_schemes.dart';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +27,9 @@ import 'package:legava/helpers/webview/webview_utils.dart' as wv;
 import 'package:legava/helpers/webview/webview_history.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
+
 import '../widget/browser/browser_chrome_bar.dart';
+
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
@@ -131,8 +136,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   /// 创建控制器并加载页面（html 优先，对应原项目 loadDataWithBaseURL）
   Future<void> _initWebView() async {
     final controller = await wv.createWebViewController(
-      userAgent: widget.headerMap['User-Agent'] ??
-          AppConfig.instance.browserUserAgent,
+      userAgent:
+          widget.headerMap['User-Agent'] ?? AppConfig.instance.browserUserAgent,
     );
     if (!mounted) return;
     _controller = controller;
@@ -356,7 +361,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       unawaited(_setWebFullscreen(uri.host == 'enter'));
       return NavigationDecision.prevent;
     }
-    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+    if (isInternalScheme(scheme)) {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(

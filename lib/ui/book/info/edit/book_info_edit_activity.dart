@@ -1,4 +1,7 @@
 import 'package:legava/generated/i18n_keys.dart';
+
+import '../../../../utils/app_paths.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -15,13 +18,13 @@ import 'package:legava/ui/widget/image/cover_image_view.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:image_picker/image_picker.dart'; // ImagePicker
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 
 import 'dart:io';
 
 import 'package:legava/utils/md5_utils.dart'; // MD5Utils
 
 import 'book_info_edit_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 书籍编辑页面 - 对应原 Android 项目的 BookInfoEditActivity
@@ -510,12 +513,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
       final book = ref.read(bookInfoEditViewModelProvider).book;
       if (book == null) return;
 
-      // 获取应用文档目录
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final coverDir = Directory('${appDocDir.path}/covers');
-      if (!await coverDir.exists()) {
-        await coverDir.create(recursive: true);
-      }
+      final coverDir = Directory(await AppPaths.coversDir);
 
       // 3. 使用 MD5 命名文件（对应原项目 Line 156-157）
       final sourceFile = File(pickedFile.path);

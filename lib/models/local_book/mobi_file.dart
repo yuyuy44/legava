@@ -9,10 +9,11 @@
 /// 使用 libs/mobi 模块进行解析（完全对齐原项目）
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
@@ -240,22 +241,9 @@ class MobiFile implements BaseLocalBookParse {
     await FileUtils.writeBytesAsync(coverPath, coverBytes);
   }
 
-  /// 获取封面路径（对应原项目 LocalBook.getCoverPath Line 205-215）
+  /// 获取封面路径（统一写入 AppPaths.coversDir）
   Future<String> _getCoverPath(Book book) async {
-    // 1. 获取外部存储目录（对应原项目 appCtx.externalFiles）
-    final externalDir = await getExternalStorageDirectory();
-    if (externalDir == null) {
-      // 降级方案：使用应用文档目录
-      final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(docDir.path, [
-        'covers',
-        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
-      ]);
-    }
-
-    // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(externalDir.path, [
-      'covers',
+    return FileUtils.getPath(await AppPaths.coversDir, [
       '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
     ]);
   }

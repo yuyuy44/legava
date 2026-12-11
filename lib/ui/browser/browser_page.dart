@@ -9,6 +9,8 @@ library;
 
 import 'dart:async';
 
+import '../../constants/app_schemes.dart';
+
 import 'package:flutter/services.dart';
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
@@ -230,7 +232,7 @@ class _BrowserPageState extends State<BrowserPage> {
       _scheduleNavigationFallback(request.url);
       return NavigationDecision.navigate;
     }
-    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+    if (isInternalScheme(scheme)) {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -282,7 +284,8 @@ class _BrowserPageState extends State<BrowserPage> {
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return trimmed;
     }
-    final looksLikeUrl = !trimmed.contains(' ') &&
+    final looksLikeUrl =
+        !trimmed.contains(' ') &&
         RegExp(r'^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(:\d+)?(/.*)?$')
             .hasMatch(trimmed);
     if (looksLikeUrl) return 'https://$trimmed';
@@ -468,131 +471,132 @@ class _BrowserPageState extends State<BrowserPage> {
       enabled: true,
       child: Scaffold(
         appBar: AppBar(
-        title: Text(
-          _currentTitle ?? widget.title ?? AppI18n.t('browser'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15),
-        ),
-        // 左上角固定为「关闭」（直接退出页面，不回退历史）。
-        // 页面内的后退/前进/历史统一放在左下角按钮组，与 RSS 阅读页一致，
-        // 避免 AppBar 上出现多个方向图标造成歧义。
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: AppI18n.t('close'),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          // 收藏（仅影响浏览器功能区的收藏）
-          IconButton(
-            icon: Icon(
-              _isBookmarked ? Icons.star : Icons.star_border,
-              // 已收藏用琥珀色：原先使用 colorScheme.primary，但在部分主题下
-              // primary 与 AppBar 背景色接近甚至相同，导致切换到「取消收藏」
-              // 后图标几乎与背景融为一体、难以分辨。琥珀色是收藏的通用语义色，
-              // 且对浅色与深色背景都有稳定对比度。
-              color: _isBookmarked ? Colors.amber : null,
-            ),
-            tooltip: _isBookmarked
-                ? AppI18n.t('remove_bookmark')
-                : AppI18n.t('add_bookmark'),
-            onPressed: _toggleBookmark,
+          title: Text(
+            _currentTitle ?? widget.title ?? AppI18n.t('browser'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15),
           ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          if (_webViewReady && _controller != null)
-            WebViewWidget(controller: _controller!)
-          else
-            const Center(child: CircularProgressIndicator()),
-          // 导航按钮组已改为底部工具栏（Scaffold.bottomNavigationBar），
-          // 不再悬浮在内容之上：悬浮既遮挡内容，又要为避开 SnackBar 而
-          // 抬得很高，观感不佳。作为独立工具栏时内容区自动上移，不重叠。
-          if (_errorMessage != null)
-            // 铺满不透明背景：原先错误层透明地叠在 WebView 上，网页内容
-            // 仍从下方透出，观感像是一层"去不掉的透明浮层"。
-            ColoredBox(
-              color: theme.scaffoldBackgroundColor,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.error_outline, size: 40),
-                      const SizedBox(height: 12),
-                      // 原先直接把 WebView 的原始错误描述（多为英文，如
-                      // "The operation couldn't be completed..."）顶在
-                      // 「用外部浏览器打开」上方，对用户基本无意义。
-                      // 改为：本地化的主提示 + 出错地址 + 原始详情（弱化处理）。
-                      Text(
-                        AppI18n.t('load_failed'),
-                        style: theme.textTheme.titleMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      if (_currentUrl != null) ...[
-                        const SizedBox(height: 4),
+          // 左上角固定为「关闭」（直接退出页面，不回退历史）。
+          // 页面内的后退/前进/历史统一放在左下角按钮组，与 RSS 阅读页一致，
+          // 避免 AppBar 上出现多个方向图标造成歧义。
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: AppI18n.t('close'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          actions: [
+            // 收藏（仅影响浏览器功能区的收藏）
+            IconButton(
+              icon: Icon(
+                _isBookmarked ? Icons.star : Icons.star_border,
+                // 已收藏用琥珀色：原先使用 colorScheme.primary，但在部分主题下
+                // primary 与 AppBar 背景色接近甚至相同，导致切换到「取消收藏」
+                // 后图标几乎与背景融为一体、难以分辨。琥珀色是收藏的通用语义色，
+                // 且对浅色与深色背景都有稳定对比度。
+                color: _isBookmarked ? Colors.amber : null,
+              ),
+              tooltip: _isBookmarked
+                  ? AppI18n.t('remove_bookmark')
+                  : AppI18n.t('add_bookmark'),
+              onPressed: _toggleBookmark,
+            ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            if (_webViewReady && _controller != null)
+              WebViewWidget(controller: _controller!)
+            else
+              const Center(child: CircularProgressIndicator()),
+            // 导航按钮组已改为底部工具栏（Scaffold.bottomNavigationBar），
+            // 不再悬浮在内容之上：悬浮既遮挡内容，又要为避开 SnackBar 而
+            // 抬得很高，观感不佳。作为独立工具栏时内容区自动上移，不重叠。
+            if (_errorMessage != null)
+              // 铺满不透明背景：原先错误层透明地叠在 WebView 上，网页内容
+              // 仍从下方透出，观感像是一层"去不掉的透明浮层"。
+              ColoredBox(
+                color: theme.scaffoldBackgroundColor,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline, size: 40),
+                        const SizedBox(height: 12),
+                        // 原先直接把 WebView 的原始错误描述（多为英文，如
+                        // "The operation couldn't be completed..."）顶在
+                        // 「用外部浏览器打开」上方，对用户基本无意义。
+                        // 改为：本地化的主提示 + 出错地址 + 原始详情（弱化处理）。
                         Text(
-                          _currentUrl!,
+                          AppI18n.t('load_failed'),
+                          style: theme.textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_currentUrl != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _currentUrl!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Text(
+                          _errorMessage!,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           textAlign: TextAlign.center,
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                      const SizedBox(height: 8),
-                      Text(
-                        _errorMessage!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _openExternal,
+                          icon: const Icon(Icons.open_in_browser),
+                          label: Text(AppI18n.t('open_in_external_browser')),
                         ),
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: _openExternal,
-                        icon: const Icon(Icons.open_in_browser),
-                        label: Text(AppI18n.t('open_in_external_browser')),
-                      ),
-                      // 关闭提示：原先只能等下一次 onLoadStart 才清除，
-                      // 加载失败后便一直停留在页面最上方且无法关闭。
-                      TextButton.icon(
-                        onPressed: () => setState(() => _errorMessage = null),
-                        icon: const Icon(Icons.close),
-                        label: Text(AppI18n.t('close')),
-                      ),
-                    ],
+                        // 关闭提示：原先只能等下一次 onLoadStart 才清除，
+                        // 加载失败后便一直停留在页面最上方且无法关闭。
+                        TextButton.icon(
+                          onPressed: () => setState(() => _errorMessage = null),
+                          icon: const Icon(Icons.close),
+                          label: Text(AppI18n.t('close')),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
-      // 关闭按钮已统一移到 AppBar 左上角（leading），
-      // 原先右下角的悬浮关闭按钮会造成两个「关闭」入口，故删除。
-      // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡网页内容。
-      bottomNavigationBar: BrowserChromeBar(
-        url: _currentUrl ?? widget.url,
-        canGoBack: _canGoBack,
-        canGoForward: _canGoForward,
-        isLoading: _isLoading,
-        progress: _progress,
-        onBack: _goBack,
-        onForward: _goForward,
-        onReload: () => unawaited(_controller?.reload() ?? Future<void>.value()),
-        onStop: _stopLoading,
-        onHistory: () => _showHistory(context),
-        onCopy: _copyUrl,
-        onShare: _share,
-        onOpenExternal: _openExternal,
-        onUrlSubmitted: _navigateTo,
-        onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
-      ),
+          ],
+        ),
+        // 关闭按钮已统一移到 AppBar 左上角（leading），
+        // 原先右下角的悬浮关闭按钮会造成两个「关闭」入口，故删除。
+        // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡网页内容。
+        bottomNavigationBar: BrowserChromeBar(
+          url: _currentUrl ?? widget.url,
+          canGoBack: _canGoBack,
+          canGoForward: _canGoForward,
+          isLoading: _isLoading,
+          progress: _progress,
+          onBack: _goBack,
+          onForward: _goForward,
+          onReload: () =>
+              unawaited(_controller?.reload() ?? Future<void>.value()),
+          onStop: _stopLoading,
+          onHistory: () => _showHistory(context),
+          onCopy: _copyUrl,
+          onShare: _share,
+          onOpenExternal: _openExternal,
+          onUrlSubmitted: _navigateTo,
+          onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
+        ),
       ),
     );
   }

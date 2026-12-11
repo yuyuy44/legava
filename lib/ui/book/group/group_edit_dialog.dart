@@ -1,5 +1,7 @@
 import 'package:legava/generated/i18n_keys.dart';
 
+import '../../../utils/app_paths.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +11,6 @@ import 'package:legava/ui/file/file_picker_dialog.dart';
 import 'package:legava/ui/file/handle_file_contract.dart';
 import 'package:legava/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 
 import 'dart:async';
 
@@ -76,15 +77,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       // 文件名: md5Hash.suffix（对应原项目 MD5Utils.md5Encode(tmp) + ".$suffix"）
       final fileName = '$md5Hash$suffix';
 
-      // 获取外部文件目录（对应原项目 requireContext().externalFiles）
-      final externalDir = await getExternalStorageDirectory();
-      if (externalDir == null) return;
-      final coversDir = Directory('${externalDir.path}/covers');
-      if (!await coversDir.exists()) {
-        await coversDir.create(recursive: true);
-      }
-
-      // 创建目标文件（对应原项目 FileUtils.createFileIfNotExist(file, "covers", fileName)）
+      final coversDir = Directory(await AppPaths.coversDir);
       final coverPath = '${coversDir.path}/$fileName';
 
       // 复制文件（对应原项目 inputStream.copyTo(outputStream)）

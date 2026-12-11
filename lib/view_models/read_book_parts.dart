@@ -458,6 +458,14 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
         return;
       }
 
+      // 一次 IN 查询取回全部完整书源，避免循环里逐条 getBookSource 形成 N+1。
+      final sources = await appDb.bookSourceDao.getBookSources(
+        sourceParts.map((part) => part.bookSourceUrl).toList(growable: false),
+      );
+      final sourcesByUrl = <String, BookSource>{
+        for (final source in sources) source.bookSourceUrl: source,
+      };
+
       // 并行搜索（对应原项目 mapParallelSafe + flow）
       // 使用 Completer 实现取第一个成功结果（对应原项目 .take(1)）
       final resultCompleter = Completer<BookChapterResult?>();
@@ -473,10 +481,7 @@ mixin _ReadBookChangeSourceMixin on _$ReadBookNotifier {
         // 检查是否已找到结果
         if (resultCompleter.isCompleted) break;
 
-        // 获取完整书源（对应原项目 source.getBookSource()）
-        final source = await appDb.bookSourceDao.getBookSource(
-          sourcePart.bookSourceUrl,
-        );
+        final source = sourcesByUrl[sourcePart.bookSourceUrl];
         if (source == null) {
           completedCount++;
           continue;
@@ -1029,9 +1034,7 @@ mixin _ReadBookChapterLoadMixin on _$ReadBookNotifier {
       // 上游只记日志，阅读页会一直停在「数据加载中」；本端补可见错误提示。
       // 换源/后台预取有自己的错误处理，避免错误信息残留或误报。
       AppLog().put('加载正文出错\n$e', error: e);
-      if (upContent &&
-          index == state.durChapterIndex &&
-          !isChangingSource) {
+      if (upContent && index == state.durChapterIndex && !isChangingSource) {
         upMsg(I18nFmt.loadContentFailedArg(e));
       }
     } finally {
@@ -2031,7 +2034,8 @@ mixin _ReadBookChapterNavMixin
       final anchor = state.book?.readConfig?.paragraphAnchor;
       final currentChapter = state.currentChapter;
       final anchorItemId =
-          anchor != null && currentChapter != null &&
+          anchor != null &&
+              currentChapter != null &&
               anchor.chapterUrl == currentChapter.url
           ? anchor.itemId
           : null;
@@ -2057,9 +2061,7 @@ mixin _ReadBookChapterNavMixin
       // 更新朗读通知（播放状态）
       _updateReadAloudNotification(isPlaying: true);
     } catch (e) {
-      state = state.copyWith(
-        error: I18nFmt.startAloudFailedArg(e),
-      );
+      state = state.copyWith(error: I18nFmt.startAloudFailedArg(e));
     }
   }
 }

@@ -4,17 +4,22 @@
 /// 支持 startFragmentId/endFragmentId 精确定位章节内容
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:collection';
 import 'dart:io';
 import 'dart:async';
+
 import 'package:epub_plus/epub_plus.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:html/parser.dart' as html_parser;
 import 'package:html/dom.dart' as dom;
 import 'package:image/image.dart' as img; // 图片处理库
-import 'package:path_provider/path_provider.dart'; // 路径提供者
+// 路径提供者
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
@@ -141,7 +146,10 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 读取并缓存单个 XHTML 文本，loader 用方法引用避免依赖隐蔽的内部类型。
-  Future<String> _readHtmlText(String href, Future<String> Function() loader) async {
+  Future<String> _readHtmlText(
+    String href,
+    Future<String> Function() loader,
+  ) async {
     final cached = _htmlTextCache[href];
     if (cached != null) return cached;
     final text = await loader();
@@ -237,12 +245,18 @@ class EpubFile implements BaseLocalBookParse {
       final href = hrefById[idRef];
       if (href == null) continue;
 
-      final file = htmlFiles[href] ??
+      final file =
+          htmlFiles[href] ??
           (contentDir != null && contentDir.isNotEmpty
               ? htmlFiles['$contentDir/$href']
               : null);
       if (file == null) continue;
-      result.add(MapEntry(htmlFiles.containsKey(href) ? href : '$contentDir/$href', file));
+      result.add(
+        MapEntry(
+          htmlFiles.containsKey(href) ? href : '$contentDir/$href',
+          file,
+        ),
+      );
     }
 
     // 一个都没对上（比如 manifest 的 id 与 spine 的 idRef 命名不一致）时回退，
@@ -427,7 +441,8 @@ class EpubFile implements BaseLocalBookParse {
   Future<String?> _getContent(BookChapter chapter) async {
     try {
       // 删除标签的偏好会影响正文，作为缓存键的一部分
-      final cacheKey = '${chapter.url}|${chapter.startFragmentId}|'
+      final cacheKey =
+          '${chapter.url}|${chapter.startFragmentId}|'
           '${chapter.endFragmentId}|${_book.getDelTag(Book.hTag)}|'
           '${_book.getDelTag(Book.rubyTag)}';
       final cachedContent = _contentCache[cacheKey];
@@ -454,9 +469,10 @@ class EpubFile implements BaseLocalBookParse {
 
       // 只解压当前章到下一章之间的资源，避免每翻一章都重解前面全部章节
       // 对应原项目 Line 136-159
-      final orderedHrefs = _orderedHtmlBySpine(epubBook, htmlFiles)
-          .map((entry) => entry.key)
-          .toList();
+      final orderedHrefs = _orderedHtmlBySpine(
+        epubBook,
+        htmlFiles,
+      ).map((entry) => entry.key).toList();
       final entries = _sliceHtmlEntries(
         htmlFiles,
         orderedHrefs,
@@ -636,9 +652,9 @@ class EpubFile implements BaseLocalBookParse {
           // 资源路径里的中文、空格要先百分号编码才能交给 URI 解析。
           final encodedSrc = src.encodeURI();
           final encodedHref = href.encodeURI();
-          final resolvedSrc = Uri.parse(
-            encodedHref,
-          ).resolve(encodedSrc).toString();
+          final resolvedSrc = Uri.parse(encodedHref)
+              .resolve(encodedSrc)
+              .toString();
           // 对应原项目 EpubFile.kt:246 URLDecoder.decode(..., "UTF-8")
           // 是 java.net.URLDecoder，会把 '+' 解成空格；Uri.decodeComponent 不认 '+'
           imgElement.attributes['src'] = UrlEncoder.javaUrlDecode(resolvedSrc);
@@ -765,7 +781,8 @@ class EpubFile implements BaseLocalBookParse {
       // 超大封面先缩小再编码，避免同步 encodeJpg 在 UI isolate 上 OOM
       const maxCoverSize = 1200;
       if (coverImage.width > maxCoverSize || coverImage.height > maxCoverSize) {
-        final scale = maxCoverSize /
+        final scale =
+            maxCoverSize /
             (coverImage.width > coverImage.height
                 ? coverImage.width
                 : coverImage.height);
@@ -792,13 +809,7 @@ class EpubFile implements BaseLocalBookParse {
     // 使用应用文档目录存储封面
     // 格式: {appDir}/covers/{bookUrl_md5}.jpg
 
-    final appDir = await getApplicationDocumentsDirectory();
-    final coversDir = Directory('${appDir.path}/covers');
-
-    // 创建目录（如果不存在）
-    if (!await coversDir.exists()) {
-      await coversDir.create(recursive: true);
-    }
+    final coversDir = Directory(await AppPaths.coversDir);
 
     // 使用 bookUrl 的 MD5 作为文件名
     final fileName = '${MD5Utils.md5Encode(_book.bookUrl)}.jpg';

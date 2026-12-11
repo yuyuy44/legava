@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../constants/app_schemes.dart';
+
 import 'package:keyboard_actions/keyboard_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -228,7 +230,7 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
     if (scheme == 'http' || scheme == 'https') {
       return NavigationDecision.navigate;
     }
-    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+    if (isInternalScheme(scheme)) {
       if (mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -358,52 +360,53 @@ class _BottomWebViewSheetState extends State<BottomWebViewSheet> {
       child: Column(
         children: [
           // 拖动条
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: theme.dividerColor,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        Row(
-          children: [
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                widget.title ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: theme.dividerColor,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-              tooltip: 'close'.getString(context),
-            ),
-          ],
-        ),
-        Expanded(child: _buildBody()),
-        BrowserChromeBar(
-          url: _currentUrl,
-          canGoBack: _canGoBack,
-          canGoForward: _canGoForward,
-          isLoading: _isLoading,
-          progress: _chromeProgress,
-          onBack: _goBack,
-          onForward: _goForward,
-          onReload: _reload,
-          onStop: _stopLoading,
-          onCopy: _copyUrl,
-          onShare: _share,
-          onOpenExternal: _openExternal,
-          onUrlSubmitted: _navigateTo,
-          onUserAgentModeChanged: (_) => unawaited(_applyUserAgentAndReload()),
-        ),
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.title ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+                tooltip: 'close'.getString(context),
+              ),
+            ],
+          ),
+          Expanded(child: _buildBody()),
+          BrowserChromeBar(
+            url: _currentUrl,
+            canGoBack: _canGoBack,
+            canGoForward: _canGoForward,
+            isLoading: _isLoading,
+            progress: _chromeProgress,
+            onBack: _goBack,
+            onForward: _goForward,
+            onReload: _reload,
+            onStop: _stopLoading,
+            onCopy: _copyUrl,
+            onShare: _share,
+            onOpenExternal: _openExternal,
+            onUrlSubmitted: _navigateTo,
+            onUserAgentModeChanged: (_) =>
+                unawaited(_applyUserAgentAndReload()),
+          ),
         ],
       ),
     );

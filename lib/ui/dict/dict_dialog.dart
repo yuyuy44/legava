@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import '../../constants/app_schemes.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_all/webview_all.dart';
@@ -99,7 +101,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.navigate;
     final scheme = uri.scheme.toLowerCase();
-    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+    if (isInternalScheme(scheme)) {
       if (mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(

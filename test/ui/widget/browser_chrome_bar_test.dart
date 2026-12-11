@@ -93,7 +93,7 @@ void main() {
     final sheet = read('lib/ui/widget/dialog/bottom_web_view_sheet.dart');
     expect(sheet.contains('BrowserChromeBar('), isTrue);
     expect(sheet.contains('_handleNavigationRequest'), isTrue);
-    expect(sheet.contains("scheme == 'legado'"), isTrue);
+    expect(sheet.contains('isInternalScheme(scheme)'), isTrue);
     expect(
       sheet.contains('_currentUrl.isNotEmpty ? _currentUrl : widget.url'),
       isTrue,

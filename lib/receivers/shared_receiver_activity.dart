@@ -8,6 +8,8 @@ library;
 
 import 'dart:async';
 
+import '../../constants/app_schemes.dart';
+
 import 'package:app_links/app_links.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,7 +116,7 @@ class SharedReceiverActivity {
     if (scheme == 'file') return;
 
     // 根据不同的 link 类型处理
-    if (scheme == 'legado' || scheme == 'yuedu' || scheme == 'legava') {
+    if (isInternalScheme(scheme)) {
       // legado:// 或 yuedu:// 协议的 links（对应原项目 Line 318, 505）
       // 直接导航到在线导入页面，由 OnLineImportActivity 解析并处理
       _navigateToOnLineImport(uri.toString());

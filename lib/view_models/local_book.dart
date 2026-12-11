@@ -3,17 +3,23 @@
 /// 负责本地书籍的导入、解析、章节识别等功能
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert'; // jsonEncode, jsonDecode
+
 import 'package:legava/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // 路径提供者
 import 'package:archive/archive_io.dart'; // 压缩/解压库
 import 'package:legava/data/entities/book.dart';
 import 'package:legava/data/entities/book_chapter.dart'; // BookChapter
+
 import '../exceptions/toc_empty_exception.dart'; // TocEmptyException
+
 import 'package:legava/constants/constants.dart';
 // Book扩展方法
 import 'package:legava/helpers/book/book_help.dart'; // BookHelp
@@ -145,9 +151,8 @@ class LocalBookUtils {
       }
 
       // 4. 应用替换规则（对应原项目 Line 151-156）
-      final replaceRules = (await ContentProcessor.getAsync(
-        book,
-      )).getTitleReplaceRules();
+      final replaceRules = (await ContentProcessor.getAsync(book))
+          .getTitleReplaceRules();
 
       // 5. 设置 durChapterTitle 和 latestChapterTitle（对应原项目 Line 152-158）
       final durChapterIndex = book.durChapterIndex;
@@ -1063,10 +1068,7 @@ class LocalBookUtils {
           AppLog().put('WebDAV 书库中没有同名文件: $saveFileName');
           return false;
         }
-        webDavUrl = webDavBookFileUrl(
-          bookWebDav.rootBookUrl,
-          matched.filename,
-        );
+        webDavUrl = webDavBookFileUrl(bookWebDav.rootBookUrl, matched.filename);
       }
 
       // 下载文件（对应原项目 Line 491-493）
@@ -1240,9 +1242,7 @@ class LocalBookUtils {
 
     // 4. 所有方式均失败，抛出异常（对应原项目 throw FileNotFoundException）
     book.removeLocalUriCache();
-    throw FileSystemException(
-      I18nFmt.fileNotExistsPath(uri.path),
-    );
+    throw FileSystemException(I18nFmt.fileNotExistsPath(uri.path));
   }
 
   /// 获取封面缓存路径（对应原项目 LocalBook.getCoverPath Line 205-215）
@@ -1255,25 +1255,9 @@ class LocalBookUtils {
     return _getCoverPathByUrl(book.bookUrl);
   }
 
-  /// 通过 bookUrl 获取封面缓存路径（对应原项目 private fun getCoverPath(bookUrl: String)）
-  ///
-  /// [bookUrl] 书籍 URL
-  /// 返回：封面文件路径
+  /// 通过 bookUrl 获取封面缓存路径（统一写入 AppPaths.coversDir）
   static Future<String> _getCoverPathByUrl(String bookUrl) async {
-    // 1. 获取外部存储目录（对应原项目 appCtx.externalFiles）
-    final externalDir = await getExternalStorageDirectory();
-    if (externalDir == null) {
-      // 降级方案：使用应用文档目录
-      final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(docDir.path, [
-        'covers',
-        '${MD5Utils.md5Encode16(bookUrl)}.jpg',
-      ]);
-    }
-
-    // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(externalDir.path, [
-      'covers',
+    return FileUtils.getPath(await AppPaths.coversDir, [
       '${MD5Utils.md5Encode16(bookUrl)}.jpg',
     ]);
   }
@@ -1348,9 +1332,7 @@ class LocalBookNotifier extends _$LocalBookNotifier {
   /// 导入单个文件
   Future<Book?> importFile(String filePath) async {
     if (!await File(filePath).exists()) {
-      state = state.copyWith(
-        error: I18nFmt.fileNotExists(filePath),
-      );
+      state = state.copyWith(error: I18nFmt.fileNotExists(filePath));
       return null;
     }
 
@@ -1376,9 +1358,7 @@ class LocalBookNotifier extends _$LocalBookNotifier {
           book = await _importUmdFile(filePath);
           break;
         default:
-          throw Exception(
-            I18nFmt.unsupportedFileFormat(extension),
-          );
+          throw Exception(I18nFmt.unsupportedFileFormat(extension));
       }
 
       return book;

@@ -1,10 +1,13 @@
 import 'dart:async';
+
+import '../../../utils/app_paths.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:async/async.dart';
-import 'package:path_provider/path_provider.dart';
+
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/constants/book_type.dart';
@@ -66,7 +69,6 @@ class BookshelfManageState {
 /// 书架管理 Notifier（对应原项目 BookshelfManageViewModel）
 @Riverpod(keepAlive: true)
 class BookshelfManageViewModel extends _$BookshelfManageViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -77,7 +79,6 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
   CancelableOperation<void>? batchChangeSourceJob;
 
   @override
-
   BookshelfManageState build() => const BookshelfManageState();
 
   /// 取消批量换源（对应原项目 waitDialog.setOnCancelListener）
@@ -153,7 +154,9 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
   /// 恢复网络封面（对应上游 restoreNetworkCovers）：清掉本地固化封面
   Future<int> restoreNetworkCovers(List<Book> books) async {
     final updated = books
-        .where((b) => b.persistedCoverUrl != null && b.persistedCoverUrl!.isNotEmpty)
+        .where(
+          (b) => b.persistedCoverUrl != null && b.persistedCoverUrl!.isNotEmpty,
+        )
         .map((b) => b.copyWith(persistedCoverUrl: ''))
         .toList();
     if (updated.isEmpty) return 0;
@@ -166,12 +169,11 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
     final updated = books
         .where(
           (b) =>
-              (b.persistedCoverUrl != null && b.persistedCoverUrl!.isNotEmpty) ||
+              (b.persistedCoverUrl != null &&
+                  b.persistedCoverUrl!.isNotEmpty) ||
               (b.customCoverUrl != null && b.customCoverUrl!.isNotEmpty),
         )
-        .map(
-          (b) => b.copyWith(persistedCoverUrl: '', customCoverUrl: ''),
-        )
+        .map((b) => b.copyWith(persistedCoverUrl: '', customCoverUrl: ''))
         .toList();
     if (updated.isEmpty) return 0;
     await updateBooks(updated);
@@ -197,14 +199,7 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
   }
 
   /// 封面保存目录（应用文档目录下的 covers/）
-  Future<String> _coverSaveDir() async {
-    final base = await getApplicationDocumentsDirectory();
-    final dir = Directory('${base.path}/covers');
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    return dir.path;
-  }
+  Future<String> _coverSaveDir() async => AppPaths.coversDir;
 
   /// 封面文件名：书名_作者.jpg，去掉路径非法字符
   String _coverFileName(Book book) {
@@ -229,9 +224,7 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
         // C9：删除本地书可选同删 WebDAV 同名文件
         if (deleteOriginal && book.origin.startsWith(BookType.webDavTag)) {
-          final webDavUrl = book.origin.substring(
-            BookType.webDavTag.length,
-          );
+          final webDavUrl = book.origin.substring(BookType.webDavTag.length);
           try {
             await AppWebDav().deleteFile(webDavUrl);
           } catch (e) {
@@ -255,7 +248,10 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
   /// 批量删除书籍（对应原项目 BookshelfManageViewModel.deleteBook）
   ///
   /// [deleteOriginal] 是否同时删除本地原文件
-  Future<void> deleteBooks(List<Book> books, {bool deleteOriginal = false}) async {
+  Future<void> deleteBooks(
+    List<Book> books, {
+    bool deleteOriginal = false,
+  }) async {
     for (final book in books) {
       await deleteBook(book, deleteOriginal: deleteOriginal);
     }
@@ -440,5 +436,3 @@ class BookshelfManageViewModel extends _$BookshelfManageViewModel {
     state = state.copyWith(selectedBooks: uniqueSelected);
   }
 }
-
-

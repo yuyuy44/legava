@@ -4,10 +4,10 @@
 /// 使用 libs/umd 模块进行解析
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
-
-import 'package:path_provider/path_provider.dart';
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -128,22 +128,9 @@ class UmdFile implements BaseLocalBookParse {
     }
   }
 
-  /// 获取封面路径（对应原项目 LocalBook.getCoverPath Line 205-215）
+  /// 获取封面路径（统一写入 AppPaths.coversDir）
   Future<String> _getCoverPath(Book book) async {
-    // 1. 获取外部存储目录（对应原项目 appCtx.externalFiles）
-    final externalDir = await getExternalStorageDirectory();
-    if (externalDir == null) {
-      // 降级方案：使用应用文档目录
-      final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(docDir.path, [
-        'covers',
-        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
-      ]);
-    }
-
-    // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(externalDir.path, [
-      'covers',
+    return FileUtils.getPath(await AppPaths.coversDir, [
       '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
     ]);
   }

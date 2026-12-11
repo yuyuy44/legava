@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/ui/book/changesource/chapter_source_automation.dart';
@@ -18,10 +20,7 @@ void main() {
   });
 
   test('上一段末尾无句末标点时不补换行', () {
-    expect(
-      mergeChapterSourceContents(['第一段内容', '第二段。']),
-      '第一段内容第二段。',
-    );
+    expect(mergeChapterSourceContents(['第一段内容', '第二段。']), '第一段内容第二段。');
   });
 
   test('空列表返回空串', () {
@@ -72,5 +71,16 @@ void main() {
     expect(paused.reason, ChapterSourceAutomationPause.contentError);
     expect(paused.targetPositions, [2, 5, 8]);
     expect(paused.message, 'network error');
+  });
+  test('自动换源一次批量取回完整书源', () {
+    final src = File('lib/view_models/read_book_parts.dart').readAsStringSync();
+    final start = src.indexOf(
+      'final sourceParts = await appDb.bookSourceDao.allTextEnabledPart;',
+    );
+    final end = src.indexOf('// 等待第一个成功结果', start);
+    final section = src.substring(start, end);
+    expect(section.contains('getBookSources('), isTrue);
+    expect(section.contains('getBookSource('), isFalse);
+    expect(section.contains('sourcesByUrl'), isTrue);
   });
 }

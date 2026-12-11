@@ -1,6 +1,8 @@
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 library;
 
+import '../../constants/app_schemes.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -444,11 +446,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     if (url == null || url.isEmpty) return false;
     if (url.isAbsUrl()) return true;
     final uri = Uri.tryParse(url);
-    return uri != null &&
-        uri.hasScheme &&
-        (uri.scheme == 'legado' ||
-            uri.scheme == 'yuedu' ||
-            uri.scheme == 'legava');
+    return uri != null && uri.hasScheme && isInternalScheme(uri.scheme);
   }
 
   /// 处理按钮点击（Line 131-151）

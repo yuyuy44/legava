@@ -5,15 +5,19 @@
 /// 注意：原项目不提取PDF元数据，仅从文件名推断书名
 library;
 
+import '../../utils/app_paths.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:path/path.dart' as path;
 import 'package:pdfrx/pdfrx.dart'; // PDF渲染库（基于PDFium，跨平台）
 import 'package:image/image.dart' as img;
-import 'package:path_provider/path_provider.dart';
+
 import '../../constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -273,13 +277,7 @@ class PdfFile implements BaseLocalBookParse {
 
   /// 获取封面文件路径（与原项目的 LocalBook.getCoverPath 一致）
   Future<String> _getCoverPath() async {
-    final appDir = await getApplicationDocumentsDirectory();
-    final coversDir = Directory('${appDir.path}/covers');
-
-    // 创建目录（如果不存在）
-    if (!await coversDir.exists()) {
-      await coversDir.create(recursive: true);
-    }
+    final coversDir = Directory(await AppPaths.coversDir);
 
     // 使用 bookUrl 的 MD5 作为文件名
     final fileName = '${MD5Utils.md5Encode(_book.bookUrl)}.jpg';

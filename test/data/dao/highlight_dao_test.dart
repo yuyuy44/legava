@@ -27,16 +27,31 @@ void main() {
     String chapterUrl = 'c',
     int chapterPos = 0,
     int chapterPosEnd = 1,
+    int chapterIndex = 0,
     String bookText = 't',
-  }) =>
-      bh.BookHighlight(
-        time: time,
-        bookUrl: bookUrl,
-        chapterUrl: chapterUrl,
-        chapterPos: chapterPos,
-        chapterPosEnd: chapterPosEnd,
-        bookText: bookText,
-      );
+  }) => bh.BookHighlight(
+    time: time,
+    bookUrl: bookUrl,
+    chapterUrl: chapterUrl,
+    chapterIndex: chapterIndex,
+    chapterPos: chapterPos,
+    chapterPosEnd: chapterPosEnd,
+    bookText: bookText,
+  );
+
+  group('getByChapter', () {
+    test('只返回当前书的指定章节标注', () async {
+      await dao.insertHighlights([
+        hl(time: 1, bookUrl: 'b', chapterIndex: 2, bookText: '目标'),
+        hl(time: 2, bookUrl: 'b', chapterIndex: 3, bookText: '其它章'),
+        hl(time: 3, bookUrl: 'other', chapterIndex: 2, bookText: '其它书'),
+      ]);
+
+      final rows = await dao.getByChapter('b', 2);
+      expect(rows.length, 1);
+      expect(rows.single.bookText, '目标');
+    });
+  });
 
   group('批量插入（恢复备份用）', () {
     test('空列表不报错', () async {
@@ -64,10 +79,7 @@ void main() {
     });
 
     test('超过 500 条也能恢复（IN 参数分块）', () async {
-      final list = List.generate(
-        600,
-        (i) => hl(time: 1000 + i, chapterPos: i),
-      );
+      final list = List.generate(600, (i) => hl(time: 1000 + i, chapterPos: i));
       await dao.insertHighlights(list);
       final all = await dao.getByBook('b');
       expect(all.length, 600, reason: 'IN 参数上限约 999，必须分块删除');

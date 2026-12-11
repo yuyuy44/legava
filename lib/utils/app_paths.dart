@@ -55,10 +55,7 @@ class AppPaths {
     // flutter test 每个测试文件是独立 flutter_tester 进程；按 pid 隔离，
     // 避免 unawaited 的配置写入并发抢同一个 .tmp 并残留到真实用户目录。
     if (Platform.environment['FLUTTER_TEST'] == 'true') {
-      return p.join(
-        Directory.systemTemp.path,
-        'legava_flutter_test_$pid',
-      );
+      return p.join(Directory.systemTemp.path, 'legava_flutter_test_$pid');
     }
     if (Platform.isWindows) {
       final localAppData = Platform.environment['LOCALAPPDATA'];
@@ -121,6 +118,12 @@ class AppPaths {
 
   /// 主题背景图（夜间）：`bgImageN`
   static Future<String> get bgImageNDir => ensureSub('bgImageN');
+
+  /// 书籍封面：`covers`
+  ///
+  /// 旧实现按平台分别写 `<文档>/covers` 或 Android externalFiles/covers，
+  /// 现在统一收口到应用数据根目录下，避免桌面端污染用户文档目录。
+  static Future<String> get coversDir => ensureSub('covers');
 
   /// 导入字体：`font`
   static Future<String> get fontDir => ensureSub('font');
@@ -185,7 +188,11 @@ class AppPaths {
         migrated = true;
       }
 
-      // 2) Windows 上曾直接写在文档根目录的日志与备份。
+      // 2) 旧封面目录：<文档>/covers 与 Android externalFiles/covers。
+      //    DB 里存的是绝对路径，因此这里只复制不移动，旧路径继续可用。
+      await _migrateLegacyCovers();
+
+      // 3) Windows 上曾直接写在文档根目录的日志与备份。
       if (Platform.isWindows) {
         for (final entry in <String, String>{
           'log': 'log',
@@ -198,7 +205,7 @@ class AppPaths {
           }
         }
 
-        // 3) 数据库在桌面端曾放在可执行文件同级目录。
+        // 4) 数据库在桌面端曾放在可执行文件同级目录。
         //    那里通常不可写（安装到 Program Files），且会让卸载连带删库，
         //    因此改为「复制」而不是移动：源文件缺失或只读都不会中断启动。
         final exeDbDir = Directory(
@@ -210,13 +217,38 @@ class AppPaths {
         }
       }
 
-      // 4) 数据库文件名从 legado.db 统一为 legava.db。
+      // 5) 数据库文件名从 legado.db 统一为 legava.db。
       await _renameLegacyDatabase(target);
 
       if (migrated) {
-        await marker.writeAsString(
-          '${DateTime.now().toIso8601String()}\n',
-        );
+        await marker.writeAsString('${DateTime.now().toIso8601String()}\n');
+      }
+    } catch (_) {
+      // 迁移是尽力而为：失败不应阻塞启动
+    }
+  }
+
+  /// 把旧封面目录内容复制到统一目录。
+  ///
+  /// 复制而非移动：历史 Book.coverUrl 是绝对路径，移动会让老书籍封面失效。
+  static Future<void> _migrateLegacyCovers() async {
+    try {
+      final target = Directory(await coversDir);
+      final docs = await getApplicationDocumentsDirectory();
+      final sources = <Directory>[Directory(p.join(docs.path, 'covers'))];
+      if (Platform.isAndroid) {
+        try {
+          final external = await getExternalStorageDirectory();
+          if (external != null) {
+            sources.add(Directory(p.join(external.path, 'covers')));
+          }
+        } catch (_) {}
+      }
+      for (final source in sources) {
+        if (await source.exists() &&
+            p.absolute(source.path) != p.absolute(target.path)) {
+          await _copyContents(source, target);
+        }
       }
     } catch (_) {
       // 迁移是尽力而为：失败不应阻塞启动

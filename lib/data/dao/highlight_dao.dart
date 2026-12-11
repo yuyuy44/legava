@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/book_highlight.dart' as bh;
 
@@ -17,27 +18,51 @@ class HighlightDao extends DatabaseAccessor<AppDatabase>
 
   /// 全部标注（对应原项目 val all）
   Future<List<bh.BookHighlight>> get all async {
-    final rows = await (select(highlights)..orderBy([
-          (t) => OrderingTerm.asc(t.bookName),
-          (t) => OrderingTerm.asc(t.bookAuthor),
-          (t) => OrderingTerm.asc(t.chapterIndex),
-          (t) => OrderingTerm.asc(t.chapterPos),
-          (t) => OrderingTerm.asc(t.time),
-        ]))
-        .get();
+    final rows =
+        await (select(highlights)..orderBy([
+              (t) => OrderingTerm.asc(t.bookName),
+              (t) => OrderingTerm.asc(t.bookAuthor),
+              (t) => OrderingTerm.asc(t.chapterIndex),
+              (t) => OrderingTerm.asc(t.chapterPos),
+              (t) => OrderingTerm.asc(t.time),
+            ]))
+            .get();
     return rows.map(_mapRow).toList();
   }
 
   /// 某本书的标注（对应原项目 getByBook）
   Future<List<bh.BookHighlight>> getByBook(String bookUrl) async {
-    final rows = await (select(highlights)
-          ..where((t) => t.bookUrl.equals(bookUrl))
-          ..orderBy([
-            (t) => OrderingTerm.asc(t.chapterIndex),
-            (t) => OrderingTerm.asc(t.chapterPos),
-            (t) => OrderingTerm.asc(t.time),
-          ]))
-        .get();
+    final rows =
+        await (select(highlights)
+              ..where((t) => t.bookUrl.equals(bookUrl))
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.chapterIndex),
+                (t) => OrderingTerm.asc(t.chapterPos),
+                (t) => OrderingTerm.asc(t.time),
+              ]))
+            .get();
+    return rows.map(_mapRow).toList();
+  }
+
+  /// 某本书某章的标注。
+  ///
+  /// 排版时每章都会调用；按章过滤避免把整本书的标注反复读进内存。
+  Future<List<bh.BookHighlight>> getByChapter(
+    String bookUrl,
+    int chapterIndex,
+  ) async {
+    final rows =
+        await (select(highlights)
+              ..where(
+                (t) =>
+                    t.bookUrl.equals(bookUrl) &
+                    t.chapterIndex.equals(chapterIndex),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.chapterPos),
+                (t) => OrderingTerm.asc(t.time),
+              ]))
+            .get();
     return rows.map(_mapRow).toList();
   }
 
@@ -56,20 +81,21 @@ class HighlightDao extends DatabaseAccessor<AppDatabase>
 
   /// 在章节名 / 原文 / 备注里搜索（对应原项目 flowSearch）
   Future<List<bh.BookHighlight>> search(String bookUrl, String key) async {
-    final rows = await (select(highlights)
-          ..where(
-            (t) =>
-                t.bookUrl.equals(bookUrl) &
-                (t.chapterName.contains(key) |
-                    t.bookText.contains(key) |
-                    t.note.contains(key)),
-          )
-          ..orderBy([
-            (t) => OrderingTerm.asc(t.chapterIndex),
-            (t) => OrderingTerm.asc(t.chapterPos),
-            (t) => OrderingTerm.asc(t.time),
-          ]))
-        .get();
+    final rows =
+        await (select(highlights)
+              ..where(
+                (t) =>
+                    t.bookUrl.equals(bookUrl) &
+                    (t.chapterName.contains(key) |
+                        t.bookText.contains(key) |
+                        t.note.contains(key)),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.chapterIndex),
+                (t) => OrderingTerm.asc(t.chapterPos),
+                (t) => OrderingTerm.asc(t.time),
+              ]))
+            .get();
     return rows.map(_mapRow).toList();
   }
 
@@ -117,25 +143,22 @@ class HighlightDao extends DatabaseAccessor<AppDatabase>
     String chapterUrl,
     int layoutTitleLength,
   ) =>
-      (update(highlights)
-            ..where(
-              (t) =>
-                  t.bookUrl.equals(bookUrl) &
-                  t.chapterUrl.equals(chapterUrl) &
-                  t.layoutTitleLength.isSmallerThanValue(0),
-            ))
-          .write(HighlightsCompanion(
-        layoutTitleLength: Value(layoutTitleLength),
-      ));
+      (update(highlights)..where(
+            (t) =>
+                t.bookUrl.equals(bookUrl) &
+                t.chapterUrl.equals(chapterUrl) &
+                t.layoutTitleLength.isSmallerThanValue(0),
+          ))
+          .write(
+            HighlightsCompanion(layoutTitleLength: Value(layoutTitleLength)),
+          );
 
   /// 补齐章节归属（对应原项目 bindChapterUrl）
   ///
   /// 只补 chapterUrl 为空的行，用于把旧备份里的标注挂到当前章节上。
   Future<int> bindChapterUrl(List<int> times, String chapterUrl) =>
       (update(highlights)
-            ..where(
-              (t) => t.time.isIn(times) & t.chapterUrl.equals(''),
-            ))
+            ..where((t) => t.time.isIn(times) & t.chapterUrl.equals('')))
           .write(HighlightsCompanion(chapterUrl: Value(chapterUrl)));
 
   /// 同步书名与作者（对应原项目 updateBookMetadata）
@@ -143,29 +166,28 @@ class HighlightDao extends DatabaseAccessor<AppDatabase>
     String bookUrl,
     String bookName,
     String bookAuthor,
-  ) =>
-      (update(highlights)..where((t) => t.bookUrl.equals(bookUrl))).write(
-        HighlightsCompanion(
-          bookName: Value(bookName),
-          bookAuthor: Value(bookAuthor),
-        ),
-      );
+  ) => (update(highlights)..where((t) => t.bookUrl.equals(bookUrl))).write(
+    HighlightsCompanion(
+      bookName: Value(bookName),
+      bookAuthor: Value(bookAuthor),
+    ),
+  );
 
   bh.BookHighlight _mapRow(BookHighlightRow row) => bh.BookHighlight(
-        time: row.time,
-        bookUrl: row.bookUrl,
-        chapterUrl: row.chapterUrl,
-        bookName: row.bookName,
-        bookAuthor: row.bookAuthor,
-        chapterIndex: row.chapterIndex,
-        chapterPos: row.chapterPos,
-        chapterPosEnd: row.chapterPosEnd,
-        layoutTitleLength: row.layoutTitleLength,
-        chapterName: row.chapterName,
-        bookText: row.bookText,
-        style: row.style,
-        note: row.note,
-      );
+    time: row.time,
+    bookUrl: row.bookUrl,
+    chapterUrl: row.chapterUrl,
+    bookName: row.bookName,
+    bookAuthor: row.bookAuthor,
+    chapterIndex: row.chapterIndex,
+    chapterPos: row.chapterPos,
+    chapterPosEnd: row.chapterPosEnd,
+    layoutTitleLength: row.layoutTitleLength,
+    chapterName: row.chapterName,
+    bookText: row.bookText,
+    style: row.style,
+    note: row.note,
+  );
 
   HighlightsCompanion _toCompanion(bh.BookHighlight h) =>
       HighlightsCompanion.insert(

@@ -1392,11 +1392,10 @@ class ChapterProvider {
     required int chapterIndex,
   }) async {
     try {
-      final list = await appDb.highlightDao.getByBook(bookUrl);
+      final list = await appDb.highlightDao.getByChapter(bookUrl, chapterIndex);
       final matches = <RuleMatch>[];
       final items = <BookHighlight>[];
       for (final h in list) {
-        if (h.chapterIndex != chapterIndex) continue;
         // 直接用布局坐标（含标题），与 TextPage.chapterPosition 同一坐标系
         final start = h.chapterPos;
         final end = h.chapterPosEnd;
@@ -1574,9 +1573,8 @@ class ChapterProvider {
     // 「使用自定义中文分行」开关——读中文但不换断行引擎也能调。
     // 超长单行文本用 TextPainter 逐行 getLineBoundary 会退化到 O(n²)，
     // 实测 13 万字要 100 秒并卡死 UI；改用逐字累加的 WidthLayout 线性断行。
-    final needsCustomWidths = compressor != null ||
-        hangingWidth > 0.0 ||
-        text.length > 8000;
+    final needsCustomWidths =
+        compressor != null || hangingWidth > 0.0 || text.length > 8000;
 
     final layout = useZhLayout
         ? ZhLayout.layout(
