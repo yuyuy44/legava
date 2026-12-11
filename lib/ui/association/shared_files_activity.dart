@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +58,8 @@ class SharedFilesActivity extends ConsumerStatefulWidget {
   final bool cleanupOnExit;
 
   @override
-  ConsumerState<SharedFilesActivity> createState() => _SharedFilesActivityState();
+  ConsumerState<SharedFilesActivity> createState() =>
+      _SharedFilesActivityState();
 }
 
 class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
@@ -99,10 +101,10 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
           final type = decoded is Map<String, dynamic>
               ? AssociationImportHelper.detectType(decoded)
               : decoded is List && decoded.isNotEmpty
-                  ? AssociationImportHelper.detectType(
-                      decoded.first as Map<String, dynamic>,
-                    )
-                  : null;
+              ? AssociationImportHelper.detectType(
+                  decoded.first as Map<String, dynamic>,
+                )
+              : null;
           label = type == null ? null : _labelForType(type);
           break;
         }
@@ -267,28 +269,41 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
   /// 备份 zip：直接弹恢复确认框（fileAssociation 不处理二进制 zip）
   Future<bool> _importBackup(Uint8List bytes, String name) async {
     final dir = await Directory.systemTemp.createTemp('legava_shared_zip_');
-    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final file = File('${dir.path}${Platform.pathSeparator}$safeName');
-    await file.writeAsBytes(bytes);
-    if (!mounted) return false;
-    await showImportDataDialog(
-      context,
-      type: 'backup',
-      source: file.path,
-    );
-    return true;
+    try {
+      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final file = File('${dir.path}${Platform.pathSeparator}$safeName');
+      await file.writeAsBytes(bytes);
+      if (!mounted) return false;
+      await showImportDataDialog(context, type: 'backup', source: file.path);
+      return true;
+    } finally {
+      await _deleteTempDirectory(dir);
+    }
   }
 
   Future<bool> _importByAssociation(Uint8List bytes, String name) async {
     final dir = await Directory.systemTemp.createTemp('legava_shared_other_');
-    final file = File('${dir.path}${Platform.pathSeparator}$name');
-    await file.writeAsBytes(bytes);
-    final location = Uri(
-      path: '/fileAssociation',
-      queryParameters: {'path': file.path},
-    ).toString();
-    final result = await appRouter.push<bool>(location);
-    return result ?? false;
+    try {
+      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
+      final file = File('${dir.path}${Platform.pathSeparator}$safeName');
+      await file.writeAsBytes(bytes);
+      final location = Uri(
+        path: '/fileAssociation',
+        queryParameters: {'path': file.path},
+      ).toString();
+      final result = await appRouter.push<bool>(location);
+      return result ?? false;
+    } finally {
+      await _deleteTempDirectory(dir);
+    }
+  }
+
+  Future<void> _deleteTempDirectory(Directory dir) async {
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (e) {
+      AppLog().put('清理分享临时目录失败: ${dir.path}', error: e);
+    }
   }
 
   Future<void> _saveFont(Uint8List bytes, String name) async {

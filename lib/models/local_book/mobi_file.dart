@@ -34,8 +34,11 @@ import 'kindle_unpack_fallback.dart';
 
 /// MOBI 文件解析器
 class MobiFile implements BaseLocalBookParse {
-  /// 当前书籍
-  final Book book;
+  /// 当前书籍（同一路径再次调用时只更新引用，不清空解析缓存）
+  Book book;
+
+  /// 当前缓存对应的文件指纹：修改时间 + 长度
+  String? _loadedFingerprint;
 
   /// MOBI 书籍对象（懒加载）
   MobiBook? _mobiBook;
@@ -66,13 +69,30 @@ class MobiFile implements BaseLocalBookParse {
   MobiFile(this.book);
 
   /// 更新书籍引用（内部方法）
+  ///
+  /// 上游用 CloseableCache 按 bookUrl 复用实例，这里只更新 Book 引用。
+  /// 缓存失效由 [_mobiBookData] 按文件指纹判断，避免每次取目录/正文/图片
+  /// 都重新读取并解析整本 MOBI。
   void _updateBook(Book book) {
-    // 重置缓存数据
+    this.book = book;
+  }
+
+  void _resetParsedState() {
     _mobiBook = null;
     _fallback = null;
     _loadAttempted = false;
+    _loadedFingerprint = null;
     _pdbFile?.close();
     _pdbFile = null;
+  }
+
+  static Future<String?> _fingerprint(String path) async {
+    try {
+      final stat = await File(path).stat();
+      return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 读取 MOBI 文件（使用 libs/mobi 模块，对应原项目 MobiReader.readMobi）
@@ -97,10 +117,18 @@ class MobiFile implements BaseLocalBookParse {
 
   /// 获取 MOBI 书籍数据（懒加载，异步）
   Future<MobiBook?> get _mobiBookData async {
+    final fingerprint = await _fingerprint(book.bookUrl);
+    if (_loadedFingerprint != null &&
+        fingerprint != null &&
+        fingerprint != _loadedFingerprint) {
+      _resetParsedState();
+    }
+
     if (_mobiBook != null || _loadAttempted) {
       return _mobiBook;
     }
     _loadAttempted = true;
+    _loadedFingerprint = fingerprint;
     _mobiBook = await _readMobi();
     return _mobiBook;
   }
@@ -574,9 +602,7 @@ class MobiFile implements BaseLocalBookParse {
 
   /// 清除缓存
   static void clear() {
-    _instance?._pdbFile?.close();
-    _instance?._fallback = null;
-    _instance?._loadAttempted = false;
+    _instance?._resetParsedState();
     _instance = null;
     _instanceBookUrl = null;
   }

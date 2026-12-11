@@ -22,28 +22,28 @@ void main() {
   const fixture = 'test/fixtures/sample.mobi';
 
   Book book0() => Book(
-        bookUrl: fixture,
-        originName: 'sample.mobi',
-        type: BookType.text | BookType.local,
-      );
+    bookUrl: fixture,
+    originName: 'sample.mobi',
+    type: BookType.text | BookType.local,
+  );
 
   // 测试环境无 path_provider 平台实现，mock 其 method channel 返回临时目录，
   // 否则 RuleBigDataHelp.initDirs() 会抛 MissingPluginException。
   void mockPathProvider() {
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (call) async {
-        switch (call.method) {
-          case 'getApplicationSupportDirectory':
-          case 'getApplicationDocumentsDirectory':
-          case 'getExternalStorageDirectory':
-            return Directory.systemTemp.createTempSync().path;
-          default:
-            return null;
-        }
-      },
-    );
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async {
+            switch (call.method) {
+              case 'getApplicationSupportDirectory':
+              case 'getApplicationDocumentsDirectory':
+              case 'getExternalStorageDirectory':
+                return Directory.systemTemp.createTempSync().path;
+              default:
+                return null;
+            }
+          },
+        );
   }
 
   group('MobiFile 解析回归（真实样本）', () {
@@ -57,8 +57,7 @@ void main() {
 
     test('真实 MOBI：书籍信息 / 章节列表 / 正文', () async {
       final file = File(fixture);
-      expect(file.existsSync(), isTrue,
-          reason: '缺少 MOBI 夹具：请先下载样本到 $fixture');
+      expect(file.existsSync(), isTrue, reason: '缺少 MOBI 夹具：请先下载样本到 $fixture');
 
       final book = book0();
       final mobi = MobiFile(book);
@@ -78,7 +77,33 @@ void main() {
       expect(content, isNotNull);
       expect(content, isNotEmpty, reason: '首章正文不应为空');
       expect(content, isNot(contains('<?xml')), reason: '_format 应剥离 XML 声明');
-      expect(content, isNot(contains('<!DOCTYPE')), reason: '_format 应剥离 DOCTYPE');
+      expect(
+        content,
+        isNot(contains('<!DOCTYPE')),
+        reason: '_format 应剥离 DOCTYPE',
+      );
     });
+  });
+
+  test('同书复用实例并用文件指纹判定缓存失效', () {
+    final src = File('lib/models/local_book/mobi_file.dart').readAsStringSync();
+    expect(src.contains('_loadedFingerprint'), isTrue);
+    expect(src.contains('stat.modified.microsecondsSinceEpoch'), isTrue);
+    expect(src.contains('_updateBook(Book book)'), isTrue);
+    expect(src.contains('this.book = book'), isTrue);
+    expect(src.contains('_resetParsedState()'), isTrue);
+
+    for (final file in [
+      'lib/libs/mobi/kf6_book.dart',
+      'lib/libs/mobi/kf8_book.dart',
+    ]) {
+      final text = File(file).readAsStringSync();
+      expect(text.contains('_decompressedTextRecords'), isTrue, reason: file);
+      expect(
+        text.contains('if (cached != null) return cached'),
+        isTrue,
+        reason: file,
+      );
+    }
   });
 }

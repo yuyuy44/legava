@@ -35,7 +35,7 @@ class KindleUnpackFallbackBook {
   final Uint8List? cover;
 
   static final RegExp _resourceHref = RegExp(
-    r'kindle:resource:/w+:id:(/w+):type:[/w/+.-]+',
+    r'kindle:resource:\w+:id:(\w+):type:[\w/+.-]+',
     caseSensitive: false,
   );
   static final RegExp _recindexHref = RegExp(r'recindex:(\d+)');
@@ -88,21 +88,29 @@ class KindleUnpackFallbackBook {
     );
   }
 
+  /// 把 Kindle 私有图片 href 映射为 0-based 图片块索引。
+  ///
+  /// 支持 KF8 的 `kindle:resource:embed:id:X:type:image/jpeg` 和 KF6 的
+  /// `recindex:N`。两者都是 1-based，转换为图片块索引时减 1。
+  static int? imageBlockIndex(String href) {
+    final resource = _resourceHref.firstMatch(href);
+    if (resource != null) {
+      final id = int.tryParse(resource.group(1)!, radix: 32);
+      if (id != null) return id - 1;
+    }
+    final recindex = _recindexHref.firstMatch(href);
+    if (recindex != null) {
+      final index = int.tryParse(recindex.group(1)!);
+      if (index != null) return index - 1;
+    }
+    return null;
+  }
+
   static String _rewriteImages(String html, Map<int, Uint8List> imagesByBlock) {
     String rewrite(String href) {
-      final resource = _resourceHref.firstMatch(href);
-      if (resource != null) {
-        final id = int.tryParse(resource.group(1)!, radix: 32);
-        if (id != null && imagesByBlock.containsKey(id - 1)) {
-          return 'kindle-unpack:${id - 1}';
-        }
-      }
-      final recindex = _recindexHref.firstMatch(href);
-      if (recindex != null) {
-        final index = int.tryParse(recindex.group(1)!);
-        if (index != null && imagesByBlock.containsKey(index - 1)) {
-          return 'kindle-unpack:${index - 1}';
-        }
+      final blockIndex = imageBlockIndex(href);
+      if (blockIndex != null && imagesByBlock.containsKey(blockIndex)) {
+        return 'kindle-unpack:$blockIndex';
       }
       return href;
     }
@@ -135,16 +143,8 @@ class KindleUnpackFallbackBook {
   Uint8List? image(String href) {
     final direct = images[href];
     if (direct != null) return direct;
-    final resource = _resourceHref.firstMatch(href);
-    if (resource != null) {
-      final id = int.tryParse(resource.group(1)!, radix: 32);
-      if (id != null) return images['kindle-unpack:${id - 1}'];
-    }
-    final recindex = _recindexHref.firstMatch(href);
-    if (recindex != null) {
-      final index = int.tryParse(recindex.group(1)!);
-      if (index != null) return images['kindle-unpack:${index - 1}'];
-    }
-    return null;
+    final blockIndex = imageBlockIndex(href);
+    if (blockIndex == null) return null;
+    return images['kindle-unpack:$blockIndex'];
   }
 }

@@ -23,6 +23,14 @@ void main() {
         .readAsStringSync();
     expect(shared.contains('_saveItemsAndOpenSharedFiles'), isTrue);
     expect(shared.contains('isDropUriListItem(item)'), isTrue);
+    expect(shared.contains('Directory.systemTemp.createTemp'), isTrue);
+    expect(shared.contains("'legava_shared_drop_'"), isTrue);
+    expect(
+      shared.contains("AppPaths.root${Platform.pathSeparator}import"),
+      isFalse,
+    );
+    expect(shared.contains('sharedFilesOpened'), isTrue);
+    expect(shared.contains('route.whenComplete'), isTrue);
     expect(shared.contains('await item.saveTo(target.path)'), isTrue);
     expect(shared.contains('await materialized.dispose()'), isTrue);
   });

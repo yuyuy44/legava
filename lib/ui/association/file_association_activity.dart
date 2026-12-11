@@ -59,16 +59,7 @@ class _FileAssociationActivityState
   @override
   void initState() {
     super.initState();
-    // 初始化时处理文件
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_handleFileAssociation());
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 监听 importData 状态变化，显示对应的导入对话框
+    // 依赖变化会重复触发旧生命周期回调；监听在 initState 只注册一次。
     ref.listen(fileAssociationViewModelProvider, (previous, next) {
       if (next.importData != null && next.importData != previous?.importData) {
         final entry = next.importData!.entries.first;
@@ -78,6 +69,10 @@ class _FileAssociationActivityState
         // 根据类型显示对应的对话框
         _showImportDialog(type, json);
       }
+    });
+    // 初始化时处理文件
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_handleFileAssociation());
     });
   }
 
@@ -168,19 +163,24 @@ class _FileAssociationActivityState
           : filePath;
       final fileName = displayPath.split(RegExp(r'[\\/]')).last;
 
-      // 统一走读取助手：普通路径 / file:// / Android content:// 都能读。
+      // 先按扩展名分流：EPUB/MOBI/PDF 等二进制文件不需要 UTF-8 解码，
+      // 更不能被整本 decode 成巨大字符串后再判断是不是 JSON。
+      if (_isBookFile(fileName)) {
+        await _importBookFile(displayPath);
+        return;
+      }
+
+      // 普通路径 / file:// / Android content:// 都通过读取助手读取文本。
       String content = '';
       try {
         content = await AssociationImportHelper.importFromUri(filePath);
       } catch (_) {
-        // 读不出来时继续按书籍文件判断
+        // 读不出来时按不支持类型处理
       }
       final trimmed = content.trimLeft();
 
       if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
         await _importJsonText(content);
-      } else if (_isBookFile(fileName)) {
-        await _importBookFile(displayPath);
       } else {
         if (!mounted) return;
         setState(() {
@@ -211,7 +211,7 @@ class _FileAssociationActivityState
     try {
       final notifier = ref.read(fileAssociationViewModelProvider.notifier);
       // importJsonText 会触发 onImportSuccess，进而设置 importData 状态；
-      // didChangeDependencies 中的监听器会自动显示对应导入对话框。
+      // initState 中的监听器会自动显示对应导入对话框。
       await notifier.importJsonText(content);
 
       if (!mounted) return;
@@ -375,5 +375,4 @@ class _FileAssociationActivityState
       ),
     );
   }
-
 }

@@ -34,6 +34,16 @@ void main() {
     final activity = read('lib/ui/association/file_association_activity.dart');
     final vm = read('lib/ui/association/file_association_view_model.dart');
     expect(activity.contains('kSupportedBookExtensions'), isTrue);
+    expect(activity.contains('if (_isBookFile(fileName))'), isTrue);
+    expect(
+      activity.contains('await AssociationImportHelper.importFromUri'),
+      isTrue,
+    );
+    expect(activity.contains('didChangeDependencies'), isFalse);
+    expect(
+      activity.contains('ref.listen(fileAssociationViewModelProvider'),
+      isTrue,
+    );
     expect(vm.contains('kSupportedBookExtensions'), isTrue);
     // 两处不再各自维护重复列表
     expect(activity.contains("'.fb2'"), isFalse);
@@ -49,6 +59,9 @@ void main() {
     // .txt 不能再按扩展名猜（可能是纯文本书源）
     expect(src.contains("name.endsWith('.txt')"), isFalse);
     expect(src.contains('_importByAssociation(bytes'), isTrue);
+    expect(src.contains('await _deleteTempDirectory(dir)'), isTrue);
+    expect(src.contains('legava_shared_zip_'), isTrue);
+    expect(src.contains('legava_shared_other_'), isTrue);
     // UTF-8 解码而非按码点直转
     expect(src.contains('String.fromCharCodes'), isFalse);
     // 文件名清洗
@@ -68,7 +81,6 @@ void main() {
       contains('bad%ZZ.txt'),
     );
   });
-
 
   test('分享导入不再弹目录选择且不再跳无返回的详情页', () {
     final src = read('lib/ui/association/file_association_activity.dart');

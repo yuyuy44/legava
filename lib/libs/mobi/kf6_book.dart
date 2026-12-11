@@ -127,8 +127,17 @@ class KF6Book extends MobiBook {
     this.sections = sections;
   }
 
+  /// 解压后的文本记录缓存。
+  ///
+  /// KF6/KF8 的正文切片、骨架拼接都会反复访问全部文本记录；每次重新解压
+  /// 会把一章跨 section 的读取变成 N 次全书解压，因此按书籍实例缓存一次。
+  List<List<int>>? _decompressedTextRecords;
+
   /// 获取文本记录输入流（对应原项目 getTextRecordInputStream）
   List<List<int>> _getTextRecordInputStream() {
+    final cached = _decompressedTextRecords;
+    if (cached != null) return cached;
+
     final palmdoc = headers.palmdoc;
     final records = <List<int>>[];
 
@@ -146,7 +155,7 @@ class KF6Book extends MobiBook {
       }
     }
 
-    return records;
+    return _decompressedTextRecords = records;
   }
 
   /// 处理NCX目录（对应原项目 KF6Book.processNCX）

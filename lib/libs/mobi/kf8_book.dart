@@ -389,8 +389,17 @@ class KF8Book extends MobiBook {
     return result;
   }
 
+  /// 解压后的文本记录缓存。
+  ///
+  /// 正文切片与骨架拼接会反复访问全部文本记录；每次重新解压会把一章跨
+  /// section 的读取变成 N 次全书解压，因此按书籍实例缓存一次。
+  List<List<int>>? _decompressedTextRecords;
+
   /// 获取文本记录输入流
   List<List<int>> _getTextRecordInputStream() {
+    final cached = _decompressedTextRecords;
+    if (cached != null) return cached;
+
     final palmdoc = headers.palmdoc;
     final records = <List<int>>[];
 
@@ -408,7 +417,7 @@ class KF8Book extends MobiBook {
       }
     }
 
-    return records;
+    return _decompressedTextRecords = records;
   }
 
   /// 解码文本

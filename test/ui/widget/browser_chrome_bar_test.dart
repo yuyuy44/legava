@@ -24,7 +24,10 @@ void main() {
 
   test('底栏背景铺到底并按安全区抬高按钮', () {
     final source = read('lib/ui/widget/browser/browser_chrome_bar.dart');
-    expect(source.contains('DisplaySafety.bottomContentInsetOf(context)'), isTrue);
+    expect(
+      source.contains('DisplaySafety.bottomContentInsetOf(context)'),
+      isTrue,
+    );
     expect(source.contains('SafeArea('), isFalse);
     expect(source.contains('height: 52'), isTrue);
   });
@@ -80,11 +83,20 @@ void main() {
     expect(article.contains('BrowserChromeBar('), isTrue);
     expect(article.contains('_buildNavToolbar'), isFalse);
     expect(article.contains('onUrlSubmitted: _navigateTo'), isTrue);
+    expect(
+      article.contains('onUserAgentModeChanged: (_)'),
+      isTrue,
+      reason: 'RSS 正文页也必须让底栏 UA 菜单生效',
+    );
+    expect(article.contains('AppConfig.instance.browserUserAgent'), isTrue);
 
     final sheet = read('lib/ui/widget/dialog/bottom_web_view_sheet.dart');
     expect(sheet.contains('BrowserChromeBar('), isTrue);
     expect(sheet.contains('_handleNavigationRequest'), isTrue);
     expect(sheet.contains("scheme == 'legado'"), isTrue);
-    expect(sheet.contains('_currentUrl.isNotEmpty ? _currentUrl : widget.url'), isTrue);
+    expect(
+      sheet.contains('_currentUrl.isNotEmpty ? _currentUrl : widget.url'),
+      isTrue,
+    );
   });
 }

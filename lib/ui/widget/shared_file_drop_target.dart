@@ -12,11 +12,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_router.dart' show appRouter;
 import '../../constants/app_log.dart';
-import '../../utils/app_paths.dart';
 import 'book_file_drop_target.dart'
     show isDropUriListItem, materializeDroppedStringItems;
 
-/// 把非书籍拖入项落盘到 legava/import，再弹统一接收窗口。
+/// 把非书籍拖入项落盘到系统临时目录，再弹统一接收窗口。
+///
+/// 这里不能写入用户可见的 `legava/import`：接收窗口用 `temp=1` 清理入站
+/// 副本，若源文件就放在 import，用户选择保存到同一目录会产生 `(1)` 副本。
 /// 书架页与本地导入页共用，避免两处行为分叉。
 Future<void> handleNonBookDropToSharedFiles(List<FileDropItem> items) =>
     _saveItemsAndOpenSharedFiles(items);
@@ -26,11 +28,13 @@ Future<void> _saveItemsAndOpenSharedFiles(List<FileDropItem> items) async {
     items,
     fallbackName: 'dropped_text.txt',
   );
+  Directory? stagingDirectory;
+  var sharedFilesOpened = false;
   try {
-    final dir = Directory(
-      '${await AppPaths.root}${Platform.pathSeparator}import',
+    stagingDirectory = await Directory.systemTemp.createTemp(
+      'legava_shared_drop_',
     );
-    if (!await dir.exists()) await dir.create(recursive: true);
+    final dir = stagingDirectory;
     final paths = <String>[];
     for (final item in materialized.items) {
       // URI 列表是链接，不能被保存成 dropped_file 伪装成文件。
@@ -56,16 +60,33 @@ Future<void> _saveItemsAndOpenSharedFiles(List<FileDropItem> items) async {
       paths.add(target.path);
     }
     if (paths.isEmpty) return;
+    sharedFilesOpened = true;
+    final route = appRouter.push<void>(
+      Uri(
+        path: '/sharedFiles',
+        queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
+      ).toString(),
+    );
+    // 文件读取与复制已在 onDrop 返回前完成；这里只等待接收窗口关闭以清目录。
     unawaited(
-      appRouter.push<void>(
-        Uri(
-          path: '/sharedFiles',
-          queryParameters: {'uris': paths.join('\n'), 'temp': '1'},
-        ).toString(),
-      ),
+      route.whenComplete(() async {
+        try {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        } catch (e) {
+          AppLog().put('清理拖放暂存目录失败: ${dir.path}', error: e);
+        }
+      }),
     );
   } finally {
     await materialized.dispose();
+    final dir = stagingDirectory;
+    if (!sharedFilesOpened && dir != null) {
+      try {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      } catch (e) {
+        AppLog().put('清理拖放暂存目录失败: ${dir.path}', error: e);
+      }
+    }
   }
 }
 

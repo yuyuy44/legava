@@ -6,7 +6,9 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:path_provider/path_provider.dart';
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../local_book/base_local_book_parse.dart';
@@ -18,7 +20,10 @@ import '../../libs/umd/domain/umd_book.dart';
 
 /// UMD文件解析器
 class UmdFile implements BaseLocalBookParse {
-  final Book _book;
+  Book _book;
+
+  /// 当前缓存对应的文件指纹：修改时间 + 长度
+  String? _loadedFingerprint;
 
   /// 单例缓存（对应原项目 Line 15-25）
   static UmdFile? _instance;
@@ -40,12 +45,20 @@ class UmdFile implements BaseLocalBookParse {
 
   /// 更新书籍引用（内部方法）
   void _updateBook(Book book) {
-    // 重置缓存数据
-    _umdBook = null;
+    _book = book;
   }
 
   /// UMD 书籍对象（懒加载）
   UmdBook? _umdBook;
+
+  static String? _fingerprint(String path) {
+    try {
+      final stat = File(path).statSync();
+      return '${stat.modified.microsecondsSinceEpoch}:${stat.size}';
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 读取 UMD 文件（使用 libs/umd 模块）
   UmdBook? _readUmd() {
@@ -54,9 +67,14 @@ class UmdFile implements BaseLocalBookParse {
 
   /// 获取 UMD 书籍数据（懒加载）
   UmdBook? get _umdBookData {
-    if (_umdBook != null) {
-      return _umdBook;
+    final fingerprint = _fingerprint(_book.bookUrl);
+    if (_loadedFingerprint != null &&
+        fingerprint != null &&
+        fingerprint != _loadedFingerprint) {
+      _umdBook = null;
     }
+    if (_umdBook != null) return _umdBook;
+    _loadedFingerprint = fingerprint;
     _umdBook = _readUmd();
     return _umdBook;
   }
@@ -117,17 +135,17 @@ class UmdFile implements BaseLocalBookParse {
     if (externalDir == null) {
       // 降级方案：使用应用文档目录
       final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(
-        docDir.path,
-        ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
-      );
+      return FileUtils.getPath(docDir.path, [
+        'covers',
+        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+      ]);
     }
 
     // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(
-      externalDir.path,
-      ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
-    );
+    return FileUtils.getPath(externalDir.path, [
+      'covers',
+      '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+    ]);
   }
 
   @override

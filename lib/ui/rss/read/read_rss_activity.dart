@@ -21,6 +21,7 @@ import 'package:legava/helpers/source/source_login_visibility.dart';
 import 'package:legava/utils/i18n_format_extension.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/entities/rss_source.dart';
+import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/http/cookie_store.dart';
 import 'package:legava/models/analyze_rule/analyze_rule_tool.dart';
@@ -238,391 +239,402 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     return KeyboardActions(
       enabled: true,
       child: PopScope(
-      // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        // 提前捕获 Navigator，避免异步安全问题
-        final navigator = Navigator.of(context);
-        // 检查 WebView 是否可以返回（对应原项目 Line 108-118）
-        //
-        // 必须先判 mounted 再访问控制器，并吞掉其异常：
-        // 组件销毁后控制器即被插件释放，此时调用会抛
-        // "WindowsInAppWebViewController was used after being disposed"。
-        if (mounted && _webViewController != null) {
-          try {
-            final canGoBack = await _webViewController!.canGoBack();
-            if (canGoBack) {
-              unawaited(_webViewController!.goBack());
-              return;
+        // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop) return;
+          // 提前捕获 Navigator，避免异步安全问题
+          final navigator = Navigator.of(context);
+          // 检查 WebView 是否可以返回（对应原项目 Line 108-118）
+          //
+          // 必须先判 mounted 再访问控制器，并吞掉其异常：
+          // 组件销毁后控制器即被插件释放，此时调用会抛
+          // "WindowsInAppWebViewController was used after being disposed"。
+          if (mounted && _webViewController != null) {
+            try {
+              final canGoBack = await _webViewController!.canGoBack();
+              if (canGoBack) {
+                unawaited(_webViewController!.goBack());
+                return;
+              }
+            } catch (_) {
+              // 控制器已释放，按“不可回退”处理，继续退出页面
             }
-          } catch (_) {
-            // 控制器已释放，按“不可回退”处理，继续退出页面
           }
-        }
-        if (!mounted) return;
-        navigator.pop(result);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
-          title: Text(
-            _pageTitle ?? widget.title ?? 'rss_read'.getString(context),
-          ),
-          // 关闭按钮固定在左上角（替代默认的返回箭头）：
-          // 页面内的前进/后退移至左下角按钮组，与浏览器页统一。
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'close'.getString(context),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          actions: [
-            // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
-            // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: () async {
-                // 对应原项目 viewModel.refresh { binding.webView.reload() }
-                // 有内容时直接 reload WebView，无内容时先加载内容再 reload
-                if (_webViewController != null) {
-                  unawaited(_webViewController!.reload());
-                }
-                unawaited(notifier.refresh());
-              },
-              tooltip: 'refresh'.getString(context),
+          if (!mounted) return;
+          navigator.pop(result);
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
+            title: Text(
+              _pageTitle ?? widget.title ?? 'rss_read'.getString(context),
             ),
-            // 收藏按钮与朗读按钮：通过 Consumer 仅订阅 isStarred/isTtsPlaying，
-            // 这些字段变化时不触发 body WebView 重建
-            Consumer(
-              builder: (context, ref, _) {
-                final isStarred = ref.watch(
-                  readRssViewModelProvider(
-                    widget.origin,
-                    widget.link,
-                  ).select((s) => s.isStarred),
-                );
-                final isTtsPlaying = ref.watch(
-                  readRssViewModelProvider(
-                    widget.origin,
-                    widget.link,
-                  ).select((s) => s.isTtsPlaying),
-                );
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
-                    // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
-                    IconButton(
-                      icon: Icon(isStarred ? Icons.star : Icons.star_border),
-                      onPressed: () {
-                        // 对应原项目：总是先 addFavorite 再弹配置对话框
-                        unawaited(notifier.addFavorite());
-                        _showFavoriteDialog();
-                      },
-                      // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
-                      //   已收藏: R.string.in_favorites = "已收藏"
-                      //   未收藏: R.string.out_favorites = "未收藏"
-                      tooltip: isStarred
-                          ? 'in_favorites'.getString(context)
-                          : 'out_favorites'.getString(context),
-                    ),
-                    // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
-                    IconButton(
-                      icon: Icon(isTtsPlaying ? Icons.stop : Icons.volume_up),
-                      onPressed: () =>
-                          _startTtsFromWebView(notifier, isTtsPlaying, content),
-                      // tooltip 对齐原项目 ReadRssActivity.kt:335,338:
-                      //   播放中: R.string.aloud_stop = "朗读停止"
-                      //   未播放: R.string.read_aloud = "朗读"
-                      tooltip: isTtsPlaying
-                          ? 'aloud_stop'.getString(context)
-                          : 'read_aloud'.getString(context),
-                    ),
-                  ],
-                );
-              },
+            // 关闭按钮固定在左上角（替代默认的返回箭头）：
+            // 页面内的前进/后退移至左下角按钮组，与浏览器页统一。
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'close'.getString(context),
+              onPressed: () => Navigator.of(context).pop(),
             ),
-            // 分享按钮（对应原项目 menu_share_it, showAsAction="ifRoom"）
-            // 原项目逻辑：优先取 binding.webView.url，再取 rssArticle?.link
-            IconButton(
-              icon: const Icon(Icons.share),
-              onPressed: () async {
-                // 提前捕获本地化字符串，避免 async 后使用 BuildContext
-                final shareSubject =
-                    widget.title ?? 'rss_article'.getString(context);
-                final nullUrlMsg = 'null_url'.getString(context);
-                // 对应原项目 Line 168-174：优先取 WebView 当前 URL
-                String? shareUrl;
-                if (_webViewController != null) {
-                  try {
-                    final currentUrl = await _webViewController!.currentUrl();
-                    shareUrl = currentUrl?.toString();
-                  } catch (_) {}
-                }
-                if (!mounted) return;
-                shareUrl ??= notifier.rssArticle?.link ?? url;
-
-                if (shareUrl != null && shareUrl.isNotEmpty) {
-                  await SharePlus.instance.share(
-                    ShareParams(text: shareUrl, subject: shareSubject),
-                  );
-                } else {
-                  AppToast.show(this.context, nullUrlMsg, bottomMargin: 56);
-                }
-              },
-              tooltip: 'share'.getString(context),
-            ),
-            // 更多菜单（对应原项目 showAsAction="never" 的菜单项）
-            PopupMenuButton<String>(
-              // 必须显式指定：PopupMenuButton 不会继承 AppBar 的 iconTheme，
-              // 未设置时图标用默认色（黑），与同排其它按钮（白）不一致。
-              iconColor: Theme.of(context).appBarTheme.foregroundColor,
-              itemBuilder: (context) => [
-                // 阅读记录（对应上游 ReadRssActivity.kt:315，按当前源筛选）
-                PopupMenuItem(
-                  value: 'read_record',
-                  child: Text('read_record'.getString(context)),
-                ),
-                // 编辑源（对应上游 Line 309-313）
-                if (getSource()?.sourceUrl.isNotEmpty == true)
-                  PopupMenuItem(
-                    value: 'edit_source',
-                    child: Text('edit_source'.getString(context)),
-                  ),
-                // 日志（对应上游 Line 314）
-                PopupMenuItem(
-                  value: 'log',
-                  child: Text('log'.getString(context)),
-                ),
-                // 浏览器打开（对应原项目 Line 164-167）
-                PopupMenuItem(
-                  value: 'open_in_browser',
-                  child: Text('open_in_browser'.getString(context)),
-                ),
-                // 登录（对应原项目 Line 178-180）
-                if (hasLoginConfig(getSource()?.loginUrl))
-                  PopupMenuItem(
-                    value: 'login',
-                    child: Text('login'.getString(context)),
-                  ),
-              ],
-              onSelected: (value) async {
-                switch (value) {
-                  case 'read_record':
-                    await showDialog<void>(
-                      context: context,
-                      builder: (_) => ReadRecordDialog(
-                        origin: getSource()?.sourceUrl ?? '',
-                        onRecordTap: (record) =>
-                            openRssReadRecord(context, record),
-                      ),
-                    );
-                    break;
-                  case 'edit_source':
-                    final sourceUrl = getSource()?.sourceUrl;
-                    if (sourceUrl != null && sourceUrl.isNotEmpty && mounted) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              RssSourceEditActivity(sourceUrl: sourceUrl),
-                        ),
-                      );
-                    }
-                    break;
-                  case 'log':
-                    await showDialog<void>(
-                      context: context,
-                      builder: (_) => const AppLogDialog(),
-                    );
-                    break;
-                  case 'open_in_browser':
-                    // 浏览器打开（对应原项目 Line 164-167）
-                    // 原项目逻辑：优先取 binding.webView.url
-                    String? openUrl;
-                    if (_webViewController != null) {
-                      try {
-                        final currentUrl = await _webViewController!
-                            .currentUrl();
-                        openUrl = currentUrl?.toString();
-                      } catch (_) {}
-                    }
-                    if (!mounted) return;
-                    openUrl ??= notifier.rssArticle?.link ?? url;
-                    final messenger = ScaffoldMessenger.of(this.context);
-                    if (openUrl != null && openUrl.isNotEmpty) {
-                      final uri = Uri.tryParse(openUrl);
-                      if (uri != null && await canLaunchUrl(uri)) {
-                        await launchUrl(
-                          uri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      } else {
-                        if (!mounted) return;
-                        // 对齐原项目 ContextExtensions.kt:354:
-                        //   toastOnUi(e.localizedMessage ?: "open url error")
-                        AppToast.showMessenger(
-                          messenger,
-                          AppI18n.t('open_url_error'),
-                          bottomMargin: 56,
-                        );
-                      }
-                    } else {
-                      if (!mounted) return;
-                      // 对齐原项目 ReadRssActivity.kt:184: toastOnUi("url null")
-                      AppToast.showMessenger(
-                        messenger,
-                        AppI18n.t('url_is_empty'),
-                        bottomMargin: 56,
-                      );
-                    }
-                    break;
-                  case 'login':
-                    // 登录（对应原项目 Line 177-179: startActivity<SourceLoginActivity>）
-                    final rssSource = getSource();
-                    if (rssSource != null && rssSource.sourceUrl.isNotEmpty) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SourceLoginActivity(
-                            sourceType: 'rssSource',
-                            sourceKey: rssSource.sourceUrl,
-                          ),
-                        ),
-                      );
-                    }
-                    break;
-                }
-              },
-            ),
-          ],
-        ),
-        body: Stack(
-          children: [
-            // 内容区域（对应原项目 Line 368-392）
-            //
-            // provider 已改为 family，state 按文章隔离，不会残留上一篇的
-            // url/content，因此无需额外的"数据到位"闸门。
-            if (content != null)
-              // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
-              _buildContentWebView(content, notifier)
-            else if (url != null)
-              // WebView
-              //
-              // 刻意**不设 key**：按 key 重建会让 Windows 端走
-              // InAppWebView 的 dispose/create，实测直接卡死
-              //（[WindowsInAppWebViewWidget] calling "dispose"）。
-              // 地址变化改由 VisibleWebView 内部 loadUrl 导航，见其
-              // didUpdateWidget —— 复用同一个组件，不销毁重建。
-              VisibleWebView(
-                initialUrl: url,
-                headers: notifier.headerMap.isNotEmpty
-                    ? notifier.headerMap
-                    : null,
-                rssSource: getSource(),
-                onWebViewCreated: (controller) {
-                  _webViewController = controller;
-                  // 历史标题回填依赖 titleProvider；浏览器页设置了它，
-                  // 这里之前漏设，导致历史条目只有 URL 没有标题。
-                  _history.titleProvider = () => controller.getTitle();
-                  // 浏览器页同样注入 java 桥：上游正文页与浏览页是同一个
-                  // WebView，`addJavascriptInterface(.., "java")` 对两者都生效。
-                  // 这里没有解析后的正文，getString 系列会基于空内容求值。
-                  _javaBridge = RssWebViewJavaBridge(
-                    controller: controller,
-                    source: getSource(),
-                    article: notifier.rssArticle,
-                    content: '',
-                    baseUrl: url,
-                    onContentReplaced: (html, newBaseUrl) {
-                      final styled = _prepareContentHtml(
-                        html,
-                        notifier,
-                        getSource(),
-                      );
-                      unawaited(
-                        wv.loadHtml(controller, styled, baseUrl: newBaseUrl),
-                      );
-                    },
-                  );
-                  unawaited(_javaBridge!.register());
-                },
-                onPageStarted: (_) {
-                  if (mounted) _loadingProgress.value = 0;
-                },
-                onProgress: (progress) {
-                  if (mounted) _loadingProgress.value = progress;
-                },
-                onPageFinished: (pageUrl) {
-                  if (mounted) _loadingProgress.value = 100;
-                  unawaited(_updatePageTitle());
-                  // 页面加载完成后刷新「后退/前进」可用性
-                  unawaited(_updateNavState());
-                  // 页面 JS 上下文已重置，重新注入 java shim
-                  unawaited(_javaBridge?.injectShim() ?? Future<void>.value());
-                },
-              )
-            else
-              // 加载中
-              const Center(child: CircularProgressIndicator()),
-            // 导航按钮组已改为底部工具栏（见 Scaffold.bottomNavigationBar），
-            // 不再悬浮在内容之上。
-            // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: ValueListenableBuilder<int>(
-                valueListenable: _loadingProgress,
-                builder: (context, progress, _) {
-                  if (progress <= 0 || progress >= 100) {
-                    return const SizedBox.shrink();
+            actions: [
+              // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
+              // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: () async {
+                  // 对应原项目 viewModel.refresh { binding.webView.reload() }
+                  // 有内容时直接 reload WebView，无内容时先加载内容再 reload
+                  if (_webViewController != null) {
+                    unawaited(_webViewController!.reload());
                   }
-                  return LinearProgressIndicator(
-                    value: progress / 100.0,
-                    backgroundColor: Colors.transparent,
-                    // 对齐原项目 ReadRssActivity.kt:221:
-                    //   binding.progressBar.fontColor = accentColor
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      Color(ThemeConfig.getAccentColor()),
-                    ),
+                  unawaited(notifier.refresh());
+                },
+                tooltip: 'refresh'.getString(context),
+              ),
+              // 收藏按钮与朗读按钮：通过 Consumer 仅订阅 isStarred/isTtsPlaying，
+              // 这些字段变化时不触发 body WebView 重建
+              Consumer(
+                builder: (context, ref, _) {
+                  final isStarred = ref.watch(
+                    readRssViewModelProvider(
+                      widget.origin,
+                      widget.link,
+                    ).select((s) => s.isStarred),
+                  );
+                  final isTtsPlaying = ref.watch(
+                    readRssViewModelProvider(
+                      widget.origin,
+                      widget.link,
+                    ).select((s) => s.isTtsPlaying),
+                  );
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
+                      // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
+                      IconButton(
+                        icon: Icon(isStarred ? Icons.star : Icons.star_border),
+                        onPressed: () {
+                          // 对应原项目：总是先 addFavorite 再弹配置对话框
+                          unawaited(notifier.addFavorite());
+                          _showFavoriteDialog();
+                        },
+                        // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
+                        //   已收藏: R.string.in_favorites = "已收藏"
+                        //   未收藏: R.string.out_favorites = "未收藏"
+                        tooltip: isStarred
+                            ? 'in_favorites'.getString(context)
+                            : 'out_favorites'.getString(context),
+                      ),
+                      // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
+                      IconButton(
+                        icon: Icon(isTtsPlaying ? Icons.stop : Icons.volume_up),
+                        onPressed: () => _startTtsFromWebView(
+                          notifier,
+                          isTtsPlaying,
+                          content,
+                        ),
+                        // tooltip 对齐原项目 ReadRssActivity.kt:335,338:
+                        //   播放中: R.string.aloud_stop = "朗读停止"
+                        //   未播放: R.string.read_aloud = "朗读"
+                        tooltip: isTtsPlaying
+                            ? 'aloud_stop'.getString(context)
+                            : 'read_aloud'.getString(context),
+                      ),
+                    ],
                   );
                 },
               ),
+              // 分享按钮（对应原项目 menu_share_it, showAsAction="ifRoom"）
+              // 原项目逻辑：优先取 binding.webView.url，再取 rssArticle?.link
+              IconButton(
+                icon: const Icon(Icons.share),
+                onPressed: () async {
+                  // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                  final shareSubject =
+                      widget.title ?? 'rss_article'.getString(context);
+                  final nullUrlMsg = 'null_url'.getString(context);
+                  // 对应原项目 Line 168-174：优先取 WebView 当前 URL
+                  String? shareUrl;
+                  if (_webViewController != null) {
+                    try {
+                      final currentUrl = await _webViewController!.currentUrl();
+                      shareUrl = currentUrl?.toString();
+                    } catch (_) {}
+                  }
+                  if (!mounted) return;
+                  shareUrl ??= notifier.rssArticle?.link ?? url;
+
+                  if (shareUrl != null && shareUrl.isNotEmpty) {
+                    await SharePlus.instance.share(
+                      ShareParams(text: shareUrl, subject: shareSubject),
+                    );
+                  } else {
+                    AppToast.show(this.context, nullUrlMsg, bottomMargin: 56);
+                  }
+                },
+                tooltip: 'share'.getString(context),
+              ),
+              // 更多菜单（对应原项目 showAsAction="never" 的菜单项）
+              PopupMenuButton<String>(
+                // 必须显式指定：PopupMenuButton 不会继承 AppBar 的 iconTheme，
+                // 未设置时图标用默认色（黑），与同排其它按钮（白）不一致。
+                iconColor: Theme.of(context).appBarTheme.foregroundColor,
+                itemBuilder: (context) => [
+                  // 阅读记录（对应上游 ReadRssActivity.kt:315，按当前源筛选）
+                  PopupMenuItem(
+                    value: 'read_record',
+                    child: Text('read_record'.getString(context)),
+                  ),
+                  // 编辑源（对应上游 Line 309-313）
+                  if (getSource()?.sourceUrl.isNotEmpty == true)
+                    PopupMenuItem(
+                      value: 'edit_source',
+                      child: Text('edit_source'.getString(context)),
+                    ),
+                  // 日志（对应上游 Line 314）
+                  PopupMenuItem(
+                    value: 'log',
+                    child: Text('log'.getString(context)),
+                  ),
+                  // 浏览器打开（对应原项目 Line 164-167）
+                  PopupMenuItem(
+                    value: 'open_in_browser',
+                    child: Text('open_in_browser'.getString(context)),
+                  ),
+                  // 登录（对应原项目 Line 178-180）
+                  if (hasLoginConfig(getSource()?.loginUrl))
+                    PopupMenuItem(
+                      value: 'login',
+                      child: Text('login'.getString(context)),
+                    ),
+                ],
+                onSelected: (value) async {
+                  switch (value) {
+                    case 'read_record':
+                      await showDialog<void>(
+                        context: context,
+                        builder: (_) => ReadRecordDialog(
+                          origin: getSource()?.sourceUrl ?? '',
+                          onRecordTap: (record) =>
+                              openRssReadRecord(context, record),
+                        ),
+                      );
+                      break;
+                    case 'edit_source':
+                      final sourceUrl = getSource()?.sourceUrl;
+                      if (sourceUrl != null &&
+                          sourceUrl.isNotEmpty &&
+                          mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                RssSourceEditActivity(sourceUrl: sourceUrl),
+                          ),
+                        );
+                      }
+                      break;
+                    case 'log':
+                      await showDialog<void>(
+                        context: context,
+                        builder: (_) => const AppLogDialog(),
+                      );
+                      break;
+                    case 'open_in_browser':
+                      // 浏览器打开（对应原项目 Line 164-167）
+                      // 原项目逻辑：优先取 binding.webView.url
+                      String? openUrl;
+                      if (_webViewController != null) {
+                        try {
+                          final currentUrl = await _webViewController!
+                              .currentUrl();
+                          openUrl = currentUrl?.toString();
+                        } catch (_) {}
+                      }
+                      if (!mounted) return;
+                      openUrl ??= notifier.rssArticle?.link ?? url;
+                      final messenger = ScaffoldMessenger.of(this.context);
+                      if (openUrl != null && openUrl.isNotEmpty) {
+                        final uri = Uri.tryParse(openUrl);
+                        if (uri != null && await canLaunchUrl(uri)) {
+                          await launchUrl(
+                            uri,
+                            mode: LaunchMode.externalApplication,
+                          );
+                        } else {
+                          if (!mounted) return;
+                          // 对齐原项目 ContextExtensions.kt:354:
+                          //   toastOnUi(e.localizedMessage ?: "open url error")
+                          AppToast.showMessenger(
+                            messenger,
+                            AppI18n.t('open_url_error'),
+                            bottomMargin: 56,
+                          );
+                        }
+                      } else {
+                        if (!mounted) return;
+                        // 对齐原项目 ReadRssActivity.kt:184: toastOnUi("url null")
+                        AppToast.showMessenger(
+                          messenger,
+                          AppI18n.t('url_is_empty'),
+                          bottomMargin: 56,
+                        );
+                      }
+                      break;
+                    case 'login':
+                      // 登录（对应原项目 Line 177-179: startActivity<SourceLoginActivity>）
+                      final rssSource = getSource();
+                      if (rssSource != null && rssSource.sourceUrl.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SourceLoginActivity(
+                              sourceType: 'rssSource',
+                              sourceKey: rssSource.sourceUrl,
+                            ),
+                          ),
+                        );
+                      }
+                      break;
+                  }
+                },
+              ),
+            ],
+          ),
+          body: Stack(
+            children: [
+              // 内容区域（对应原项目 Line 368-392）
+              //
+              // provider 已改为 family，state 按文章隔离，不会残留上一篇的
+              // url/content，因此无需额外的"数据到位"闸门。
+              if (content != null)
+                // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
+                _buildContentWebView(content, notifier)
+              else if (url != null)
+                // WebView
+                //
+                // 刻意**不设 key**：按 key 重建会让 Windows 端走
+                // InAppWebView 的 dispose/create，实测直接卡死
+                //（[WindowsInAppWebViewWidget] calling "dispose"）。
+                // 地址变化改由 VisibleWebView 内部 loadUrl 导航，见其
+                // didUpdateWidget —— 复用同一个组件，不销毁重建。
+                VisibleWebView(
+                  initialUrl: url,
+                  headers: notifier.headerMap.isNotEmpty
+                      ? notifier.headerMap
+                      : null,
+                  rssSource: getSource(),
+                  onWebViewCreated: (controller) {
+                    _webViewController = controller;
+                    // 历史标题回填依赖 titleProvider；浏览器页设置了它，
+                    // 这里之前漏设，导致历史条目只有 URL 没有标题。
+                    _history.titleProvider = () => controller.getTitle();
+                    // 浏览器页同样注入 java 桥：上游正文页与浏览页是同一个
+                    // WebView，`addJavascriptInterface(.., "java")` 对两者都生效。
+                    // 这里没有解析后的正文，getString 系列会基于空内容求值。
+                    _javaBridge = RssWebViewJavaBridge(
+                      controller: controller,
+                      source: getSource(),
+                      article: notifier.rssArticle,
+                      content: '',
+                      baseUrl: url,
+                      onContentReplaced: (html, newBaseUrl) {
+                        final styled = _prepareContentHtml(
+                          html,
+                          notifier,
+                          getSource(),
+                        );
+                        unawaited(
+                          wv.loadHtml(controller, styled, baseUrl: newBaseUrl),
+                        );
+                      },
+                    );
+                    unawaited(_javaBridge!.register());
+                  },
+                  onPageStarted: (_) {
+                    if (mounted) _loadingProgress.value = 0;
+                  },
+                  onProgress: (progress) {
+                    if (mounted) _loadingProgress.value = progress;
+                  },
+                  onPageFinished: (pageUrl) {
+                    if (mounted) _loadingProgress.value = 100;
+                    unawaited(_updatePageTitle());
+                    // 页面加载完成后刷新「后退/前进」可用性
+                    unawaited(_updateNavState());
+                    // 页面 JS 上下文已重置，重新注入 java shim
+                    unawaited(
+                      _javaBridge?.injectShim() ?? Future<void>.value(),
+                    );
+                  },
+                )
+              else
+                // 加载中
+                const Center(child: CircularProgressIndicator()),
+              // 导航按钮组已改为底部工具栏（见 Scaffold.bottomNavigationBar），
+              // 不再悬浮在内容之上。
+              // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _loadingProgress,
+                  builder: (context, progress, _) {
+                    if (progress <= 0 || progress >= 100) {
+                      return const SizedBox.shrink();
+                    }
+                    return LinearProgressIndicator(
+                      value: progress / 100.0,
+                      backgroundColor: Colors.transparent,
+                      // 对齐原项目 ReadRssActivity.kt:221:
+                      //   binding.progressBar.fontColor = accentColor
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(ThemeConfig.getAccentColor()),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+          // 关闭按钮已移到 AppBar 左上角（leading），
+          // 原先右下角的悬浮关闭按钮造成两个「关闭」入口，故删除。
+          // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
+          bottomNavigationBar: ValueListenableBuilder<int>(
+            valueListenable: _loadingProgress,
+            builder: (context, progress, _) => BrowserChromeBar(
+              url: _currentUrl ?? widget.link ?? '',
+              canGoBack: _canGoBack,
+              canGoForward: _canGoForward,
+              isLoading: progress < 100,
+              onBack: _goBack,
+              onForward: _goForward,
+              onReload: () async {
+                await _webViewController?.reload();
+                unawaited(
+                  ref
+                      .read(
+                        readRssViewModelProvider(
+                          widget.origin,
+                          widget.link,
+                        ).notifier,
+                      )
+                      .refresh(),
+                );
+              },
+              onStop: _stopLoading,
+              onHistory: () => _showHistory(context),
+              onCopy: _copyUrl,
+              onUrlSubmitted: _navigateTo,
+              onUserAgentModeChanged: (_) =>
+                  unawaited(_applyUserAgentAndReload()),
             ),
-          ],
-        ),
-        // 关闭按钮已移到 AppBar 左上角（leading），
-        // 原先右下角的悬浮关闭按钮造成两个「关闭」入口，故删除。
-        // 导航作为底部工具栏：占独立空间，内容区自动上移，不遮挡内容。
-        bottomNavigationBar: ValueListenableBuilder<int>(
-          valueListenable: _loadingProgress,
-          builder: (context, progress, _) => BrowserChromeBar(
-            url: _currentUrl ?? widget.link ?? '',
-            canGoBack: _canGoBack,
-            canGoForward: _canGoForward,
-            isLoading: progress < 100,
-            onBack: _goBack,
-            onForward: _goForward,
-            onReload: () async {
-              await _webViewController?.reload();
-              unawaited(
-                ref
-                    .read(
-                      readRssViewModelProvider(widget.origin, widget.link)
-                          .notifier,
-                    )
-                    .refresh(),
-              );
-            },
-            onStop: _stopLoading,
-            onHistory: () => _showHistory(context),
-            onCopy: _copyUrl,
-            onUrlSubmitted: _navigateTo,
           ),
         ),
       ),
-    ),
     );
   }
 
@@ -1045,6 +1057,21 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
+  /// 切换移动/桌面 UA 后立刻重载当前 WebView，避免底栏菜单点了没反应。
+  Future<void> _applyUserAgentAndReload() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    try {
+      await wv.withWebViewTimeout(
+        controller.setUserAgent(AppConfig.instance.browserUserAgent),
+        'setUserAgent',
+      );
+      await wv.withWebViewTimeout(controller.reload(), 'reload');
+    } catch (e) {
+      AppLog().put('RSS 阅读页切换 UA 失败', error: e);
+    }
+  }
+
   /// 停止加载（真实浏览器的刷新/停止切换）
   Future<void> _stopLoading() async {
     final controller = _webViewController;
@@ -1203,6 +1230,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       controller = await wv.createWebViewController(
         // 对应原项目：enableJs == true 时才启用，默认不启用
         javaScriptEnabled: source?.enableJs ?? false,
+        // 与浏览器页一致：底栏的移动/桌面 UA 菜单必须能影响本页。
+        userAgent: AppConfig.instance.browserUserAgent,
       );
     } catch (e) {
       // 对应原项目：Android 的 WebView 始终可用，没有这个分支；只记日志。
