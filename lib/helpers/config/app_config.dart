@@ -180,15 +180,15 @@ class AppConfig {
 
   /// 远程服务器 ID（用于 WebDAV 同步）
   int? get remoteServerId {
-    final id = prefs.getInt('remoteServerId');
+    final id = prefs.getInt(PreferKey.remoteServerId);
     return id;
   }
 
   set remoteServerId(int? value) {
     if (value == null) {
-      unawaited(prefs.remove('remoteServerId'));
+      unawaited(prefs.remove(PreferKey.remoteServerId));
     } else {
-      unawaited(prefs.setInt('remoteServerId', value));
+      unawaited(prefs.setInt(PreferKey.remoteServerId, value));
     }
   }
 
@@ -598,8 +598,8 @@ class AppConfig {
   /// 浏览器 WebView 实际使用的 UA。
   String get browserUserAgent => browserMobileSite
       ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) '
-          'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 '
-          'Mobile/15E148 Safari/604.1'
+            'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 '
+            'Mobile/15E148 Safari/604.1'
       : userAgent;
 
   // （已移除）Cronet 开关：Cronet 是 Android 的 Chromium 网络栈，
@@ -1192,17 +1192,18 @@ class AppConfig {
 
   /// 默认启用替换规则（AppConfig.replaceEnableDefault）
   bool get replaceEnableDefault =>
-      prefs.getBool('replaceEnableDefault') ?? true;
+      prefs.getBool(PreferKey.replaceEnableDefault) ?? true;
   set replaceEnableDefault(bool value) =>
-      prefs.setBool('replaceEnableDefault', value);
+      prefs.setBool(PreferKey.replaceEnableDefault, value);
 
   /// 按书籍手动选择替换规则（AppConfig.manualReplaceRule）
   ///
   /// 开启后，书籍只应用 `ReadConfig.manualReplaceRuleIds` 里选中的替换规则
   /// （空列表 = 一本都不应用），忽略全局的自动匹配结果。
-  bool get manualReplaceRule => prefs.getBool('manualReplaceRule') ?? false;
+  bool get manualReplaceRule =>
+      prefs.getBool(PreferKey.manualReplaceRule) ?? false;
   set manualReplaceRule(bool value) =>
-      prefs.setBool('manualReplaceRule', value);
+      prefs.setBool(PreferKey.manualReplaceRule, value);
 
   // ==================== 更新相关 ====================
 
@@ -1212,9 +1213,9 @@ class AppConfig {
   ///
   /// : val updateToVariant get() = appCtx.getPrefString(PreferKey.updateToVariant, "default_version")
   String get updateToVariant =>
-      prefs.getString('updateToVariant') ?? 'default_version';
+      prefs.getString(PreferKey.updateToVariant) ?? 'default_version';
   set updateToVariant(String value) =>
-      prefs.setString('updateToVariant', value);
+      prefs.setString(PreferKey.updateToVariant, value);
 
   // ==================== 媒体按钮相关 ====================
 
@@ -1263,20 +1264,23 @@ class AppConfig {
   // ==================== 朗读相关 ====================
 
   /// 忽略音频焦点（AppConfig.ignoreAudioFocus Line 60-62）
-  bool get ignoreAudioFocus => prefs.getBool('ignoreAudioFocus') ?? false;
-  set ignoreAudioFocus(bool value) => prefs.setBool('ignoreAudioFocus', value);
+  bool get ignoreAudioFocus =>
+      prefs.getBool(PreferKey.ignoreAudioFocus) ?? false;
+  set ignoreAudioFocus(bool value) =>
+      prefs.setBool(PreferKey.ignoreAudioFocus, value);
 
   /// 来电时暂停朗读（AppConfig.pauseReadAloudWhilePhoneCalls Line 64-66）
   bool get pauseReadAloudWhilePhoneCalls =>
-      prefs.getBool('pauseReadAloudWhilePhoneCalls') ?? false;
+      prefs.getBool(PreferKey.pauseReadAloudWhilePhoneCalls) ?? false;
   set pauseReadAloudWhilePhoneCalls(bool value) =>
-      prefs.setBool('pauseReadAloudWhilePhoneCalls', value);
+      prefs.setBool(PreferKey.pauseReadAloudWhilePhoneCalls, value);
 
   /// 朗读时保持唤醒（AppConfig.readAloudWakeLock Line 68-70）
   /// 默认值pref_config_aloud.xml:24（defaultValue="false"）
-  bool get readAloudWakeLock => prefs.getBool('readAloudWakeLock') ?? false;
+  bool get readAloudWakeLock =>
+      prefs.getBool(PreferKey.readAloudWakeLock) ?? false;
   set readAloudWakeLock(bool value) =>
-      prefs.setBool('readAloudWakeLock', value);
+      prefs.setBool(PreferKey.readAloudWakeLock, value);
 
   /// 音频播放时保持唤醒（AppConfig.audioPlayUseWakeLock）
   bool get audioPlayUseWakeLock =>
@@ -1285,14 +1289,15 @@ class AppConfig {
       prefs.setBool(PreferKey.audioPlayWakeLock, value);
 
   /// 按页朗读（AppConfig.readAloudByPage Line 72-74）
-  bool get readAloudByPage => prefs.getBool('readAloudByPage') ?? false;
-  set readAloudByPage(bool value) => prefs.setBool('readAloudByPage', value);
+  bool get readAloudByPage => prefs.getBool(PreferKey.readAloudByPage) ?? false;
+  set readAloudByPage(bool value) =>
+      prefs.setBool(PreferKey.readAloudByPage, value);
 
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
-      prefs.getBool('streamReadAloudAudio') ?? false;
+      prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;
   set streamReadAloudAudio(bool value) =>
-      prefs.setBool('streamReadAloudAudio', value);
+      prefs.setBool(PreferKey.streamReadAloudAudio, value);
 
   /// TTS 语速（AppConfig.ttsSpeechRate Line 142-143）
   /// 默认 TTS 语速（AppConfig.defaultSpeechRate）
@@ -1316,8 +1321,8 @@ class AppConfig {
 
   /// TTS 定时关闭时间（分钟）（AppConfig.ttsTimer Line 131-132）
   /// 可选值：0, 5, 10, 15, 30, 60, 90, 180
-  int get ttsTimer => prefs.getInt('ttsTimer') ?? 0;
-  set ttsTimer(int value) => prefs.setInt('ttsTimer', value);
+  int get ttsTimer => prefs.getInt(PreferKey.ttsTimer) ?? 0;
+  set ttsTimer(int value) => prefs.setInt(PreferKey.ttsTimer, value);
 
   /// 首次朗读起始位置（AppConfig.readAloudStartAtSentence Line 732-734）
   ///
@@ -1445,9 +1450,10 @@ class AppConfig {
   }
 
   /// 漫画横向阅读时从右往左翻页（对应mangaRightToLeft，默认关）
-  bool get mangaRightToLeft => prefs.getBool('mangaRightToLeft') ?? false;
+  bool get mangaRightToLeft =>
+      prefs.getBool(PreferKey.mangaRightToLeft) ?? false;
   set mangaRightToLeft(bool value) {
-    unawaited(prefs.setBool('mangaRightToLeft', value));
+    unawaited(prefs.setBool(PreferKey.mangaRightToLeft, value));
   }
 
   /// 修改书名 / 作者时是否同步书签与阅读记录（对应bookMetadataSync）
@@ -1458,46 +1464,48 @@ class AppConfig {
   ///
   /// 高亮（划线）不受此开关控制：它按 bookUrl 归属书籍，只缓存书名作者，
   /// 每次保存都会顺带刷新。
-  String get bookMetadataSync => prefs.getString('bookMetadataSync') ?? 'never';
+  String get bookMetadataSync =>
+      prefs.getString(PreferKey.bookMetadataSync) ?? 'never';
   set bookMetadataSync(String value) {
-    unawaited(prefs.setString('bookMetadataSync', value));
+    unawaited(prefs.setString(PreferKey.bookMetadataSync, value));
   }
 
   /// 代码编辑器字号（对应editFontScale，默认 16）
-  int get editFontScale => prefs.getInt('editFontScale') ?? 16;
+  int get editFontScale => prefs.getInt(PreferKey.editFontScale) ?? 16;
   set editFontScale(int value) {
-    unawaited(prefs.setInt('editFontScale', value));
+    unawaited(prefs.setInt(PreferKey.editFontScale, value));
   }
 
   /// 代码编辑器是否自动换行（对应editAutoWrap，默认开）
-  bool get editAutoWrap => prefs.getBool('editAutoWrap') ?? true;
+  bool get editAutoWrap => prefs.getBool(PreferKey.editAutoWrap) ?? true;
   set editAutoWrap(bool value) {
-    unawaited(prefs.setBool('editAutoWrap', value));
+    unawaited(prefs.setBool(PreferKey.editAutoWrap, value));
   }
 
   /// 代码编辑器是否自动补全（对应editAutoComplete，默认开）
-  bool get editAutoComplete => prefs.getBool('editAutoComplete') ?? true;
+  bool get editAutoComplete =>
+      prefs.getBool(PreferKey.editAutoComplete) ?? true;
   set editAutoComplete(bool value) {
-    unawaited(prefs.setBool('editAutoComplete', value));
+    unawaited(prefs.setBool(PreferKey.editAutoComplete, value));
   }
 
   /// 代码编辑器浅色主题序号（默认 0）
-  int get editTheme => prefs.getInt('editTheme') ?? 0;
+  int get editTheme => prefs.getInt(PreferKey.editTheme) ?? 0;
   set editTheme(int value) {
-    unawaited(prefs.setInt('editTheme', value));
+    unawaited(prefs.setInt(PreferKey.editTheme, value));
   }
 
   /// 正文编辑时隐藏图片标记（默认关，保持原有编辑行为）
   bool get contentEditPlainText =>
-      prefs.getBool('contentEditPlainText') ?? false;
+      prefs.getBool(PreferKey.contentEditPlainText) ?? false;
   set contentEditPlainText(bool value) {
-    unawaited(prefs.setBool('contentEditPlainText', value));
+    unawaited(prefs.setBool(PreferKey.contentEditPlainText, value));
   }
 
   /// 代码编辑器深色主题序号（对应editThemeDark，默认 0）
-  int get editThemeDark => prefs.getInt('editThemeDark') ?? 0;
+  int get editThemeDark => prefs.getInt(PreferKey.editThemeDark) ?? 0;
   set editThemeDark(int value) {
-    unawaited(prefs.setInt('editThemeDark', value));
+    unawaited(prefs.setInt(PreferKey.editThemeDark, value));
   }
 
   /// 自绘封面是否保留书名/作者里的标点（对应coverKeepPunctuation，默认关）
@@ -1505,9 +1513,9 @@ class AppConfig {
   /// 关闭时按行为用 `(\p{P})+` 去掉所有标点——「全民领主：从零开始…1-净土乱」
   /// 会变成「全民领主从零开始…1净土乱」；打开后按原样绘制。
   bool get coverKeepPunctuation =>
-      prefs.getBool('coverKeepPunctuation') ?? false;
+      prefs.getBool(PreferKey.coverKeepPunctuation) ?? false;
   set coverKeepPunctuation(bool value) {
-    unawaited(prefs.setBool('coverKeepPunctuation', value));
+    unawaited(prefs.setBool(PreferKey.coverKeepPunctuation, value));
   }
 
   /// 发现页是否显示全部分类（对应showExploreCategories，默认关）
@@ -1515,16 +1523,16 @@ class AppConfig {
   /// 只在从发现 Tab 进入书源发现列表时生效：打开后顶部按发现规则里的分类
   /// 生成标签栏，可直接切换分类。
   bool get showExploreCategories =>
-      prefs.getBool('showExploreCategories') ?? false;
+      prefs.getBool(PreferKey.showExploreCategories) ?? false;
   set showExploreCategories(bool value) {
-    unawaited(prefs.setBool('showExploreCategories', value));
+    unawaited(prefs.setBool(PreferKey.showExploreCategories, value));
   }
 
   /// 漫画长按保存图片（对应mangaLongClickSaveImage，默认开）
   bool get mangaLongClickSaveImage =>
-      prefs.getBool('mangaLongClickSaveImage') ?? true;
+      prefs.getBool(PreferKey.mangaLongClickSaveImage) ?? true;
   set mangaLongClickSaveImage(bool value) {
-    unawaited(prefs.setBool('mangaLongClickSaveImage', value));
+    unawaited(prefs.setBool(PreferKey.mangaLongClickSaveImage, value));
   }
 
   /// 阅读页点击图片的处理方式（对应clickImgWay，默认 null = 沿用旧行为）
@@ -1534,41 +1542,43 @@ class AppConfig {
   /// - '3'：不处理（点击穿透，用于避免误触）
   /// - '4'：双击才预览
   /// - '2'：兼容处理，图片自带 click 链接时先跳转，否则按预览开关处理
-  String? get clickImgWay => prefs.getString('clickImgWay');
+  String? get clickImgWay => prefs.getString(PreferKey.clickImgWay);
   set clickImgWay(String? value) {
-    unawaited(prefs.setString('clickImgWay', value ?? ''));
+    unawaited(prefs.setString(PreferKey.clickImgWay, value ?? ''));
   }
 
   /// 长按时选择整段而不是一个词（对应longPressSelectParagraph，默认关）
   bool get longPressSelectParagraph =>
-      prefs.getBool('longPressSelectParagraph') ?? false;
+      prefs.getBool(PreferKey.longPressSelectParagraph) ?? false;
   set longPressSelectParagraph(bool value) {
-    unawaited(prefs.setBool('longPressSelectParagraph', value));
+    unawaited(prefs.setBool(PreferKey.longPressSelectParagraph, value));
   }
 
   /// 阅读记录统计区是否用简单布局（对应readRecordSimpleLayout，默认开）
   ///
   /// 开：一行紧凑数字；关：带前几本书封面的增强卡片。
   bool get readRecordSimpleLayout =>
-      prefs.getBool('readRecordSimpleLayout') ?? true;
+      prefs.getBool(PreferKey.readRecordSimpleLayout) ?? true;
   set readRecordSimpleLayout(bool value) {
-    unawaited(prefs.setBool('readRecordSimpleLayout', value));
+    unawaited(prefs.setBool(PreferKey.readRecordSimpleLayout, value));
   }
 
   /// 增强卡片是否固定在顶部（对应readRecordFixedCard，默认开）
   ///
   /// 关掉后卡片并入列表头部，随列表一起滚动（仅在非简单布局时生效）。
-  bool get readRecordFixedCard => prefs.getBool('readRecordFixedCard') ?? true;
+  bool get readRecordFixedCard =>
+      prefs.getBool(PreferKey.readRecordFixedCard) ?? true;
   set readRecordFixedCard(bool value) {
-    unawaited(prefs.setBool('readRecordFixedCard', value));
+    unawaited(prefs.setBool(PreferKey.readRecordFixedCard, value));
   }
 
   /// 阅读记录时长是否按「天」显示（对应readRecordUseDays，默认关）
   ///
   /// 关闭时小时不折算成天：30 小时显示「30小时」，而不是「1天2小时」。
-  bool get readRecordUseDays => prefs.getBool('readRecordUseDays') ?? false;
+  bool get readRecordUseDays =>
+      prefs.getBool(PreferKey.readRecordUseDays) ?? false;
   set readRecordUseDays(bool value) {
-    unawaited(prefs.setBool('readRecordUseDays', value));
+    unawaited(prefs.setBool(PreferKey.readRecordUseDays, value));
   }
 
   /// 阅读记录页是否显示秒数（D1）
@@ -1717,8 +1727,10 @@ class AppConfig {
   /// 自动换源（AppConfig.autoChangeSource）
   ///
   /// 如果为 true，当书源失效时自动尝试换源
-  bool get autoChangeSource => prefs.getBool('autoChangeSource') ?? true;
-  set autoChangeSource(bool value) => prefs.setBool('autoChangeSource', value);
+  bool get autoChangeSource =>
+      prefs.getBool(PreferKey.autoChangeSource) ?? true;
+  set autoChangeSource(bool value) =>
+      prefs.setBool(PreferKey.autoChangeSource, value);
 
   // ==================== 书架排序相关 ====================
 
@@ -1846,16 +1858,20 @@ class AppConfig {
   // ==================== 书源/RSS 导入相关 ====================
 
   /// 导入时是否保持名称（AppConfig.importKeepName）
-  bool get importKeepName => prefs.getBool('importKeepName') ?? false;
-  set importKeepName(bool value) => prefs.setBool('importKeepName', value);
+  bool get importKeepName => prefs.getBool(PreferKey.importKeepName) ?? false;
+  set importKeepName(bool value) =>
+      prefs.setBool(PreferKey.importKeepName, value);
 
   /// 导入时是否保持分组（AppConfig.importKeepGroup）
-  bool get importKeepGroup => prefs.getBool('importKeepGroup') ?? false;
-  set importKeepGroup(bool value) => prefs.setBool('importKeepGroup', value);
+  bool get importKeepGroup => prefs.getBool(PreferKey.importKeepGroup) ?? false;
+  set importKeepGroup(bool value) =>
+      prefs.setBool(PreferKey.importKeepGroup, value);
 
   /// 导入时是否保持启用状态（AppConfig.importKeepEnable）
-  bool get importKeepEnable => prefs.getBool('importKeepEnable') ?? false;
-  set importKeepEnable(bool value) => prefs.setBool('importKeepEnable', value);
+  bool get importKeepEnable =>
+      prefs.getBool(PreferKey.importKeepEnable) ?? false;
+  set importKeepEnable(bool value) =>
+      prefs.setBool(PreferKey.importKeepEnable, value);
 
   // ==================== 字体相关 ====================
 
@@ -1874,18 +1890,20 @@ class AppConfig {
   /// 注意: Android 端为 Int 类型（使用 Typeface 枚举索引），
   /// Flutter 端为保持跨平台兼容性使用 String 类型，
   /// 取值: "Default", "Serif", "Sans-serif", "Monospace" 等
-  String get systemTypefaces => prefs.getString('systemTypefaces') ?? 'Default';
+  String get systemTypefaces =>
+      prefs.getString(PreferKey.systemTypefaces) ?? 'Default';
   set systemTypefaces(String value) =>
-      prefs.setString('systemTypefaces', value);
+      prefs.setString(PreferKey.systemTypefaces, value);
 
   // ==================== 批量换源相关 ====================
 
   /// 批量换源延迟时间（秒）（AppConfig.batchChangeSourceDelay）
   ///
   /// 默认值为 0，表示无延迟
-  int get batchChangeSourceDelay => prefs.getInt('batchChangeSourceDelay') ?? 0;
+  int get batchChangeSourceDelay =>
+      prefs.getInt(PreferKey.batchChangeSourceDelay) ?? 0;
   set batchChangeSourceDelay(int value) =>
-      prefs.setInt('batchChangeSourceDelay', value);
+      prefs.setInt(PreferKey.batchChangeSourceDelay, value);
 
   /// 内容选择朗读模式（AppConfig.contentSelectSpeakMod）
   ///
@@ -1899,20 +1917,21 @@ class AppConfig {
 
   /// 换源时检查作者（AppConfig.changeSourceCheckAuthor）
   bool get changeSourceCheckAuthor =>
-      prefs.getBool('changeSourceCheckAuthor') ?? true;
+      prefs.getBool(PreferKey.changeSourceCheckAuthor) ?? true;
   set changeSourceCheckAuthor(bool value) =>
-      prefs.setBool('changeSourceCheckAuthor', value);
+      prefs.setBool(PreferKey.changeSourceCheckAuthor, value);
 
   /// 换源时加载详情（AppConfig.changeSourceLoadInfo）
   bool get changeSourceLoadInfo =>
-      prefs.getBool('changeSourceLoadInfo') ?? false;
+      prefs.getBool(PreferKey.changeSourceLoadInfo) ?? false;
   set changeSourceLoadInfo(bool value) =>
-      prefs.setBool('changeSourceLoadInfo', value);
+      prefs.setBool(PreferKey.changeSourceLoadInfo, value);
 
   /// 换源时加载目录（AppConfig.changeSourceLoadToc）
-  bool get changeSourceLoadToc => prefs.getBool('changeSourceLoadToc') ?? false;
+  bool get changeSourceLoadToc =>
+      prefs.getBool(PreferKey.changeSourceLoadToc) ?? false;
   set changeSourceLoadToc(bool value) =>
-      prefs.setBool('changeSourceLoadToc', value);
+      prefs.setBool(PreferKey.changeSourceLoadToc, value);
 
   /// 换源时加载字数（对应AppConfig.changeSourceLoadWordCount）
   ///
@@ -1962,13 +1981,13 @@ class AppConfig {
 
   /// 换源时把当前书源固定为首项（AppConfig.pinCurrentSource）
   bool get changeSourcePinCurrentSource =>
-      prefs.getBool('changeSourcePinCurrentSource') ?? false;
+      prefs.getBool(PreferKey.changeSourcePinCurrentSource) ?? false;
   set changeSourcePinCurrentSource(bool value) =>
-      prefs.setBool('changeSourcePinCurrentSource', value);
+      prefs.setBool(PreferKey.changeSourcePinCurrentSource, value);
 
   /// 导出类型（AppConfig.exportType）
-  int get exportType => prefs.getInt('exportType') ?? 0;
-  set exportType(int value) => prefs.setInt('exportType', value);
+  int get exportType => prefs.getInt(PreferKey.exportType) ?? 0;
+  set exportType(int value) => prefs.setInt(PreferKey.exportType, value);
 
   /// 导出字符集（AppConfig.exportCharset）
   /// 默认 UTF-8，支持 GBK 等中文编码
@@ -2041,34 +2060,35 @@ class AppConfig {
   ///
   /// 注意: 使用 ACache 存储此值，Flutter 无 ACache 等价物，使用 SharedPreferences 替代。
   /// AppConfig.importBookPath 的模式: 使用字面量键名而非 PreferKey 常量。
-  String? get exportBookPath => prefs.getString('exportBookPath');
+  String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
   set exportBookPath(String? value) {
     if (value == null || value.isEmpty) {
       unawaited(prefs.remove('exportBookPath'));
     } else {
-      unawaited(prefs.setString('exportBookPath', value));
+      unawaited(prefs.setString(PreferKey.exportBookPath, value));
     }
   }
 
   // ==================== 书籍存储相关 ====================
 
   /// 默认书籍存储目录 URI（AppConfig.defaultBookTreeUri）
-  String? get defaultBookTreeUri => prefs.getString('defaultBookTreeUri');
+  String? get defaultBookTreeUri =>
+      prefs.getString(PreferKey.defaultBookTreeUri);
   set defaultBookTreeUri(String? value) {
     if (value == null || value.isEmpty) {
       unawaited(prefs.remove('defaultBookTreeUri'));
     } else {
-      unawaited(prefs.setString('defaultBookTreeUri', value));
+      unawaited(prefs.setString(PreferKey.defaultBookTreeUri, value));
     }
   }
 
   /// 添加本地选择的目录（AppConfig.importBookPath）
-  String? get importBookPath => prefs.getString('importBookPath');
+  String? get importBookPath => prefs.getString(PreferKey.importBookPath);
   set importBookPath(String? value) {
     if (value == null) {
       unawaited(prefs.remove('importBookPath'));
     } else {
-      unawaited(prefs.setString('importBookPath', value));
+      unawaited(prefs.setString(PreferKey.importBookPath, value));
     }
   }
 
@@ -2106,9 +2126,9 @@ class AppConfig {
   ///
   /// 打开后隐藏章节 URL、章节名字号加大并垂直居中，把附加区域让给书名。
   bool get showReadTitleChapterNameOnly =>
-      prefs.getBool('showReadTitleChapterNameOnly') ?? false;
+      prefs.getBool(PreferKey.showReadTitleChapterNameOnly) ?? false;
   set showReadTitleChapterNameOnly(bool value) {
-    unawaited(prefs.setBool('showReadTitleChapterNameOnly', value));
+    unawaited(prefs.setBool(PreferKey.showReadTitleChapterNameOnly, value));
   }
 
   /// 进度条行为模式（AppConfig.progressBarBehavior Line 503-504）
@@ -2348,9 +2368,9 @@ class AppConfig {
   ///
   /// 开启后所有书源/网络请求进入内存环形缓冲（50 条），
   /// 供 MCP `get_http_logs`/`get_http_log` 只读查询。
-  bool get recordHttpLog => prefs.getBool('recordHttpLog') ?? false;
+  bool get recordHttpLog => prefs.getBool(PreferKey.recordHttpLog) ?? false;
   set recordHttpLog(bool value) {
-    unawaited(prefs.setBool('recordHttpLog', value));
+    unawaited(prefs.setBool(PreferKey.recordHttpLog, value));
   }
 
   /// JS 执行失败时是否输出「诊断详情」（默认关闭）
@@ -2362,9 +2382,9 @@ class AppConfig {
   /// - 缺函数时的排查方向 + 本次执行的规则片段。
   ///
   /// 用于排查第三方书源（尤其依赖 `Packages.java.*` 的番茄系 jsLib）。
-  bool get jsErrorDetail => prefs.getBool('jsErrorDetail') ?? false;
+  bool get jsErrorDetail => prefs.getBool(PreferKey.jsErrorDetail) ?? false;
   set jsErrorDetail(bool value) {
-    unawaited(prefs.setBool('jsErrorDetail', value));
+    unawaited(prefs.setBool(PreferKey.jsErrorDetail, value));
   }
 
   /// 发现页是否显示快速滚动条（对应PreferKey.showDiscoveryFastScroller）
@@ -2372,9 +2392,9 @@ class AppConfig {
   /// 是给 RecyclerView 加 FastScroller（常驻的快速拖动把手）；
   /// Flutter 端等价实现 = 常驻 `Scrollbar(thumbVisibility: true)`。
   bool get showDiscoveryFastScroller =>
-      prefs.getBool('showDiscoveryFastScroller') ?? false;
+      prefs.getBool(PreferKey.showDiscoveryFastScroller) ?? false;
   set showDiscoveryFastScroller(bool value) {
-    unawaited(prefs.setBool('showDiscoveryFastScroller', value));
+    unawaited(prefs.setBool(PreferKey.showDiscoveryFastScroller, value));
   }
 
   /// 我的页面移入「更多」的入口 key 集合（对应PreferKey.myMoreItems）
@@ -2395,7 +2415,7 @@ class AppConfig {
   ///
   /// 默认全部展开，故只持久化"已折叠"的分卷；键按 bookUrl 隔离。
   Set<int> getTocFoldedVolumes(String bookUrl) {
-    final raw = prefs.getString('tocFoldedVolumes_$bookUrl');
+    final raw = prefs.getString('${PreferKey.tocFoldedVolumesPrefix}$bookUrl');
     if (raw == null || raw.isEmpty) return const {};
     return raw
         .split(',')
@@ -2408,7 +2428,10 @@ class AppConfig {
   /// 设置目录已折叠的分卷章节索引集合（持久化，键按 bookUrl 隔离）
   Future<void> saveTocFoldedVolumes(String bookUrl, Set<int> volumes) async {
     final sorted = volumes.toList()..sort();
-    await prefs.setString('tocFoldedVolumes_$bookUrl', sorted.join(','));
+    await prefs.setString(
+      '${PreferKey.tocFoldedVolumesPrefix}$bookUrl',
+      sorted.join(','),
+    );
   }
 
   /// 语言变更通知器（用于 MaterialApp 的 locale 属性动态切换）
@@ -2621,9 +2644,7 @@ class AppConfig {
   }
 
   set browserSearchSuggestions(bool value) {
-    unawaited(
-      prefs.setBool(PreferKey.browserSearchSuggestionsMigrated, true),
-    );
+    unawaited(prefs.setBool(PreferKey.browserSearchSuggestionsMigrated, true));
     unawaited(prefs.setBool(PreferKey.browserSearchSuggestions, value));
   }
 
@@ -2638,7 +2659,8 @@ class AppConfig {
   static const Map<String, String> kSearchSuggestionUrls = {
     'baidu': 'https://suggestion.baidu.com/su?wd=%s',
     'bing': 'https://www.bing.com/AS/Suggestions?pt=page.home&mkt=zh-CN&qry=%s',
-    'google': 'https://suggestqueries.google.com/complete/search?client=firefox&q=%s',
+    'google':
+        'https://suggestqueries.google.com/complete/search?client=firefox&q=%s',
     'duckduckgo': 'https://duckduckgo.com/ac/?q=%s&type=list',
     'sogou': 'https://www.sogou.com/sugg/ajaj_json.jsp?key=%s&type=desc',
     'so360': 'https://suggest.so.com/a?type=1&q=%s',
@@ -2687,7 +2709,7 @@ class AppConfig {
   /// 按「最近在前」保存用户输入过的网址或关键词，最多
   /// [kMaxBrowserSearchHistory] 条。由用户在浏览器页点击「清除历史」清空。
   List<String> get browserSearchHistory {
-    final raw = prefs.getString('browserSearchHistory');
+    final raw = prefs.getString(PreferKey.browserSearchHistory);
     if (raw == null || raw.isEmpty) return const [];
     try {
       final list = jsonDecode(raw);
@@ -2702,7 +2724,7 @@ class AppConfig {
   }
 
   set browserSearchHistory(List<String> value) => prefs.setString(
-    'browserSearchHistory',
+    PreferKey.browserSearchHistory,
     jsonEncode(value.take(kMaxBrowserSearchHistory).toList()),
   );
 
@@ -2717,13 +2739,13 @@ class AppConfig {
   /// - 移动端：系统下载目录
   ///
   /// 用户可在「其他设置」中自定义；自定义路径不存在时会自动创建。
-  String? get downloadPath => prefs.getString('downloadPath');
+  String? get downloadPath => prefs.getString(PreferKey.downloadPath);
 
   set downloadPath(String? value) {
     if (value == null || value.isEmpty) {
       unawaited(prefs.remove('downloadPath'));
     } else {
-      unawaited(prefs.setString('downloadPath', value));
+      unawaited(prefs.setString(PreferKey.downloadPath, value));
     }
   }
 

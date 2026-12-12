@@ -606,4 +606,35 @@ class PreferKey {
 
   /// 视频播放设置（对应上游 PreferKey.videoSetting）
   static const String videoSetting = 'videoSetting';
+
+  // ==================== AppConfig 配置 key 单一来源 ====================
+  static const String bookMetadataSync = 'bookMetadataSync';
+  static const String browserSearchHistory = 'browserSearchHistory';
+  static const String changeSourcePinCurrentSource =
+      'changeSourcePinCurrentSource';
+  static const String clickImgWay = 'clickImgWay';
+  static const String contentEditPlainText = 'contentEditPlainText';
+  static const String coverKeepPunctuation = 'coverKeepPunctuation';
+  static const String downloadPath = 'downloadPath';
+  static const String editAutoComplete = 'editAutoComplete';
+  static const String editAutoWrap = 'editAutoWrap';
+  static const String editFontScale = 'editFontScale';
+  static const String editTheme = 'editTheme';
+  static const String editThemeDark = 'editThemeDark';
+  static const String exportBookPath = 'exportBookPath';
+  static const String importBookPath = 'importBookPath';
+  static const String jsErrorDetail = 'jsErrorDetail';
+  static const String longPressSelectParagraph = 'longPressSelectParagraph';
+  static const String mangaLongClickSaveImage = 'mangaLongClickSaveImage';
+  static const String mangaRightToLeft = 'mangaRightToLeft';
+  static const String manualReplaceRule = 'manualReplaceRule';
+  static const String readRecordFixedCard = 'readRecordFixedCard';
+  static const String readRecordSimpleLayout = 'readRecordSimpleLayout';
+  static const String readRecordUseDays = 'readRecordUseDays';
+  static const String recordHttpLog = 'recordHttpLog';
+  static const String showDiscoveryFastScroller = 'showDiscoveryFastScroller';
+  static const String showExploreCategories = 'showExploreCategories';
+  static const String showReadTitleChapterNameOnly =
+      'showReadTitleChapterNameOnly';
+  static const String tocFoldedVolumesPrefix = 'tocFoldedVolumes_';
 }
