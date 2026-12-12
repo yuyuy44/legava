@@ -289,7 +289,8 @@ class _BookFileDropTargetState extends ConsumerState<BookFileDropTarget> {
     }
 
     try {
-      await notifier.loadBooks();
+      // startListening() 的 watch 首帧已经刷新书架；不要再 loadBooks()
+      // 触发第二次全量查询。
       if (!mounted) return;
       _showResultSnackBar(
         imported: imported,

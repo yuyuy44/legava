@@ -17,6 +17,7 @@
 /// 源里普遍用 `b[i] & 0xff` 取值）。
 library;
 
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,7 +55,12 @@ class JsPackages {
   JsPackages._();
 
   /// 已解析的元素注册表（供 Jsoup 的 JS 对象按 id 引用）
-  static final Map<int, html.Element> _elements = {};
+  ///
+  /// 注册表是全局共享的：JS 引擎可能并发求值，某个引擎销毁时不能整体清空，
+  /// 否则会打断其它引擎仍持有的 id。这里改用有上限的 LRU，防止长会话无限增长。
+  static final LinkedHashMap<int, html.Element> _elements =
+      LinkedHashMap<int, html.Element>();
+  static const int _maxRegisteredElements = 4096;
   static int _nextId = 1;
 
   /// 元素所属文档的 baseUri（供 `attr("abs:href")` / `absUrl()` 解析相对地址）
@@ -67,11 +73,24 @@ class JsPackages {
     final id = _nextId++;
     _elements[id] = el;
     if (base.isNotEmpty) _elementBase[id] = base;
+    while (_elements.length > _maxRegisteredElements) {
+      final oldest = _elements.keys.first;
+      _elements.remove(oldest);
+      _elementBase.remove(oldest);
+    }
     return id;
   }
 
-  static html.Element? _get(dynamic id) =>
-      _elements[id is int ? id : int.tryParse(id.toString())];
+  static html.Element? _get(dynamic id) {
+    final key = id is int ? id : int.tryParse(id.toString());
+    if (key == null) return null;
+    final element = _elements[key];
+    if (element == null) return null;
+    // LinkedHashMap 读取不会改变顺序，删除后重插以刷新 LRU。
+    _elements.remove(key);
+    _elements[key] = element;
+    return element;
+  }
 
   /// 取元素对应的 baseUri（没登记过则为空）
   static String _baseOf(dynamic id) {
@@ -83,17 +102,29 @@ class JsPackages {
   /// 位图注册表（供 Android Bitmap 兼容对象按 id 引用）
   ///
   /// 用纯 Dart 的 `image` 包做同步解码/裁剪/合成/编码，避免依赖平台通道。
-  static final Map<int, img.Image> _bitmaps = {};
+  static final LinkedHashMap<int, img.Image> _bitmaps =
+      LinkedHashMap<int, img.Image>();
+  static const int _maxRegisteredBitmaps = 512;
   static int _nextBitmapId = 1;
 
   static int _registerBitmap(img.Image image) {
     final id = _nextBitmapId++;
     _bitmaps[id] = image;
+    while (_bitmaps.length > _maxRegisteredBitmaps) {
+      _bitmaps.remove(_bitmaps.keys.first);
+    }
     return id;
   }
 
-  static img.Image? _bitmap(dynamic id) =>
-      _bitmaps[id is int ? id : int.tryParse(id.toString())];
+  static img.Image? _bitmap(dynamic id) {
+    final key = id is int ? id : int.tryParse(id.toString());
+    if (key == null) return null;
+    final image = _bitmaps[key];
+    if (image == null) return null;
+    _bitmaps.remove(key);
+    _bitmaps[key] = image;
+    return image;
+  }
 
   static List<int> _bytesOf(dynamic value) {
     if (value is List) {

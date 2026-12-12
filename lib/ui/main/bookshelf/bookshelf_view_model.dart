@@ -102,6 +102,9 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// 数据库实时监听订阅（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
   StreamSubscription<List<Book>>? _bookStreamSubscription;
 
+  /// 本地文件存在性检查的代次；新流到达时忽略旧检查的迟到结果。
+  int _fileCheckGeneration = 0;
+
   /// 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
   /// 当数据库中书籍数据变化时自动刷新书架列表
   void startListening() {
@@ -139,6 +142,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// Flutter 优化：书架加载后异步检查本地书籍文件，在书架标识缺失书籍，
   /// 让用户在打开前就能发现文件丢失问题。
   Future<void> _checkLocalBookFiles(List<Book> books) async {
+    final generation = ++_fileCheckGeneration;
     final localBooks = books.where((b) => b.isLocal).toList();
     if (localBooks.isEmpty) {
       if (state.missingFileUrls.isNotEmpty) {
@@ -146,16 +150,23 @@ class BookshelfViewModel extends _$BookshelfViewModel {
       }
       return;
     }
-    final missing = <String>{};
-    for (final book in localBooks) {
-      try {
-        final file = File(book.bookUrl);
-        if (!file.existsSync()) {
-          missing.add(book.bookUrl);
+
+    // 同步磁盘访问会对每本书阻塞 UI；书架书多时改用异步检查。
+    final existence = await Future.wait<bool>(
+      localBooks.map((book) async {
+        try {
+          return await File(book.bookUrl).exists();
+        } catch (_) {
+          return false;
         }
-      } catch (_) {
-        missing.add(book.bookUrl);
-      }
+      }),
+    );
+    // 新一次书架流已经到达，旧检查结果不再代表当前列表。
+    if (generation != _fileCheckGeneration) return;
+
+    final missing = <String>{};
+    for (var i = 0; i < localBooks.length; i++) {
+      if (!existence[i]) missing.add(localBooks[i].bookUrl);
     }
     // 仅在缺失集合变化时更新状态，避免不必要的重建
     if (missing.length != state.missingFileUrls.length ||

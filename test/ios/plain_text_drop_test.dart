@@ -18,6 +18,7 @@ void main() {
     expect(src.contains("mimeType == 'text/uri-list'"), isTrue);
     expect(src.contains('FileDropItem.fileSystem(path: file.path)'), isTrue);
     expect(src.contains('await materialized.dispose()'), isTrue);
+    expect(src.contains('await notifier.loadBooks()'), isFalse);
 
     final shared = File('lib/ui/widget/shared_file_drop_target.dart')
         .readAsStringSync();

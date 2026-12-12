@@ -37,6 +37,9 @@ void main() {
     expect(source.contains('BrowserChromeBar('), isTrue);
     expect(source.contains('_buildNavToolbar'), isFalse);
     expect(source.contains('onUrlSubmitted: _navigateTo'), isTrue);
+    expect(source.contains('ValueNotifier<double> _progress'), isTrue);
+    expect(source.contains('progress: _progress'), isTrue);
+    expect(source.contains('setState(() => _progress'), isFalse);
   });
 
   test('底栏更多菜单可切换移动/桌面网站', () {

@@ -42,8 +42,13 @@ void main() {
       'playMode',
       'playSpeed',
     ]) {
-      expect(src.contains('bool $field;') || src.contains('int $field;') ||
-          src.contains('double $field;'), isTrue, reason: field);
+      expect(
+        src.contains('bool $field;') ||
+            src.contains('int $field;') ||
+            src.contains('double $field;'),
+        isTrue,
+        reason: field,
+      );
       final cap = field[0].toUpperCase() + field.substring(1);
       expect(src.contains('get$cap'), isTrue, reason: 'getter $field');
       expect(src.contains('set$cap'), isTrue, reason: 'setter $field');
@@ -104,7 +109,16 @@ void main() {
       'update_book_info_toc_submitted',
       'create_book_update_task',
     ];
-    for (final locale in ['zh', 'en', 'zh_TW', 'zh_HK', 'ja', 'pt', 'es', 'vi']) {
+    for (final locale in [
+      'zh',
+      'en',
+      'zh_TW',
+      'zh_HK',
+      'ja',
+      'pt',
+      'es',
+      'vi',
+    ]) {
       final data = jsonDecode(
         File('assets/i18n/$locale.json').readAsStringSync(),
       ) as Map<String, dynamic>;
@@ -112,5 +126,19 @@ void main() {
         expect(data[key], isA<String>(), reason: '$locale/$key');
       }
     }
+  });
+  test('书架本地文件检查异步化并忽略过期结果', () {
+    final src = File('lib/ui/main/bookshelf/bookshelf_view_model.dart')
+        .readAsStringSync();
+    final start = src.indexOf('Future<void> _checkLocalBookFiles');
+    final nextMethod = src.indexOf('\n  Future<void> ', start + 10);
+    final section = nextMethod < 0
+        ? src.substring(start)
+        : src.substring(start, nextMethod);
+    expect(section.contains('existsSync()'), isFalse);
+    expect(section.contains('File(book.bookUrl).exists()'), isTrue);
+    expect(section.contains('Future.wait<bool>'), isTrue);
+    expect(section.contains('_fileCheckGeneration'), isTrue);
+    expect(section.contains('generation != _fileCheckGeneration'), isTrue);
   });
 }

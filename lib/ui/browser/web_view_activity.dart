@@ -92,7 +92,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
 
   final _history = WebViewHistoryTracker();
   bool _webViewReady = false;
-  double _progress = 0;
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
+  bool _isLoading = false;
 
   String _currentUrl = '';
   bool _isCloudflareChallenge = false; // 标记是否是 Cloudflare 挑战
@@ -124,6 +125,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     // Windows 端会抛
     // "A WindowsInAppWebViewController was used after being disposed"。
     _controller = null;
+    _progress.dispose();
     super.dispose();
   }
 
@@ -151,13 +153,17 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           if (!mounted) return;
           setState(() {
             _currentUrl = url;
-            _progress = 0;
+            _isLoading = true;
           });
+          _progress.value = 0;
         },
         onPageFinished: (url) async {
           _history.onPageFinished(url);
           if (!mounted) return;
-          setState(() => _progress = 1.0);
+          _progress.value = 1.0;
+          if (_isLoading) {
+            setState(() => _isLoading = false);
+          }
 
           // 1. 更新页面标题（对应原项目 Line 294-299）
           try {
@@ -240,7 +246,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         },
         onProgress: (progress) {
           if (!mounted) return;
-          setState(() => _progress = progress / 100);
+          _progress.value = progress / 100;
           if (progress >= 100) unawaited(_updateNavState());
         },
         onNavigationRequest: _handleNavigationRequest,
@@ -587,8 +593,13 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           children: [
             Column(
               children: [
-                // 进度条
-                if (_progress < 1.0) LinearProgressIndicator(value: _progress),
+                // 进度条：只重建这一行，不重建 AppBar / 菜单 / 底栏。
+                ValueListenableBuilder<double>(
+                  valueListenable: _progress,
+                  builder: (context, progress, _) => progress < 1.0
+                      ? LinearProgressIndicator(value: progress)
+                      : const SizedBox.shrink(),
+                ),
 
                 // WebView
                 Expanded(
@@ -607,7 +618,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           url: _currentUrl.isNotEmpty ? _currentUrl : widget.url,
           canGoBack: _canGoBack,
           canGoForward: _canGoForward,
-          isLoading: _progress < 1.0,
+          progress: _progress,
+          isLoading: _isLoading,
           onBack: _goBack,
           onForward: _goForward,
           onReload: () => unawaited(_controller?.reload()),
