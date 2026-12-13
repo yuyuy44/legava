@@ -45,7 +45,7 @@ final class BookshelfManageViewModelProvider
 }
 
 String _$bookshelfManageViewModelHash() =>
-    r'14f4feadfa23ad2f8095fe763dd968cbb00fa0d1';
+    r'a0485317ad6f8548ec75e1c07ba6711ae0fa5560';
 
 /// 书架管理 Notifier（对应原项目 BookshelfManageViewModel）
 
