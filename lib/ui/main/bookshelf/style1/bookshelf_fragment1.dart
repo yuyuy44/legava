@@ -18,7 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'package:file_drop/file_selector.dart';
-import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/bookshelf_book.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -96,7 +96,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   // ==================== 过滤缓存（Flutter 优化）====================
   // 避免每次 build() 对每个分组重复执行 O(M) 过滤+映射（N 分组 = O(N×M)）
   // 原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存
-  List<Book>? _cacheBooksRef;
+  List<BookshelfBook>? _cacheBooksRef;
   Set<String>? _cacheMissingFileUrlsRef;
   List<BookGroup>? _cacheGroupsRef;
   final Map<int, List<BookItem>> _filterCache = {};
@@ -589,7 +589,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
   List<BookItem> _filterBooksByGroup(
-    List<Book> allBooks,
+    List<BookshelfBook> allBooks,
     int groupId, {
     Set<String>? missingFileUrls,
   }) {
@@ -606,7 +606,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       if (cached != null) return cached;
     }
 
-    List<Book> filtered;
+    List<BookshelfBook> filtered;
     if (groupId == BookGroup.idAll) {
       // 全部分组，显示所有书籍
       filtered = allBooks;

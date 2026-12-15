@@ -24,6 +24,7 @@ import 'dart:async';
 
 import 'package:file_drop/file_selector.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/bookshelf_book.dart';
 import 'package:legava/data/entities/book_group.dart';
 import 'package:legava/data/app_database.dart';
 import 'package:legava/helpers/config/app_config.dart';
@@ -124,7 +125,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   // ==================== 过滤缓存（Flutter 优化）====================
   // 避免每次 build() 重复执行 O(M) 过滤+映射
   // 原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存
-  List<Book>? _cacheBooksRef;
+  List<BookshelfBook>? _cacheBooksRef;
   Set<String>? _cacheMissingFileUrlsRef;
   int _cacheGroupId = BookGroup.idRoot;
   List<BookItem>? _cacheCurrentBooks;
@@ -344,7 +345,7 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 将 Book 列表映射为 BookItem 列表
   List<BookItem> _mapBooks(
-    Iterable<Book> books, {
+    Iterable<BookshelfBook> books, {
     Set<String>? missingFileUrls,
   }) {
     return books

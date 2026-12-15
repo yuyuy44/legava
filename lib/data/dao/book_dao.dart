@@ -303,36 +303,58 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   ///
   /// `has_user_group` 用「所有用户分组 ID 之和 & group」计算：分组掩码是
   /// 用 `or` 累积的，求和后做位与仍能正确判断是否命中任一用户分组。
-  Stream<List<BookshelfBook>> flowBookshelfBooks() {
-    final query = customSelect(
+  static const String _bookshelfBooksSelect =
       'SELECT book_url, origin, name, author, cover_url, custom_cover_url, '
-      'type, `group`, '
+      'persisted_cover_url, type, `group`, '
       '((SELECT coalesce(sum(group_id), 0) FROM book_groups WHERE group_id > 0) '
       "& `group`) != 0 AS hasUserGroup, "
-      'latest_chapter_time, dur_chapter_time, `order` '
-      'FROM books WHERE type & ${BookType.notShelf} = 0',
+      'latest_chapter_time, dur_chapter_time, last_check_count, '
+      'total_chapter_num, dur_chapter_title, latest_chapter_title, '
+      'dur_chapter_index, dur_chapter_pos, read_config, `order` '
+      'FROM books WHERE type & ${BookType.notShelf} = 0';
+
+  BookshelfBook _mapBookshelfBook(QueryRow row) => BookshelfBook(
+    bookUrl: row.read<String>('book_url'),
+    origin: row.read<String>('origin'),
+    name: row.read<String>('name'),
+    author: row.read<String>('author'),
+    coverUrl: row.read<String?>('cover_url'),
+    customCoverUrl: row.read<String?>('custom_cover_url'),
+    persistedCoverUrl: row.read<String?>('persisted_cover_url'),
+    durChapterTitle: row.read<String?>('dur_chapter_title'),
+    latestChapterTitle: row.read<String?>('latest_chapter_title'),
+    lastCheckCount: row.read<int>('last_check_count'),
+    totalChapterNum: row.read<int>('total_chapter_num'),
+    durChapterIndex: row.read<int>('dur_chapter_index'),
+    durChapterPos: row.read<int>('dur_chapter_pos'),
+    readConfigRaw: row.read<String?>('read_config'),
+    type: row.read<int>('type'),
+    group: row.read<int>('group'),
+    hasUserGroup: row.read<int>('hasUserGroup') != 0,
+    latestChapterTime: row.read<int>('latest_chapter_time'),
+    durChapterTime: row.read<int>('dur_chapter_time'),
+    order: row.read<int>('order'),
+  );
+
+  /// 书架列表专用的精简查询（对应原项目 `flowBookshelfBooks`）
+  ///
+  /// 只取书架真正用到的字段。整行 `BOOKS` 有 50+ 字段（含 `info_html`、
+  /// `toc_url` 等大文本），书架几百本书时整行查询会带来大量无谓的传输与
+  /// 反序列化开销。
+  Stream<List<BookshelfBook>> flowBookshelfBooks() {
+    return customSelect(
+      _bookshelfBooksSelect,
       readsFrom: {books, bookGroups},
-    );
-    return query.watch().map(
-      (rows) => rows
-          .map(
-            (row) => BookshelfBook(
-              bookUrl: row.read<String>('book_url'),
-              origin: row.read<String>('origin'),
-              name: row.read<String>('name'),
-              author: row.read<String>('author'),
-              coverUrl: row.read<String?>('cover_url'),
-              customCoverUrl: row.read<String?>('custom_cover_url'),
-              type: row.read<int>('type'),
-              group: row.read<int>('group'),
-              hasUserGroup: row.read<int>('hasUserGroup') != 0,
-              latestChapterTime: row.read<int>('latest_chapter_time'),
-              durChapterTime: row.read<int>('dur_chapter_time'),
-              order: row.read<int>('order'),
-            ),
-          )
-          .toList(),
-    );
+    ).watch().map((rows) => rows.map(_mapBookshelfBook).toList());
+  }
+
+  /// 一次性读取书架精简列表（供显式刷新使用）。
+  Future<List<BookshelfBook>> getBookshelfBooks() async {
+    final rows = await customSelect(
+      _bookshelfBooksSelect,
+      readsFrom: {books, bookGroups},
+    ).get();
+    return rows.map(_mapBookshelfBook).toList();
   }
 
   Stream<List<b.Book>> flowByGroup(int groupId) {

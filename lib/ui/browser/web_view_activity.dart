@@ -695,25 +695,26 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   bool _canGoBack = false;
   bool _canGoForward = false;
 
+  /// 只做一次平台查询，结果同时更新前进/后退按钮状态。
   Future<void> _updateNavState() async {
     final controller = _controller;
     if (controller == null) return;
     final back = await controller.canGoBack();
     final forward = await controller.canGoForward();
     if (!mounted) return;
-    setState(() {
-      _canGoBack = back;
-      _canGoForward = forward;
-    });
+    if (_canGoBack != back || _canGoForward != forward) {
+      setState(() {
+        _canGoBack = back;
+        _canGoForward = forward;
+      });
+    }
   }
 
   Future<void> _goForward() async {
     final controller = _controller;
-    if (controller == null) return;
-    if (await controller.canGoForward()) {
-      await controller.goForward();
-      await _updateNavState();
-    }
+    if (controller == null || !_canGoForward) return;
+    await controller.goForward();
+    await _updateNavState();
   }
 
   /// 历史记录（自建历史列表，替代旧插件的 getCopyBackForwardList）
@@ -751,21 +752,20 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   /// 返回上一页（仅回退 WebView 历史，不退出页面）
   ///
   /// 与「关闭」区分：关闭是完全退出页面，不回退历史。
-  Future<void> _goBack() async {
+  Future<void> _goBack({bool showUnavailableToast = true}) async {
     final controller = _controller;
-    if (controller == null) return;
-    if (await controller.canGoBack()) {
-      await controller.goBack();
-      await _updateNavState();
+    if (controller == null || !_canGoBack) {
+      if (showUnavailableToast && mounted) {
+        AppToast.show(
+          context,
+          'no_prev_page'.getString(context),
+          bottomMargin: 56,
+        );
+      }
       return;
     }
-    if (mounted) {
-      AppToast.show(
-        context,
-        'no_prev_page'.getString(context),
-        bottomMargin: 56,
-      );
-    }
+    await controller.goBack();
+    await _updateNavState();
   }
 
   /// 处理返回按钮（对应原项目 onBackPressedDispatcher Line 81-96）
@@ -776,13 +776,10 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       return;
     }
 
-    // 2. 如果 WebView 可以后退，则后退（对应原项目 Line 85-89）
-    if (_controller != null) {
-      final canGoBack = await _controller!.canGoBack();
-      if (canGoBack) {
-        unawaited(_controller!.goBack());
-        return;
-      }
+    // 2. 复用已同步的导航状态；不必再查一次 canGoBack。
+    if (_canGoBack) {
+      await _goBack(showUnavailableToast: false);
+      return;
     }
 
     // 3. 关闭页面

@@ -127,6 +127,21 @@ void main() {
       }
     }
   });
+  test('书架状态使用精简查询，写回仍回读完整实体', () {
+    final vm = File('lib/ui/main/bookshelf/bookshelf_view_model.dart')
+        .readAsStringSync();
+    expect(vm.contains('final List<BookshelfBook> books;'), isTrue);
+    expect(vm.contains('_books.watchBookshelfBooks()'), isTrue);
+    expect(vm.contains('_books.getBookshelfBooks()'), isTrue);
+    expect(vm.contains('List<BookshelfBook> books,'), isTrue);
+
+    final style2 = File('lib/ui/main/bookshelf/style2/bookshelf_fragment2.dart')
+        .readAsStringSync();
+    final start = style2.indexOf('Future<void> _updateBookOrder');
+    final section = style2.substring(start);
+    expect(section.contains('getBooksByBookUrls'), isTrue);
+  });
+
   test('书架本地文件检查异步化并忽略过期结果', () {
     final src = File('lib/ui/main/bookshelf/bookshelf_view_model.dart')
         .readAsStringSync();

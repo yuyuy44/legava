@@ -16,6 +16,7 @@ import 'package:legava/helpers/http/unified_http.dart';
 import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/repository/book_source_repository.dart';
 import 'package:legava/data/entities/book.dart';
+import 'package:legava/data/entities/bookshelf_book.dart';
 import 'package:legava/data/entities/book_source.dart'; // BookSource
 import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志兼容层）
 import 'package:legava/utils/string_extensions.dart'; // cnCompare
@@ -33,7 +34,7 @@ part 'bookshelf_view_model.g.dart';
 
 /// 书架状态
 class BookshelfState {
-  final List<Book> books;
+  final List<BookshelfBook> books;
   final bool isLoading;
   final String? error;
   final int addBookProgress; // -1 表示未在进行中，>=0 表示进度
@@ -54,7 +55,7 @@ class BookshelfState {
   });
 
   BookshelfState copyWith({
-    List<Book>? books,
+    List<BookshelfBook>? books,
     bool? isLoading,
     String? error,
     int? addBookProgress,
@@ -100,7 +101,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   bool _needsReload = false;
 
   /// 数据库实时监听订阅（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
-  StreamSubscription<List<Book>>? _bookStreamSubscription;
+  StreamSubscription<List<BookshelfBook>>? _bookStreamSubscription;
 
   /// 本地文件存在性检查的代次；新流到达时忽略旧检查的迟到结果。
   int _fileCheckGeneration = 0;
@@ -115,7 +116,9 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     // 之前 groupId == -1（全部）直接 `watchAll()` → `flowAll()` 没有这层过滤，
     // 于是「发现页点开阅读但没加入书架」的书会出现在书架里，
     // 直到下次启动 `deleteNotShelfBook()` 清掉临时书籍才消失。
-    final stream = _books.watchByGroup(groupId);
+    // 精简查询只读书架展示字段；分组过滤由 UI 层按 group/type 完成，
+    // 避免每次切换分组都重新订阅流式查询。
+    final stream = _books.watchBookshelfBooks();
     _bookStreamSubscription = stream.listen((books) async {
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
@@ -141,7 +144,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// 原项目书架不检查文件存在性，仅在打开阅读时检查。
   /// Flutter 优化：书架加载后异步检查本地书籍文件，在书架标识缺失书籍，
   /// 让用户在打开前就能发现文件丢失问题。
-  Future<void> _checkLocalBookFiles(List<Book> books) async {
+  Future<void> _checkLocalBookFiles(List<BookshelfBook> books) async {
     final generation = ++_fileCheckGeneration;
     final localBooks = books.where((b) => b.isLocal).toList();
     if (localBooks.isEmpty) {
@@ -204,8 +207,12 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// 3 - 按 order 升序（手动排序）
   /// 4 - 综合排序（降序）
   /// 5 - 按作者排序（升序）
-  List<Book> _sortBooks(List<Book> books, int bookSort, bool ascending) {
-    final sortedBooks = List<Book>.from(books);
+  List<BookshelfBook> _sortBooks(
+    List<BookshelfBook> books,
+    int bookSort,
+    bool ascending,
+  ) {
+    final sortedBooks = List<BookshelfBook>.from(books);
 
     switch (bookSort) {
       case 0: // 最近阅读（按 durChapterTime 降序）
@@ -261,7 +268,7 @@ class BookshelfViewModel extends _$BookshelfViewModel {
     try {
       // 根据分组获取书籍（使用一次性查询，避免 Stream.first 可能的卡死问题）
       final groupId = state.groupId;
-      final books = await _books.getByGroup(groupId);
+      final books = await _books.getBookshelfBooks();
 
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);

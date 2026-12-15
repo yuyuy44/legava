@@ -112,6 +112,35 @@ void main() {
     expect(result.author, equals(book.author));
   });
 
+  test('getBookshelfBooks returns fields required by shelf UI', () async {
+    final book = _createBook(
+      name: '精简书架',
+      author: '作者',
+      type: BookType.local,
+      group: 1,
+      durChapterIndex: 3,
+      durChapterPos: 12,
+      totalChapterNum: 100,
+      lastCheckCount: 4,
+      durChapterTitle: '当前章',
+      latestChapterTitle: '最新章',
+    );
+    book.persistedCoverUrl = '/tmp/persisted.jpg';
+    await bookDao.insertBook(book: book);
+
+    final rows = await bookDao.getBookshelfBooks();
+    final row = rows.singleWhere((item) => item.bookUrl == book.bookUrl);
+    expect(row.name, '精简书架');
+    expect(row.durChapterIndex, 3);
+    expect(row.durChapterPos, 12);
+    expect(row.totalChapterNum, 100);
+    expect(row.lastCheckCount, 4);
+    expect(row.durChapterTitle, '当前章');
+    expect(row.latestChapterTitle, '最新章');
+    expect(row.getDisplayCover(), '/tmp/persisted.jpg');
+    expect(row.isLocal, isTrue);
+  });
+
   test('insertBook inserts a list of books', () async {
     final books = [
       _createBook(name: 'Book A'),

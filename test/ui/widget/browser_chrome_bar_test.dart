@@ -40,6 +40,18 @@ void main() {
     expect(source.contains('ValueNotifier<double> _progress'), isTrue);
     expect(source.contains('progress: _progress'), isTrue);
     expect(source.contains('setState(() => _progress'), isFalse);
+    final updateStart = source.indexOf('Future<void> _updateNavState()');
+    final updateEnd = source.indexOf('Future<void> _goForward()', updateStart);
+    final update = source.substring(updateStart, updateEnd);
+    expect(update.contains('canGoBack()'), isTrue);
+    expect(update.contains('canGoForward()'), isTrue);
+
+    final navStart = source.indexOf('Future<void> _goForward()');
+    final navEnd = source.indexOf('Future<void> _showHistory(', navStart);
+    final nav = source.substring(navStart, navEnd);
+    expect(nav.contains('canGoBack()'), isFalse);
+    expect(nav.contains('canGoForward()'), isFalse);
+    expect(nav.contains('_updateNavState()'), isTrue);
   });
 
   test('底栏更多菜单可切换移动/桌面网站', () {

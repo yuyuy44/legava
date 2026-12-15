@@ -22,6 +22,8 @@
 /// 异常约定：不吞异常，交由调用方（ViewModel）转成用户可见文案。
 library;
 
+import '../entities/bookshelf_book.dart';
+
 import 'dart:async';
 
 import 'package:legava/data/app_database.dart';
@@ -45,7 +47,14 @@ class BookRepository {
   /// 监听全部书籍
   Stream<List<Book>> watchAll() => _books.flowAll();
 
-  /// 监听指定分组的书籍
+  /// 监听书架精简列表（UI 只展示封面/进度等字段）
+  Stream<List<BookshelfBook>> watchBookshelfBooks() =>
+      _books.flowBookshelfBooks();
+
+  /// 一次性读取书架精简列表
+  Future<List<BookshelfBook>> getBookshelfBooks() => _books.getBookshelfBooks();
+
+  /// 监听指定分组的书籍（完整实体，供需要复杂字段的业务使用）
   Stream<List<Book>> watchByGroup(int groupId) => _books.flowByGroup(groupId);
 
   /// 监听关键字搜索结果
@@ -262,11 +271,7 @@ class BookRepository {
       try {
         final source = await appDb.bookSourceDao.getBookSource(book.origin);
         if (!SourceCallBack.isEnabled(source)) continue;
-        SourceCallBack.callBackBook(
-          event: event,
-          source: source,
-          book: book,
-        );
+        SourceCallBack.callBackBook(event: event, source: source, book: book);
       } catch (_) {
         // 书源不存在或查询失败：事件通知失败不影响书架操作
       }
