@@ -224,47 +224,60 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                   // 原项目：作者在左侧，最后更新时间在右侧，同一行
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.person_outline,
-                          size: 14,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            book.author,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                    // 紧凑模式一行放作者/进度/时间；窄屏按优先级放弃时间，
+                    // 其余文本用 Flexible 收缩，避免长章节名顶爆 Row。
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final showTime =
+                            showLastUpdateTime &&
+                            book.latestChapterTime > 0 &&
+                            constraints.maxWidth >= 220;
+                        final secondaryColor = Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant;
+                        return Row(
+                          children: [
+                            Icon(
+                              Icons.person_outline,
+                              size: 14,
+                              color: secondaryColor,
                             ),
-                          ),
-                        ),
-                        if (widget.compact && readProgress.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            '• $readProgress',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
+                            const SizedBox(width: 4),
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryColor,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                        if (showLastUpdateTime &&
-                            book.latestChapterTime > 0) ...[
-                          const SizedBox(width: 8),
-                          _buildLastUpdateTime(book.latestChapterTime),
-                        ],
-                      ],
+                            if (widget.compact && readProgress.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Flexible(
+                                flex: 3,
+                                fit: FlexFit.loose,
+                                child: Text(
+                                  '• $readProgress',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: secondaryColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (showTime) ...[
+                              const SizedBox(width: 8),
+                              _buildLastUpdateTime(book.latestChapterTime),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                   // 阅读进度（紧凑模式已并入作者行，不再单独占一行）

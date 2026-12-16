@@ -1380,71 +1380,84 @@ class _ReadMenuState extends State<ReadMenu>
   /// 底部4按钮（换源在顶部工具栏作为直接图标按钮）
   Widget _buildFunctionButtons(BuildContext context, bool isEInkMode) {
     final textColor = isEInkMode ? Colors.black : _textColor;
-    // weight 比例 1:2:2:2:1（间隔:按钮:间隔:按钮:间隔:按钮:间隔:按钮:间隔）
-    return Row(
-      children: [
-        // 左侧间距（weight=1）
-        const Expanded(child: SizedBox()),
-        // 目录按钮
-        _buildMenuButton(
-          icon: Icons.list,
-          label: 'chapter_list'.getString(context),
-          onPressed: widget.onCatalog,
-          textColor: textColor,
-        ),
-        // 按钮间间距（weight=2）
-        const Expanded(flex: 2, child: SizedBox()),
-        // 朗读按钮
-        _buildMenuButton(
-          icon: Icons.volume_up,
-          label: 'read_aloud'.getString(context),
-          onPressed: widget.onReadAloud,
-          onLongPress: widget.onReadAloudLongPress,
-          textColor: textColor,
-        ),
-        const Expanded(flex: 2, child: SizedBox()),
-        // 界面按钮
-        _buildMenuButton(
-          icon: Icons.text_fields,
-          label: 'interface_setting'.getString(context),
-          onPressed: widget.onInterfaceSettings,
-          textColor: textColor,
-        ),
-        const Expanded(flex: 2, child: SizedBox()),
-        // 设置按钮
-        _buildMenuButton(
-          icon: Icons.settings,
-          label: 'setting'.getString(context),
-          onPressed: widget.onMoreSettings,
-          textColor: textColor,
-        ),
-        // 备忘按钮（对应ll_memo，位于 ll_setting 之后）
-        //
-        // 默认 `visibility="gone"`，由 ReadMenu.kt:370-371 按
-        // `showBookMemo` 开关切换，默认 false。
-        if (AppConfig.instance.showBookMemo) ...[
-          const Expanded(flex: 2, child: SizedBox()),
-          _buildMenuButton(
-            icon: Icons.sticky_note_2_outlined,
-            label: 'book_memo'.getString(context),
-            onPressed: widget.onBookMemo,
-            textColor: textColor,
-          ),
-        ],
-        // 书源自定义按钮（对应ReadMenu.tvCustomBtn，长按另发事件）
-        if (widget.hasCustomButton) ...[
-          const Expanded(flex: 2, child: SizedBox()),
-          _buildMenuButton(
-            icon: Icons.extension,
-            label: 'custom_button'.getString(context),
-            onPressed: widget.onCustomButton,
-            onLongPress: widget.onCustomButtonLongPress,
-            textColor: textColor,
-          ),
-        ],
-        // 右侧间距（weight=1）
-        const Expanded(child: SizedBox()),
-      ],
+    final showMemo = AppConfig.instance.showBookMemo;
+    final showCustom = widget.hasCustomButton;
+    final buttonCount = 4 + (showMemo ? 1 : 0) + (showCustom ? 1 : 0);
+
+    // 固定 60dp 时 6 个按钮在 iPhone SE / 横屏必然溢出；这里按可用宽度
+    // 动态分配，每个按钮至少留出 44dp 的可点击区域。
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final buttonWidth = (constraints.maxWidth / buttonCount)
+            .clamp(44.0, 80.0)
+            .toDouble();
+        final gap = buttonCount > 4 ? 2.0 : 8.0;
+
+        Widget button({
+          required IconData icon,
+          required String label,
+          required VoidCallback? onPressed,
+          VoidCallback? onLongPress,
+        }) {
+          return SizedBox(
+            width: buttonWidth,
+            child: _buildMenuButton(
+              icon: icon,
+              label: label,
+              onPressed: onPressed,
+              onLongPress: onLongPress,
+              textColor: textColor,
+            ),
+          );
+        }
+
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            button(
+              icon: Icons.list,
+              label: 'chapter_list'.getString(context),
+              onPressed: widget.onCatalog,
+            ),
+            SizedBox(width: gap),
+            button(
+              icon: Icons.volume_up,
+              label: 'read_aloud'.getString(context),
+              onPressed: widget.onReadAloud,
+              onLongPress: widget.onReadAloudLongPress,
+            ),
+            SizedBox(width: gap),
+            button(
+              icon: Icons.text_fields,
+              label: 'interface_setting'.getString(context),
+              onPressed: widget.onInterfaceSettings,
+            ),
+            SizedBox(width: gap),
+            button(
+              icon: Icons.settings,
+              label: 'setting'.getString(context),
+              onPressed: widget.onMoreSettings,
+            ),
+            if (showMemo) ...[
+              SizedBox(width: gap),
+              button(
+                icon: Icons.sticky_note_2_outlined,
+                label: 'book_memo'.getString(context),
+                onPressed: widget.onBookMemo,
+              ),
+            ],
+            if (showCustom) ...[
+              SizedBox(width: gap),
+              button(
+                icon: Icons.extension,
+                label: 'custom_button'.getString(context),
+                onPressed: widget.onCustomButton,
+                onLongPress: widget.onCustomButtonLongPress,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -1458,7 +1471,7 @@ class _ReadMenuState extends State<ReadMenu>
     required Color textColor,
   }) {
     return SizedBox(
-      width: 60,
+      width: double.infinity,
       child: InkWell(
         onTap: onPressed,
         onLongPress: onLongPress,

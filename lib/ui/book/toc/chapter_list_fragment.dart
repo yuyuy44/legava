@@ -240,53 +240,61 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
               // 空目录时给出明确图示与文案，体验优于一片空白，
               // 属合理且更优的增强，不必强制对齐原项目。
               ? _buildEmptyView(context)
-              : SuperListView.builder(
-                  listController: _listController,
+              : Scrollbar(
                   controller: _scrollController,
-                  itemCount: chapters.length,
-                  addAutomaticKeepAlives: false,
-                  itemBuilder: (context, index) {
-                    final chapter = chapters[index];
-                    final isCurrent = chapter.index == currentChapterIndex;
-                    final hasCache = _isChapterCached(
-                      chapter,
-                      isLocalBook,
-                      cacheFileNames,
-                    );
-                    // Get display title (corresponds to ChapterListAdapter.getDisplayTitle)
-                    final displayTitle =
-                        displayTitleMap[chapter.title] ?? chapter.title;
+                  // Windows 桌面常驻滚动位置；移动端保持系统默认（滚动时出现）。
+                  thumbVisibility:
+                      Theme.of(context).platform == TargetPlatform.windows,
+                  child: SuperListView.builder(
+                    listController: _listController,
+                    controller: _scrollController,
+                    itemCount: chapters.length,
+                    addAutomaticKeepAlives: false,
+                    itemBuilder: (context, index) {
+                      final chapter = chapters[index];
+                      final isCurrent = chapter.index == currentChapterIndex;
+                      final hasCache = _isChapterCached(
+                        chapter,
+                        isLocalBook,
+                        cacheFileNames,
+                      );
+                      // Get display title (corresponds to ChapterListAdapter.getDisplayTitle)
+                      final displayTitle =
+                          displayTitleMap[chapter.title] ?? chapter.title;
 
-                    return ChapterListAdapter(
-                      chapter: chapter,
-                      isCurrentChapter: isCurrent,
-                      hasCache: hasCache,
-                      displayTitle: displayTitle,
-                      searchKey: tocState.searchKey,
-                      isFolded:
-                          chapter.isVolume &&
-                          tocState.foldedVolumes.contains(chapter.index),
-                      onToggleFold: chapter.isVolume
-                          ? () {
-                              unawaited(
-                                ref
-                                    .read(tocProvider(widget.bookUrl).notifier)
-                                    .toggleVolumeFold(chapter.index),
-                              );
-                            }
-                          : null,
-                      onTap: () => _openChapter(chapter, currentChapterIndex),
-                      onLongPress: () {
-                        // Show chapter title (corresponds to longToastOnUi L182-187)
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(displayTitle),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                      return ChapterListAdapter(
+                        chapter: chapter,
+                        isCurrentChapter: isCurrent,
+                        hasCache: hasCache,
+                        displayTitle: displayTitle,
+                        searchKey: tocState.searchKey,
+                        isFolded:
+                            chapter.isVolume &&
+                            tocState.foldedVolumes.contains(chapter.index),
+                        onToggleFold: chapter.isVolume
+                            ? () {
+                                unawaited(
+                                  ref
+                                      .read(
+                                        tocProvider(widget.bookUrl).notifier,
+                                      )
+                                      .toggleVolumeFold(chapter.index),
+                                );
+                              }
+                            : null,
+                        onTap: () => _openChapter(chapter, currentChapterIndex),
+                        onLongPress: () {
+                          // Show chapter title (corresponds to longToastOnUi L182-187)
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(displayTitle),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
                 ),
         ),
         // Bottom info bar (corresponds to fragment_chapter_list.xml ll_chapter_base_info)
