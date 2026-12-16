@@ -85,6 +85,7 @@ HighlightStyle buildHighlightStyleFromForm({
   required String fontPath,
   double? fontSize,
   double? letterSpacing,
+  double? horizontalPadding,
 }) => HighlightStyle(
   fill: fill,
   fillShape: fillShape,
@@ -108,6 +109,7 @@ HighlightStyle buildHighlightStyleFromForm({
   pillPaddingScale: pillPaddingScale,
   fontSize: fontSize,
   letterSpacing: letterSpacing,
+  horizontalPadding: horizontalPadding,
 );
 
 class _HighlightRuleEditDialogState
@@ -142,6 +144,7 @@ class _HighlightRuleEditDialogState
   late String _fontPath;
   late double? _fontSize;
   late double? _letterSpacing;
+  late double? _horizontalPadding;
 
   String? _error;
 
@@ -193,6 +196,7 @@ class _HighlightRuleEditDialogState
     // null 表示跟随全局阅读设置（与上游 `copy(fontSize = null)` 的"默认"一致）
     _fontSize = s.fontSize;
     _letterSpacing = s.letterSpacing;
+    _horizontalPadding = s.horizontalPadding;
   }
 
   @override
@@ -255,6 +259,7 @@ class _HighlightRuleEditDialogState
         fontPath: _fontPath,
         fontSize: _fontSize,
         letterSpacing: _letterSpacing,
+        horizontalPadding: _horizontalPadding,
       ),
     );
     return rule;
@@ -411,6 +416,12 @@ class _HighlightRuleEditDialogState
               value: _letterSpacing,
               format: (v) => '${(v * 100).round()}%',
               onTap: _showLetterSpacingPicker,
+            ),
+            _buildMetricTile(
+              label: AppI18n.t('highlight_horizontal_padding'),
+              value: _horizontalPadding,
+              format: (v) => '${v.round()} dp',
+              onTap: _showHorizontalPaddingPicker,
             ),
 
             // 填充预览：直接看效果，不用保存后进书里看
@@ -672,6 +683,18 @@ class _HighlightRuleEditDialogState
         .show((v) => setState(() => _letterSpacing = v / 100.0));
   }
 
+  /// 独立左右边距（对应上游 tvHighlightHorizontalPadding）
+  void _showHorizontalPaddingPicker() {
+    NumberPickerDialog(context)
+        .setMinValue(0)
+        .setMaxValue(64)
+        .setValue((_horizontalPadding ?? 0).round())
+        .setCustomButton(AppI18n.t('btn_default_s'), () {
+          setState(() => _horizontalPadding = null);
+        })
+        .show((v) => setState(() => _horizontalPadding = v.toDouble()));
+  }
+
   /// 应用选中的字体（供 [_FontSelectCallback] 调用）
   ///
   /// 单独开一个公开方法，避免在类外访问 protected 的 [setState]。
@@ -824,6 +847,7 @@ class _HighlightRuleEditDialogState
       shadow: _shadow
           ? HighlightShadow(radius: _shadowRadius, dx: _shadowDx, dy: _shadowDy)
           : null,
+      horizontalPadding: _horizontalPadding,
       fontPath: _fontPath,
       fontSize: _fontSize,
       letterSpacing: _letterSpacing,
@@ -975,6 +999,7 @@ class _FillPreviewPainter extends CustomPainter {
         fill: style.fill,
         shape: shape,
         pillPaddingScale: style.resolvedPillPaddingScale,
+        horizontalPadding: style.resolvedHorizontalPadding,
         density: 1.0,
         inkTop: baseline - textSize * 0.5,
         inkBottom: baseline + textSize * 0.5,

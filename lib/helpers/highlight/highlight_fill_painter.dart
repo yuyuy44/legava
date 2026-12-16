@@ -29,6 +29,7 @@ class HighlightFillPainter {
     required int fill,
     required HighlightFillShape shape,
     required double pillPaddingScale,
+    double? horizontalPadding,
     required double density,
     required double inkTop,
     required double inkBottom,
@@ -36,7 +37,61 @@ class HighlightFillPainter {
     required List<double> charRights,
     List<({double start, double end})> nonTextColumns = const [],
   }) {
-    final rect = ui.Rect.fromLTRB(left, top, right, bottom);
+    final radiusY = (bottom - top) / 2;
+    final pillPadding = radiusY * pillPaddingScale;
+    final requested = horizontalPadding == null
+        ? null
+        : horizontalPadding * density;
+
+    // 显式左右边距按字形/字盒范围计算，对所有填充形状统一生效；
+    // null 时完全保留旧版按 pillPaddingScale 外扩的行为。
+    var fillLeft = left;
+    var fillRight = right;
+    if (requested != null && charLefts.isNotEmpty && charRights.isNotEmpty) {
+      final inkLeft = charLefts.reduce(math.min);
+      final inkRight = charRights.reduce(math.max);
+      var clearance = requested;
+      if (shape == HighlightFillShape.pill) {
+        clearance = math.max(clearance, pillPadding - (inkRight - inkLeft) / 2);
+        clearance = math.max(
+          clearance,
+          HighlightGeometry.pillClearance(
+            pillPadding,
+            inkTop,
+            inkBottom,
+            top,
+            bottom,
+            1 * density,
+          ),
+        );
+      }
+      fillLeft = math.min(left, inkLeft - clearance);
+      fillRight = math.max(right, inkRight + clearance);
+      if (shape == HighlightFillShape.pill) {
+        final extra =
+            (pillPadding * 2 - (fillRight - fillLeft)).clamp(
+              0.0,
+              double.infinity,
+            ) /
+            2;
+        fillLeft -= extra;
+        fillRight += extra;
+      }
+    }
+
+    if (shape == HighlightFillShape.pill) {
+      final clamped = _avoidNonTextColumns(
+        fillLeft,
+        fillRight,
+        left,
+        right,
+        nonTextColumns,
+      );
+      fillLeft = clamped.$1;
+      fillRight = clamped.$2;
+    }
+
+    final rect = ui.Rect.fromLTRB(fillLeft, top, fillRight, bottom);
 
     switch (shape) {
       case HighlightFillShape.rectangle:
@@ -64,8 +119,8 @@ class HighlightFillPainter {
         paint
           ..color = ui.Color(fill)
           ..shader = ui.Gradient.linear(
-            ui.Offset(left, 0),
-            ui.Offset(right, 0),
+            ui.Offset(rect.left, 0),
+            ui.Offset(rect.right, 0),
             <ui.Color>[
               ui.Color(fill & 0x00FFFFFF),
               ui.Color(fill),
@@ -100,7 +155,6 @@ class HighlightFillPainter {
           inkBottom: inkBottom,
           charLefts: charLefts,
           charRights: charRights,
-          nonTextColumns: nonTextColumns,
         );
         break;
     }
@@ -122,27 +176,21 @@ class HighlightFillPainter {
     required double inkBottom,
     required List<double> charLefts,
     required List<double> charRights,
-    required List<({double start, double end})> nonTextColumns,
   }) {
     final radiusY = rect.height / 2;
     final padding = radiusY * paddingScale;
+    final border = 1 * density;
 
-    // 1) 先外扩，再避开非文本列（对应原项目 Line 519-536）
-    var left = rect.left - padding;
-    var right = rect.right + padding;
-    final clamped = _avoidNonTextColumns(
-      left,
-      right,
-      rect.left,
-      rect.right,
-      nonTextColumns,
-    );
-    left = clamped.$1;
-    right = clamped.$2;
-    if (right <= left) return;
+    // 显式边距已经在 drawFillRun 统一算好；这里只保留旧版 pillPaddingScale
+    // 的外扩，避免两种情况叠加。
+    var left = rect.left;
+    var right = rect.right;
+    if (charLefts.isEmpty || charRights.isEmpty) {
+      left -= padding;
+      right += padding;
+    }
 
     // 2) 墨迹感知的端头半径（对应原项目 Line 537-562）
-    final border = 1 * density;
     var leftRadius = padding;
     var rightRadius = padding;
     for (var i = 0; i < charLefts.length && i < charRights.length; i++) {
@@ -184,8 +232,15 @@ class HighlightFillPainter {
       ..shader = null
       ..color = _scaleAlpha(fill, 0.35);
     canvas.drawRRect(
-      _pillRRect(left, rect.top, right, rect.bottom, leftRadius, rightRadius,
-          radiusY),
+      _pillRRect(
+        left,
+        rect.top,
+        right,
+        rect.bottom,
+        leftRadius,
+        rightRadius,
+        radiusY,
+      ),
       paint,
     );
 
@@ -202,18 +257,28 @@ class HighlightFillPainter {
         innerRight *= s;
       }
       final path = ui.Path()..fillType = ui.PathFillType.evenOdd;
-      path.addRRect(_pillRRect(
-          left, rect.top, right, rect.bottom, leftRadius, rightRadius,
-          radiusY));
-      path.addRRect(_pillRRect(
-        left + border,
-        rect.top + border,
-        right - border,
-        rect.bottom - border,
-        innerLeft,
-        innerRight,
-        innerRadiusY,
-      ));
+      path.addRRect(
+        _pillRRect(
+          left,
+          rect.top,
+          right,
+          rect.bottom,
+          leftRadius,
+          rightRadius,
+          radiusY,
+        ),
+      );
+      path.addRRect(
+        _pillRRect(
+          left + border,
+          rect.top + border,
+          right - border,
+          rect.bottom - border,
+          innerLeft,
+          innerRight,
+          innerRadiusY,
+        ),
+      );
       paint.color = ui.Color(fill);
       canvas.drawPath(path, paint);
     }
@@ -255,17 +320,16 @@ class HighlightFillPainter {
     double leftRadius,
     double rightRadius,
     double radiusY,
-  ) =>
-      ui.RRect.fromLTRBAndCorners(
-        left,
-        top,
-        right,
-        bottom,
-        topLeft: ui.Radius.elliptical(leftRadius, radiusY),
-        topRight: ui.Radius.elliptical(rightRadius, radiusY),
-        bottomRight: ui.Radius.elliptical(rightRadius, radiusY),
-        bottomLeft: ui.Radius.elliptical(leftRadius, radiusY),
-      );
+  ) => ui.RRect.fromLTRBAndCorners(
+    left,
+    top,
+    right,
+    bottom,
+    topLeft: ui.Radius.elliptical(leftRadius, radiusY),
+    topRight: ui.Radius.elliptical(rightRadius, radiusY),
+    bottomRight: ui.Radius.elliptical(rightRadius, radiusY),
+    bottomLeft: ui.Radius.elliptical(leftRadius, radiusY),
+  );
 
   /// 按比例缩放颜色的 alpha（对应原项目 scaleAlpha）
   static ui.Color _scaleAlpha(int color, double factor) {

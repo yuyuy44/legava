@@ -7,7 +7,14 @@
 library;
 
 /// 下划线类型（对应原项目 HighlightStyle.Kind）
-enum HighlightUnderlineKind { solid, wavy, dashed, dotted, double, doubleDashed }
+enum HighlightUnderlineKind {
+  solid,
+  wavy,
+  dashed,
+  dotted,
+  double,
+  doubleDashed,
+}
 
 /// 填充形状（对应原项目 HighlightStyle.FillShape）
 enum HighlightFillShape { rectangle, rounded, marker, half, baseline, pill }
@@ -45,12 +52,7 @@ class HighlightUnderline {
     final w = _clampFinite(width, minWidth, maxWidth, defaultWidth);
     final d = _clampFinite(distance, minDistance, maxDistance, defaultDistance);
     if (w == width && d == distance) return this;
-    return HighlightUnderline(
-      kind: kind,
-      color: color,
-      width: w,
-      distance: d,
-    );
+    return HighlightUnderline(kind: kind, color: color, width: w, distance: d);
   }
 
   HighlightUnderline copyWith({
@@ -58,20 +60,19 @@ class HighlightUnderline {
     int? color,
     double? width,
     double? distance,
-  }) =>
-      HighlightUnderline(
-        kind: kind ?? this.kind,
-        color: color ?? this.color,
-        width: width ?? this.width,
-        distance: distance ?? this.distance,
-      );
+  }) => HighlightUnderline(
+    kind: kind ?? this.kind,
+    color: color ?? this.color,
+    width: width ?? this.width,
+    distance: distance ?? this.distance,
+  );
 
   Map<String, dynamic> toJson() => {
-        'kind': kind.name,
-        'color': color,
-        'width': width,
-        'distance': distance,
-      };
+    'kind': kind.name,
+    'color': color,
+    'width': width,
+    'distance': distance,
+  };
 
   factory HighlightUnderline.fromJson(Map<String, dynamic> json) =>
       HighlightUnderline(
@@ -108,7 +109,8 @@ class HighlightDeco {
       HighlightDeco(color: _intOf(json['color']));
 
   @override
-  bool operator ==(Object other) => other is HighlightDeco && other.color == color;
+  bool operator ==(Object other) =>
+      other is HighlightDeco && other.color == color;
 
   @override
   int get hashCode => color.hashCode;
@@ -148,10 +150,15 @@ class HighlightShadow {
     return HighlightShadow(radius: r, dx: x, dy: y, color: color);
   }
 
-  Map<String, dynamic> toJson() =>
-      {'radius': radius, 'dx': dx, 'dy': dy, 'color': color};
+  Map<String, dynamic> toJson() => {
+    'radius': radius,
+    'dx': dx,
+    'dy': dy,
+    'color': color,
+  };
 
-  factory HighlightShadow.fromJson(Map<String, dynamic> json) => HighlightShadow(
+  factory HighlightShadow.fromJson(Map<String, dynamic> json) =>
+      HighlightShadow(
         radius: _doubleOf(json['radius']) ?? 3,
         dx: _doubleOf(json['dx']) ?? 2,
         dy: _doubleOf(json['dy']) ?? 2,
@@ -230,6 +237,7 @@ class HighlightStyle {
     this.pillPaddingScale,
     this.fontSize,
     this.letterSpacing,
+    this.horizontalPadding,
   });
 
   /// 背景填充色，0 = 不填充
@@ -256,6 +264,9 @@ class HighlightStyle {
   final double? fontSize;
   final double? letterSpacing;
 
+  /// 独立左右边距（dp）；null 保持旧版按字形盒外扩的行为。
+  final double? horizontalPadding;
+
   HighlightFillShape get resolvedFillShape =>
       fillShape ?? HighlightFillShape.rectangle;
 
@@ -265,6 +276,9 @@ class HighlightStyle {
   double? get resolvedFontSize => _clampOrNull(fontSize, 5, 100);
 
   double? get resolvedLetterSpacing => _clampOrNull(letterSpacing, -0.5, 1);
+
+  double? get resolvedHorizontalPadding =>
+      _clampOrNull(horizontalPadding, 0, 64);
 
   /// 是否改变文字度量：改变了就得重新排版，不能只在上层画一笔
   bool get changesTextMetrics =>
@@ -281,7 +295,8 @@ class HighlightStyle {
       emphasis == null &&
       shadow == null &&
       fontPath.isEmpty &&
-      !changesTextMetrics;
+      !changesTextMetrics &&
+      resolvedHorizontalPadding == null;
 
   /// 是否需要在每一列上单独绘制（而非整段一次画完）
   bool get needsPerColumnDraw =>
@@ -294,17 +309,29 @@ class HighlightStyle {
       emphasis != null ||
       shadow != null ||
       fontPath.isNotEmpty ||
-      changesTextMetrics;
+      changesTextMetrics ||
+      resolvedHorizontalPadding != null;
 
   /// 收敛各子样式；无变化时返回 this
   HighlightStyle normalized() {
     final u = underline?.normalized();
     final s = shadow?.normalized();
     final padding = pillPaddingScale == null ? null : resolvedPillPaddingScale;
-    if (u == underline && s == shadow && padding == pillPaddingScale) {
+    final horizontal = horizontalPadding == null
+        ? null
+        : resolvedHorizontalPadding;
+    if (u == underline &&
+        s == shadow &&
+        padding == pillPaddingScale &&
+        horizontal == horizontalPadding) {
       return this;
     }
-    return copyWith(underline: u, shadow: s, pillPaddingScale: padding);
+    return copyWith(
+      underline: u,
+      shadow: s,
+      pillPaddingScale: padding,
+      horizontalPadding: horizontal,
+    );
   }
 
   HighlightStyle copyWith({
@@ -322,23 +349,24 @@ class HighlightStyle {
     double? pillPaddingScale,
     double? fontSize,
     double? letterSpacing,
-  }) =>
-      HighlightStyle(
-        fill: fill ?? this.fill,
-        fillShape: fillShape ?? this.fillShape,
-        textColor: textColor ?? this.textColor,
-        bold: bold ?? this.bold,
-        italic: italic ?? this.italic,
-        underline: underline ?? this.underline,
-        strike: strike ?? this.strike,
-        box: box ?? this.box,
-        emphasis: emphasis ?? this.emphasis,
-        shadow: shadow ?? this.shadow,
-        fontPath: fontPath ?? this.fontPath,
-        pillPaddingScale: pillPaddingScale ?? this.pillPaddingScale,
-        fontSize: fontSize ?? this.fontSize,
-        letterSpacing: letterSpacing ?? this.letterSpacing,
-      );
+    double? horizontalPadding,
+  }) => HighlightStyle(
+    fill: fill ?? this.fill,
+    fillShape: fillShape ?? this.fillShape,
+    textColor: textColor ?? this.textColor,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    underline: underline ?? this.underline,
+    strike: strike ?? this.strike,
+    box: box ?? this.box,
+    emphasis: emphasis ?? this.emphasis,
+    shadow: shadow ?? this.shadow,
+    fontPath: fontPath ?? this.fontPath,
+    pillPaddingScale: pillPaddingScale ?? this.pillPaddingScale,
+    fontSize: fontSize ?? this.fontSize,
+    letterSpacing: letterSpacing ?? this.letterSpacing,
+    horizontalPadding: horizontalPadding ?? this.horizontalPadding,
+  );
 
   /// 合并两个样式：`other` 中「已开启」的通道覆盖 `base`
   ///
@@ -349,7 +377,9 @@ class HighlightStyle {
     return current.copyWith(
       fill: otherFill ? other.fill : current.fill,
       fillShape: otherFill ? other.fillShape : current.fillShape,
-      pillPaddingScale: otherFill ? other.pillPaddingScale : current.pillPaddingScale,
+      pillPaddingScale: otherFill
+          ? other.pillPaddingScale
+          : current.pillPaddingScale,
       textColor: other.textColor != 0 ? other.textColor : current.textColor,
       bold: other.bold || current.bold,
       italic: other.italic || current.italic,
@@ -360,54 +390,61 @@ class HighlightStyle {
       shadow: other.shadow ?? current.shadow,
       fontPath: other.fontPath.isNotEmpty ? other.fontPath : current.fontPath,
       fontSize: other.resolvedFontSize ?? current.resolvedFontSize,
-      letterSpacing: other.resolvedLetterSpacing ?? current.resolvedLetterSpacing,
+      letterSpacing:
+          other.resolvedLetterSpacing ?? current.resolvedLetterSpacing,
+      horizontalPadding:
+          other.resolvedHorizontalPadding ?? current.resolvedHorizontalPadding,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'fill': fill,
-        if (fillShape != null) 'fillShape': fillShape!.name,
-        'textColor': textColor,
-        'bold': bold,
-        'italic': italic,
-        if (underline != null) 'underline': underline!.toJson(),
-        if (strike != null) 'strike': strike!.toJson(),
-        if (box != null) 'box': box!.toJson(),
-        if (emphasis != null) 'emphasis': emphasis!.toJson(),
-        if (shadow != null) 'shadow': shadow!.toJson(),
-        'fontPath': fontPath,
-        if (pillPaddingScale != null) 'pillPaddingScale': pillPaddingScale,
-        if (fontSize != null) 'fontSize': fontSize,
-        if (letterSpacing != null) 'letterSpacing': letterSpacing,
-      };
+    'fill': fill,
+    if (fillShape != null) 'fillShape': fillShape!.name,
+    'textColor': textColor,
+    'bold': bold,
+    'italic': italic,
+    if (underline != null) 'underline': underline!.toJson(),
+    if (strike != null) 'strike': strike!.toJson(),
+    if (box != null) 'box': box!.toJson(),
+    if (emphasis != null) 'emphasis': emphasis!.toJson(),
+    if (shadow != null) 'shadow': shadow!.toJson(),
+    'fontPath': fontPath,
+    if (pillPaddingScale != null) 'pillPaddingScale': pillPaddingScale,
+    if (fontSize != null) 'fontSize': fontSize,
+    if (letterSpacing != null) 'letterSpacing': letterSpacing,
+    if (horizontalPadding != null) 'horizontalPadding': horizontalPadding,
+  };
 
   factory HighlightStyle.fromJson(Map<String, dynamic> json) => HighlightStyle(
-        fill: _intOf(json['fill']),
-        fillShape: json['fillShape'] == null
-            ? null
-            : HighlightFillShape.values.firstWhere(
-                (e) => e.name == json['fillShape'],
-                orElse: () => HighlightFillShape.rectangle,
-              ),
-        textColor: _intOf(json['textColor']),
-        bold: json['bold'] as bool? ?? false,
-        italic: json['italic'] as bool? ?? false,
-        underline: json['underline'] == null
-            ? null
-            : HighlightUnderline.fromJson(
-                Map<String, dynamic>.from(json['underline'] as Map)),
-        strike: _decoOf(json['strike']),
-        box: _decoOf(json['box']),
-        emphasis: _decoOf(json['emphasis']),
-        shadow: json['shadow'] == null
-            ? null
-            : HighlightShadow.fromJson(
-                Map<String, dynamic>.from(json['shadow'] as Map)),
-        fontPath: json['fontPath'] as String? ?? '',
-        pillPaddingScale: _doubleOf(json['pillPaddingScale']),
-        fontSize: _doubleOf(json['fontSize']),
-        letterSpacing: _doubleOf(json['letterSpacing']),
-      );
+    fill: _intOf(json['fill']),
+    fillShape: json['fillShape'] == null
+        ? null
+        : HighlightFillShape.values.firstWhere(
+            (e) => e.name == json['fillShape'],
+            orElse: () => HighlightFillShape.rectangle,
+          ),
+    textColor: _intOf(json['textColor']),
+    bold: json['bold'] as bool? ?? false,
+    italic: json['italic'] as bool? ?? false,
+    underline: json['underline'] == null
+        ? null
+        : HighlightUnderline.fromJson(
+            Map<String, dynamic>.from(json['underline'] as Map),
+          ),
+    strike: _decoOf(json['strike']),
+    box: _decoOf(json['box']),
+    emphasis: _decoOf(json['emphasis']),
+    shadow: json['shadow'] == null
+        ? null
+        : HighlightShadow.fromJson(
+            Map<String, dynamic>.from(json['shadow'] as Map),
+          ),
+    fontPath: json['fontPath'] as String? ?? '',
+    pillPaddingScale: _doubleOf(json['pillPaddingScale']),
+    fontSize: _doubleOf(json['fontSize']),
+    letterSpacing: _doubleOf(json['letterSpacing']),
+    horizontalPadding: _doubleOf(json['horizontalPadding']),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -425,25 +462,27 @@ class HighlightStyle {
       other.fontPath == fontPath &&
       other.pillPaddingScale == pillPaddingScale &&
       other.fontSize == fontSize &&
-      other.letterSpacing == letterSpacing;
+      other.letterSpacing == letterSpacing &&
+      other.horizontalPadding == horizontalPadding;
 
   @override
   int get hashCode => Object.hash(
-        fill,
-        fillShape,
-        textColor,
-        bold,
-        italic,
-        underline,
-        strike,
-        box,
-        emphasis,
-        shadow,
-        fontPath,
-        pillPaddingScale,
-        fontSize,
-        letterSpacing,
-      );
+    fill,
+    fillShape,
+    textColor,
+    bold,
+    italic,
+    underline,
+    strike,
+    box,
+    emphasis,
+    shadow,
+    fontPath,
+    pillPaddingScale,
+    fontSize,
+    letterSpacing,
+    horizontalPadding,
+  );
 }
 
 /// 预设色板（对应原项目 help/HighlightColors.kt）

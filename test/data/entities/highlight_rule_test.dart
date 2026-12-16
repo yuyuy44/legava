@@ -7,7 +7,10 @@ import 'package:legava/helpers/highlight/highlight_style.dart';
 void main() {
   group('HighlightStyle 收敛', () {
     test('下划线宽度与距离超出区间会被收敛', () {
-      final u = const HighlightUnderline(width: 999, distance: -50).normalized();
+      final u = const HighlightUnderline(
+        width: 999,
+        distance: -50,
+      ).normalized();
       expect(u.width, HighlightUnderline.maxWidth);
       expect(u.distance, HighlightUnderline.minDistance);
     });
@@ -106,8 +109,11 @@ void main() {
       // 手动划线靠预设兜底：若某个预设 isEmpty，划完就什么都看不见
       for (final preset in HighlightStyles.presets) {
         expect(preset.isEmpty, isFalse, reason: '预设样式必须可见');
-        expect(HighlightStyle.fromJson(preset.toJson()), preset,
-            reason: '预设必须能 JSON 往返');
+        expect(
+          HighlightStyle.fromJson(preset.toJson()),
+          preset,
+          reason: '预设必须能 JSON 往返',
+        );
       }
     });
 
@@ -141,6 +147,7 @@ void main() {
         fontPath: 'a.ttf',
         fontSize: 18,
         letterSpacing: 0.5,
+        horizontalPadding: 12,
       );
       final restored = HighlightStyle.fromJson(
         jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>,
@@ -158,6 +165,30 @@ void main() {
     });
   });
 
+  group('高亮独立左右边距', () {
+    test('clamp 到 0–64dp 并参与 JSON 往返', () {
+      const style = HighlightStyle(horizontalPadding: 120);
+      expect(style.resolvedHorizontalPadding, 64);
+      expect(
+        HighlightStyle.fromJson(
+          jsonDecode(jsonEncode(style.toJson())) as Map<String, dynamic>,
+        ),
+        style,
+      );
+      expect(
+        const HighlightStyle(horizontalPadding: -4).resolvedHorizontalPadding,
+        0,
+      );
+      expect(const HighlightStyle().resolvedHorizontalPadding, isNull);
+    });
+
+    test('显式边距让样式不再为空且需要逐列绘制', () {
+      const style = HighlightStyle(horizontalPadding: 8);
+      expect(style.isEmpty, isFalse);
+      expect(style.needsPerColumnDraw, isTrue);
+    });
+  });
+
   group('HighlightRule 校验', () {
     test('空 pattern 无效', () {
       expect(HighlightRule(pattern: '').isValid(), isFalse);
@@ -168,10 +199,7 @@ void main() {
     });
 
     test('合法正则有效', () {
-      expect(
-        HighlightRule(pattern: r'\d+', isRegex: true).isValid(),
-        isTrue,
-      );
+      expect(HighlightRule(pattern: r'\d+', isRegex: true).isValid(), isTrue);
     });
 
     test('非法正则无效', () {
@@ -180,10 +208,7 @@ void main() {
 
     test('无名字时展示名退回 pattern', () {
       expect(HighlightRule(pattern: 'abc').displayName, 'abc');
-      expect(
-        HighlightRule(name: '名字', pattern: 'abc').displayName,
-        '名字',
-      );
+      expect(HighlightRule(name: '名字', pattern: 'abc').displayName, '名字');
     });
   });
 
@@ -284,7 +309,9 @@ void main() {
 
   group('toMatchRule', () {
     test('超时至少为 1 毫秒', () {
-      final m = (HighlightRule(pattern: 'a')..timeoutMillisecond = 0).toMatchRule();
+      final m = (HighlightRule(
+        pattern: 'a',
+      )..timeoutMillisecond = 0).toMatchRule();
       expect(m.timeoutMs, 1);
     });
 
@@ -297,10 +324,12 @@ void main() {
 
   group('HighlightRuleFile', () {
     test('往返一致', () {
-      final file = HighlightRuleFile(rules: [
-        HighlightRule(pattern: 'a'),
-        null,
-      ]);
+      final file = HighlightRuleFile(
+        rules: [
+          HighlightRule(pattern: 'a'),
+          null,
+        ],
+      );
       final restored = HighlightRuleFile.fromJson(
         jsonDecode(jsonEncode(file.toJson())) as Map<String, dynamic>,
       );

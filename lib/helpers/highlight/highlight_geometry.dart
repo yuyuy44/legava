@@ -30,6 +30,28 @@ class HighlightGeometry {
   /// `baseline = height / 2 + glyphBoxCenterRatio * textSize`。
   static const double glyphBoxCenterRatio = 0.37;
 
+  /// 保持胶囊弧度所需的最小墨迹到边缘距离（对应上游 pillClearance）
+  ///
+  /// 字形越靠近填充带上下边界，为保住圆角就必须留出越多横向空间。
+  static double pillClearance(
+    double radius,
+    double inkTop,
+    double inkBottom,
+    double top,
+    double bottom,
+    double border,
+  ) {
+    final radiusY = (bottom - top) / 2 - border;
+    if (radiusY <= 0) return math.max(radius, border + 0.01);
+    final centerY = (top + bottom) / 2;
+    final vertical =
+        (math.max((inkTop - centerY).abs(), (inkBottom - centerY).abs()) /
+                radiusY)
+            .clamp(0.0, 1.0);
+    final intrusion = 1 - math.sqrt(1 - vertical * vertical);
+    return border + math.max(radius - border, 0) * (1 - intrusion) + 0.01;
+  }
+
   /// 胶囊端头半径（对应原项目 pillRadiusX）
   ///
   /// 求「内椭圆仍能包住字形墨迹」的最大端头半径：字形越靠上/靠下（越接近
@@ -50,7 +72,7 @@ class HighlightGeometry {
     final centerY = (top + bottom) / 2;
     final vertical =
         math.max((inkTop - centerY).abs(), (inkBottom - centerY).abs()) /
-            radiusY;
+        radiusY;
     final clamped = vertical.clamp(0.0, 1.0);
     final intrusion = 1 - math.sqrt(1 - clamped * clamped);
     if (intrusion == 0) return desired;

@@ -93,15 +93,15 @@ class TextLine {
   TextPainter? get effectivePaint => isTitleNumber
       ? ChapterProvider.titleNumberPaint
       : isTitle
-          ? ChapterProvider.titlePaint
-          : ChapterProvider.contentPaint;
+      ? ChapterProvider.titlePaint
+      : ChapterProvider.contentPaint;
 
   /// 当前行实际使用的字体度量
   FontMetrics? get effectiveFontMetrics => isTitleNumber
       ? ChapterProvider.titleNumberPaintFontMetrics
       : isTitle
-          ? ChapterProvider.titlePaintFontMetrics
-          : ChapterProvider.contentPaintFontMetrics;
+      ? ChapterProvider.titlePaintFontMetrics
+      : ChapterProvider.contentPaintFontMetrics;
 
   /// 当前行文字颜色（强调色 > 编号色 > 标题色 > 正文色）
   ///
@@ -820,7 +820,8 @@ class TextLine {
       // 逐字横向边界 + 墨迹范围：只有胶囊需要（墨迹感知的端头半径）
       final charLefts = <double>[];
       final charRights = <double>[];
-      if (shape == HighlightFillShape.pill) {
+      if (shape == HighlightFillShape.pill ||
+          style.resolvedHorizontalPadding != null) {
         for (var i = range.start; i < range.end && charLefts.length < 64; i++) {
           final cb = painter.getBoxesForSelection(
             TextSelection(baseOffset: i, extentOffset: i + 1),
@@ -849,6 +850,7 @@ class TextLine {
           fill: style.fill,
           shape: shape,
           pillPaddingScale: style.resolvedPillPaddingScale,
+          horizontalPadding: style.resolvedHorizontalPadding,
           density: _density,
           inkTop: inkTop,
           inkBottom: inkBottom,

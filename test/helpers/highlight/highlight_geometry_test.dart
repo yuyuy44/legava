@@ -8,7 +8,11 @@ void main() {
   group('fillBand', () {
     test('矩形铺满整行', () {
       final band = HighlightGeometry.fillBand(
-        20, 16, 30, HighlightFillShape.rectangle, 1,
+        20,
+        16,
+        30,
+        HighlightFillShape.rectangle,
+        1,
       );
       expect(band.top, 0);
       expect(band.bottom, 30);
@@ -16,7 +20,11 @@ void main() {
 
     test('马克笔只铺字身', () {
       final band = HighlightGeometry.fillBand(
-        20, 16, 30, HighlightFillShape.marker, 1,
+        20,
+        16,
+        30,
+        HighlightFillShape.marker,
+        1,
       );
       expect(band.top, closeTo(20 - 14.4 - 2, 0.001));
       expect(band.bottom, closeTo(20 + 2.56 + 2, 0.001));
@@ -24,7 +32,11 @@ void main() {
 
     test('底衬只在基线下方', () {
       final band = HighlightGeometry.fillBand(
-        20, 16, 30, HighlightFillShape.baseline, 1,
+        20,
+        16,
+        30,
+        HighlightFillShape.baseline,
+        1,
       );
       expect(band.top, 21);
       expect(band.bottom, 25);
@@ -33,12 +45,31 @@ void main() {
     test('结果被收敛到行高内', () {
       // baseline 远大于 height，上下边界都要被截断
       final band = HighlightGeometry.fillBand(
-        100, 16, 30, HighlightFillShape.marker, 1,
+        100,
+        16,
+        30,
+        HighlightFillShape.marker,
+        1,
       );
       expect(band.top, lessThanOrEqualTo(30));
       expect(band.bottom, lessThanOrEqualTo(30));
       expect(band.top, greaterThanOrEqualTo(0));
       expect(band.bottom, greaterThanOrEqualTo(band.top));
+    });
+  });
+
+  group('pillClearance', () {
+    test('字形居中时保留半径并留 0.01 像素余量', () {
+      final c = HighlightGeometry.pillClearance(8, 8, 12, 0, 20, 1);
+      expect(c, greaterThan(0));
+      expect(c, lessThanOrEqualTo(9.01));
+    });
+
+    test('字形贴边时需要更小半径仍能包住墨迹', () {
+      final centered = HighlightGeometry.pillClearance(8, 8, 12, 0, 20, 1);
+      final edge = HighlightGeometry.pillClearance(8, 1, 19, 0, 20, 1);
+      expect(edge, lessThanOrEqualTo(centered));
+      expect(edge, greaterThanOrEqualTo(0));
     });
   });
 
@@ -79,7 +110,10 @@ void main() {
     test('实线按半宽', () {
       expect(
         HighlightGeometry.underlineRenderBottom(
-          20, 2, 4, HighlightUnderlineKind.solid,
+          20,
+          2,
+          4,
+          HighlightUnderlineKind.solid,
         ),
         24,
       );
@@ -88,7 +122,10 @@ void main() {
     test('波浪按 1.5 倍振幅', () {
       expect(
         HighlightGeometry.underlineRenderBottom(
-          20, 2, 4, HighlightUnderlineKind.wavy,
+          20,
+          2,
+          4,
+          HighlightUnderlineKind.wavy,
         ),
         28,
       );
@@ -97,7 +134,10 @@ void main() {
     test('双线留出两条间距', () {
       expect(
         HighlightGeometry.underlineRenderBottom(
-          20, 2, 4, HighlightUnderlineKind.double,
+          20,
+          2,
+          4,
+          HighlightUnderlineKind.double,
         ),
         27,
       );
@@ -106,7 +146,10 @@ void main() {
     test('负的粗细与距离按 0 处理', () {
       expect(
         HighlightGeometry.underlineRenderBottom(
-          20, -5, -1, HighlightUnderlineKind.solid,
+          20,
+          -5,
+          -1,
+          HighlightUnderlineKind.solid,
         ),
         20,
       );
