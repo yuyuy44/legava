@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -22,6 +23,7 @@ import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/ui/book/read/open_read_book.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/archive_utils.dart';
+import 'package:legava/utils/book_import_helper.dart';
 import 'package:legava/utils/color_utils.dart';
 import 'package:legava/ui/widget/book_file_drop_target.dart'; // 外部文件拖入
 import 'package:legava/utils/alphanum_comparator.dart'; // AlphanumComparator（自然排序）
@@ -90,6 +92,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     'umd',
     'mobi',
     'azw3',
+  ];
+
+  /// 目录浏览可见的压缩包格式（rar/7z 暂不支持解码，不展示）。
+  static const List<String> _archiveExtensions = [
+    'zip',
+    'tar',
+    'tar.gz',
+    'tgz',
   ];
 
   // 文件列表
@@ -352,7 +362,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              I18nFmt.localBookSupportFormatsArg(_supportedExtensions.map((e) => e.toUpperCase()).join(', '),),
+              I18nFmt.localBookSupportFormatsArg(
+                _supportedExtensions.map((e) => e.toUpperCase()).join(', '),
+              ),
               style: TextStyle(
                 fontSize: 14,
                 color: Theme.of(context).colorScheme.onSurface
@@ -622,14 +634,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           const CircularProgressIndicator(),
           const SizedBox(height: 24),
           Text(
-            I18nFmt.importingBooksProgressArg('$completed',
-              '$_totalToImport',),
+            I18nFmt.importingBooksProgressArg('$completed', '$_totalToImport'),
           ),
           const SizedBox(height: 16),
           if (completed > 0)
             Text(
-              I18nFmt.importProgressSummaryArg('$_successCount',
-                '$_failCount',),
+              I18nFmt.importProgressSummaryArg('$_successCount', '$_failCount'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface
                     .withValues(alpha: 0.7),
@@ -647,6 +657,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     if (item.isDir) {
       // 进入子目录
       unawaited(_enterDir(item));
+    } else if (_isSupportedArchive(item.name)) {
+      unawaited(_openArchive(item));
     } else if (item.isOnBookShelf) {
       // 已在书架，点击开始阅读 - 对应原项目 startRead
       unawaited(_startRead(item));
@@ -676,10 +688,85 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           unawaited(openReadBook(context, book: book));
         }
       }
-    } else {
-      // 压缩包文件点击处理 - 对应原项目 onArchiveFileClick
-      // 当前导入界面不支持压缩包格式，此处暂不处理
     }
+  }
+
+  static bool _isSupportedArchive(String fileName) {
+    final lower = fileName.toLowerCase();
+    return _archiveExtensions.any((ext) => lower.endsWith('.$ext'));
+  }
+
+  /// 打开压缩包内的书籍：一本直接阅读，多本让用户选择。
+  ///
+  /// 对应原项目 BaseImportBookActivity.onArchiveFileClick。
+  Future<void> _openArchive(ImportBookItem item) async {
+    List<File>? extracted;
+    try {
+      extracted = await ArchiveUtils.deCompress(
+        File(item.filePath),
+        filter: isSupportedBookFile,
+      );
+      final files = extracted.toList()
+        ..sort(
+          (a, b) => AlphanumComparator.compare(
+            path.basename(a.path),
+            path.basename(b.path),
+          ),
+        );
+      if (files.isEmpty) {
+        if (mounted) {
+          AppToast.showMessage(AppI18n.t('unsupported_archive_or_empty'));
+        }
+        return;
+      }
+
+      if (files.length == 1) {
+        await _openArchiveBook(item.filePath, path.basename(files.first.path));
+        return;
+      }
+
+      if (!mounted) return;
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(path.basename(item.filePath)),
+          children: [
+            for (final file in files)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(context, path.basename(file.path)),
+                child: Text(path.basename(file.path)),
+              ),
+          ],
+        ),
+      );
+      if (selected != null && mounted) {
+        await _openArchiveBook(item.filePath, selected);
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.showMessage(I18nFmt.processFileFailedFormat(e));
+      }
+    } finally {
+      final tempDir = extracted?.isEmpty == false
+          ? extracted!.first.parent
+          : null;
+      if (tempDir != null) {
+        try {
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _openArchiveBook(String archivePath, String fileName) async {
+    final books = await LocalBookUtils.importArchiveFile(
+      archivePath,
+      null,
+      (name) => path.basename(name) == fileName,
+    );
+    if (books.isEmpty || !mounted) return;
+    unawaited(openReadBook(context, book: books.first));
   }
 
   /// 导入来源选择窗口（对齐原项目 HandleFileActivity）
@@ -802,8 +889,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                I18nFmt.importCompleteArg('$_successCount',
-                  '$_failCount',),
+                I18nFmt.importCompleteArg('$_successCount', '$_failCount'),
               ),
               duration: const Duration(seconds: 3),
             ),
@@ -842,8 +928,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             ImportBookItem(name: name, filePath: entity.path, isDir: true),
           );
         } else if (entity is File) {
-          final ext = path.extension(entity.path).toLowerCase().substring(1);
-          if (_supportedExtensions.contains(ext)) {
+          final lowerPath = entity.path.toLowerCase();
+          final ext = path.extension(lowerPath).substring(1);
+          final isBook = _supportedExtensions.contains(ext);
+          final isArchive = _archiveExtensions.any(
+            (archiveExt) => lowerPath.endsWith('.$archiveExt'),
+          );
+          if (isBook || isArchive) {
             // 检查是否已在书架
             bool onShelf = false;
             try {
@@ -956,8 +1047,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           // 递归扫描子目录
           await _scanDirectoryRecursive(entity.path, items);
         } else if (entity is File) {
-          final ext = path.extension(entity.path).toLowerCase().substring(1);
-          if (_supportedExtensions.contains(ext)) {
+          final lowerPath = entity.path.toLowerCase();
+          final ext = path.extension(lowerPath).substring(1);
+          final isBook = _supportedExtensions.contains(ext);
+          final isArchive = _archiveExtensions.any(
+            (archiveExt) => lowerPath.endsWith('.$archiveExt'),
+          );
+          if (isBook || isArchive) {
             // 检查是否已在书架
             bool onShelf = false;
             try {
@@ -1105,8 +1201,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              I18nFmt.importCompleteArg('$_successCount',
-                '$_failCount',),
+              I18nFmt.importCompleteArg('$_successCount', '$_failCount'),
             ),
             duration: const Duration(seconds: 3),
           ),

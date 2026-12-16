@@ -1,6 +1,9 @@
 library;
 
+import '../../../helpers/ui/system_ui_style.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import '../../../helpers/http/unified_http.dart';
@@ -444,9 +447,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     // 根据夜间模式确定状态栏图标亮度（对应原项目 upSystemUiVisibility）
     final isNight = AppConfig.instance.isNightTheme;
-    final statusBarIconBrightness = isNight
-        ? Brightness.light
-        : Brightness.dark;
 
     return PopScope(
       canPop: _canPop(),
@@ -461,9 +461,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         unawaited(_handleBackPress());
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle(
+        value: systemUiStyle(
+          darkIcons: !isNight,
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: statusBarIconBrightness,
           systemNavigationBarColor: Theme.of(context).colorScheme.surface,
         ),
         child: Scaffold(

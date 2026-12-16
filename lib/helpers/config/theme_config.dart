@@ -5,6 +5,8 @@
 /// 管理应用的主题颜色和样式
 library;
 
+import '../ui/system_ui_style.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -275,9 +277,9 @@ class ThemeConfig {
     // 对应原项目: AppCompatDelegate.setDefaultNightMode(targetMode)
     // Flutter 等效方案: 通过 SystemChrome 设置系统 UI overlay 样式
     SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
+      systemUiStyle(
+        darkIcons: !isNight,
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: isNight ? Brightness.light : Brightness.dark,
         systemNavigationBarIconBrightness: isNight
             ? Brightness.light
             : Brightness.dark,

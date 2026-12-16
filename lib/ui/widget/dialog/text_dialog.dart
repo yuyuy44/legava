@@ -21,6 +21,7 @@ import 'package:legava/utils/color_utils.dart';
 import 'package:legava/utils/text_search.dart';
 
 import '../../association/on_line_import_activity.dart';
+import 'keyboard_safe_dialog.dart';
 
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -134,67 +135,75 @@ class _TextDialogState extends State<TextDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Row(
-        children: [
-          Expanded(child: Text(widget.title)),
-          if (_supportsSearch)
-            IconButton(
-              icon: Icon(_searchVisible ? Icons.search_off : Icons.search),
-              tooltip: 'search'.getString(context),
-              onPressed: _toggleSearch,
-            ),
-          // 倒计时 Badge（Line 104, 109）
-          // ValueListenableBuilder 仅重建 Badge，避免每秒重建 Dialog 内容
-          ValueListenableBuilder<int>(
-            valueListenable: _remainingTimeNotifier,
-            builder: (context, remainingTime, _) {
-              if (remainingTime <= 0) return const SizedBox.shrink();
-              final accentColor = Color(ThemeConfig.getAccentColor());
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${remainingTime ~/ 1000}',
-                  style: TextStyle(
-                    color: ColorUtils.getPrimaryTextColor(
-                      ColorUtils.isColorLight(accentColor),
-                    ),
-                    fontSize: 12,
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        height: 400,
-        child: Column(
+    final contentHeight = (MediaQuery.sizeOf(context).height * 0.62).clamp(
+      180.0,
+      400.0,
+    );
+
+    return KeyboardSafeDialog(
+      child: AlertDialog(
+        title: Row(
           children: [
-            if (_searchVisible) _buildSearchBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                child: _buildContent(),
+            Expanded(child: Text(widget.title)),
+            if (_supportsSearch)
+              IconButton(
+                icon: Icon(_searchVisible ? Icons.search_off : Icons.search),
+                tooltip: 'search'.getString(context),
+                onPressed: _toggleSearch,
               ),
+            ValueListenableBuilder<int>(
+              valueListenable: _remainingTimeNotifier,
+              builder: (context, remainingTime, _) {
+                if (remainingTime <= 0) return const SizedBox.shrink();
+                final accentColor = Color(ThemeConfig.getAccentColor());
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${remainingTime ~/ 1000}',
+                    style: TextStyle(
+                      color: ColorUtils.getPrimaryTextColor(
+                        ColorUtils.isColorLight(accentColor),
+                      ),
+                      fontSize: 12,
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            widget.callback?.onClose();
-            Navigator.of(context).pop();
-          },
-          child: Text('close'.getString(context)),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: contentHeight,
+          child: Column(
+            children: [
+              if (_searchVisible) _buildSearchBar(),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  child: _buildContent(),
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () {
+              widget.callback?.onClose();
+              Navigator.of(context).pop();
+            },
+            child: Text('close'.getString(context)),
+          ),
+        ],
+      ),
     );
   }
 

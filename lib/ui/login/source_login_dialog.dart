@@ -1,6 +1,7 @@
 /// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 library;
 
+import '../widget/dialog/keyboard_safe_dialog.dart';
 import '../../constants/app_schemes.dart';
 
 import 'package:legava/generated/i18n_keys.dart';
@@ -172,11 +173,14 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             ),
           ],
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _buildLoginFormItems(loginUi, loginInfo, source),
+        body: KeyboardSafeContent(
+          maxHeightFactor: 0.85,
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _buildLoginFormItems(loginUi, loginInfo, source),
+            ),
           ),
         ),
       ),

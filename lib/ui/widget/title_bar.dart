@@ -12,8 +12,9 @@
 /// （Material 3 中 titleTextStyle 默认是 onSurface 22sp，需显式覆盖为 20sp 对齐）
 library;
 
+import '../../helpers/ui/system_ui_style.dart';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 /// 标题栏（对齐原项目 Line 30-274）
 class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
@@ -107,10 +108,9 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
           : null,
       backgroundColor: bg,
       elevation: elevation,
-      systemOverlayStyle: SystemUiOverlayStyle(
+      systemOverlayStyle: systemUiStyle(
+        darkIcons: true,
         statusBarColor: fitStatusBar ? Colors.transparent : null,
-        statusBarBrightness: Brightness.light,
-        statusBarIconBrightness: Brightness.dark,
       ),
     );
   }

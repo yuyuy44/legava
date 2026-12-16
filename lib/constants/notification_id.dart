@@ -27,6 +27,9 @@ class NotificationId {
   /// 校验书源服务
   static const int checkSourceService = 107;
 
+  /// 定时任务通知
+  static const int autoTask = 108;
+
   /// 下载
   static const int download = 10000;
 
@@ -50,6 +53,8 @@ class NotificationId {
         return AppI18n.t('download_service');
       case checkSourceService:
         return AppI18n.t('check_source_service');
+      case autoTask:
+        return AppI18n.t('auto_task_service');
       case download:
         return AppI18n.t('action_download');
       case exportBook:

@@ -9,6 +9,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -20,6 +21,7 @@ import 'package:legava/data/entities/book_chapter.dart';
 import 'package:legava/data/entities/book_source.dart';
 import 'package:legava/exceptions/no_stack_trace_exception.dart';
 import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/helpers/notification/auto_task_notification.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/js_engine/js_engine_manager.dart';
 import 'package:legava/view_models/local_book.dart'; // LocalBookUtils
@@ -106,19 +108,10 @@ class AutoTaskRunner {
         summary ?? resultText,
       );
       if (persist) {
-        await updateRunState(
-          task.id,
-          finishedAt,
-          result: resultText,
-          log: log,
-        );
+        await updateRunState(task.id, finishedAt, result: resultText, log: log);
       }
       AppLog().put('AutoTask[${task.id}] ${task.name} completed');
-      return AutoTaskRunResult(
-        success: true,
-        result: resultText,
-        log: log,
-      );
+      return AutoTaskRunResult(success: true, result: resultText, log: log);
     } catch (e) {
       return _failure(task, e, persist);
     }
@@ -133,12 +126,7 @@ class AutoTaskRunner {
     final message = error.toString();
     final log = AutoTaskLogFormatter.failure(finishedAt, message);
     if (persist) {
-      await updateRunState(
-        task.id,
-        finishedAt,
-        error: message,
-        log: log,
-      );
+      await updateRunState(task.id, finishedAt, error: message, log: log);
     }
     AppLog().put('AutoTask[${task.id}] ${task.name} failed: $message');
     return AutoTaskRunResult(success: false, error: message, log: log);
@@ -260,9 +248,7 @@ class AutoTaskProtocol {
       case 'notify':
         return _handleNotify(action, taskName);
       default:
-        throw NoStackTraceException(
-          'Unsupported automatic task action: $type',
-        );
+        throw NoStackTraceException('Unsupported automatic task action: $type');
     }
   }
 
@@ -279,7 +265,9 @@ class AutoTaskProtocol {
     }
     final respectCanUpdate = _boolean(action, 'respectCanUpdate', false);
     if (!_canRefreshBookToc(book.canUpdate, respectCanUpdate)) {
-      return I18nFmt.autoTaskBookUpdateDisabled(book.name.isEmpty ? book.bookUrl : book.name,);
+      return I18nFmt.autoTaskBookUpdateDisabled(
+        book.name.isEmpty ? book.bookUrl : book.name,
+      );
     }
 
     final chaptersBefore = await appDb.bookChapterDao.getChapterList(
@@ -303,7 +291,9 @@ class AutoTaskProtocol {
     final cacheEnabled = cache == null
         ? false
         : _boolean(cache, 'enable', false);
-    final cached = cacheEnabled ? await _cacheNewChapters(book, newChapters) : 0;
+    final cached = cacheEnabled
+        ? await _cacheNewChapters(book, newChapters)
+        : 0;
 
     final buffer = StringBuffer()
       ..write(book.name.isEmpty ? book.bookUrl : book.name)
@@ -384,7 +374,10 @@ class AutoTaskProtocol {
   /// 通知动作（对应上游 handleNotify）
   ///
   /// Flutter 端暂无系统通知渠道，返回摘要（通知渠道接入后补发）。
-  static String _handleNotify(Map<String, Object?> action, String? taskName) {
+  static Future<String> _handleNotify(
+    Map<String, Object?> action,
+    String? taskName,
+  ) async {
     final time = _formatTime(DateTime.now());
     final title = AutoTaskProtocol.trimNotificationTitle(
       _formatCommon(
@@ -401,9 +394,13 @@ class AutoTaskProtocol {
         time,
       ),
     );
-    // 通知渠道待接入：先记录摘要
-    AppLog().put('定时任务通知: $title - $content');
-    return 'Notification skipped: $title';
+    try {
+      await AutoTaskNotification.show(title: title, content: content);
+    } catch (e) {
+      // helper 自身已降级；这里再兜一层，确保通知失败不影响任务成功。
+      AppLog().put('定时任务通知失败: $title', error: e);
+    }
+    return 'Notification sent: $title';
   }
 
   /// 生成任务找回书籍（对应上游 findMovedBook）
@@ -457,13 +454,13 @@ class AutoTaskProtocol {
 
   static String trimNotificationTitle(String text) =>
       text.length <= maxNotificationTitleLength
-          ? text
-          : text.substring(0, maxNotificationTitleLength);
+      ? text
+      : text.substring(0, maxNotificationTitleLength);
 
   static String trimNotificationContent(String text) =>
       text.length <= maxNotificationContentLength
-          ? text
-          : text.substring(0, maxNotificationContentLength);
+      ? text
+      : text.substring(0, maxNotificationContentLength);
 
   static String _formatTime(DateTime time) {
     return '${_pad2(time.month)}-${_pad2(time.day)} '
@@ -540,9 +537,7 @@ class AutoTaskLogFormatter {
       buffer.write('\n- $action');
     }
     final joined = actions.join(' | ');
-    if (detail != null &&
-        detail.trim().isNotEmpty &&
-        detail.trim() != joined) {
+    if (detail != null && detail.trim().isNotEmpty && detail.trim() != joined) {
       buffer.write('\nResult: ${detail.trim()}');
     }
     return _trim(buffer.toString());

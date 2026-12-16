@@ -22,6 +22,9 @@ class AppConst {
   /// 书源校验通知渠道（对应原项目 checkSourceService 的通知）
   static const String channelIdCheckSource = 'channel_check_source';
 
+  /// 定时任务通知渠道
+  static const String channelIdAutoTask = 'channel_auto_task';
+
   /// 书源校验状态在 cache 表中的键前缀
   ///
   /// 原项目用 `book_source_check_states` 表 + 外键级联，删除书源时自动清理；
@@ -169,7 +172,8 @@ class AppConst {
     }
 
     // iOS/Windows 平台限制：APK 签名概念不适用，回退到包名启发式
-    if (kDebugMode || packageName.contains('beta') ||
+    if (kDebugMode ||
+        packageName.contains('beta') ||
         packageName.contains('debug') ||
         packageName.contains('test')) {
       return AppVariant.betaRelease;

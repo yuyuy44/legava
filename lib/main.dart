@@ -659,11 +659,20 @@ Future<void> _createNotificationChannels() async {
       enableVibration: false,
     );
 
+    final autoTaskChannel = AndroidNotificationChannel(
+      AppConst.channelIdAutoTask,
+      AppI18n.t('auto_task_notify_title'),
+      description: AppI18n.t('auto_task_service'),
+      playSound: true,
+      enableVibration: true,
+    );
+
     // 创建通知渠道（对应原项目 notificationManager.createNotificationChannels）
     await androidImplementation.createNotificationChannel(downloadChannel);
     await androidImplementation.createNotificationChannel(readAloudChannel);
     await androidImplementation.createNotificationChannel(webChannel);
     await androidImplementation.createNotificationChannel(checkSourceChannel);
+    await androidImplementation.createNotificationChannel(autoTaskChannel);
 
     AppLog().put('通知渠道创建完成');
 

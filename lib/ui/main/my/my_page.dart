@@ -1,6 +1,8 @@
 /// 我的页面 - 对应原 Android 项目的 MyFragment.kt
 library;
 
+import '../../../helpers/notification/auto_task_notification.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -298,6 +300,7 @@ class _MyPageState extends ConsumerState<MyPage> {
               AppConfig.instance.autoTaskServiceEnable = value;
             });
             if (value) {
+              unawaited(AutoTaskNotification.requestPermission());
               AutoTaskScheduler.instance.start();
             } else {
               AutoTaskScheduler.instance.stop();

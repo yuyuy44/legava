@@ -839,14 +839,19 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   // 书架头部（统计/继续阅读，开关默认关闭，对应上游 2026/07/25）
                   const BookshelfHeader(),
                   Expanded(
-                    child: _wrapGroupSwipe(
-                      isList
-                          ? _buildListView(items, bookshelfState.bookSort)
-                          : _buildGridView(
-                              items,
-                              layout,
-                              bookshelfState.bookSort,
-                            ),
+                    child: Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility:
+                          AppConfig.instance.showBookshelfFastScroller,
+                      child: _wrapGroupSwipe(
+                        isList
+                            ? _buildListView(items, bookshelfState.bookSort)
+                            : _buildGridView(
+                                items,
+                                layout,
+                                bookshelfState.bookSort,
+                              ),
+                      ),
                     ),
                   ),
                 ],

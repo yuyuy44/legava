@@ -163,7 +163,11 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
       notificationPredicate: widget.enableRefresh
           ? defaultScrollNotificationPredicate
           : (_) => false,
-      child: adapter,
+      child: Scrollbar(
+        controller: _scrollController,
+        thumbVisibility: AppConfig.instance.showBookshelfFastScroller,
+        child: adapter,
+      ),
     );
   }
 }

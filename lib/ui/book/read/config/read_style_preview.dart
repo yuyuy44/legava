@@ -5,6 +5,8 @@
 /// 自动一致，不再复制一套渲染逻辑。
 library;
 
+import '../../../../helpers/ui/system_ui_style.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -43,7 +45,8 @@ class ReadStylePreviewDialog extends StatefulWidget {
 }
 
 class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
-  final GlobalKey<read_page.PageViewState> _pageKey = GlobalKey<read_page.PageViewState>();
+  final GlobalKey<read_page.PageViewState> _pageKey =
+      GlobalKey<read_page.PageViewState>();
   TextPage? _page;
   String? _error;
 
@@ -82,7 +85,9 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
       if (!hideNav) SystemUiOverlay.bottom,
     ];
     if (overlays.isEmpty) {
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     } else {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(
@@ -94,10 +99,7 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
     // 与真实阅读页 AnnotatedRegion 同源：按系统夜间模式决定图标亮度
     final isNight = AppConfig.instance.isNightTheme;
     SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: isNight ? Brightness.light : Brightness.dark,
-      ),
+      systemUiStyle(darkIcons: !isNight, statusBarColor: Colors.transparent),
     );
   }
 
@@ -157,7 +159,8 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
     // 悬浮控件颜色随深浅主题切换（避免深色下黑底黑字/浅色下白底白字）
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final chipBg = isDark
-        ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.9)
+        ? Theme.of(context).colorScheme.surfaceContainerHigh
+              .withValues(alpha: 0.9)
         : Colors.black54;
     final chipFg = isDark
         ? Theme.of(context).colorScheme.onSurface
@@ -166,63 +169,61 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
     // widget 级覆盖状态栏样式，与真实阅读页 AnnotatedRegion 同源，
     // 避免单独改 darkStatusIcon 时图标亮度反向
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
+      value: systemUiStyle(
+        darkIcons: !AppConfig.instance.isNightTheme,
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: AppConfig.instance.isNightTheme
-            ? Brightness.light
-            : Brightness.dark,
         systemNavigationBarColor: Theme.of(context).colorScheme.surface,
       ),
       child: Scaffold(
-      resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: _error != null
-                ? Center(
-                    child: Text(_error!, style: TextStyle(color: chipFg)),
-                  )
-                : read_page.PageView(
-                    key: _pageKey,
-                    isMainView: false,
-                    previewMode: true,
-                  ),
-          ),
-          // 屏幕靠下 3/4 处悬浮标签 + 关闭按钮（避开顶部页眉与底部页脚）
-          Align(
-            alignment: const Alignment(0, 0.5),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chipBg,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    'preview_mode'.getString(context),
-                    style: TextStyle(color: chipFg, fontSize: 13),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  backgroundColor: chipBg,
-                  child: IconButton(
-                    icon: Icon(Icons.close, color: chipFg),
-                    tooltip: 'close'.getString(context),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ],
+        resizeToAvoidBottomInset: false,
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: _error != null
+                  ? Center(
+                      child: Text(_error!, style: TextStyle(color: chipFg)),
+                    )
+                  : read_page.PageView(
+                      key: _pageKey,
+                      isMainView: false,
+                      previewMode: true,
+                    ),
             ),
-          ),
-        ],
-      ),
+            // 屏幕靠下 3/4 处悬浮标签 + 关闭按钮（避开顶部页眉与底部页脚）
+            Align(
+              alignment: const Alignment(0, 0.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: chipBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      'preview_mode'.getString(context),
+                      style: TextStyle(color: chipFg, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    backgroundColor: chipBg,
+                    child: IconButton(
+                      icon: Icon(Icons.close, color: chipFg),
+                      tooltip: 'close'.getString(context),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

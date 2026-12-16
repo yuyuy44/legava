@@ -928,7 +928,8 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           showBookshelfFastScroller) {
                         AppConfig.instance.showBookshelfFastScroller =
                             showBookshelfFastScroller;
-                        postEvent(EventBus.bookshelfRefresh, "");
+                        // thumbVisibility 在 build() 中读取，需要触发重建。
+                        postEvent(EventBus.recreate, "");
                       }
 
                       // 保存显示最近阅读（对应上游 showBookshelfRecentReading）

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../helpers/ui/system_ui_style.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,11 +107,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // 设置状态栏样式
     if (toolBarHide) {
       SystemChrome.setSystemUIOverlayStyle(
-        SystemUiOverlayStyle(
-          statusBarIconBrightness: ReadBookConfig.durConfig.darkStatusIcon
-              ? Brightness.dark
-              : Brightness.light,
-        ),
+        systemUiStyle(darkIcons: ReadBookConfig.durConfig.darkStatusIcon),
       );
     } else {
       // 使用背景平均颜色作为状态栏颜色（对应原项目 Line 183-194）
@@ -117,11 +115,9 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
       final statusBarColor = Color(bgMeanColor != 0 ? bgMeanColor : 0xFF000000);
 
       SystemChrome.setSystemUIOverlayStyle(
-        SystemUiOverlayStyle(
+        systemUiStyle(
+          darkIcons: _isColorLight(statusBarColor),
           statusBarColor: statusBarColor,
-          statusBarIconBrightness: _isColorLight(statusBarColor)
-              ? Brightness.dark
-              : Brightness.light,
         ),
       );
     }
@@ -153,9 +149,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     // hideStatusBar/hideNavigationBar（升级后冷启动尤其明显）。
     // 因此设完 cutout 模式后必须立刻按设置重设可见性。
     if (ReadBookConfig.instance.readBodyToLh) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
-      );
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     // 两种 cutout 模式都要按持久化开关恢复可见性；
     // 上游只改 window 属性、不动 overlay，本端这里显式补偿。
@@ -198,9 +192,9 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
+      value: systemUiStyle(
+        darkIcons: true,
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
         systemNavigationBarColor: Theme.of(context).colorScheme.surface,
       ),
       child: Scaffold(

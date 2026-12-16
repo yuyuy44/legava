@@ -137,6 +137,23 @@ class CheckSourceNotification {
     );
   }
 
+  /// 一次性通知（供自动任务等非校验场景复用同一个插件实例与回调）。
+  static Future<void> showOneShot({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails details,
+  }) async {
+    if (!_supported) return;
+    await _ensureReady();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: details,
+    );
+  }
+
   /// 开始校验：显示 0/total
   static Future<void> start(int total, {int? sessionId}) async {
     if (!_supported) return;
@@ -161,9 +178,7 @@ class CheckSourceNotification {
     final now = DateTime.now();
     final isFinal = total > 0 && completed >= total;
     final last = _lastProgressUpdate;
-    if (!isFinal &&
-        last != null &&
-        now.difference(last) < _progressThrottle) {
+    if (!isFinal && last != null && now.difference(last) < _progressThrottle) {
       return;
     }
     _lastProgressUpdate = now;
