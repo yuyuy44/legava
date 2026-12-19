@@ -38,7 +38,7 @@ dependencies:
   #    app_database_schema.g.dart），导致上千个编译错误。
 
   # ==================== 路由管理 ====================
-  go_router: ^18.2.0 # 声明式路由（支持 deep links）
+  go_router: ^18.2.1 # 声明式路由（支持 deep links）
 
   # ==================== 国际化 ====================
   flutter_localizations:
@@ -86,7 +86,7 @@ dependencies:
   # ==================== 文件操作 ====================
   image_picker: ^1.2.4 # 相机拍摄和相册选择
   path: ^1.9.1 # 路径处理
-  path_provider: ^2.1.6 # 路径提供者
+  path_provider: ^2.1.7 # 路径提供者
   share_plus: ^13.3.1 # 文件分享
   archive: ^4.7.1 # 压缩/解压
   brotli:
@@ -115,7 +115,7 @@ dependencies:
   super_sliver_list: ^0.4.1 # 高性能长列表（可变高度 + 按 index 跳转/动画）
 
   # 图片
-  cached_network_image: ^4.1.1 # 网络图片缓存
+  cached_network_image: ^4.1.2 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
   image: ^4.13.1 # 图片处理
   flutter_svg: ^2.5.1 # SVG 渲染（对应原项目 com.caverock.androidsvg）
@@ -187,7 +187,7 @@ dependencies:
   # MOBI/AZW3 解析失败兜底；保持上游自研解析器为主链路。
   # 0.2.0 为 GPL-3.0，纯 Dart，仅依赖 archive。
   kindle_unpack: ^0.2.0
-  pdfrx: ^3.7.0 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^3.7.1 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
@@ -229,7 +229,7 @@ dependencies:
   flutter_qjs_next: 1.5.2
 
   # 与 Flutter SDK 配套，禁用 any；升级 SDK 时同步改这里与 lock。
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
   # flutter_slidable: ^5.2.0 # 暂不启用：列表项操作仍使用固定按钮
   cupertino_ui: ^1.1.8
   webview_flutter: 4.14.1
@@ -257,7 +257,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0 # Lint规则
 
   # ==================== 代码生成 ====================
-  build_runner: ^2.17.1 # 代码生成器
+  build_runner: ^2.17.2 # 代码生成器
   json_serializable: ^6.15.2 # JSON序列化生成
   riverpod_generator: ^4.0.10 # Riverpod代码生成（与 riverpod_annotation 配套，见上方状态管理说明）
   drift_dev: ^2.36.0 # Drift 代码生成器
