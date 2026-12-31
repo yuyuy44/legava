@@ -43,6 +43,135 @@ String localPathFromSharedUri(String uri) {
   }
 }
 
+/// 已知格式文件是否可导入（供内部文件管理器入口判定）。
+///
+/// .txt / .json 按内容判定（可能是书籍，也可能是纯文本书源），其余按扩展名。
+bool isKnownImportableFile(String name) {
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.zip') ||
+      lower.endsWith('.ttf') ||
+      lower.endsWith('.otf') ||
+      lower.endsWith('.json') ||
+      lower.endsWith('.txt')) {
+    return true;
+  }
+  return isSupportedBookFile(lower);
+}
+
+/// 已知格式文件的通用导入入口，供分享接收页与内部文件管理器共用。
+///
+/// 分流规则与分享导入完全一致：zip 走备份恢复确认、字体落字体目录、
+/// 其余（14 种书籍 + 9 类 JSON 源）交文件关联页按内容判定。
+/// 内部文件管理器已有真实路径时传 [existingPath]，避免重复复制大文件。
+Future<bool> importKnownFormatFile(
+  BuildContext context, {
+  required Uint8List bytes,
+  required String name,
+  String? existingPath,
+}) async {
+  final lower = name.toLowerCase();
+  if (lower.endsWith('.zip')) {
+    return _importSharedBackup(
+      context,
+      bytes,
+      name,
+      existingPath: existingPath,
+    );
+  }
+  if (lower.endsWith('.ttf') || lower.endsWith('.otf')) {
+    await _saveSharedFont(bytes, name);
+    return true;
+  }
+  return _importSharedByAssociation(
+    context,
+    bytes,
+    name,
+    existingPath: existingPath,
+  );
+}
+
+Future<bool> _importSharedBackup(
+  BuildContext context,
+  Uint8List bytes,
+  String name, {
+  String? existingPath,
+}) async {
+  if (existingPath != null) {
+    await showImportDataDialog(context, type: 'backup', source: existingPath);
+    return true;
+  }
+  final dir = await Directory.systemTemp.createTemp('legava_shared_zip_');
+  try {
+    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final file = File('${dir.path}${Platform.pathSeparator}$safeName');
+    await file.writeAsBytes(bytes);
+    if (!context.mounted) return false;
+    await showImportDataDialog(context, type: 'backup', source: file.path);
+    return true;
+  } finally {
+    await _deleteSharedTempDirectory(dir);
+  }
+}
+
+Future<bool> _importSharedByAssociation(
+  BuildContext context,
+  Uint8List bytes,
+  String name, {
+  String? existingPath,
+}) async {
+  if (existingPath != null) {
+    final location = Uri(
+      path: '/fileAssociation',
+      queryParameters: {'path': existingPath},
+    ).toString();
+    final result = await appRouter.push<bool>(location);
+    return result ?? false;
+  }
+  final dir = await Directory.systemTemp.createTemp('legava_shared_other_');
+  try {
+    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
+    final file = File('${dir.path}${Platform.pathSeparator}$safeName');
+    await file.writeAsBytes(bytes);
+    final location = Uri(
+      path: '/fileAssociation',
+      queryParameters: {'path': file.path},
+    ).toString();
+    final result = await appRouter.push<bool>(location);
+    return result ?? false;
+  } finally {
+    await _deleteSharedTempDirectory(dir);
+  }
+}
+
+Future<void> _deleteSharedTempDirectory(Directory dir) async {
+  try {
+    if (await dir.exists()) await dir.delete(recursive: true);
+  } catch (e) {
+    AppLog().put('清理分享临时目录失败: ${dir.path}', error: e);
+  }
+}
+
+Future<void> _saveSharedFont(Uint8List bytes, String name) async {
+  // 与字体设置页 _importFont 用同一目录，导入后列表可见
+  final folder = AppConfig.instance.fontFolder;
+  final dir = Directory(
+    folder != null && folder.isNotEmpty ? folder : await AppPaths.fontDir,
+  );
+  if (!await dir.exists()) await dir.create(recursive: true);
+  var target = File('${dir.path}${Platform.pathSeparator}$name');
+  if (await target.exists()) {
+    final dot = name.lastIndexOf('.');
+    final base = dot > 0 ? name.substring(0, dot) : name;
+    final ext = dot > 0 ? name.substring(dot) : '';
+    var i = 1;
+    while (await target.exists()) {
+      target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
+      i++;
+    }
+  }
+  await target.writeAsBytes(bytes);
+}
+
 /// 分享文件接收页
 class SharedFilesActivity extends ConsumerStatefulWidget {
   const SharedFilesActivity({
@@ -267,65 +396,14 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
   }
 
   /// 备份 zip：直接弹恢复确认框（fileAssociation 不处理二进制 zip）
-  Future<bool> _importBackup(Uint8List bytes, String name) async {
-    final dir = await Directory.systemTemp.createTemp('legava_shared_zip_');
-    try {
-      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-      final file = File('${dir.path}${Platform.pathSeparator}$safeName');
-      await file.writeAsBytes(bytes);
-      if (!mounted) return false;
-      await showImportDataDialog(context, type: 'backup', source: file.path);
-      return true;
-    } finally {
-      await _deleteTempDirectory(dir);
-    }
-  }
+  Future<bool> _importBackup(Uint8List bytes, String name) =>
+      _importSharedBackup(context, bytes, name);
 
-  Future<bool> _importByAssociation(Uint8List bytes, String name) async {
-    final dir = await Directory.systemTemp.createTemp('legava_shared_other_');
-    try {
-      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]'), '_');
-      final file = File('${dir.path}${Platform.pathSeparator}$safeName');
-      await file.writeAsBytes(bytes);
-      final location = Uri(
-        path: '/fileAssociation',
-        queryParameters: {'path': file.path},
-      ).toString();
-      final result = await appRouter.push<bool>(location);
-      return result ?? false;
-    } finally {
-      await _deleteTempDirectory(dir);
-    }
-  }
+  Future<bool> _importByAssociation(Uint8List bytes, String name) =>
+      _importSharedByAssociation(context, bytes, name);
 
-  Future<void> _deleteTempDirectory(Directory dir) async {
-    try {
-      if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (e) {
-      AppLog().put('清理分享临时目录失败: ${dir.path}', error: e);
-    }
-  }
-
-  Future<void> _saveFont(Uint8List bytes, String name) async {
-    // 与字体设置页 _importFont 用同一目录，导入后列表可见
-    final folder = AppConfig.instance.fontFolder;
-    final dir = Directory(
-      folder != null && folder.isNotEmpty ? folder : await AppPaths.fontDir,
-    );
-    if (!await dir.exists()) await dir.create(recursive: true);
-    var target = File('${dir.path}${Platform.pathSeparator}$name');
-    if (await target.exists()) {
-      final dot = name.lastIndexOf('.');
-      final base = dot > 0 ? name.substring(0, dot) : name;
-      final ext = dot > 0 ? name.substring(dot) : '';
-      var i = 1;
-      while (await target.exists()) {
-        target = File('${dir.path}${Platform.pathSeparator}$base ($i)$ext');
-        i++;
-      }
-    }
-    await target.writeAsBytes(bytes);
-  }
+  Future<void> _saveFont(Uint8List bytes, String name) =>
+      _saveSharedFont(bytes, name);
 
   Future<void> _onImportPressed() async {
     setState(() => _busy = true);

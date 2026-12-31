@@ -13,6 +13,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -26,8 +27,12 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/convert_extensions.dart';
 import 'package:open_file/open_file.dart';
 
+import '../../constants/app_log.dart';
+import '../association/shared_files_activity.dart'
+    show importKnownFormatFile, isKnownImportableFile;
 import 'file_manage_view_model.dart';
 import 'utils/file_picker_icon.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 文件管理页面
@@ -57,6 +62,13 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   /// 复制/剪切剪贴板（路径 + 是否剪切），粘贴到目标目录时由 VM 执行
   List<String> _clipboardPaths = [];
   bool _clipboardCut = false;
+
+  /// 单选且为已知可导入格式时提供「导入」入口
+  File? get _selectedImportableFile {
+    if (_selectedPaths.length != 1) return null;
+    final file = File(_selectedPaths.single);
+    return isKnownImportableFile(_getFileName(file)) ? file : null;
+  }
 
   /// 单选且为 zip 时提供解压入口
   String? get _selectedZipPath {
@@ -243,273 +255,294 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     return DropTarget(
       onDrop: _handleDrop,
       child: PopScope(
-      canPop: !isInSubDir && !_isSelectionMode,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (_isSelectionMode) {
-          _exitSelectionMode();
-        } else {
-          _gotoLastDir();
-        }
-      },
-      child: Builder(
-        builder: (context) {
-          // 列表首项 ".." 的路径（子目录里才有，对应上游 lastDir 那一项目）
-          final upEntryPath = viewModel.subDocs.isEmpty
-              ? null
-              : viewModel.subDocs.last.path;
-          // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
-          final displayFiles = _getFilteredFiles(viewModel.files, upEntryPath);
-          final selectable = _selectableFiles(displayFiles, upEntryPath);
-          final allSelected =
-              selectable.isNotEmpty &&
-              selectable.every((f) => _selectedPaths.contains(f.path));
+        canPop: !isInSubDir && !_isSelectionMode,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (_isSelectionMode) {
+            _exitSelectionMode();
+          } else {
+            _gotoLastDir();
+          }
+        },
+        child: Builder(
+          builder: (context) {
+            // 列表首项 ".." 的路径（子目录里才有，对应上游 lastDir 那一项目）
+            final upEntryPath = viewModel.subDocs.isEmpty
+                ? null
+                : viewModel.subDocs.last.path;
+            // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
+            final displayFiles = _getFilteredFiles(
+              viewModel.files,
+              upEntryPath,
+            );
+            final selectable = _selectableFiles(displayFiles, upEntryPath);
+            final allSelected =
+                selectable.isNotEmpty &&
+                selectable.every((f) => _selectedPaths.contains(f.path));
 
-          return Scaffold(
-            appBar: AppBar(
-              leading: _isSelectionMode
-                  ? IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: AppI18n.t('cancel'),
-                      onPressed: _exitSelectionMode,
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () {
-                        if (isInSubDir) {
-                          _gotoLastDir();
-                        } else {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
-              title: _isSelectionMode
-                  ? Text(
-                      I18nFmt.selectedCountTotal(_selectedPaths.length,
-                        selectable.length,),
-                    )
-                  : SizedBox(
-                      height: 30,
-                      // 对应原项目 bg_searchview: 圆角35dp半透明背景
-                      child: TextField(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        decoration: InputDecoration(
-                          // 对应原项目 queryHint = "屏幕查找 • 文件管理"
-                          hintText:
-                              '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
-                          hintStyle: TextStyle(
-                            fontSize: 14,
-                            color: searchTextColor.withValues(alpha: 0.7),
-                          ),
-                          // 对应原项目 searchHintIcon = ic_search_hint
-                          prefixIcon: Icon(
-                            Icons.search,
-                            size: 16,
-                            color: searchTextColor.withValues(alpha: 0.8),
-                          ),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 28,
-                          ),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? GestureDetector(
-                                  onTap: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _searchQuery = '';
-                                    });
-                                  },
-                                  child: Icon(
-                                    Icons.clear,
-                                    size: 16,
-                                    color: searchTextColor.withValues(
-                                      alpha: 0.8,
-                                    ),
-                                  ),
-                                )
-                              : null,
-                          suffixIconConstraints: const BoxConstraints(
-                            minWidth: 28,
-                          ),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(),
-                          filled: true,
-                          fillColor: searchBgColor,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(35),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(35),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(35),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        style: TextStyle(fontSize: 14, color: searchTextColor),
-                        // 对应原项目 onQueryTextChange: 实时过滤
-                        onChanged: (value) {
-                          setState(() {
-                            _searchQuery = value.toLowerCase();
-                          });
+            return Scaffold(
+              appBar: AppBar(
+                leading: _isSelectionMode
+                    ? IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: AppI18n.t('cancel'),
+                        onPressed: _exitSelectionMode,
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () {
+                          if (isInSubDir) {
+                            _gotoLastDir();
+                          } else {
+                            Navigator.pop(context);
+                          }
                         },
                       ),
-                    ),
-              actions: _isSelectionMode
-                  ? <Widget>[
-                      PopupMenuButton<String>(
-                        tooltip: AppI18n.t('more'),
-                        onSelected: _onSelectionAction,
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'copy',
-                            child: Text(AppI18n.t('copy')),
-                          ),
-                          PopupMenuItem(
-                            value: 'cut',
-                            child: Text(AppI18n.t('cut')),
-                          ),
-                          PopupMenuItem(
-                            value: 'compress',
-                            child: Text(AppI18n.t('compress')),
-                          ),
-                          if (_selectedPaths.length == 1) ...[
-                            PopupMenuItem(
-                              value: 'rename',
-                              child: Text(AppI18n.t('rename')),
-                            ),
-                            if (_selectedZipPath != null)
-                              PopupMenuItem(
-                                value: 'unzip',
-                                child: Text(AppI18n.t('extract')),
-                              ),
-                            PopupMenuItem(
-                              value: 'share',
-                              child: Text(AppI18n.t('share')),
-                            ),
-                          ],
-                        ],
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          allSelected ? Icons.deselect : Icons.select_all,
+                title: _isSelectionMode
+                    ? Text(
+                        I18nFmt.selectedCountTotal(
+                          _selectedPaths.length,
+                          selectable.length,
                         ),
-                        tooltip: allSelected
-                            ? I18nFmt.unselectAllShortFormat(_selectedPaths.length,
-                                selectable.length,)
-                            : AppI18n.t('select_all'),
-                        onPressed: selectable.isEmpty
-                            ? null
-                            : () => _toggleSelectAll(selectable, allSelected),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.copy_outlined),
-                        tooltip: AppI18n.t('copy'),
-                        onPressed: _selectedPaths.isEmpty
-                            ? null
-                            : () => _copySelection(cut: false),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.content_cut_outlined),
-                        tooltip: AppI18n.t('cut'),
-                        onPressed: _selectedPaths.isEmpty
-                            ? null
-                            : () => _copySelection(cut: true),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.folder_zip_outlined),
-                        tooltip: AppI18n.t('compress'),
-                        onPressed: _selectedPaths.isEmpty
-                            ? null
-                            : _compressSelection,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: AppI18n.t('delete_selected'),
-                        onPressed: _selectedPaths.isEmpty
-                            ? null
-                            : _deleteSelection,
-                      ),
-                    ]
-                  : <Widget>[
-                      IconButton(
-                        icon: const Icon(Icons.create_new_folder_outlined),
-                        tooltip: AppI18n.t('create_folder'),
-                        onPressed: _showCreateFolderDialog,
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: AppI18n.t('more'),
-                        onSelected: _onMenuAction,
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'create_file',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.note_add_outlined),
-                                const SizedBox(width: 12),
-                                Text(AppI18n.t('create_file')),
-                              ],
+                      )
+                    : SizedBox(
+                        height: 30,
+                        // 对应原项目 bg_searchview: 圆角35dp半透明背景
+                        child: TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          decoration: InputDecoration(
+                            // 对应原项目 queryHint = "屏幕查找 • 文件管理"
+                            hintText:
+                                '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: searchTextColor.withValues(alpha: 0.7),
+                            ),
+                            // 对应原项目 searchHintIcon = ic_search_hint
+                            prefixIcon: Icon(
+                              Icons.search,
+                              size: 16,
+                              color: searchTextColor.withValues(alpha: 0.8),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 28,
+                            ),
+                            suffixIcon: _searchController.text.isNotEmpty
+                                ? GestureDetector(
+                                    onTap: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                      });
+                                    },
+                                    child: Icon(
+                                      Icons.clear,
+                                      size: 16,
+                                      color: searchTextColor.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 28,
+                            ),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(),
+                            filled: true,
+                            fillColor: searchBgColor,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(35),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(35),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(35),
+                              borderSide: BorderSide.none,
                             ),
                           ),
-                          PopupMenuItem(
-                            value: 'import_system',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.file_upload_outlined),
-                                const SizedBox(width: 12),
-                                Text(AppI18n.t('import_from_system')),
-                              ],
-                            ),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: searchTextColor,
                           ),
-                          PopupMenuItem(
-                            value: 'paste',
-                            enabled: _clipboardPaths.isNotEmpty,
-                            child: Row(
-                              children: [
-                                const Icon(Icons.content_paste_outlined),
-                                const SizedBox(width: 12),
-                                Text(AppI18n.t('paste')),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-            ),
-            body: Column(
-              children: [
-                // 路径导航栏
-                _buildPathBar(),
-
-                // 文件列表
-                Expanded(
-                  child: viewModel.isLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : displayFiles.isEmpty
-                      ? Center(child: Text(AppI18n.t('no_file_data')))
-                      : ListView.separated(
-                          itemCount: displayFiles.length,
-                          // 上游的 VerticalDivider 是「垂直列表的水平分隔线」
-                          // ItemDecoration；Flutter 的 VerticalDivider 画的
-                          // 是竖线，放在 separator 里既看不见又占宽度。
-                          separatorBuilder: (context, index) => const Divider(
-                            height: 1,
-                            indent: 16,
-                            endIndent: 16,
-                          ),
-                          itemBuilder: (context, index) {
-                            final file = displayFiles[index];
-                            return _buildFileItem(file, upEntryPath);
+                          // 对应原项目 onQueryTextChange: 实时过滤
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value.toLowerCase();
+                            });
                           },
                         ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+                      ),
+                actions: _isSelectionMode
+                    ? <Widget>[
+                        PopupMenuButton<String>(
+                          tooltip: AppI18n.t('more'),
+                          onSelected: _onSelectionAction,
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'copy',
+                              child: Text(AppI18n.t('copy')),
+                            ),
+                            PopupMenuItem(
+                              value: 'cut',
+                              child: Text(AppI18n.t('cut')),
+                            ),
+                            PopupMenuItem(
+                              value: 'compress',
+                              child: Text(AppI18n.t('compress')),
+                            ),
+                            if (_selectedPaths.length == 1) ...[
+                              if (_selectedImportableFile != null)
+                                PopupMenuItem(
+                                  value: 'import',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.file_upload_outlined),
+                                      const SizedBox(width: 12),
+                                      Text(AppI18n.t('import')),
+                                    ],
+                                  ),
+                                ),
+                              PopupMenuItem(
+                                value: 'rename',
+                                child: Text(AppI18n.t('rename')),
+                              ),
+                              if (_selectedZipPath != null)
+                                PopupMenuItem(
+                                  value: 'unzip',
+                                  child: Text(AppI18n.t('extract')),
+                                ),
+                              PopupMenuItem(
+                                value: 'share',
+                                child: Text(AppI18n.t('share')),
+                              ),
+                            ],
+                          ],
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            allSelected ? Icons.deselect : Icons.select_all,
+                          ),
+                          tooltip: allSelected
+                              ? I18nFmt.unselectAllShortFormat(
+                                  _selectedPaths.length,
+                                  selectable.length,
+                                )
+                              : AppI18n.t('select_all'),
+                          onPressed: selectable.isEmpty
+                              ? null
+                              : () => _toggleSelectAll(selectable, allSelected),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.copy_outlined),
+                          tooltip: AppI18n.t('copy'),
+                          onPressed: _selectedPaths.isEmpty
+                              ? null
+                              : () => _copySelection(cut: false),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.content_cut_outlined),
+                          tooltip: AppI18n.t('cut'),
+                          onPressed: _selectedPaths.isEmpty
+                              ? null
+                              : () => _copySelection(cut: true),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.folder_zip_outlined),
+                          tooltip: AppI18n.t('compress'),
+                          onPressed: _selectedPaths.isEmpty
+                              ? null
+                              : _compressSelection,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: AppI18n.t('delete_selected'),
+                          onPressed: _selectedPaths.isEmpty
+                              ? null
+                              : _deleteSelection,
+                        ),
+                      ]
+                    : <Widget>[
+                        IconButton(
+                          icon: const Icon(Icons.create_new_folder_outlined),
+                          tooltip: AppI18n.t('create_folder'),
+                          onPressed: _showCreateFolderDialog,
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: AppI18n.t('more'),
+                          onSelected: _onMenuAction,
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'create_file',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.note_add_outlined),
+                                  const SizedBox(width: 12),
+                                  Text(AppI18n.t('create_file')),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'import_system',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.file_upload_outlined),
+                                  const SizedBox(width: 12),
+                                  Text(AppI18n.t('import_from_system')),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'paste',
+                              enabled: _clipboardPaths.isNotEmpty,
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.content_paste_outlined),
+                                  const SizedBox(width: 12),
+                                  Text(AppI18n.t('paste')),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+              ),
+              body: Column(
+                children: [
+                  // 路径导航栏
+                  _buildPathBar(),
+
+                  // 文件列表
+                  Expanded(
+                    child: viewModel.isLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : displayFiles.isEmpty
+                        ? Center(child: Text(AppI18n.t('no_file_data')))
+                        : ListView.separated(
+                            itemCount: displayFiles.length,
+                            // 上游的 VerticalDivider 是「垂直列表的水平分隔线」
+                            // ItemDecoration；Flutter 的 VerticalDivider 画的
+                            // 是竖线，放在 separator 里既看不见又占宽度。
+                            separatorBuilder: (context, index) => const Divider(
+                              height: 1,
+                              indent: 16,
+                              endIndent: 16,
+                            ),
+                            itemBuilder: (context, index) {
+                              final file = displayFiles[index];
+                              return _buildFileItem(file, upEntryPath);
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -529,7 +562,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         final ext = dot > 0 ? item.name.substring(dot) : '';
         var i = 1;
         while (await target.exists()) {
-          target = File('${current.path}${Platform.pathSeparator}$base ($i)$ext');
+          target = File(
+            '${current.path}${Platform.pathSeparator}$base ($i)$ext',
+          );
           i++;
         }
       }
@@ -682,6 +717,34 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         if (paths.length == 1) {
           await _openFile(File(paths.single));
         }
+      case 'import':
+        final file = _selectedImportableFile;
+        if (file != null) {
+          await _importSelectedFile(file);
+        }
+    }
+  }
+
+  /// 把内部文件管理器中的已知格式文件导入应用（书源/订阅源/书籍/字体/备份）。
+  ///
+  /// 与系统分享导入共用 [importKnownFormatFile]，只按内容分流，不重复维护规则。
+  Future<void> _importSelectedFile(File file) async {
+    final name = _getFileName(file);
+    try {
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      final ok = await importKnownFormatFile(
+        context,
+        bytes: bytes,
+        name: name,
+        existingPath: file.path,
+      );
+      if (!mounted || !ok) return;
+      _exitSelectionMode();
+      AppToast.showMessage(AppI18n.t('import_success'));
+    } catch (e) {
+      AppLog().put('导入内部文件失败: ${file.path}', error: e);
+      if (mounted) _showSnack(e.toString());
     }
   }
 
@@ -815,9 +878,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
     _exitSelectionMode();
     _showSnack(
-      error == null
-          ? AppI18n.t('delete_success')
-          : I18nFmt.deleteFailed(error),
+      error == null ? AppI18n.t('delete_success') : I18nFmt.deleteFailed(error),
     );
   }
 
@@ -984,7 +1045,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
       // 检查打开结果
       if (result.type != ResultType.done) {
-        AppToast.showMessage(I18nFmt.cannotOpenFileMsgFormat(result.message),);
+        AppToast.showMessage(I18nFmt.cannotOpenFileMsgFormat(result.message));
       }
     } catch (e) {
       if (!mounted) return;
