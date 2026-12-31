@@ -17,6 +17,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../constants/app_log.dart';
 import 'association_import_helper.dart';
 import '../../utils/book_import_helper.dart'
     show importBookFile, kSupportedBookExtensions;
@@ -67,17 +68,6 @@ class _FileAssociationActivityState
 
   @override
   Widget build(BuildContext context) {
-    // Riverpod 要求 ref.listen 只能在 build 中调用（内部有 debugDoingBuild 断言）；
-    // 放到 initState 会让断言抛出、initState 中断，postFrameCallback 也注册不上，
-    // 结果就是分享导入既不弹对话框也不执行任何导入。build 内注册在每次重建时
-    // 由 Riverpod 自动关闭旧订阅，不会出现重复监听。
-    ref.listen(fileAssociationViewModelProvider, (previous, next) {
-      if (next.importData != null && next.importData != previous?.importData) {
-        final entry = next.importData!.entries.first;
-        // 根据类型显示对应的对话框
-        _showImportDialog(entry.key, entry.value);
-      }
-    });
     return Scaffold(
       appBar: AppBar(title: Text('file_association'.getString(context))),
       body: Center(
@@ -178,6 +168,9 @@ class _FileAssociationActivityState
         // 读不出来时按不支持类型处理
       }
       final trimmed = content.trimLeft();
+      AppLog().put(
+        '分享导入读取文件: $fileName, 字节数=${content.length}, 前缀=${trimmed.isEmpty ? '' : trimmed.substring(0, trimmed.length < 24 ? trimmed.length : 24)}',
+      );
 
       if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
         await _importJsonText(content);
@@ -210,16 +203,22 @@ class _FileAssociationActivityState
   Future<void> _importJsonText(String content) async {
     try {
       final notifier = ref.read(fileAssociationViewModelProvider.notifier);
-      // importJsonText 会触发 onImportSuccess，进而设置 importData 状态；
-      // initState 中的监听器会自动显示对应导入对话框。
       await notifier.importJsonText(content);
-
+      // 不依赖 Riverpod 监听器：直接读取解析结果并同步弹出导入对话框，
+      // 避免 iOS 真机上 keepAlive provider 状态通知时机导致对话框丢失。
+      final importData = ref.read(fileAssociationViewModelProvider).importData;
+      if (importData == null || importData.isEmpty) {
+        throw StateError('未识别的导入类型');
+      }
+      final entry = importData.entries.first;
+      AppLog().put('分享导入识别类型: ${entry.key}');
       if (!mounted) return;
       setState(() {
         _isLoading = false;
         _success = true;
         _errorMessage = null;
       });
+      _showImportDialog(entry.key, entry.value);
     } catch (e) {
       if (!mounted) return;
 
@@ -345,11 +344,16 @@ class _FileAssociationActivityState
         );
         return;
       default:
-        // 不支持的类型，显示错误提示
-        _showErrorDialog(
-          AppI18n.t('error'),
-          I18nFmt.unsupportedImportTypeFormat(type),
-        );
+        // 不支持的类型，显示错误提示（同时给底层页一个明确文案，不落「未知错误」）
+        final message = I18nFmt.unsupportedImportTypeFormat(type);
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _success = false;
+            _errorMessage = message;
+          });
+        }
+        _showErrorDialog(AppI18n.t('error'), message);
         return;
     }
 

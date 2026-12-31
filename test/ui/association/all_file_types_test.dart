@@ -42,7 +42,7 @@ void main() {
     expect(activity.contains('didChangeDependencies'), isFalse);
     expect(
       activity.contains('ref.listen(fileAssociationViewModelProvider'),
-      isTrue,
+      isFalse,
     );
     expect(vm.contains('kSupportedBookExtensions'), isTrue);
     // 两处不再各自维护重复列表
@@ -112,15 +112,12 @@ void main() {
     expect(src.contains('clearImportData()'), isTrue);
   });
 
-  test('ref.listen 只在 build 内注册，分享导入不会因断言中断', () {
+  test('导入对话框直接同步分发，不依赖 Riverpod 监听器', () {
     final src = read('lib/ui/association/file_association_activity.dart');
-    final initStart = src.indexOf('void initState()');
-    final buildStart = src.indexOf('Widget build(BuildContext context)');
-    expect(
-      src.substring(initStart, buildStart).contains('ref.listen('),
-      isFalse,
-    );
-    expect(src.substring(buildStart).contains('ref.listen('), isTrue);
+    expect(src.contains('ref.listen('), isFalse);
+    expect(src.contains('_showImportDialog(entry.key, entry.value)'), isTrue);
+    final shared = read('lib/ui/association/shared_files_activity.dart');
+    expect(shared.contains('\\uFEFF'), isTrue);
   });
 
   test('冷启动 file scheme 不被当成分享文本', () {

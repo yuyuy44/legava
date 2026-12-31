@@ -11,7 +11,7 @@ void main() {
   setUp(setUpTestEnv);
   tearDown(tearDownTestEnv);
 
-  testWidgets('文件关联页挂载不触发 Riverpod ref.listen 断言', (tester) async {
+  testWidgets('文件关联页挂载不触发 Riverpod 断言', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -25,7 +25,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('ref.listen 位于 build 内而非 initState', () {
+  test('导入对话框直接同步分发，不依赖 Riverpod 监听器', () {
     final src = File('lib/ui/association/file_association_activity.dart')
         .readAsStringSync();
     final initStart = src.indexOf('void initState()');
@@ -33,11 +33,8 @@ void main() {
     final initBlock = src.substring(initStart, initEnd);
     expect(initBlock.contains('ref.listen('), isFalse);
     expect(initBlock.contains('addPostFrameCallback'), isTrue);
-    final buildStart = initEnd;
-    final buildEnd = src.indexOf('Widget _buildFunctionButtons', buildStart);
-    final buildBlock = buildEnd > buildStart
-        ? src.substring(buildStart, buildEnd)
-        : src.substring(buildStart);
-    expect(buildBlock.contains('ref.listen('), isTrue);
+    expect(src.contains('ref.listen('), isFalse);
+    expect(src.contains('_showImportDialog(entry.key, entry.value)'), isTrue);
+    expect(src.contains('未识别的导入类型'), isTrue);
   });
 }

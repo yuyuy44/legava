@@ -224,7 +224,11 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
           continue;
         }
         final bytes = await _readBytes(uri);
-        final trimmed = utf8.decode(bytes, allowMalformed: true).trimLeft();
+        // iOS 分享的 JSON 可能带 UTF-8 BOM，而 String.trimLeft 不去除 \uFEFF
+        final decoded = utf8.decode(bytes, allowMalformed: true);
+        final trimmed =
+            (decoded.startsWith('\uFEFF') ? decoded.substring(1) : decoded)
+                .trimLeft();
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
           final decoded = jsonDecode(trimmed);
           final type = decoded is Map<String, dynamic>
