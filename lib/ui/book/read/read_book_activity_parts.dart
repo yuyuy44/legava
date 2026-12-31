@@ -53,9 +53,8 @@ Widget _buildLocalFileErrorView({
           Text(
             msg ?? 'book_file_inaccessible'.getString(context),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.outline,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
           if (book != null) ...[
             const SizedBox(height: 8),
@@ -64,9 +63,8 @@ Widget _buildLocalFileErrorView({
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
           ],
           const SizedBox(height: 32),
@@ -100,8 +98,9 @@ List<int> _searchResultPositionsOf(
     if (page == null) return [pageIndex, 0, 0, 0, 0];
 
     // 正则模式下命中长度与关键词长度不同，必须用结果自带的命中长度
-    final queryLength =
-        result.matchLength > 0 ? result.matchLength : query.length;
+    final queryLength = result.matchLength > 0
+        ? result.matchLength
+        : query.length;
     // 在页面文本中查找搜索关键词的位置
     int charIndex = result.queryIndexInChapter;
     int lineIndex = 0;
@@ -224,9 +223,7 @@ Widget _buildSyncBookProgressDialog({
 }) {
   return AlertDialog(
     title: Text('sync_book_progress_t'.getString(dialogContext)),
-    content: Text(
-      I18nFmt.cloudProgressAhead(progress.durChapterIndex + 1),
-    ),
+    content: Text(I18nFmt.cloudProgressAhead(progress.durChapterIndex + 1)),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(dialogContext),
@@ -714,7 +711,7 @@ Future<void> _saveImageImpl({
     }
 
     if (!state.mounted) return;
-    AppToast.showMessage(I18nFmt.saveImageSuccessWithArg(fileName),);
+    AppToast.showMessage(I18nFmt.saveImageSuccessWithArg(fileName));
   } catch (e) {
     if (!state.mounted) return;
     AppToast.showMessage(I18nFmt.saveImageFailedWithArg(e));
@@ -1000,10 +997,8 @@ Future<void> _openSearchActivityImpl({
   final result = await Navigator.push<SearchResult>(
     state.context,
     MaterialPageRoute(
-      builder: (_) => SearchContentScreen(
-        bookUrl: book.bookUrl,
-        anchor: anchor,
-      ),
+      builder: (_) =>
+          SearchContentScreen(bookUrl: book.bookUrl, anchor: anchor),
     ),
   );
 
@@ -1114,9 +1109,7 @@ void _jumpToPositionImpl({
       AppLog().put('搜索结果定位失败：锚点无法解析');
       final messenger = ScaffoldMessenger.maybeOf(state.context);
       messenger?.showSnackBar(
-        SnackBar(
-          content: Text(AppI18n.t('content_search_result_unavailable')),
-        ),
+        SnackBar(content: Text(AppI18n.t('content_search_result_unavailable'))),
       );
       return;
     }
@@ -1153,7 +1146,8 @@ void _jumpToPositionImpl({
           state.readViewState?.curPage?.selectEndMoveIndex(
             TextPos(
               lineIndex: lineIndex,
-              columnIndex: charIndex +
+              columnIndex:
+                  charIndex +
                   (target.matchLength > 0
                       ? target.matchLength
                       : state._searchContentQuery.length) -
@@ -1255,9 +1249,7 @@ void _setCharsetImpl({
             if (!state.mounted) return;
             ScaffoldMessenger.of(state.context).showSnackBar(
               SnackBar(
-                content: Text(
-                  I18nFmt.charsetSwitchedReloading(charset),
-                ),
+                content: Text(I18nFmt.charsetSwitchedReloading(charset)),
                 duration: const Duration(seconds: 1),
               ),
             );
@@ -1369,9 +1361,9 @@ Future<void> _startCacheImpl({
     await cacheBookNotifier.addDownload(book.bookUrl, start, end);
     await cacheBookNotifier.startProcessJob();
     if (state.mounted) {
-      AppToast.showMessage(I18nFmt.startCachingFromTo(book.name,
-              start + 1,
-              end + 1,),);
+      AppToast.showMessage(
+        I18nFmt.startCachingFromTo(book.name, start + 1, end + 1),
+      );
     }
   } else {
     if (state.mounted) {
@@ -1435,7 +1427,7 @@ void _startSimulatedReadingImpl({
   ScaffoldMessenger.of(state.context).showSnackBar(
     SnackBar(
       content: Text(
-        I18nFmt.simulatedReadingStarted(state._simulatedReadingSpeed,),
+        I18nFmt.simulatedReadingStarted(state._simulatedReadingSpeed),
       ),
       duration: const Duration(seconds: 2),
     ),
@@ -1599,6 +1591,9 @@ void _onTextActionImpl({
     case TextAction.dict:
       state._showDictDialog();
       break;
+    case TextAction.externalDict:
+      unawaited(_handleExternalDictAction(state));
+      break;
     case TextAction.searchContent:
       final selectedText = state._readViewSelectedText();
       state.openSearchActivity(selectedText);
@@ -1613,6 +1608,31 @@ void _onTextActionImpl({
       unawaited(_addHighlightImpl(state: state));
       break;
   }
+}
+
+/// 应用辞典（ColorDict / GoldenDict 协议）
+Future<void> _handleExternalDictAction(_ReadBookActivityState state) async {
+  final word = state._readViewSelectedText().trim();
+  if (word.isEmpty) return;
+  final config = AppConfig.instance;
+  if (config.externalDictDirectLaunch) {
+    final ok = await ColorDictProtocol.launch(
+      word,
+      preferred: config.externalDictApp,
+    );
+    if (!ok && state.mounted) {
+      ScaffoldMessenger.of(
+        state.context,
+      ).showSnackBar(SnackBar(content: Text(AppI18n.t('external_dict_empty'))));
+    }
+    return;
+  }
+  if (!state.mounted) return;
+  await showExternalDictDialog(
+    state.context,
+    word,
+    preferred: config.externalDictApp,
+  );
 }
 
 /// 手动划线（对应原项目 menu_highlight）
@@ -1638,11 +1658,10 @@ HighlightStyle? _lastHighlightStyle() {
 }
 
 /// 记录上次使用的标注样式
-Future<void> _saveLastHighlightStyle(HighlightStyle style) =>
-    AppConfig.instance.prefs.setString(
-      PreferKey.highlightLastStyle,
-      jsonEncode(style.toJson()),
-    );
+Future<void> _saveLastHighlightStyle(HighlightStyle style) => AppConfig
+    .instance
+    .prefs
+    .setString(PreferKey.highlightLastStyle, jsonEncode(style.toJson()));
 
 /// 重新排版当前章节
 ///
@@ -1661,9 +1680,7 @@ void _reloadCurrentChapter(_ReadBookActivityState state) {
   );
 }
 
-Future<void> _addHighlightImpl({
-  required _ReadBookActivityState state,
-}) async {
+Future<void> _addHighlightImpl({required _ReadBookActivityState state}) async {
   // 样式必须可见：空样式会让划线画不出来，看起来像没生效
   var style = HighlightStyles.visible(_lastHighlightStyle());
   final highlight = state.readViewState?.createHighlight(style);
@@ -1674,10 +1691,7 @@ Future<void> _addHighlightImpl({
 
   // 划完弹出预设面板（对应原项目 showHighlightActionMenu）：可换样式或撤销。
   // 不弹的话用户只能一直用「上次那个」样式，而没有任何入口去改。
-  final result = await showHighlightPresetSheet(
-    state.context,
-    current: style,
-  );
+  final result = await showHighlightPresetSheet(state.context, current: style);
 
   if (result?.deleted == true) {
     await appDb.highlightDao.deleteHighlight(highlight);
@@ -1961,9 +1975,8 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
   try {
     final bookSource = state._readState.bookSource;
     if (bookSource == null) {
-      ScaffoldMessenger.of(
-        state.context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('no_source_info'))));
+      ScaffoldMessenger.of(state.context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('no_source_info'))));
       return;
     }
 
@@ -1996,11 +2009,10 @@ Future<void> _chapterPayImpl({required _ReadBookActivityState state}) async {
     } else if (result.toLowerCase() == 'true') {
       // 购买成功，刷新目录和内容
       unawaited(state._readNotifier.loadChapterList(book.bookUrl));
-      ScaffoldMessenger.of(
-        state.context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('purchase_success'))));
+      ScaffoldMessenger.of(state.context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('purchase_success'))));
     } else {
-      AppToast.showMessage(I18nFmt.payActionReturnedWithArg(result),);
+      AppToast.showMessage(I18nFmt.payActionReturnedWithArg(result));
     }
   } catch (e) {
     if (!state.mounted) return;
@@ -2410,10 +2422,7 @@ Future<void> _loadReviewSummaryIfNeededImpl({
     ChapterProvider.setReviewCounts(chapterIndex, result.counts, result.keys);
     state._reviewSummaryAppliedKey = key;
     // 重新排版以插入/移除评论列（对应上游 upContent(relativePosition = 0, resetPageOffset = false)）
-    state.readViewState?.upContent(
-      relativePosition: 0,
-      resetPageOffset: false,
-    );
+    state.readViewState?.upContent(relativePosition: 0, resetPageOffset: false);
   } catch (e) {
     AppLog().put('加载段评统计出错\n$e', error: e);
     if (state.mounted && state._readState.durChapterIndex == chapterIndex) {
@@ -2468,9 +2477,8 @@ void _registerEventListenersImpl({
     if (data is List) {
       // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
       // 确保事件触发 upStyle() 时使用最新的系统字体缩放设置
-      ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(
-        state.context,
-      ).scale(1.0);
+      ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(state.context)
+          .scale(1.0);
       var needsRebuild = false;
       for (final value in data) {
         switch (value) {
@@ -2572,9 +2580,7 @@ void _registerEventListenersImpl({
       // 模式切换且朗读运行中必须重建朗读队列，否则继续用旧队列朗读。
       final aloud = state.ref.read(readAloudProvider);
       if (aloud.isRun) {
-        unawaited(
-          state.ref.read(readBookProvider.notifier).readAloud(),
-        );
+        unawaited(state.ref.read(readBookProvider.notifier).readAloud());
       }
     },
   );
@@ -2681,30 +2687,28 @@ void _registerEventListenersImpl({
     return key.isEmpty || book.origin.isEmpty || key == book.origin;
   }
 
-  state._cancelRefreshBookTocListener = observeEvent(
-    EventBus.refreshBookToc,
-    (data) {
-      if (!state.mounted || !matchesCurrentSource(data)) return;
-      final book = state._readState.book!;
-      unawaited(state._readNotifier.loadChapterList(book.bookUrl));
-    },
-  );
-  state._cancelRefreshContentListener = observeEvent(
-    EventBus.refreshContent,
-    (data) {
-      if (!state.mounted || !state._readState.isInitFinish) return;
-      if (!matchesCurrentSource(data)) return;
-      // forceReload 跳过 in-flight 去重；与 upConfig case 5 的 loadContent 一致
-      unawaited(
-        state._readNotifier.loadContentAwait(
-          state._readState.durChapterIndex,
-          upContent: true,
-          resetPageOffset: false,
-          forceReload: true,
-        ),
-      );
-    },
-  );
+  state._cancelRefreshBookTocListener = observeEvent(EventBus.refreshBookToc, (
+    data,
+  ) {
+    if (!state.mounted || !matchesCurrentSource(data)) return;
+    final book = state._readState.book!;
+    unawaited(state._readNotifier.loadChapterList(book.bookUrl));
+  });
+  state._cancelRefreshContentListener = observeEvent(EventBus.refreshContent, (
+    data,
+  ) {
+    if (!state.mounted || !state._readState.isInitFinish) return;
+    if (!matchesCurrentSource(data)) return;
+    // forceReload 跳过 in-flight 去重；与 upConfig case 5 的 loadContent 一致
+    unawaited(
+      state._readNotifier.loadContentAwait(
+        state._readState.durChapterIndex,
+        upContent: true,
+        resetPageOffset: false,
+        forceReload: true,
+      ),
+    );
+  });
   // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
   // 注意: 不调用 Activity setState，readView.upTime() 内部已通过自身 setState 重建阅读视图，
   // 对齐原项目仅刷新 readView 的精细度，避免整页重建（原项目 ReadBookActivity 无 recreate 调用）。
@@ -2875,8 +2879,7 @@ Widget? _buildReadMenuImpl({
     onBookMemo: state._showBookMemoDialog,
     // 对应上游 ReadMenu.tvCustomBtn：点击 / 长按都交给书源回调
     hasCustomButton: menu.bookSource?.customButton ?? false,
-    onCustomButton: () =>
-        unawaited(state._onReadMenuCustomButton(false)),
+    onCustomButton: () => unawaited(state._onReadMenuCustomButton(false)),
     onCustomButtonLongPress: () =>
         unawaited(state._onReadMenuCustomButton(true)),
     // 菜单项可见性和勾选状态 - 对应原项目 upMenu()

@@ -171,6 +171,9 @@ enum TextAction {
   /// 字典 - menu_dict
   dict,
 
+  /// 应用辞典（ColorDict / GoldenDict）- menu_external_dict
+  externalDict,
+
   /// 全文搜索 - menu_search_content
   searchContent,
 
@@ -208,6 +211,7 @@ const _actionToKey = <TextAction, String>{
   TextAction.highlight: TextSelectMenuConfig.keyHighlight,
   TextAction.aloud: TextSelectMenuConfig.keyAloud,
   TextAction.dict: TextSelectMenuConfig.keyDict,
+  TextAction.externalDict: TextSelectMenuConfig.keyExternalDict,
   TextAction.searchContent: TextSelectMenuConfig.keySearch,
   TextAction.browser: TextSelectMenuConfig.keyBrowser,
   TextAction.share: TextSelectMenuConfig.keyShare,
@@ -221,6 +225,7 @@ const keyToAction = <String, TextAction>{
   TextSelectMenuConfig.keyHighlight: TextAction.highlight,
   TextSelectMenuConfig.keyAloud: TextAction.aloud,
   TextSelectMenuConfig.keyDict: TextAction.dict,
+  TextSelectMenuConfig.keyExternalDict: TextAction.externalDict,
   TextSelectMenuConfig.keySearch: TextAction.searchContent,
   TextSelectMenuConfig.keyBrowser: TextAction.browser,
   TextSelectMenuConfig.keyShare: TextAction.share,
@@ -281,6 +286,11 @@ const allMenuItems = [
     action: TextAction.dict,
     labelKey: 'dict',
     icon: Icons.menu_book,
+  ),
+  _MenuItemData(
+    action: TextAction.externalDict,
+    labelKey: 'external_dict',
+    icon: Icons.translate,
   ),
   _MenuItemData(
     action: TextAction.searchContent,

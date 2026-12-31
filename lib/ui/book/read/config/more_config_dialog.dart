@@ -28,6 +28,8 @@ import 'page_key_dialog.dart';
 import 'reader_menu_config_dialog.dart';
 import 'read_style_preview.dart';
 import 'text_select_menu_config_dialog.dart';
+import '../../../dict/color_dict_protocol.dart';
+import '../../../../utils/app_i18n.dart';
 
 import 'dart:async';
 
@@ -609,10 +611,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                   key: '2',
                                   label: 'click_image_way_compat',
                                 ),
-                                _Option(
-                                  key: '3',
-                                  label: 'click_image_way_off',
-                                ),
+                                _Option(key: '3', label: 'click_image_way_off'),
                                 _Option(
                                   key: '4',
                                   label: 'click_image_way_double',
@@ -711,6 +710,31 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 AppConfig.instance.expandTextMenu = value;
                                 setState(() {});
                               },
+                            ),
+                            // 应用辞典：直连开关与默认应用（对应上游 OtherConfigFragment）
+                            _buildSwitchTile(
+                              title: 'external_dict_direct_launch'.getString(
+                                context,
+                              ),
+                              subtitle: 'external_dict_direct_launch_desc'
+                                  .getString(context),
+                              value:
+                                  AppConfig.instance.externalDictDirectLaunch,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.externalDictDirectLaunch =
+                                    value;
+                                setState(() {});
+                              },
+                            ),
+                            _buildTapTile(
+                              title: 'external_dict_default_app'.getString(
+                                context,
+                              ),
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onTap: () => _showExternalDictAppPicker(context),
                             ),
                             // 27. 文本选择菜单配置（浮动条分组/顺序）
                             _buildTapTile(
@@ -1158,6 +1182,46 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
               ),
             );
           }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showExternalDictAppPicker(BuildContext context) async {
+    final apps = await ColorDictProtocol.availableApps();
+    if (!mounted) return;
+    final current = AppConfig.instance.externalDictApp;
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppI18n.t('external_dict_default_app')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioGroup<String>(
+              groupValue: current,
+              onChanged: (value) {
+                if (value == null) return;
+                AppConfig.instance.externalDictApp = value;
+                Navigator.of(ctx).pop();
+                setState(() {});
+              },
+              child: Column(
+                children: [
+                  RadioListTile<String>(
+                    title: Text(AppI18n.t('external_dict_auto_default')),
+                    value: '',
+                  ),
+                  for (final app in apps)
+                    RadioListTile<String>(
+                      title: Text(ColorDictProtocol.labelOf(app)),
+                      value: ColorDictProtocol.settingFor(app),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

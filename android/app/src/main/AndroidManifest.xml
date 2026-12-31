@@ -277,6 +277,15 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- 应用辞典 ColorDict / GoldenDict（对应上游 AndroidManifest <queries>） -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="colordict" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="goldendict" />
+        </intent>
         <!-- TTS Service query for Android 11+ -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

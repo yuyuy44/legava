@@ -253,6 +253,8 @@ class PreferKey {
   // ==================== TTS朗读 ====================
   static const String readAloudByPage = 'readAloudByPage';
   static const String systemSpeechPunctuation = 'systemSpeechPunctuation';
+  static const String externalDictDirectLaunch = 'externalDictDirectLaunch';
+  static const String externalDictApp = 'externalDictApp';
   static const String ttsEngine = 'appTtsEngine';
   static const String httpTTSId = 'httpTTSId';
   static const String ttsFollowSys = 'ttsFollowSys';

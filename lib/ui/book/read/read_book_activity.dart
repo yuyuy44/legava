@@ -87,6 +87,7 @@ import 'package:legava/ui/book/searchContent/search_result.dart';
 import 'package:legava/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legava/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legava/ui/dict/dict_dialog.dart';
+import 'package:legava/ui/dict/color_dict_protocol.dart';
 import 'package:legava/ui/login/source_login_activity.dart';
 import 'package:legava/ui/replace/edit/replace_edit_activity.dart';
 import 'package:legava/ui/replace/replace_rule_activity.dart';

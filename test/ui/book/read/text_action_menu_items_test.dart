@@ -57,20 +57,18 @@ void main() {
   });
 
   test('顺序对应原项目 content_select_action.xml', () {
-    // 替换 → 复制 → 书签 → 高亮 → 朗读 → 字典 → 搜索 → 浏览器 → 分享
-    expect(
-      allMenuItems.map((e) => e.action).toList(),
-      [
-        TextAction.replace,
-        TextAction.copy,
-        TextAction.bookmark,
-        TextAction.highlight,
-        TextAction.aloud,
-        TextAction.dict,
-        TextAction.searchContent,
-        TextAction.browser,
-        TextAction.share,
-      ],
-    );
+    // 替换 → 复制 → 书签 → 高亮 → 朗读 → 字典 → 应用辞典 → 搜索 → 浏览器 → 分享
+    expect(allMenuItems.map((e) => e.action).toList(), [
+      TextAction.replace,
+      TextAction.copy,
+      TextAction.bookmark,
+      TextAction.highlight,
+      TextAction.aloud,
+      TextAction.dict,
+      TextAction.externalDict,
+      TextAction.searchContent,
+      TextAction.browser,
+      TextAction.share,
+    ]);
   });
 }

@@ -1299,6 +1299,18 @@ class AppConfig {
   set systemSpeechPunctuation(String value) =>
       prefs.setString(PreferKey.systemSpeechPunctuation, value);
 
+  /// 点击「应用辞典」时直接打开默认辞典（默认 false）
+  bool get externalDictDirectLaunch =>
+      prefs.getBool(PreferKey.externalDictDirectLaunch) ?? false;
+  set externalDictDirectLaunch(bool value) =>
+      prefs.setBool(PreferKey.externalDictDirectLaunch, value);
+
+  /// 默认外部辞典（'' = 自动第一个可用）
+  String get externalDictApp =>
+      prefs.getString(PreferKey.externalDictApp) ?? '';
+  set externalDictApp(String value) =>
+      prefs.setString(PreferKey.externalDictApp, value);
+
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
       prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;

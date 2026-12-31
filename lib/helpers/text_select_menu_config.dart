@@ -122,6 +122,7 @@ class TextSelectMenuConfig {
   static const String keyHighlight = 'highlight';
   static const String keyAloud = 'aloud';
   static const String keyDict = 'dict';
+  static const String keyExternalDict = 'externalDict';
   static const String keySearch = 'search';
   static const String keyBrowser = 'browser';
   static const String keyShare = 'share';
@@ -134,6 +135,7 @@ class TextSelectMenuConfig {
     keyHighlight,
     keyAloud,
     keyDict,
+    keyExternalDict,
     keySearch,
     keyBrowser,
     keyShare,
@@ -150,6 +152,7 @@ class TextSelectMenuConfig {
 
   static const List<String> defaultMore = [
     keyDict,
+    keyExternalDict,
     keySearch,
     keyBrowser,
     keyShare,
