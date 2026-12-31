@@ -12,6 +12,7 @@ import '../../constants/app_log.dart';
 import '../../helpers/storage/restore.dart';
 import '../../utils/app_i18n.dart';
 import '../../utils/app_toast.dart';
+import '../config/restore_content_dialog.dart';
 import '../main/bookshelf/bookshelf_view_model.dart';
 import 'association_import_helper.dart';
 
@@ -68,11 +69,17 @@ class _ImportDataDialogState extends ConsumerState<ImportDataDialog> {
             .read(bookshelfViewModelProvider.notifier)
             .importBookshelfByJson(text);
       } else if (widget.type == 'backup') {
-        // Restore.restore 需要本地 zip 路径；content:// 先落临时文件
+        // Restore.restore 接受本地 zip 或单份备份文件；content:// 先落临时文件
         final path = await AssociationImportHelper.saveToTempFile(
           widget.source,
         );
-        await Restore.restore(backupFile: path);
+        final isZip = path.toLowerCase().endsWith('.zip');
+        if (!mounted) return;
+        final selected = isZip
+            ? await showRestoreContentSelectionDialog(context)
+            : null;
+        if (!mounted || (isZip && selected == null)) return;
+        await Restore.restore(backupFile: path, selectedContentKeys: selected);
       } else {
         throw StateError('Unsupported import: $widget.type');
       }

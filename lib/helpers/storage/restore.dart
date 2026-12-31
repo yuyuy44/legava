@@ -84,6 +84,7 @@ class Restore {
     // 注意：如需显示进度对话框，请在调用方使用 BuildContext
     bool incremental = true,
     bool lanTransfer = false,
+    Set<String>? selectedContentKeys,
     void Function(double progress)? onProgress,
   }) async {
     if (_isRestoring) {
@@ -93,7 +94,13 @@ class Restore {
     _isRestoring = true;
 
     try {
-      await _performRestore(backupFile, incremental, lanTransfer, onProgress);
+      await _performRestore(
+        backupFile,
+        incremental,
+        lanTransfer,
+        onProgress,
+        selectedContentKeys: selectedContentKeys,
+      );
     } catch (e) {
       AppLog().put('恢复备份出错\n$e', error: e);
       rethrow;
@@ -107,8 +114,9 @@ class Restore {
     String backupFile,
     bool incremental,
     bool lanTransfer,
-    void Function(double progress)? onProgress,
-  ) async {
+    void Function(double progress)? onProgress, {
+    Set<String>? selectedContentKeys,
+  }) async {
     final path = await Backup.backupPath;
 
     // Step 1: 删除旧的备份目录
@@ -128,6 +136,8 @@ class Restore {
       AppLog().put('复制解压文件出错\n$e', error: e);
       rethrow;
     }
+    // Step 2b: 按用户选择过滤恢复内容（仅 zip / 多文件备份有效）
+    await _filterStagedContent(path, selectedContentKeys);
     onProgress?.call(0.1);
 
     // Step 3: 创建 AES 解密器
@@ -330,6 +340,30 @@ class Restore {
   }
 
   /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
+  /// 按 [BackupConfig.contentKeyOfFile] 过滤暂存目录中的文件；
+  /// [selectedContentKeys] 为 null 时恢复全部内容（保持既有行为）。
+  static Future<void> _filterStagedContent(
+    String dir,
+    Set<String>? selected,
+  ) async {
+    if (selected == null || selected.isEmpty) return;
+    final root = Directory(dir);
+    if (!await root.exists()) return;
+    await for (final entity in root.list(recursive: true)) {
+      if (entity is! File) continue;
+      final rel = path.relative(entity.path, from: dir).replaceAll(r'\\', '/');
+      final key =
+          BackupConfig.contentKeyOfFile(rel) ?? BackupConfig.contentSettings;
+      if (!selected.contains(key)) {
+        try {
+          await entity.delete();
+        } catch (e) {
+          AppLog().put('跳过未选中的恢复文件失败: ${entity.path}', error: e);
+        }
+      }
+    }
+  }
+
   /// 把单份备份文件（JSON 或 XML）放入暂存目录，文件名即恢复时查找的键
   static Future<void> _stageSingleBackupFile(
     String backupPath,

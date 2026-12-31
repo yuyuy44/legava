@@ -1,7 +1,11 @@
 /// 备份设置页面 - 对应原 Android 项目的 BackupConfigFragment.kt
 library;
 
+import '../../helpers/storage/backup_json.dart';
+import 'restore_content_dialog.dart';
+
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'config_tag.dart';
 import 'settings_anchor_list.dart';
 
@@ -23,6 +27,7 @@ import 'package:file_drop/file_selector.dart';
 import 'package:legava/ui/file/internal_directory_picker.dart';
 
 import 'dart:io';
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'backup_config_fragment_parts.dart';
@@ -277,34 +282,49 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     }
   }
 
-  /// 从本地恢复
+  /// 从本地恢复（支持 zip 备份包与单份备份文件）
   Future<void> _restoreFromLocal() async {
-    const typeGroup = XTypeGroup(label: 'ZIP files', extensions: ['zip']);
+    const typeGroup = XTypeGroup(
+      label: 'Backup files',
+      extensions: ['zip', 'json', 'xml'],
+    );
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
+    if (file == null || !mounted) return;
+    final isZip = file.path.toLowerCase().endsWith('.zip');
+    final name = file.path.split(RegExp(r'[\\/]')).last;
+    if (!isZip && !isBackupFileName(name)) {
+      AppToast.showMessage(AppI18n.t('wrong_format'));
+      return;
+    }
+    final selected = isZip
+        ? await showRestoreContentSelectionDialog(context)
+        : null;
+    if (!mounted || (isZip && selected == null)) return;
 
-    if (file != null && mounted) {
-      setState(() {
-        _isLoading = true;
-      });
+    setState(() {
+      _isLoading = true;
+    });
 
-      try {
-        await Restore.restore(backupFile: file.path);
+    try {
+      await Restore.restore(
+        backupFile: file.path,
+        selectedContentKeys: selected,
+      );
 
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppI18n.t('restore_success'))));
-        }
-      } catch (e) {
-        if (mounted) {
-          AppToast.showMessage(I18nFmt.restoreFailedArg(e));
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(AppI18n.t('restore_success'))));
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.showMessage(I18nFmt.restoreFailedArg(e));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
