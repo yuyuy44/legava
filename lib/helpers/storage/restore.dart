@@ -56,6 +56,7 @@ import '../../utils/a_cache.dart'; // ACache
 import 'dart:convert';
 
 import '../../constants/app_log.dart';
+import 'backup_json.dart';
 import '../../constants/prefer_key.dart';
 import '../../utils/app_paths.dart';
 import '../../services/read_record_cover_cache.dart';
@@ -113,9 +114,16 @@ class Restore {
     // Step 1: 删除旧的备份目录
     await _deleteDirectory(path);
 
-    // Step 2: 解压 ZIP 文件
+    // Step 2: 解压 ZIP；单份备份 JSON（如 bookshelf.json / bookmark.json）
+    // 直接落到暂存目录同名文件，后续各 _restore* 只会命中该文件
+    // （对齐上游 Restore.extractBackup 的 .json 分支）
     try {
-      await _extractZip(backupFile, path);
+      final name = backupFile.split(RegExp(r'[\\/]')).last.toLowerCase();
+      if (isBackupFileName(name)) {
+        await _stageSingleBackupFile(backupFile, path);
+      } else {
+        await _extractZip(backupFile, path);
+      }
     } catch (e) {
       AppLog().put('复制解压文件出错\n$e', error: e);
       rethrow;
@@ -322,6 +330,21 @@ class Restore {
   }
 
   /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
+  /// 把单份备份文件（JSON 或 XML）放入暂存目录，文件名即恢复时查找的键
+  static Future<void> _stageSingleBackupFile(
+    String backupPath,
+    String destDir,
+  ) async {
+    final src = File(backupPath);
+    if (!await src.exists()) {
+      throw FileSystemException('备份文件不存在', backupPath);
+    }
+    final name = src.uri.pathSegments.last;
+    final dest = Directory(destDir).absolute;
+    await dest.create(recursive: true);
+    await src.copy('${dest.path}${Platform.pathSeparator}$name');
+  }
+
   static Future<void> _extractZip(String zipPath, String destDir) async {
     final bytes = await File(zipPath).readAsBytes();
     // 解码整个备份包是同步 CPU 密集操作，几百 MB 的备份会冻结主线程数秒。

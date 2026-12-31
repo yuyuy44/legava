@@ -21,6 +21,7 @@ import 'association_import_helper.dart';
 import '../../utils/book_import_helper.dart' show isSupportedBookFile;
 import '../../ui/widget/empty_view.dart';
 import '../../utils/app_i18n.dart';
+import '../../helpers/storage/backup_json.dart';
 import '../../utils/app_paths.dart';
 import '../../utils/app_toast.dart';
 
@@ -70,7 +71,7 @@ Future<bool> importKnownFormatFile(
   String? existingPath,
 }) async {
   final lower = name.toLowerCase();
-  if (lower.endsWith('.zip')) {
+  if (lower.endsWith('.zip') || isBackupFileName(name)) {
     return _importSharedBackup(
       context,
       bytes,
@@ -215,7 +216,7 @@ class _SharedFilesActivityState extends ConsumerState<SharedFilesActivity> {
     try {
       for (final uri in widget.uris) {
         final name = _displayName(uri).toLowerCase();
-        if (name.endsWith('.zip')) {
+        if (name.endsWith('.zip') || isBackupFileName(name)) {
           label = AppI18n.t('restore_backup');
           break;
         }

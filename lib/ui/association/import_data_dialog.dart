@@ -98,7 +98,7 @@ class _ImportDataDialogState extends ConsumerState<ImportDataDialog> {
       ),
       content: Text(
         backup
-            ? '$_displayName\n${AppI18n.t('restore_message')}'
+            ? '$_displayName\n${AppI18n.t('restore_confirmation')}'
             : _displayName,
       ),
       actions: [

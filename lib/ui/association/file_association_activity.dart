@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../constants/app_log.dart';
+import '../../helpers/storage/backup_json.dart';
 import 'association_import_helper.dart';
 import '../../utils/book_import_helper.dart'
     show importBookFile, kSupportedBookExtensions;
@@ -152,6 +153,19 @@ class _FileAssociationActivityState
           ? Uri.parse(filePath).toFilePath()
           : filePath;
       final fileName = displayPath.split(RegExp(r'[\\/]')).last;
+
+      // 备份单文件（含 config.xml / videoConfig.xml）优先于 xml 书籍规则分流
+      if (isBackupFileName(fileName)) {
+        AppLog().put('分享导入识别为单份备份文件: $fileName');
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _success = true;
+          _errorMessage = null;
+        });
+        _showImportDialog('backup', displayPath);
+        return;
+      }
 
       // 先按扩展名分流：EPUB/MOBI/PDF 等二进制文件不需要 UTF-8 解码，
       // 更不能被整本 decode 成巨大字符串后再判断是不是 JSON。
