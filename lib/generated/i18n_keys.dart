@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // 由 dart --packages=.dart_tool/package_config.json tool/generate_i18n_keys.dart 生成。
-// 格式模板数：510
+// 格式模板数：514
 
 import 'package:legava/utils/app_i18n.dart';
 
@@ -197,6 +197,10 @@ class I18nFmt {
   /// `保存失败：存在相同书名作者书籍: %s`
   static String bookInfoSaveFailedDuplicateArg(Object? arg0) =>
       AppI18n.tFormat('book_info_save_failed_duplicate_arg', [arg0]);
+
+  /// `书单导入完成：成功 %1$d，失败 %2$d`
+  static String bookListImportResult(Object? arg0, Object? arg1) =>
+      AppI18n.tFormat('book_list_import_result', [arg0, arg1]);
 
   /// `备忘保存失败：%1$s`
   static String bookMemoSaveFailed(Object? arg0) =>
@@ -852,6 +856,14 @@ class I18nFmt {
   /// `保留已读章节数量 %s`
   static String imageRetainNumberSummary(Object? arg0) =>
       AppI18n.tFormat('image_retain_number_summary', [arg0]);
+
+  /// `第 %1$d 章 · 共 %2$d 章`
+  static String immersiveChapterProgress(Object? arg0, Object? arg1) =>
+      AppI18n.tFormat('immersive_chapter_progress', [arg0, arg1]);
+
+  /// `定时 %d 章`
+  static String immersiveStopChapters(Object? arg0) =>
+      AppI18n.tFormat('immersive_stop_chapters', [arg0]);
 
   /// `导入书籍失败 %s`
   static String importBookFailedFormat(Object? arg0) =>
@@ -1694,6 +1706,13 @@ class I18nFmt {
   /// `%1$d 行`
   static String showLineNumber(Object? arg0) =>
       AppI18n.tFormat('show_line_number', [arg0]);
+
+  /// `过滤完成：通过 %1$d，不符 %2$d，需复核 %3$d`
+  static String similarityFilterSummary(
+    Object? arg0,
+    Object? arg1,
+    Object? arg2,
+  ) => AppI18n.tFormat('similarity_filter_summary', [arg0, arg1, arg2]);
 
   /// `模拟阅读已开始，每%d秒翻页`
   static String simulatedReadingStarted(Object? arg0) =>
