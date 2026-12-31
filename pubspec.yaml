@@ -4,13 +4,13 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.14.3
+  sdk: ^3.14.4
   # Flutter SDK 精确版本：CI 通过 `flutter-version-file: pubspec.yaml` 读它，
   # 本地 `flutter pub get` 也会校验——版本不一致时直接报错，避免「本地能跑、
   # CI 用的是旧版本」这类问题。
   #
   # 升级 Flutter 后执行：dart tool/sync_flutter_version.dart
-  flutter: 3.50.3
+  flutter: 3.50.4
 
 dependencies:
   # ==================== Flutter SDK ====================
@@ -54,22 +54,22 @@ dependencies:
   # 虽无 import 'package:sqlite3/...'，但 NativeDatabase 在桌面端依赖它的 FFI 绑定。
   # 项目含 windows/linux/macos 平台目录，且 app_database.dart 对桌面端做了路径分支，
   # 属于平台能力依赖，必须显式声明。
-  sqlite3: ^3.9.3 # SQLite FFI
+  sqlite3: ^3.9.5 # SQLite FFI
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.3
   shelf_multipart: ^2.0.2 # multipart/form-data 支持（文件上传）
-  dio: ^5.11.1 # HTTP客户端
+  dio: ^5.12.0 # HTTP客户端
   http: ^1.7.0 # HTTP基础库（兼容旧代码）
   cookie_jar: ^4.0.9 # Cookie管理（helpers/http/cookie_jar_wrapper.dart 使用）
   socks5_proxy: ^2.1.2 # SOCKS5 代理支持
 
   # ==================== WebView ====================
-  webview_all: ^1.5.5
+  webview_all: ^1.5.7
   # Android 平台专属设置（MixedContent 等）需要显式依赖，见官方安装文档
-  webview_all_android: ^1.5.5
+  webview_all_android: ^1.5.7
   # Windows 平台专属生命周期处理（controller 延迟释放，见 visible_web_view.dart）
-  webview_all_windows: ^1.5.5
+  webview_all_windows: ^1.5.7
   # iOS/Android 同步 JS→Dart 桥候选；GitHub Actions 集成测试已验证同步返回。
   # 当前仅完成依赖共存，业务侧仍使用 webview_all + WebJsRpcBridge。
   dsbridge_flutter: 1.2.0
@@ -77,7 +77,7 @@ dependencies:
   # ==================== 数据解析 ====================
   # HTML/XML
   html: ^0.15.8 # HTML解析
-  xml: ^7.2.0 # XML解析（XPath 3.1 需要 7.x；webdav_client_plus 2.0.0 亦依赖 ^7.0.1）
+  xml: ^7.4.0 # XML解析
 
   # JSON
   json_annotation: ^4.12.0 # JSON注解
@@ -88,7 +88,7 @@ dependencies:
   path: ^1.9.1 # 路径处理
   path_provider: ^2.1.7 # 路径提供者
   share_plus: ^13.3.1 # 文件分享
-  archive: ^4.7.1 # 压缩/解压
+  archive: ^4.8.3 # 压缩/解压
   brotli:
     path: third_party/brotli # 纯 Dart Brotli 解码器（vendored，见 third_party/brotli/README.md）
   async: ^2.13.1 # 异步工具（CancelableOperation）
@@ -117,7 +117,7 @@ dependencies:
   # 图片
   cached_network_image: ^4.1.2 # 网络图片缓存
   extended_image: ^10.1.0 # 图片查看器（替代 photo_view，支持缩放/手势/缓存）
-  image: ^4.13.1 # 图片处理
+  image: ^4.15.1 # 图片处理
   flutter_svg: ^2.5.1 # SVG 渲染（对应原项目 com.caverock.androidsvg）
 
   # ==================== 工具类 ====================
@@ -129,7 +129,7 @@ dependencies:
   lpinyin: ^2.0.3 # 中文拼音排序
   crypto: ^3.0.8 # 加密工具（MD5/SHA/HMAC）
   pointycastle: ^4.0.0 # 加密算法（encrypter_plus 依赖）
-  asn1lib: ^1.6.9 # ASN.1 DER解析
+  asn1lib: ^1.6.11 # ASN.1 DER解析
   encrypter_plus: ^5.1.0 # 对称/非对称加密（替代 encrypt，支持 pointycastle 4.0.0）
   dart_des: ^1.0.2 # DES 加密支持（pointycastle 不支持 DES）
   package_info_plus: ^10.2.2 # 应用信息（版本、包名等）
@@ -155,8 +155,8 @@ dependencies:
   # 说明：talker 核心包不再单独声明，由 talker_flutter 传递依赖引入（无直接 import）。
   # 说明：talker_dio_logger 已移除 —— 见 http_helper.dart 注释，其 useConsoleLogs
   #       会在每次请求输出日志，调试期 HTTP 详情已由 Debug.log 调试面板承担。
-  talker_flutter: ^5.3.0 # Flutter 扩展（UI展示、彩色日志）
-  talker_riverpod_logger: ^5.3.0 # Riverpod 状态管理日志
+  talker_flutter: ^5.4.4 # Flutter 扩展（UI展示、彩色日志）
+  talker_riverpod_logger: ^5.4.4 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
   dynamic_app_icon_flutter_plus: ^2.2.1 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
@@ -187,7 +187,7 @@ dependencies:
   # MOBI/AZW3 解析失败兜底；保持上游自研解析器为主链路。
   # 0.2.0 为 GPL-3.0，纯 Dart，仅依赖 archive。
   kindle_unpack: ^0.2.0
-  pdfrx: ^3.7.1 # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^3.9.2 # PDF渲染（跨平台，基于PDFium）
 
   # ==================== JS引擎（书源规则）====================
   # JavaScript 引擎：QuickJS-NG 0.14.0（2026），全平台统一。
@@ -211,7 +211,7 @@ dependencies:
   # ==================== 音频歌词 ====================
   # 对应上游 lyricViewx：解析 LRC 并逐行高亮。
   # 歌词来源是章节变量 `lyric`（上游 AudioPlay.durLyric = chapter.getVariable("lyric")）。
-  flutter_lyric: ^4.1.0
+  flutter_lyric: ^4.2.0
 
   # ==================== 通知 ====================
   flutter_local_notifications: ^22.3.3 # 本地通知
@@ -222,7 +222,7 @@ dependencies:
   pretty_qr_code: ^3.6.0 # 二维码生成（高度可定制，活跃维护）
 
   # ==================== 远程同步 ====================
-  webdav_client_plus: ^3.0.1 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
+  webdav_client_plus: ^3.1.0 # WebDAV客户端（流式上传/下载、进度回调、ACL/Locking 等完整协议支持）
   file_drop: ^1.0.2
   pip_kit: ^1.0.2
   zxing2: ^0.2.4
@@ -240,7 +240,8 @@ dependency_overrides:
   # 10 个月未更新），而本项目需要 xml 7.x 的 XPath 3.1（书源规则）且
   # webdav_client_plus 2.0.0 亦依赖 ^7.0.1。二者无法共存，故必须 override。
   # 已验证：epub_plus 实际用到的 xml API 在 7.x 全部兼容（全量测试 3118 passed）。
-  xml: ^7.2.0
+  xml: ^7.4.0
+
 dev_dependencies:
   # ==================== 测试 ====================
   flutter_test:

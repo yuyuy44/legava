@@ -1,5 +1,5 @@
 /// XPath解析器
-/// 
+///
 /// 使用xml包的XPath扩展来解析HTML/XML文档
 library;
 
@@ -7,39 +7,43 @@ import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
 import 'package:xml/xml.dart' as xml;
 import 'package:xml/xpath.dart';
+
 import './rule_analyzer.dart';
 
 /// XPath解析结果
 class XPathResult {
   final List<xml.XmlNode> nodes;
-  
+
   XPathResult(this.nodes);
-  
+
   /// 获取文本内容列表
   List<String> getTextList() {
-    return nodes.map((node) {
-      if (node is xml.XmlElement) {
-        return node.innerText.trim();
-      } else if (node is xml.XmlText) {
-        return node.value.trim();
-      }
-      return '';
-    }).where((t) => t.isNotEmpty).toList();
+    return nodes
+        .map((node) {
+          if (node is xml.XmlElement) {
+            return node.innerText.trim();
+          } else if (node is xml.XmlText) {
+            return node.value.trim();
+          }
+          return '';
+        })
+        .where((t) => t.isNotEmpty)
+        .toList();
   }
-  
+
   /// 获取单个文本内容
   String? getText() {
     final texts = getTextList();
     if (texts.isEmpty) return null;
     return texts.join('\n');
   }
-  
+
   /// 获取属性值
   String? getAttribute(String attr) {
     if (nodes.isEmpty || nodes.first is! xml.XmlElement) return null;
     return (nodes.first as xml.XmlElement).getAttribute(attr);
   }
-  
+
   /// 获取元素列表
   List<xml.XmlElement> getElements() {
     return nodes.whereType<xml.XmlElement>().toList();
@@ -50,14 +54,14 @@ class XPathResult {
 class AnalyzeByXPath {
   xml.XmlDocument? _document;
   xml.XmlElement? _element;
-  
+
   /// 构造函数
-  /// 
+  ///
   /// [doc] 可以是String、html.Document或html.Element
   AnalyzeByXPath(dynamic doc) {
     _parse(doc);
   }
-  
+
   /// 解析文档
   void _parse(dynamic doc) {
     if (doc is String) {
@@ -75,11 +79,11 @@ class AnalyzeByXPath {
       _element = doc;
     }
   }
-  
+
   /// 字符串转XML Document
   xml.XmlDocument _strToDocument(String htmlStr) {
     var html1 = htmlStr;
-    
+
     // 补全HTML结构
     if (html1.endsWith('</td>')) {
       html1 = '<tr>$html1</tr>';
@@ -87,7 +91,7 @@ class AnalyzeByXPath {
     if (html1.endsWith('</tr>') || html1.endsWith('</tbody>')) {
       html1 = '<table>$html1</table>';
     }
-    
+
     try {
       // 尝试XML解析
       if (html1.trim().toLowerCase().startsWith('<?xml')) {
@@ -96,33 +100,36 @@ class AnalyzeByXPath {
     } catch (e) {
       // XML解析失败，使用HTML解析
     }
-    
+
     // HTML解析后转为XML
     final htmlDoc = parser.parse(html1);
     return _htmlToXml(htmlDoc);
   }
-  
+
   /// HTML Document转XML Document
   xml.XmlDocument _htmlToXml(html.Document htmlDoc) {
-    final builder = xml.XmlBuilder();
+    final builder = xml.XmlNodeBuilder();
     _convertHtmlToXml(htmlDoc.documentElement!, builder);
     return builder.buildDocument();
   }
-  
+
   /// 递归转换HTML节点到XML
-  void _convertHtmlToXml(html.Node node, xml.XmlBuilder builder) {
+  void _convertHtmlToXml(html.Node node, xml.XmlNodeBuilder builder) {
     if (node is html.Element) {
-      builder.element(node.localName!, nest: () {
-        // 添加属性
-        for (final entry in node.attributes.entries) {
-          builder.attribute(entry.key.toString(), entry.value.toString());
-        }
-        
-        // 递归处理子节点
-        for (final child in node.nodes) {
-          _convertHtmlToXml(child, builder);
-        }
-      });
+      builder.element(
+        node.localName!,
+        nest: () {
+          // 添加属性
+          for (final entry in node.attributes.entries) {
+            builder.attribute(entry.key.toString(), entry.value.toString());
+          }
+
+          // 递归处理子节点
+          for (final child in node.nodes) {
+            _convertHtmlToXml(child, builder);
+          }
+        },
+      );
     } else if (node is html.Text) {
       final text = node.text.trim();
       if (text.isNotEmpty) {
@@ -130,7 +137,7 @@ class AnalyzeByXPath {
       }
     }
   }
-  
+
   /// 执行XPath查询
   /// 归一化 XPath
   ///
@@ -144,17 +151,14 @@ class AnalyzeByXPath {
   static String _normalizeXPath(String xPath) {
     if (!xPath.contains('[')) return xPath;
     // 匹配 [ ... ] 谓词内的 「名称 OP 数字」
-    return xPath.replaceAllMapped(
-      RegExp(r'\[([^\]]*)\]'),
-      (m) {
-        final inner = m.group(1)!;
-        final fixed = inner.replaceAllMapped(
-          RegExp(r'@?([A-Za-z_][\w.\-]*)\s*(>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)'),
-          (mm) => 'number(${mm.group(1)!}) ${mm.group(2)!} ${mm.group(3)!}',
-        );
-        return '[$fixed]';
-      },
-    );
+    return xPath.replaceAllMapped(RegExp(r'\[([^\]]*)\]'), (m) {
+      final inner = m.group(1)!;
+      final fixed = inner.replaceAllMapped(
+        RegExp(r'@?([A-Za-z_][\w.\-]*)\s*(>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)'),
+        (mm) => 'number(${mm.group(1)!}) ${mm.group(2)!} ${mm.group(3)!}',
+      );
+      return '[$fixed]';
+    });
   }
 
   Iterable<xml.XmlNode>? _getResult(String xPath) {
@@ -217,14 +221,14 @@ class AnalyzeByXPath {
     final text = seq.map((o) => o.toString()).join().trim();
     return text.isEmpty ? null : text;
   }
-  
+
   /// 获取元素列表
   List<xml.XmlNode>? getElements(String xPath) {
     if (xPath.isEmpty) return null;
-    
+
     final ruleAnalyzer = RuleAnalyzer(xPath);
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
+
     if (rules.length == 1) {
       final result = _getResult(rules[0]);
       return result?.toList();
@@ -239,9 +243,9 @@ class AnalyzeByXPath {
           }
         }
       }
-      
+
       if (results.isEmpty) return [];
-      
+
       final jxNodes = <xml.XmlNode>[];
       if (ruleAnalyzer.elementsType == '%%') {
         // 交错合并
@@ -258,17 +262,17 @@ class AnalyzeByXPath {
           jxNodes.addAll(temp);
         }
       }
-      
+
       return jxNodes;
     }
   }
-  
+
   /// 获取文本列表
   List<String> getStringList(String xPath) {
     final result = <String>[];
     final ruleAnalyzer = RuleAnalyzer(xPath);
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
+
     if (rules.length == 1) {
       // 同 getString：标量结果直接作为单元素返回
       final scalar = _evaluateAsScalar(xPath);
@@ -308,9 +312,9 @@ class AnalyzeByXPath {
           }
         }
       }
-      
+
       if (results.isEmpty) return [];
-      
+
       if (ruleAnalyzer.elementsType == '%%') {
         // 交错合并
         for (var i = 0; i < results[0].length; i++) {
@@ -327,15 +331,15 @@ class AnalyzeByXPath {
         }
       }
     }
-    
+
     return result;
   }
-  
+
   /// 获取单个字符串
   String? getString(String rule) {
     final ruleAnalyzer = RuleAnalyzer(rule);
     final rules = ruleAnalyzer.splitRule(['&&', '||']);
-    
+
     if (rules.length == 1) {
       // 优先按标量取值：对齐原项目对 string()/count() 等的支持。
       // 非标量（节点）结果为 null，继续走下方原有逻辑。
