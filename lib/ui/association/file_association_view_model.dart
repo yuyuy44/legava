@@ -84,9 +84,12 @@ class FileAssociationViewModel extends _$FileAssociationViewModel
     state = state.copyWith(importData: {type: json});
   }
 
-  /// 清空导入数据状态
+  /// 清空导入数据状态。
+  ///
+  /// 不能用 `state.copyWith()`：它对所有字段都是 `arg ?? this.field`，
+  /// 会原样保留 `importData`，导致关闭对话框后状态不清理、下次导入误判。
   void clearImportData() {
-    state = state.copyWith();
+    state = const FileAssociationState();
   }
 
   /// 分发 Intent（根据 URI 类型判断处理方式）

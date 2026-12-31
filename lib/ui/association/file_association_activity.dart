@@ -59,17 +59,6 @@ class _FileAssociationActivityState
   @override
   void initState() {
     super.initState();
-    // 依赖变化会重复触发旧生命周期回调；监听在 initState 只注册一次。
-    ref.listen(fileAssociationViewModelProvider, (previous, next) {
-      if (next.importData != null && next.importData != previous?.importData) {
-        final entry = next.importData!.entries.first;
-        final type = entry.key;
-        final json = entry.value;
-
-        // 根据类型显示对应的对话框
-        _showImportDialog(type, json);
-      }
-    });
     // 初始化时处理文件
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_handleFileAssociation());
@@ -78,6 +67,17 @@ class _FileAssociationActivityState
 
   @override
   Widget build(BuildContext context) {
+    // Riverpod 要求 ref.listen 只能在 build 中调用（内部有 debugDoingBuild 断言）；
+    // 放到 initState 会让断言抛出、initState 中断，postFrameCallback 也注册不上，
+    // 结果就是分享导入既不弹对话框也不执行任何导入。build 内注册在每次重建时
+    // 由 Riverpod 自动关闭旧订阅，不会出现重复监听。
+    ref.listen(fileAssociationViewModelProvider, (previous, next) {
+      if (next.importData != null && next.importData != previous?.importData) {
+        final entry = next.importData!.entries.first;
+        // 根据类型显示对应的对话框
+        _showImportDialog(entry.key, entry.value);
+      }
+    });
     return Scaffold(
       appBar: AppBar(title: Text('file_association'.getString(context))),
       body: Center(
@@ -217,6 +217,8 @@ class _FileAssociationActivityState
       if (!mounted) return;
       setState(() {
         _isLoading = false;
+        _success = true;
+        _errorMessage = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -329,12 +331,18 @@ class _FileAssociationActivityState
             type: 'bookshelf',
             source: json,
             jsonText: json,
-          ),
+          ).then((_) => _finishImport()),
         );
         return;
       case 'backup':
         // 分享的备份 zip：确认后走 Restore.restore
-        unawaited(showImportDataDialog(context, type: 'backup', source: json));
+        unawaited(
+          showImportDataDialog(
+            context,
+            type: 'backup',
+            source: json,
+          ).then((_) => _finishImport()),
+        );
         return;
       default:
         // 不支持的类型，显示错误提示
@@ -345,13 +353,20 @@ class _FileAssociationActivityState
         return;
     }
 
-    // 显示对话框
+    // 显示对话框；对齐上游各 Import*Dialog 的 finishOnDismiss = true：
+    // 对话框关闭即结束本页，避免底层残留「未知错误」页（iOS 分享尤其明显）。
     unawaited(
       showDialog(context: context, builder: (_) => dialog).then((_) {
-        // 对话框关闭后，清空 importData 状态
-        ref.read(fileAssociationViewModelProvider.notifier).clearImportData();
+        _finishImport();
       }),
     );
+  }
+
+  /// 导入对话框关闭后清理状态并结束本页，同时把成功结果交回分享接收页。
+  void _finishImport() {
+    ref.read(fileAssociationViewModelProvider.notifier).clearImportData();
+    if (!mounted) return;
+    context.pop(true);
   }
 
   /// 显示错误对话框

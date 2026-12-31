@@ -59,7 +59,7 @@ void main() {
     // .txt 不能再按扩展名猜（可能是纯文本书源）
     expect(src.contains("name.endsWith('.txt')"), isFalse);
     expect(src.contains('_importByAssociation(bytes'), isTrue);
-    expect(src.contains('await _deleteTempDirectory(dir)'), isTrue);
+    expect(src.contains('await _deleteSharedTempDirectory(dir)'), isTrue);
     expect(src.contains('legava_shared_zip_'), isTrue);
     expect(src.contains('legava_shared_other_'), isTrue);
     // UTF-8 解码而非按码点直转
@@ -96,6 +96,31 @@ void main() {
     expect(src.contains('bool _success = false'), isTrue);
     expect(src.contains('Icons.check_circle_outline'), isTrue);
     expect(src.contains('_success = true'), isTrue);
+  });
+
+  test('JSON 导入对话框关闭后结束文件关联页，不残留未知错误页', () {
+    final src = read('lib/ui/association/file_association_activity.dart');
+    expect(src.contains('void _finishImport()'), isTrue);
+    expect(src.contains('context.pop(true)'), isTrue);
+    expect(src.contains('.then((_) => _finishImport())'), isTrue);
+    final importJson = src.substring(
+      src.indexOf('Future<void> _importJsonText('),
+      src.indexOf('Future<void> _importBookFile('),
+    );
+    expect(importJson.contains('_success = true'), isTrue);
+    expect(importJson.contains("'unknown_error'"), isFalse);
+    expect(src.contains('clearImportData()'), isTrue);
+  });
+
+  test('ref.listen 只在 build 内注册，分享导入不会因断言中断', () {
+    final src = read('lib/ui/association/file_association_activity.dart');
+    final initStart = src.indexOf('void initState()');
+    final buildStart = src.indexOf('Widget build(BuildContext context)');
+    expect(
+      src.substring(initStart, buildStart).contains('ref.listen('),
+      isFalse,
+    );
+    expect(src.substring(buildStart).contains('ref.listen('), isTrue);
   });
 
   test('冷启动 file scheme 不被当成分享文本', () {
