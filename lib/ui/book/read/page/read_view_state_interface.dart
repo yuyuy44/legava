@@ -38,6 +38,9 @@ abstract class ReadViewStateInterface {
   // 填充页面（对应原项目的 fillPage）
   bool fillPage(PageDirection direction);
 
+  /// 是否还有下一章（对应上游 AutoPager.isBookEnd 判定）
+  bool hasNextChapter();
+
   // 刷新方法（对应原项目的 invalidate）
   void invalidate();
 

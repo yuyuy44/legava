@@ -5,6 +5,7 @@ import 'package:legava/view_models/read/page/entities/page_direction.dart';
 
 import 'read_view_state_interface.dart'; // ReadViewStateInterface
 
+import 'package:legava/constants/page_anim.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/read_book_config.dart';
 import 'package:legava/helpers/config/theme_config.dart'; // ThemeConfig.getAccentColor
@@ -40,6 +41,15 @@ class AutoPager {
   // 墨水屏模式定时器
   Timer? _eInkTimer;
 
+  /// 秒级倒计时回调 (elapsed, total)，对应上游 AutoPager.countdownListener
+  void Function(int elapsed, int total)? countdownListener;
+
+  Timer? _countdownTimer;
+  int _elapsedSeconds = 0;
+  int _totalSeconds = 0;
+  bool _showCountdown = false;
+  int _crossChapterRetries = 0;
+
   // 进度线画笔（对应原项目 private val paint by lazy { Paint() }）
   final Paint _paint = Paint()..strokeWidth = 1.0;
 
@@ -60,6 +70,14 @@ class AutoPager {
 
     isRunning = true;
     _isEInkMode = AppConfig.instance.isEInkMode; // 对应原项目 Line 32
+    _showCountdown =
+        _isEInkMode ||
+        ReadBookConfig.durConfig.curPageAnim() == PageAnim.eInkPageAnim;
+    _totalSeconds = ReadBookConfig.instance.autoReadSpeed;
+    _elapsedSeconds = 0;
+    _crossChapterRetries = 0;
+    _syncCountdown();
+    _startCountdownTicker();
 
     // 禁用文本选择
     //
@@ -90,6 +108,9 @@ class AutoPager {
     isRunning = false;
     _isPausing = false;
     _isEInkMode = false;
+    _stopCountdownTicker();
+    _elapsedSeconds = 0;
+    _syncCountdown();
 
     // 对应原项目 readView.removeCallbacks(this)
     _eInkTimer?.cancel();
@@ -110,6 +131,7 @@ class AutoPager {
     if (!isRunning) return;
 
     _isPausing = true;
+    _stopCountdownTicker();
 
     // 对应原项目 readView.removeCallbacks(this)
     _eInkTimer?.cancel();
@@ -124,6 +146,7 @@ class AutoPager {
     if (!isRunning) return;
 
     _isPausing = false;
+    _startCountdownTicker();
 
     if (_isEInkMode) {
       _scheduleEInkPageTurn(); // 对应原项目 Line 71
@@ -136,6 +159,10 @@ class AutoPager {
 
   /// 重置（对应原项目 Line 78-88）
   void reset() {
+    _elapsedSeconds = 0;
+    _totalSeconds = ReadBookConfig.instance.autoReadSpeed;
+    _crossChapterRetries = 0;
+    _syncCountdown();
     if (_isEInkMode) {
       _eInkTimer?.cancel();
       _scheduleEInkPageTurn(); // 对应原项目 Line 81
@@ -156,7 +183,19 @@ class AutoPager {
 
   /// 绘制（对应原项目 Line 95-124）
   void onDraw(Canvas canvas, Size size) {
-    if (!isRunning || _isEInkMode) return;
+    if (!isRunning) return;
+    if (_isEInkMode) {
+      // 上游 view_book_page.xml pb_auto_page_countdown：页脚上方 2dp 秒级倒计时条
+      if (_showCountdown && _totalSeconds > 0) {
+        final y = size.height - readView.pageFooterHeight - 2;
+        final ratio = (_elapsedSeconds / _totalSeconds).clamp(0.0, 1.0);
+        final barPaint = Paint()
+          ..color = Color(ThemeConfig.getAccentColor())
+          ..style = PaintingStyle.fill;
+        canvas.drawRect(Rect.fromLTWH(0, y, size.width * ratio, 2), barPaint);
+      }
+      return;
+    }
 
     if (readView.isScroll) {
       // 滚动模式
@@ -238,6 +277,12 @@ class AutoPager {
     if (!isRunning || _isPausing) return;
 
     if (!readView.fillPage(PageDirection.next)) {
+      // 跨章加载中不能误停：还有下一章时保留倒计时重试，仅真书末停止
+      if (readView.hasNextChapter() && _crossChapterRetries < 3) {
+        _crossChapterRetries++;
+        _scheduleEInkPageTurn();
+        return;
+      }
       stop();
     } else {
       if (_isEInkMode) {
@@ -248,6 +293,7 @@ class AutoPager {
 
   /// 释放资源
   void dispose() {
+    _stopCountdownTicker();
     _eInkTimer?.cancel();
     _eInkTimer = null;
     _disposeProgressController();
@@ -314,6 +360,28 @@ class AutoPager {
         reset();
       }
     }
+  }
+
+  void _syncCountdown() {
+    countdownListener?.call(_elapsedSeconds, _totalSeconds);
+  }
+
+  void _startCountdownTicker() {
+    if (!isRunning || _isPausing || !_showCountdown) return;
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!isRunning || _isPausing) return;
+      if (_elapsedSeconds < _totalSeconds) {
+        _elapsedSeconds++;
+        _syncCountdown();
+        readView.invalidate();
+      }
+    });
+  }
+
+  void _stopCountdownTicker() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
   }
 
   /// 调度 E-Ink 翻页（对应原项目 readView.postDelayed）

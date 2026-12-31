@@ -888,7 +888,12 @@ void _keyPageDebounceImpl({
 }) {
   if (longPress) return;
 
-  final wait = mouseWheel ? 200 : 600;
+  // 瞬翻类（墨水屏/无动画）按键防抖缩短至 150ms（对齐上游 12/28）
+  final instantFlip =
+      AppConfig.instance.isEInkMode ||
+      ReadBookConfig.durConfig.curPageAnim() == PageAnim.eInkPageAnim ||
+      ReadBookConfig.durConfig.curPageAnim() == PageAnim.noAnim;
+  final wait = mouseWheel ? 200 : (instantFlip ? 150 : 600);
   final leading = !mouseWheel;
   final trailing = mouseWheel;
 

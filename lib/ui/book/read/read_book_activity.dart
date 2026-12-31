@@ -42,6 +42,7 @@ import 'package:legava/helpers/book/book_help.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/ui/display_safety.dart'; // DisplaySafety（异形屏安全区）
 import 'package:legava/helpers/config/read_book_config.dart';
+import 'package:legava/constants/page_anim.dart';
 import 'package:legava/helpers/intent_help.dart';
 import 'package:legava/helpers/screen_off_time_helper.dart';
 import 'package:legava/helpers/storage/backup.dart';

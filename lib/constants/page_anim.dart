@@ -19,6 +19,9 @@ class PageAnim {
   /// 无动画
   static const int noAnim = 4;
 
+  /// 墨水屏瞬翻（上游 PageAnim.eInkPageAnim = 6，整页瞬切无扫描线）
+  static const int eInkPageAnim = 6;
+
   /// 获取动画名称
   static String getAnimName(int anim) {
     switch (anim) {
@@ -32,6 +35,8 @@ class PageAnim {
         return AppI18n.t('page_anim_scroll');
       case noAnim:
         return AppI18n.t('page_anim_none');
+      case eInkPageAnim:
+        return AppI18n.t('page_anim_e_ink');
       default:
         return AppI18n.t('unknown_value');
     }
@@ -56,6 +61,10 @@ class PageAnim {
       case 'no':
       case '4':
         return noAnim;
+      case 'eink':
+      case 'e_ink':
+      case '6':
+        return eInkPageAnim;
       default:
         return coverPageAnim;
     }

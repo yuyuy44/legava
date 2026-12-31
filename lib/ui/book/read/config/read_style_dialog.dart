@@ -270,8 +270,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           const Spacer(),
           // 样式预览（紧凑图标，避免顶部按钮行溢出）
           IconButton(
-            icon: Icon(Icons.visibility_outlined,
-                color: textColor, size: 20),
+            icon: Icon(Icons.visibility_outlined, color: textColor, size: 20),
             tooltip: 'read_style_preview'.getString(context),
             onPressed: () => showReadStylePreview(context),
             padding: EdgeInsets.zero,
@@ -443,7 +442,10 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 11),
           child: Row(
-            children: List.generate(5, (index) {
+            children: List.generate(6, (slot) {
+              // 0..4 对应常规动画，第 6 个是墨水屏瞬翻（PageAnim.eInkPageAnim = 6）
+              const animValues = [0, 1, 2, 3, 4, PageAnim.eInkPageAnim];
+              final index = animValues[slot];
               final isSelected = index == _pageAnim;
               return Expanded(
                 child: GestureDetector(

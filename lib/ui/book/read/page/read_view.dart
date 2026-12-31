@@ -379,7 +379,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     final doublePageChanged = oldDoublePage != ChapterProvider.doublePage;
 
     // 创建对应的 Delegate
-    // 0=覆盖 1=滑动 2=仿真 3=滚动 4=无动画
+    // 0=覆盖 1=滑动 2=仿真 3=滚动 4=无动画 6=墨水屏瞬翻（同 NoAnimPageDelegate）
     if (pageAnim == 0) {
       _pageDelegate = CoverPageDelegate(this);
     } else if (pageAnim == 1) {
@@ -705,6 +705,9 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   /// 停止自动翻页（对应原项目 ReadView.callBack.autoPageStop）
   /// 在 PageDelegate.hasNext 返回 false 时调用
+  @override
+  bool hasNextChapter() => widget.callBack.hasNextChapter();
+
   @override
   void autoPageStop() {
     widget.callBack.autoPageStop();

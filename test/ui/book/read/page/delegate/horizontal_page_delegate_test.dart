@@ -23,7 +23,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: false,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -51,7 +51,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: false,
+        hasNextChapterFlag: false,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -74,7 +74,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -101,7 +101,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: false,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -133,7 +133,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 1,
       );
       final delegate = SlidePageDelegate(readView)..setViewSize(400, 800);
@@ -161,7 +161,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -183,7 +183,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 0,
       );
       final delegate = CoverPageDelegate(readView)..setViewSize(400, 800);
@@ -208,7 +208,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 1,
       );
       final delegate = _ProbeSlideDelegate(readView)..setViewSize(400, 800);
@@ -232,7 +232,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 1,
       );
       final delegate = _ProbeCoverDelegate(readView)..setViewSize(400, 800);
@@ -253,7 +253,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 1,
       );
       final delegate = _ProbeSlideDelegate(readView)..setViewSize(400, 800);
@@ -275,7 +275,7 @@ void main() {
       final readView = _FakeReadView(
         vsync: vsync,
         hasPrevChapter: true,
-        hasNextChapter: true,
+        hasNextChapterFlag: true,
         pageIndex: 1,
       );
       final delegate = SlidePageDelegate(readView)..setViewSize(400, 800);
@@ -367,20 +367,23 @@ class _FakeReadView implements ReadViewStateInterface {
   _FakeReadView({
     required this.vsync,
     required this.hasPrevChapter,
-    required this.hasNextChapter,
+    required this.hasNextChapterFlag,
     required this.pageIndex,
   }) {
     pageFactory = TextPageFactory(
       _FakeDataSource(
         hasPrevChapter: hasPrevChapter,
-        hasNextChapter: hasNextChapter,
+        hasNextChapter: hasNextChapterFlag,
         pageIndex: pageIndex,
       ),
     );
   }
 
   final bool hasPrevChapter;
-  final bool hasNextChapter;
+  final bool hasNextChapterFlag;
+
+  @override
+  bool hasNextChapter() => hasNextChapterFlag;
   final int pageIndex;
 
   @override
