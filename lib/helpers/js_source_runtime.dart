@@ -15,6 +15,7 @@ import 'cache_manager.dart';
 import 'http/cookie_store.dart';
 import 'js_bridge.dart';
 import 'js_extensions.dart';
+import '../models/shared_js_scope.dart';
 import 'rule_context_stubs.dart'; // registerRuleContextStubs
 import 'cookie_js_binding.dart'; // registerCookieBindings / cookieObjectScript
 
@@ -31,10 +32,7 @@ class SourceJsExtensions with JsExtensions {
 /// `book.getVariable("token")` / `book.putVariable(k, v)`；
 /// 本端只能序列化字段，方法必须显式补上，否则脚本会报
 /// `TypeError: not a function`（书源调试里很常见）。
-void registerBookApiBindings(
-  JsBridge bridge,
-  dynamic Function()? bookGetter,
-) {
+void registerBookApiBindings(JsBridge bridge, dynamic Function()? bookGetter) {
   bridge.register('bookGetVariable', (args) {
     final book = bookGetter?.call();
     if (book == null || args is! List || args.isEmpty) return '';
@@ -227,8 +225,16 @@ void registerSourceApiBindings(JsBridge bridge, dynamic source) {
     }
   });
   bridge.register('sourceRefreshJSLib', (args) {
-    // 上游清 jsLib 求值缓存；本端 jsLib 随作用域重建，返回成功即可
-    return true;
+    // 对齐上游 refreshJSLib()：失效引用同一远程链接的所有来源缓存并重新下载
+    try {
+      final jsLib = source is Map
+          ? source['jsLib']?.toString()
+          : (source as dynamic).jsLib?.toString();
+      unawaited(SharedJsScope.refreshJSLib(jsLib));
+      return true;
+    } catch (_) {
+      return false;
+    }
   });
 }
 

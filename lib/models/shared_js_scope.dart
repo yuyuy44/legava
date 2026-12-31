@@ -8,13 +8,17 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/services.dart'; // rootBundle
 import 'package:path_provider/path_provider.dart';
+
 import '../helpers/http/unified_http.dart';
 import '../utils/json_extensions.dart';
 import '../utils/log_utils.dart';
 import '../utils/js_engine/js_engine_manager.dart';
+
 import 'package:flutter_qjs_next/flutter_qjs.dart'; // JavascriptRuntime
+
 import '../utils/md5_utils.dart';
 import '../utils/string_extensions.dart'; // isAbsUrl
 
@@ -101,7 +105,125 @@ class SharedJsScope {
   static void markLibEvaluated(String key) => _libEvaluated.add(key);
 
   /// 规则共享作用域的 key
-  static String ruleScopeKey(String jsLib) => MD5Utils.md5Encode(jsLib);
+  ///
+  /// 对齐上游 `BaseSourceExtensions.getSharedGlobalStateKey()`：
+  /// `md5(jsLib):sourceType:md5(sourceKey)` —— 同一来源的多条规则共享对象、
+  /// 闭包和显式全局，不同书源/订阅即便引用同一份 jsLib 也各自保留一份状态。
+  /// 不传来源信息（旧调用/测试）时退化为原来的 `md5(jsLib)`。
+  static String ruleScopeKey(
+    String jsLib, {
+    String? sourceKey,
+    String? sourceType,
+  }) {
+    final base = MD5Utils.md5Encode(jsLib);
+    if (sourceKey == null && sourceType == null) return base;
+    return MD5Utils.md5Encode('$base:${sourceType ?? ''}:${sourceKey ?? ''}');
+  }
+
+  /// 作用域 -> 其 jsLib 引用的远程 URL 集合（刷新时按链接反向失效）
+  static final Map<String, Set<String>> _scopeLibUrls = {};
+
+  /// 远程 URL -> 引用它的作用域 key 集合
+  static final Map<String, Set<String>> _urlToScopeKeys = {};
+
+  /// 已被失效但当时正在求值、待锁释放后重建的作用域
+  static final Set<String> _pendingInvalidation = {};
+
+  /// 远程 URL 的下载代数（刷新时自增，防止旧下载覆盖新缓存）
+  static final Map<String, int> _downloadGeneration = {};
+
+  /// 解析 jsLib JSON 形式里声明的远程 JS 地址（纯 JS 返回空集）
+  static Set<String> libraryUrls(String? jsLib) {
+    if (jsLib == null || !jsLib.trimLeft().startsWith('{')) return const {};
+    final decoded = JsonExtensions.decode(jsLib);
+    if (decoded is! Map) return const {};
+    final urls = <String>{};
+    for (final value in decoded.values) {
+      if (value is String && value.trim().isNotEmpty && _isAbsUrl(value)) {
+        urls.add(value);
+      }
+    }
+    return urls;
+  }
+
+  /// 记录作用域与其远程库链接的对应关系
+  static void bindScopeUrls(String scopeKey, String jsLib) {
+    final urls = libraryUrls(jsLib);
+    final old = _scopeLibUrls[scopeKey];
+    if (old != null) {
+      for (final url in old) {
+        _urlToScopeKeys[url]?.remove(scopeKey);
+        if (_urlToScopeKeys[url]?.isEmpty == true) {
+          _urlToScopeKeys.remove(url);
+        }
+      }
+    }
+    if (urls.isEmpty) {
+      _scopeLibUrls.remove(scopeKey);
+      return;
+    }
+    _scopeLibUrls[scopeKey] = urls;
+    for (final url in urls) {
+      (_urlToScopeKeys[url] ??= <String>{}).add(scopeKey);
+    }
+  }
+
+  /// 移除某个作用域的运行时与求值标记
+  static void _disposeRuleRuntime(String key) {
+    _ruleRuntimeMap.remove(key)?.dispose();
+    _ruleRuntimeOrder.remove(key);
+    _libEvaluated.remove(key);
+    final lock = _ruleLocks.remove(key);
+    if (lock != null) unawaited(lock);
+  }
+
+  /// 失效引用同一远程链接的所有作用域，使下次规则执行重新加载最新库。
+  ///
+  /// 对齐上游 `refreshJSLib()`：当前正在求值的规则继续使用已载入的库，
+  /// 求值结束后重建；完成标记同步清理，避免重建时跳过 jsLib 求值。
+  static Set<String> invalidateLibrary(String url) {
+    final fileName = MD5Utils.md5Encode(url);
+    _downloadGeneration[url] = (_downloadGeneration[url] ?? 0) + 1;
+    _jsCache.remove(fileName);
+    try {
+      final folder = _cacheFolder;
+      if (folder != null) {
+        final file = File('${folder.path}/$fileName');
+        if (file.existsSync()) file.deleteSync();
+      }
+    } catch (_) {
+      // 磁盘缓存删除失败不阻断内存失效
+    }
+
+    final affected = <String>{...?_urlToScopeKeys[url]};
+    final exact = MD5Utils.md5Encode(url);
+    if (_ruleRuntimeMap.containsKey(exact) || _scopeMap.containsKey(exact)) {
+      affected.add(exact);
+    }
+    for (final key in affected) {
+      _libEvaluated.remove(key);
+      _pendingInvalidation.add(key);
+      if (_ruleLocks.containsKey(key)) continue;
+      _disposeRuleRuntime(key);
+      final scope = _scopeMap.remove(key);
+      if (scope != null) unawaited(scope.dispose());
+      _accessOrder.remove(key);
+      _scopeLibUrls.remove(key);
+      _pendingInvalidation.remove(key);
+    }
+    return affected;
+  }
+
+  /// 刷新 jsLib：失效本来源及所有引用同一远程链接的来源缓存，
+  /// 并重新下载最新脚本，供下一次规则执行使用。
+  static Future<void> refreshJSLib(String? jsLib) async {
+    if (jsLib == null || jsLib.trim().isEmpty) return;
+    final urls = libraryUrls(jsLib);
+    for (final url in urls) {
+      invalidateLibrary(url);
+    }
+    await prefetchRemoteJsLib(jsLib, force: urls.isNotEmpty);
+  }
 
   /// 该共享作用域当前是否有异步求值在跑
   static bool isRuleScopeBusy(String key) {
@@ -121,8 +243,25 @@ class SharedJsScope {
   ///
   /// 与 [_usePrivateRuntime] 的区别是结果会被缓存复用；
   /// 只在 jsLib 非空时调用（无 jsLib 的源不需要共享）。
-  static JavascriptRuntime? createRuleRuntime(String jsLib) {
-    final key = ruleScopeKey(jsLib);
+  static JavascriptRuntime? createRuleRuntime(
+    String jsLib, {
+    String? sourceKey,
+    String? sourceType,
+  }) {
+    final key = ruleScopeKey(
+      jsLib,
+      sourceKey: sourceKey,
+      sourceType: sourceType,
+    );
+    if (_pendingInvalidation.contains(key) && !_ruleLocks.containsKey(key)) {
+      _disposeRuleRuntime(key);
+      final staleScope = _scopeMap.remove(key);
+      if (staleScope != null) unawaited(staleScope.dispose());
+      _accessOrder.remove(key);
+      _scopeLibUrls.remove(key);
+      _pendingInvalidation.remove(key);
+    }
+    bindScopeUrls(key, jsLib);
     final existing = ruleRuntime(key);
     if (existing != null) return existing;
 
@@ -149,8 +288,12 @@ class SharedJsScope {
       // 批量校验时同一个 jsLib 会被大量书源排队复用，若把正在求值的
       // runtime 淘汰并 dispose，后续求值会在一个已释放的引擎上跑——
       // 表现为批量校验跑到某处突然不动或直接崩。
-      final idx = _ruleRuntimeOrder.indexWhere((k) => !_ruleLocks.containsKey(k));
-      final oldest = idx >= 0 ? _ruleRuntimeOrder.removeAt(idx) : _ruleRuntimeOrder.removeAt(0);
+      final idx = _ruleRuntimeOrder.indexWhere(
+        (k) => !_ruleLocks.containsKey(k),
+      );
+      final oldest = idx >= 0
+          ? _ruleRuntimeOrder.removeAt(idx)
+          : _ruleRuntimeOrder.removeAt(0);
       _ruleRuntimeMap.remove(oldest)?.dispose();
       _libEvaluated.remove(oldest);
       final removedLock = _ruleLocks.remove(oldest);
@@ -199,6 +342,11 @@ class SharedJsScope {
         if (removed != null) unawaited(removed);
       }
       if (!completer.isCompleted) completer.complete();
+      // 求值期间远程库被刷新：此时才能安全重建，确保下次使用新版本
+      if (_pendingInvalidation.contains(key) && !_ruleLocks.containsKey(key)) {
+        _disposeRuleRuntime(key);
+        _pendingInvalidation.remove(key);
+      }
     }
   }
 
@@ -210,6 +358,9 @@ class SharedJsScope {
     _ruleRuntimeMap.clear();
     _ruleRuntimeOrder.clear();
     _ruleLocks.clear();
+    _pendingInvalidation.clear();
+    _scopeLibUrls.clear();
+    _urlToScopeKeys.clear();
   }
 
   /// 获取作用域（同步版本）
@@ -262,7 +413,10 @@ class SharedJsScope {
   /// JSON 形式里的内联代码由调用方直接求值，远程地址则必须先下载缓存
   /// ——上游是 `runBlocking { okHttpClient.newCallStrResponse {...}.body }`，
   /// 本端同步求值路径没有等价的阻塞能力，故把下载放到异步入口。
-  static Future<void> prefetchRemoteJsLib(String? jsLib) async {
+  static Future<void> prefetchRemoteJsLib(
+    String? jsLib, {
+    bool force = false,
+  }) async {
     if (jsLib == null || !jsLib.trimLeft().startsWith('{')) return;
     final decoded = JsonExtensions.decode(jsLib);
     if (decoded is! Map) return;
@@ -272,9 +426,10 @@ class SharedJsScope {
       if (!_isAbsUrl(value)) continue;
 
       final fileName = MD5Utils.md5Encode(value);
-      if (_getJsCache(fileName) != null) continue;
+      final generation = _downloadGeneration[value] ?? 0;
+      if (!force && _getJsCache(fileName) != null) continue;
 
-      final fileJs = await _loadJsFromFile(fileName);
+      final fileJs = force ? null : await _loadJsFromFile(fileName);
       if (fileJs != null && fileJs.isNotEmpty) {
         _putJsCache(fileName, fileJs);
         continue;
@@ -282,10 +437,14 @@ class SharedJsScope {
 
       try {
         final response = await UnifiedHttp().get(value);
+        // 下载期间发生了刷新：旧响应不能覆盖当前缓存
+        if ((_downloadGeneration[value] ?? 0) != generation) continue;
         final js = response.body;
         if (js != null && js.isNotEmpty) {
           await _saveJsToFile(fileName, js);
-          _putJsCache(fileName, js);
+          if ((_downloadGeneration[value] ?? 0) == generation) {
+            _putJsCache(fileName, js);
+          }
         } else {
           LogUtils.e('下载 jsLib 失败: $value', tag: 'SharedJsScope');
         }

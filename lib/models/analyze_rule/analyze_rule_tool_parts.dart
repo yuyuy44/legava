@@ -9,7 +9,6 @@ part of 'analyze_rule_tool.dart';
 
 /// HTML4 命名实体映射表（对应 org.apache.commons.text.StringEscapeUtils.unescapeHtml4 支持的实体集）
 
-
 /// 解码单个HTML实体（实现在 utils/html_entities.dart，与 JS 兼容层共用）
 ///
 /// 支持数字实体（`&#34;` / `&#x22;`）与 HTML4 命名实体。
@@ -304,9 +303,7 @@ extension _AnalyzeRuleBridgeX on AnalyzeRule {
       // java.getStrResponse() 用「当前请求 URL」重发一次。正文/目录解析
       // 不经过 AnalyzeUrl 的 _evalJsAsync，这里用 baseUrl 兜底；
       // AnalyzeUrl 路径随后由 extraBindings 用真实 url 覆盖。
-      bindingsScript.writeln(
-        'var __legadoUrl = ${_toJsonString(_baseUrl)};',
-      );
+      bindingsScript.writeln('var __legadoUrl = ${_toJsonString(_baseUrl)};');
     }
 
     // 局部变量注入（对应上游 buildScriptBindings 里的 localBindings）：
@@ -1207,7 +1204,9 @@ extension _AnalyzeRuleJsEngineX on AnalyzeRule {
       final wrappedScript = normalizeResponseResult
           ? _wrapScriptForResponseResult(bindingsScript, script)
           : _wrapScriptForSyncResult(bindingsScript, script);
-      final jsResult = _jsRuntime!.evaluate(normalizeArrowParams(wrappedScript));
+      final jsResult = _jsRuntime!.evaluate(
+        normalizeArrowParams(wrappedScript),
+      );
 
       // 获取返回值
       // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误
@@ -1342,7 +1341,11 @@ $bindingsScript
         (scopeKey != null &&
             jsLib != null &&
             !SharedJsScope.isRuleScopeBusy(scopeKey))
-        ? SharedJsScope.createRuleRuntime(jsLib)
+        ? SharedJsScope.createRuleRuntime(
+            jsLib,
+            sourceKey: _sourceKeyOf(_source),
+            sourceType: _source?.runtimeType.toString(),
+          )
         : null;
 
     if (shared != null) {
@@ -1367,15 +1370,33 @@ $bindingsScript
 
   /// 共享作用域的 key（jsLib 为空时不共享）
   ///
-  /// 上游 `source.getShareScope()` 以 `md5(jsLib)` 为缓存键；没有 jsLib 的源
-  /// 共享没有收益，反而增加并发耦合，故返回 null。
+  /// 对齐上游 `getSharedGlobalStateKey()`：`md5(jsLib):sourceType:md5(sourceKey)`，
+  /// 同一来源共享状态，不同来源各自隔离。没有 jsLib 的源返回 null。
   String? _jsScopeKey() {
     final jsLib = _sourceJsLibOf(_source);
     if (jsLib == null || jsLib.trim().isEmpty) return null;
-    return SharedJsScope.ruleScopeKey(jsLib);
+    final key = SharedJsScope.ruleScopeKey(
+      jsLib,
+      sourceKey: _sourceKeyOf(_source),
+      sourceType: _source?.runtimeType.toString(),
+    );
+    SharedJsScope.bindScopeUrls(key, jsLib);
+    return key;
   }
 
-
+  /// 来源标识（对应上游 BaseSource.getKey()）
+  String? _sourceKeyOf(dynamic source) {
+    if (source == null) return null;
+    if (source is Map) {
+      return (source['bookSourceUrl'] ?? source['sourceUrl'] ?? source['url'])
+          ?.toString();
+    }
+    try {
+      return (source as dynamic).getKey()?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 创建（或切回）私有引擎
   void _usePrivateRuntime(String? scopeKey) {
@@ -1924,7 +1945,6 @@ final RegExp _awaitJavaWebViewAsyncRegex = RegExp(
   r'(?<!await\s)java\.webViewAsync\(',
 );
 
-
 /// 预处理：独立 ajax( / webView( / ajaxAsync( / webViewAsync(（不在 java. 后面）
 final RegExp _standaloneAjaxRegex = RegExp(r'(?<!\.)(?<!\w)ajax\s*\(');
 final RegExp _standaloneWebViewRegex = RegExp(r'(?<!\.)(?<!\w)webView\s*\(');
@@ -2040,8 +2060,6 @@ extension _AnalyzeRuleAsyncPreprocessX on AnalyzeRule {
       _awaitJavaWebViewAsyncRegex,
       (match) => 'await java.webViewAsync(',
     );
-
-
 
     // 替换独立的 ajax(...) 调用（不在 java. 后面的）
     // 使用负向零宽断言避免匹配 java.ajax
@@ -2186,8 +2204,6 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
     return jsonEncode(value.toString());
   }
 
-
-
   /// 把 JS 执行错误输出到调试面板
   ///
   /// 引擎出错时 evaluate **不抛异常**，只置 isError，调用方一律返回 null。
@@ -2216,10 +2232,7 @@ extension _AnalyzeRuleTextUtilX on AnalyzeRule {
       jsLib: _sourceJsLibOf(_source),
     );
     if (detail == null) return;
-    Debug.log(
-      sourceUrl: _debugSourceKey(),
-      msg: '≡JS执行失败(诊断):\n$detail',
-    );
+    Debug.log(sourceUrl: _debugSourceKey(), msg: '≡JS执行失败(诊断):\n$detail');
   }
 
   /// 当前源的标识，用于调试日志归类
