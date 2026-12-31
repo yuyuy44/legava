@@ -5,13 +5,11 @@ library;
 
 import 'package:legava/generated/i18n_keys.dart';
 
-import 'dart:convert'; // jsonDecode, JsonEncoder
 import 'dart:io'; // File
 import 'dart:async'; // StreamSubscription
 
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
-import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 import 'package:legava/helpers/http/unified_http.dart';
 import 'package:legava/data/repository/book_repository.dart';
 import 'package:legava/data/repository/book_source_repository.dart';
@@ -22,9 +20,10 @@ import 'package:legava/utils/java_regex.dart'; // JavaRegex（Java 内联标志�
 import 'package:legava/utils/string_extensions.dart'; // cnCompare
 import 'package:legava/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 // BookSourcePart
-import 'package:legava/exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import 'package:legava/view_models/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legava/helpers/book/book_help.dart';
+import 'package:legava/constants/book_type.dart';
+import 'package:legava/services/book_list_import_coordinator.dart';
 import 'package:legava/helpers/config/app_config.dart'; // AppConfig.threadCount
 import 'package:legava/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 import 'package:legava/constants/event_bus.dart'; // EventBus
@@ -583,65 +582,123 @@ class BookshelfViewModel extends _$BookshelfViewModel {
   /// 通过 JSON 导入书架（对应原项目 Line 156-186: importBookshelfByJson）
   Future<void> _importBookshelfByJson(String json, int groupId) async {
     try {
-      // 获取所有启用的书源（对应原项目 Line 158）
-      final bookSourceParts = await _sources.allEnabledPart();
+      final existingBooks = await _books.getBookshelfBooks();
+      final existingKeys = existingBooks
+          .map((b) => '${b.name}\u0000${b.author}')
+          .toSet();
 
-      // 创建信号量控制并发（对应原项目 Line 159）
-      final semaphore = LocalSemaphore(AppConfig.instance.threadCount);
-
-      // 解析 JSON 数组（对应原项目 Line 160）
-      // 使用 isolate 解码大 JSON，避免阻塞 UI（对齐原项目 Dispatchers.IO）
-      final List<dynamic> bookInfoList =
-          (await JsonExtensions.decodeInIsolate(json)) as List<dynamic>;
-
-      // 遍历每个书籍信息
-      for (final bookInfo in bookInfoList) {
-        if (bookInfo is! Map<String, dynamic>) continue;
-
-        final name = bookInfo['name'] ?? '';
-        final author = bookInfo['author'] ?? '';
-
-        // 如果名称为空或书籍已存在，则跳过（对应原项目 Line 163-165）
-        if (name.isEmpty || await _books.existsByNameAuthor(name, author)) {
-          continue;
-        }
-
-        // 使用信号量控制并发（对应原项目 Line 166-179）
-        await semaphore.acquire();
-        try {
-          // 多源精确搜索（对应上游 BookshelfViewModel.kt:223：
-          // 逐个源 `preciseSearchAwait(...).getOrNull()`，全部失败抛
-          // 「没有搜索到<$name>$author>」）
-          final (foundBook, _) = await WebBook.preciseSearchAwaitAll(
-            bookSourceParts,
-            name,
-            author,
-          );
-
-          // 设置分组 ID（对应原项目 Line 172-174）
-          if (groupId > 0) {
-            foundBook.group = groupId;
+      final callbacks = BookListImportCallbacks(
+        createPlaceholder: (item, failed) async {
+          final url =
+              'legava-importing://${Uri.encodeComponent(item.name)}/${Uri.encodeComponent(item.author)}';
+          final existing = await _books.findByUrl(url);
+          final book =
+              existing ??
+              Book(
+                bookUrl: url,
+                name: item.name,
+                author: item.author,
+                group: groupId > 0 ? groupId : 0,
+              );
+          book.type = failed ? BookType.importFailed : BookType.importing;
+          if (existing != null) {
+            await _books.update(book);
+          } else {
+            await _books.insert(book);
           }
-          // 保存书籍（对应原项目 Line 175）
-          await foundBook.save();
-        } on NoStackTraceException {
-          // 上游把「没有搜索到<…>」作为整次导入的失败原因抛给调用方
-          rethrow;
-        } catch (e) {
-          // 其它错误忽略（对应原项目 Line 176-178）
-        } finally {
-          // 释放信号量
-          semaphore.release();
-        }
-      }
+          return url;
+        },
+        resolveAndSave: (item) async {
+          final sourceParts = await _sources.allEnabledPart();
+          final (found, _) = await WebBook.preciseSearchAwaitAll(
+            sourceParts,
+            item.name,
+            item.author,
+          );
+          if (groupId > 0) found.group = groupId;
+          await found.save();
+          return found;
+        },
+        removePlaceholder: (url) async {
+          final placeholder = await _books.findByUrl(url);
+          if (placeholder != null) await _books.removeFromShelf(placeholder);
+        },
+        onFinished: () async {
+          await loadBooks();
+          postEvent(EventBus.upBookShelf);
+        },
+      );
 
-      // 重新加载书籍列表
-      await loadBooks();
-      postEvent(EventBus.upBookShelf); // 发出刷新事件
+      final (sessionId, _) = BookListImportCoordinator.instance.start(
+        json,
+        groupId: groupId,
+        existingKeys: existingKeys,
+        concurrency: AppConfig.instance.threadCount,
+        callbacks: callbacks,
+      );
+      _lastBookListSessionId = sessionId;
+      await BookListImportCoordinator.instance.wait(sessionId);
     } catch (e) {
       state = state.copyWith(error: I18nFmt.jsonImportFailedArg(e));
       rethrow;
     }
+  }
+
+  /// 最近一次书单导入会话 id（用于下拉重试失败项）
+  String? _lastBookListSessionId;
+
+  /// 重试上次书单导入中的失败项（对应上游 retryFailedBooks）
+  Future<void> retryFailedBookListImport() async {
+    final id = _lastBookListSessionId;
+    if (id == null) return;
+    final session = BookListImportCoordinator.instance.sessionOf(id);
+    if (session == null || session.failedKeys.isEmpty) return;
+    final callbacks = BookListImportCallbacks(
+      createPlaceholder: (item, failed) async {
+        final url =
+            'legava-importing://${Uri.encodeComponent(item.name)}/${Uri.encodeComponent(item.author)}';
+        final existing = await _books.findByUrl(url);
+        final book =
+            existing ??
+            Book(
+              bookUrl: url,
+              name: item.name,
+              author: item.author,
+              group: state.groupId > 0 ? state.groupId : 0,
+            );
+        book.type = failed ? BookType.importFailed : BookType.importing;
+        if (existing != null) {
+          await _books.update(book);
+        } else {
+          await _books.insert(book);
+        }
+        return url;
+      },
+      resolveAndSave: (item) async {
+        final sourceParts = await _sources.allEnabledPart();
+        final (found, _) = await WebBook.preciseSearchAwaitAll(
+          sourceParts,
+          item.name,
+          item.author,
+        );
+        await found.save();
+        return found;
+      },
+      removePlaceholder: (url) async {
+        final placeholder = await _books.findByUrl(url);
+        if (placeholder != null) await _books.removeFromShelf(placeholder);
+      },
+      onFinished: () async {
+        await loadBooks();
+        postEvent(EventBus.upBookShelf);
+      },
+    );
+    await BookListImportCoordinator.instance.retry(
+      id,
+      groupId: state.groupId,
+      concurrency: AppConfig.instance.threadCount,
+      callbacks: callbacks,
+    );
   }
 
   /// 判断是否是绝对 URL（对应原项目 String.isAbsUrl）
@@ -673,17 +730,8 @@ class BookshelfViewModel extends _$BookshelfViewModel {
         throw Exception('书籍不能为空');
       }
 
-      // 构建 JSON 数据（对应原项目 Line 112-118）
-      final bookMaps = books.map((book) {
-        return {
-          'name': book.name,
-          'author': book.author,
-          'intro': book.getDisplayIntro(),
-        };
-      }).toList();
-
-      // 转换为 JSON 字符串
-      final jsonString = const JsonEncoder.withIndent('  ').convert(bookMaps);
+      // 对齐上游 writeBookListJson：按 name+author 去重，跳过导入中/失败占位书
+      final jsonString = writeBookListJson(books);
 
       // 保存文件到应用目录（对应原项目 Line 105-122）
       final directory = await getApplicationDocumentsDirectory();

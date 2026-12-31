@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legava/utils/app_i18n.dart';
+
 import '../../utils/json_utils.dart';
 
 part 'book_group.g.dart';
@@ -49,9 +50,12 @@ class BookGroup {
   static const int idAudio = -3;
   static const int idNetNone = -4;
   static const int idLocalNone = -5;
+
   /// 视频分组（上游 BookGroup.IdVideo = -6）
   static const int idVideo = -6;
   static const int idError = -11;
+  static const int idImporting = -12;
+  static const int idImportFailed = -13;
 
   BookGroup({
     this.groupId = 1,

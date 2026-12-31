@@ -42,6 +42,12 @@ class BookType {
   static const int allBookTypeLocal =
       video | text | image | audio | webFile | local;
 
+  /// 书单导入中（上游 BookType.importing = 2048）
+  static const int importing = 2048;
+
+  /// 书单导入失败（上游 BookType.importFailed = 4096）
+  static const int importFailed = 4096;
+
   /// 本地书籍书源标志
   static const String localTag = 'loc_book';
 

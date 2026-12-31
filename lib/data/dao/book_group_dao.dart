@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/book_group.dart' as bg;
 
@@ -108,6 +109,14 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
         OR (group_id = -11 AND EXISTS (
           SELECT 1 FROM books
           WHERE books.type & 16 > 0  -- BookType.updateError = 16
+        ))
+        OR (group_id = -12 AND EXISTS (
+          SELECT 1 FROM books
+          WHERE books.type & 2048 > 0  -- BookType.importing = 2048
+        ))
+        OR (group_id = -13 AND EXISTS (
+          SELECT 1 FROM books
+          WHERE books.type & 4096 > 0  -- BookType.importFailed = 4096
         ))
         OR (group_id = -4 AND EXISTS (
           SELECT 1 FROM books

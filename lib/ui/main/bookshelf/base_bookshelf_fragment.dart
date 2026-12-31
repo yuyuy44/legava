@@ -1030,6 +1030,18 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   decoration: const InputDecoration(hintText: 'url/json'),
                 ),
                 actions: [
+                  // 重试上次书单导入的失败项（对应上游下拉重试）
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      unawaited(
+                        ref
+                            .read(bookshelfViewModelProvider.notifier)
+                            .retryFailedBookListImport(),
+                      );
+                    },
+                    child: Text('import_failed'.getString(context)),
+                  ),
                   // 取消按钮
                   TextButton(
                     onPressed: () {
