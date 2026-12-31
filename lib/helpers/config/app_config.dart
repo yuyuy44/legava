@@ -1293,6 +1293,12 @@ class AppConfig {
   set readAloudByPage(bool value) =>
       prefs.setBool(PreferKey.readAloudByPage, value);
 
+  /// 系统朗读断句模式（对应上游 PreferKey.systemSpeechPunctuation，默认 auto）
+  String get systemSpeechPunctuation =>
+      prefs.getString(PreferKey.systemSpeechPunctuation) ?? 'auto';
+  set systemSpeechPunctuation(String value) =>
+      prefs.setString(PreferKey.systemSpeechPunctuation, value);
+
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
       prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;

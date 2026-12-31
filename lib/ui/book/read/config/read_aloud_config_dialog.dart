@@ -34,6 +34,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   late bool _systemMediaControlCompatibilityChange;
   late bool _mediaButtonPerNext;
   late bool _readAloudByPage;
+  late String _systemSpeechPunctuation;
   late bool _streamReadAloudAudio;
   late bool _readAloudFollowManualPage;
 
@@ -75,6 +76,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
         AppConfig.instance.systemMediaControlCompatibilityChange;
     _mediaButtonPerNext = AppConfig.instance.mediaButtonPerNext;
     _readAloudByPage = AppConfig.instance.readAloudByPage;
+    _systemSpeechPunctuation = AppConfig.instance.systemSpeechPunctuation;
     _streamReadAloudAudio = AppConfig.instance.streamReadAloudAudio;
     _readAloudFollowManualPage = AppConfig.instance.readAloudFollowManualPage;
     _readAloudStartAtSentence = AppConfig.instance.readAloudStartAtSentence;
@@ -225,6 +227,50 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   // 切换朗读方式后刷新媒体会话，让系统媒体按钮立即反映新状态
                   postEvent(EventBus.mediaButton, 0);
                 },
+              ),
+              // 系统朗读断句（上游 pref_config_aloud.xml，按页朗读开启时强制 auto）
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('system_speech_punctuation'.getString(context)),
+                    Text(
+                      'system_speech_punctuation_summary'.getString(context),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    RadioGroup<String>(
+                      groupValue: _readAloudByPage
+                          ? 'auto'
+                          : _systemSpeechPunctuation,
+                      onChanged: (value) {
+                        if (_readAloudByPage || value == null) return;
+                        setState(() => _systemSpeechPunctuation = value);
+                        AppConfig.instance.systemSpeechPunctuation = value;
+                      },
+                      child: Column(
+                        children: [
+                          for (final mode in const [
+                            'auto',
+                            'sentence',
+                            'comma',
+                            'paragraph',
+                          ])
+                            RadioListTile<String>(
+                              title: Text(
+                                'system_speech_punctuation_$mode'.getString(
+                                  context,
+                                ),
+                              ),
+                              value: mode,
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               // 手动翻页时跟随朗读（pref_config_aloud.xml 的
               // readAloudFollowManualPage，默认关闭）

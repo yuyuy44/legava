@@ -18,7 +18,9 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
+
 import 'package:audio_session/audio_session.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legava/constants/app_log.dart';
@@ -166,7 +168,8 @@ class ChapterStopResult {
 /// 减到 0 时 shouldStop = true（朗读服务随即停止）。
 class ChapterStopTimer {
   int remaining;
-  ChapterStopTimer([int initialCount = 0]) : remaining = normalize(initialCount);
+  ChapterStopTimer([int initialCount = 0])
+    : remaining = normalize(initialCount);
 
   /// 归一化章节数（对应原项目 normalizeChapterStopCount）
   static int normalize(int count) => count.clamp(0, maxChapterStopCount);
@@ -220,7 +223,9 @@ SleepTimerIncrement nextSleepTimerIncrement(
   if (minute == maxSleepTimerMinutes) {
     return const SleepTimerIncrement();
   }
-  return SleepTimerIncrement(minute: (minute + 10).clamp(0, maxSleepTimerMinutes));
+  return SleepTimerIncrement(
+    minute: (minute + 10).clamp(0, maxSleepTimerMinutes),
+  );
 }
 
 /// 基础朗读控制器抽象类
@@ -741,6 +746,11 @@ abstract class BaseReadAloudController {
     final queue = ParagraphSpeechQueue.build(
       displayItems,
       paragraphSpeechLimit,
+      mode: readAloudByPage
+          ? SystemSpeechPunctuation.auto
+          : SystemSpeechPunctuation.fromString(
+              AppConfig.instance.systemSpeechPunctuation,
+            ),
     );
     final session = ParagraphReadAloudSession(
       bookUrl: book.bookUrl,
@@ -784,9 +794,7 @@ abstract class BaseReadAloudController {
     final session = paragraphSession;
     if (session == null) return;
     nowSpeak = index;
-    final speech = index < session.queue.length
-        ? session.queue[index]
-        : null;
+    final speech = index < session.queue.length ? session.queue[index] : null;
     if (speech != null) {
       readAloudNumber = speech.chapterPosition;
     }
@@ -1221,7 +1229,7 @@ abstract class BaseReadAloudController {
         return AppI18n.t('read_aloud_paused');
       case ReadAloudStatus.playing:
         return (chapterToStop > 0 || timeMinute > 0)
-            ? I18nFmt.readAloudPlayingTimerArg(timerDisplayText,)
+            ? I18nFmt.readAloudPlayingTimerArg(timerDisplayText)
             : AppI18n.t('read_aloud_playing');
     }
   }
