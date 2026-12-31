@@ -3515,5 +3515,8 @@
   "import_book": "Import book",
   "import_highlight_rule": "Import highlight rules",
   "share_selection": "Select to share",
-  "simulation_cancel_on_reverse": "Cancel simulation page turn on reverse swipe"
+  "simulation_cancel_on_reverse": "Cancel simulation page turn on reverse swipe",
+  "audio_cache_folder_title": "Audio cache folder",
+  "audio_cache_folder_summary": "Choose an external audio cache location (all platforms)",
+  "audio_cache_folder_default": "Use the default internal folder"
 }

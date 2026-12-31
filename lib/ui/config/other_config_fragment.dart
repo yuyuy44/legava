@@ -584,6 +584,17 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           },
         ),
 
+        // 音频缓存目录（跨平台等价上游 SAF 音频缓存文件夹选择）
+        ListTile(
+          title: Text('audio_cache_folder_title'.getString(context)),
+          subtitle: Text(
+            AppConfig.instance.audioCacheFolder ??
+                'audio_cache_folder_default'.getString(context),
+          ),
+          trailing: const Icon(Icons.folder_open),
+          onTap: _showAudioCacheFolderDialog,
+        ),
+
         // 自动清除过期（对应原项目 XML Line 149-153）
         SwitchListTile(
           title: Text('auto_clear_expired'.getString(context)),
@@ -1266,6 +1277,54 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
     if (selected == null) return;
     AppConfig.instance.downloadPath = selected.isEmpty ? null : selected;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _showAudioCacheFolderDialog() async {
+    final current = AppConfig.instance.audioCacheFolder ?? '';
+    if (!mounted) return;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('audio_cache_folder_title'.getString(dialogContext)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('audio_cache_folder_summary'.getString(dialogContext)),
+            const SizedBox(height: 8),
+            Text(
+              current.isEmpty
+                  ? 'audio_cache_folder_default'.getString(dialogContext)
+                  : current,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: Text('restore_default'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('cancel'.getString(dialogContext)),
+          ),
+          TextButton(
+            onPressed: () async {
+              final path = await pickDirectory(dialogContext);
+              if (dialogContext.mounted) Navigator.pop(dialogContext, path);
+            },
+            child: Text('select_folder_to_save'.getString(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    if (selected == null) return;
+    AppConfig.instance.audioCacheFolder = selected.isEmpty ? null : selected;
     if (mounted) setState(() {});
   }
 }

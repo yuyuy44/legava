@@ -3515,5 +3515,8 @@
   "import_book": "Importar libro",
   "import_highlight_rule": "Importar reglas de resaltado",
   "share_selection": "Seleccionar para compartir",
-  "simulation_cancel_on_reverse": "Cancelar paso de página al deslizar hacia atrás"
+  "simulation_cancel_on_reverse": "Cancelar paso de página al deslizar hacia atrás",
+  "audio_cache_folder_title": "Carpeta de caché de audio",
+  "audio_cache_folder_summary": "Elija una ubicación externa para la caché de audio (todas las plataformas)",
+  "audio_cache_folder_default": "Usar la carpeta interna predeterminada"
 }

@@ -3515,5 +3515,8 @@
   "import_book": "导入书籍",
   "import_highlight_rule": "导入批注规则",
   "share_selection": "选择分享",
-  "simulation_cancel_on_reverse": "仿真翻页回滑取消"
+  "simulation_cancel_on_reverse": "仿真翻页回滑取消",
+  "audio_cache_folder_title": "音频缓存目录",
+  "audio_cache_folder_summary": "选择境外音频缓存位置，三端通用",
+  "audio_cache_folder_default": "使用应用内部默认目录"
 }

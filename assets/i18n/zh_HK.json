@@ -3515,5 +3515,8 @@
   "import_book": "匯入書籍",
   "import_highlight_rule": "匯入批註規則",
   "share_selection": "選擇分享",
-  "simulation_cancel_on_reverse": "仿真翻頁回滑取消"
+  "simulation_cancel_on_reverse": "仿真翻頁回滑取消",
+  "audio_cache_folder_title": "音訊快取目錄",
+  "audio_cache_folder_summary": "選擇外部音訊快取位置，三端通用",
+  "audio_cache_folder_default": "使用應用程式內部預設目錄"
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../../constants/app_log.dart';
+import '../../helpers/config/app_config.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -31,12 +32,25 @@ class AudioCacheManager {
   static const String _userFolder = 'LegadoAudioCache';
   static const Duration _stalePartialAge = Duration(hours: 1);
 
-  /// 缓存根目录（本端固定路径，跨端可搬迁而不需要 SAF 授权）
-  static Future<String> get root async => AppPaths.ensureSub(_rootFolder);
+  /// 缓存根目录：优先使用用户选择的跨平台目录，否则回退 AppPaths 内部目录
+  static Future<String> get root async {
+    final custom = AppConfig.instance.audioCacheFolder;
+    if (custom != null && custom.isNotEmpty) {
+      try {
+        final dir = Directory(custom);
+        if (!await dir.exists()) await dir.create(recursive: true);
+        return dir.path;
+      } catch (e) {
+        AppLog().put('自定义音频缓存目录不可用: $custom', error: e);
+      }
+    }
+    return AppPaths.ensureSub(_rootFolder);
+  }
 
   /// 章节所在书籍目录
   static Future<String> bookFolder(String bookUrl) async {
-    final dir = '${await root}/$_userFolder/book_${MD5Utils.md5Encode16(bookUrl)}';
+    final dir =
+        '${await root}/$_userFolder/book_${MD5Utils.md5Encode16(bookUrl)}';
     await Directory(dir).create(recursive: true);
     return dir;
   }
@@ -63,7 +77,9 @@ class AudioCacheManager {
     final key = AudioCacheKey.from(chapter);
     await for (final entity in Directory(folder).list()) {
       if (entity is! File) continue;
-      final parsed = AudioCachePolicy.parseFileName(entity.uri.pathSegments.last);
+      final parsed = AudioCachePolicy.parseFileName(
+        entity.uri.pathSegments.last,
+      );
       if (parsed == null || parsed.key != key) continue;
       final marker = File('${entity.path}.complete');
       if (!await marker.exists()) continue;
@@ -97,7 +113,9 @@ class AudioCacheManager {
   }
 
   /// 列出已缓存章节 key（供目录页标记）
-  static Future<Set<AudioCacheKey>> listCachedChapterKeys(String bookUrl) async {
+  static Future<Set<AudioCacheKey>> listCachedChapterKeys(
+    String bookUrl,
+  ) async {
     final result = <AudioCacheKey>{};
     final folder = await bookFolder(bookUrl);
     if (!await Directory(folder).exists()) return result;

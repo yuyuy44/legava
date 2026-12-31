@@ -1338,6 +1338,16 @@ class AppConfig {
   set simulationCancelOnReverse(bool value) =>
       prefs.setBool(PreferKey.simulationCancelOnReverse, value);
 
+  /// 自定义音频缓存目录（对应上游 PreferKey.audioCacheTreeUri 的跨平台等价路径）
+  String? get audioCacheFolder => prefs.getString(PreferKey.audioCacheTreeUri);
+  set audioCacheFolder(String? value) {
+    if (value == null || value.isEmpty) {
+      unawaited(prefs.remove(PreferKey.audioCacheTreeUri));
+    } else {
+      unawaited(prefs.setString(PreferKey.audioCacheTreeUri, value));
+    }
+  }
+
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
       prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;
