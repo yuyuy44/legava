@@ -1,3 +1,5 @@
+import 'package:legava/helpers/config/app_config.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -139,6 +141,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     }
   }
 
+  double _furthestX = 0;
+
   @override
   void onTouch(dynamic event) {
     // 对应原项目 SimulationPageDelegate.onTouch Line 160-200
@@ -150,6 +154,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     // 在 super.onTouch 之前保存 isCancel 状态
     final prevCancel = isCancel;
+    final x = event['x'] as double?;
 
     // 先调用 super.onTouch，确保方向检测和 mDirection 设置在 touchY 调整之前
     super.onTouch(event);
@@ -166,12 +171,24 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         // 对应原项目 ACTION_DOWN Line 165-168
         // 原项目在 ACTION_DOWN 时就调用 calcCornerXY(event.x, event.y)
         // 这确保了 corner 在方向确定之前就被设置好
-        final x = event['x'] as double? ?? readView.touchX;
+        final downX = x ?? readView.touchX;
         final y = event['y'] as double? ?? readView.touchY;
-        _calcCornerXY(x, y);
+        _furthestX = downX;
+        _calcCornerXY(downX, y);
         break;
 
       case 'move':
+        // 回滑取消：手指越过最远进度后反向回滑超过 touchSlop 即取消翻页
+        if (AppConfig.instance.simulationCancelOnReverse && x != null) {
+          final forward = mDirection == PageDirection.next
+              ? _furthestX - x
+              : x - _furthestX;
+          if (forward > 0) {
+            _furthestX = x;
+          } else if (-forward > 8) {
+            isCancel = true;
+          }
+        }
         // 对应原项目 ACTION_MOVE Line 172-184
         // 原项目 PREV 始终使用右下角，所以 mDirection==PREV 时强制 touchY=viewHeight 是正确的
         if (startY > viewHeight / 3 && startY < viewHeight * 2 / 3) {

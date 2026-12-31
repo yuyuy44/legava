@@ -949,6 +949,10 @@
   "dialog_title": "Thông báo",
   "dict": "Từ điển",
   "quality_visual": "Hiệu ứng hình ảnh chất lượng",
+  "tablet_fold_optimization": "Tối ưu máy tính bảng/gập",
+  "tablet_fold_optimization_summary": "Chia đôi trang chủ và chi tiết trên màn hình lớn; đọc vẫn toàn màn hình",
+  "settings_two_pane": "Cài đặt hai cột",
+  "settings_two_pane_summary": "Hiện danh mục bên trái và tùy chọn bên phải khi cửa sổ đủ rộng",
   "immersive_listen": "Nghe đắm chìm",
   "cover_rotation": "Xoay bìa",
   "immersive_chapter_progress": "Chương %1$d / %2$d",
@@ -3509,5 +3513,7 @@
   "restore_backup": "Khôi phục sao lưu",
   "import_font": "Nhập phông chữ",
   "import_book": "Nhập sách",
-  "import_highlight_rule": "Nhập quy tắc đánh dấu"
+  "import_highlight_rule": "Nhập quy tắc đánh dấu",
+  "share_selection": "Chọn để chia sẻ",
+  "simulation_cancel_on_reverse": "Hủy lật trang mô phỏng khi vuốt ngược"
 }

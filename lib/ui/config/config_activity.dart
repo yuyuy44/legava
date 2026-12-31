@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
+import 'package:legava/utils/system_utils.dart';
 import 'package:legava/helpers/config/theme_config.dart' as theme_config_helper;
 import 'package:legava/ui/about/app_log_dialog.dart';
 import 'package:legava/ui/widget/dialog/text_dialog.dart';
@@ -23,6 +25,7 @@ import 'cover_config_fragment.dart';
 import 'cover_font_config_fragment.dart';
 import 'welcome_config_fragment.dart';
 import 'settings_search_page.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 配置页面
@@ -37,6 +40,17 @@ class ConfigActivity extends ConsumerStatefulWidget {
 }
 
 class _ConfigActivityState extends ConsumerState<ConfigActivity> {
+  String? _twoPaneTag;
+
+  static const _paneTags = [
+    ConfigTag.otherConfig,
+    ConfigTag.themeConfig,
+    ConfigTag.backupConfig,
+    ConfigTag.coverConfig,
+    ConfigTag.coverFontConfig,
+    ConfigTag.welcomeConfig,
+  ];
+
   void Function()? _recreateSubscription;
 
   @override
@@ -75,8 +89,58 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
           ..._getAppBarActions(widget.configTag),
         ],
       ),
-      body: _buildConfigContent(widget.configTag),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final twoPane = SystemUtils.isTwoPane(
+            AppConfig.instance.settingsTwoPane,
+            constraints.maxWidth,
+            constraints.maxHeight,
+          );
+          if (!twoPane) return _buildConfigContent(widget.configTag);
+          final selected = _twoPaneTag ?? widget.configTag;
+          final selectedIndex = _paneTags.indexOf(selected);
+          return Row(
+            children: [
+              NavigationRail(
+                selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: (index) {
+                  setState(() => _twoPaneTag = _paneTags[index]);
+                },
+                destinations: [
+                  for (final tag in _paneTags)
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.settings_outlined),
+                      label: Text(_getPaneTitle(tag)),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: _buildConfigContent(selected)),
+            ],
+          );
+        },
+      ),
     );
+  }
+
+  String _getPaneTitle(String tag) {
+    switch (tag) {
+      case ConfigTag.otherConfig:
+        return 'other_setting'.getString(context);
+      case ConfigTag.themeConfig:
+        return 'theme_setting'.getString(context);
+      case ConfigTag.backupConfig:
+        return 'backup_restore'.getString(context);
+      case ConfigTag.coverConfig:
+        return 'cover_config'.getString(context);
+      case ConfigTag.coverFontConfig:
+        return 'cover_font_config'.getString(context);
+      case ConfigTag.welcomeConfig:
+        return 'welcome_setting'.getString(context);
+      default:
+        return 'config'.getString(context);
+    }
   }
 
   /// 根据配置标签获取标题

@@ -80,7 +80,7 @@ class AppUpdateGitHub implements AppUpdateInterface {
 
     // 检查响应状态（对应原项目 if (!res.isSuccessful)）
     if (!_isSuccessful(response.statusCode)) {
-      throw Exception('获取新版本出错(${response.statusCode})');
+      _throwUpdateHttpError(response);
     }
 
     final body = response.body;
@@ -103,6 +103,46 @@ class AppUpdateGitHub implements AppUpdateInterface {
     } catch (e) {
       throw Exception('获取新版本出错: $e');
     }
+  }
+
+  /// 区分访问被拒（403）与 GitHub 限流（429），并在提供 Retry-After 时显示等待时间
+  /// （对应上游 362f96cb6a AppUpdateGitHub.kt）
+  static Never _throwUpdateHttpError(http.Response response) {
+    final code = response.statusCode;
+    if (code == 429) {
+      final wait = retryAfterWait(response);
+      throw Exception(
+        wait == null
+            ? 'GitHub 请求限流(429)，请稍后重试'
+            : 'GitHub 请求限流(429)，请 $wait 后重试',
+      );
+    }
+    if (code == 403) {
+      final wait = retryAfterWait(response);
+      throw Exception(
+        wait == null ? '访问被拒绝(403)，可能是网络或权限限制' : '访问被拒绝(403)，请 $wait 后重试',
+      );
+    }
+    throw Exception('获取新版本出错($code)');
+  }
+
+  static String? retryAfterWait(http.Response response) {
+    final raw = response.headers['retry-after'];
+    if (raw == null || raw.trim().isEmpty) return null;
+    final seconds = int.tryParse(raw.trim());
+    if (seconds != null && seconds >= 0) {
+      if (seconds < 60) return '$seconds 秒';
+      final minutes = (seconds / 60).ceil();
+      return '$minutes 分钟';
+    }
+    final date = DateTime.tryParse(raw.trim());
+    if (date != null) {
+      final delta = date.difference(DateTime.now().toUtc()).inSeconds;
+      if (delta > 0) {
+        return delta < 60 ? '$delta 秒' : '${(delta / 60).ceil()} 分钟';
+      }
+    }
+    return null;
   }
 
   @override
@@ -182,7 +222,7 @@ class AppUpdateGitHub implements AppUpdateInterface {
         .get(Uri.parse(_allReleasesUrl))
         .timeout(const Duration(seconds: 10));
     if (!_isSuccessful(response.statusCode)) {
-      throw Exception('获取新版本出错(${response.statusCode})');
+      _throwUpdateHttpError(response);
     }
     if (response.body.isEmpty) {
       throw Exception('获取新版本出错');

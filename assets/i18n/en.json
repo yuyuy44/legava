@@ -949,6 +949,10 @@
   "dialog_title": "Prompt",
   "dict": "dict",
   "quality_visual": "Quality visuals",
+  "tablet_fold_optimization": "Tablet/foldable optimization",
+  "tablet_fold_optimization_summary": "Side-by-side home and details on large screens; reading stays full screen",
+  "settings_two_pane": "Two-pane settings",
+  "settings_two_pane_summary": "Show categories on the left and options on the right when the window is wide enough",
   "immersive_listen": "Immersive listening",
   "cover_rotation": "Cover rotation",
   "immersive_chapter_progress": "Chapter %1$d of %2$d",
@@ -3509,5 +3513,7 @@
   "restore_backup": "Restore backup",
   "import_font": "Import font",
   "import_book": "Import book",
-  "import_highlight_rule": "Import highlight rules"
+  "import_highlight_rule": "Import highlight rules",
+  "share_selection": "Select to share",
+  "simulation_cancel_on_reverse": "Cancel simulation page turn on reverse swipe"
 }

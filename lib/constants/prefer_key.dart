@@ -257,6 +257,9 @@ class PreferKey {
   static const String externalDictApp = 'externalDictApp';
   static const String qualityVisual = 'qualityVisual';
   static const String coverRotation = 'coverRotation';
+  static const String tabletFoldOptimization = 'tabletFoldOptimization';
+  static const String settingsTwoPane = 'settingsTwoPane';
+  static const String simulationCancelOnReverse = 'simulationCancelOnReverse';
   static const String ttsEngine = 'appTtsEngine';
   static const String httpTTSId = 'httpTTSId';
   static const String ttsFollowSys = 'ttsFollowSys';

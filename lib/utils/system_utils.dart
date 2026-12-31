@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,8 +10,9 @@ import 'package:flutter/widgets.dart';
 /// 提供平台、设备、系统版本等信息
 class SystemUtils {
   /// 平台通道名称（与 MainActivity.kt 中保持一致）
-  static const MethodChannel _platformChannel =
-      MethodChannel('com.legava.flutter/platform');
+  static const MethodChannel _platformChannel = MethodChannel(
+    'com.legava.flutter/platform',
+  );
 
   /// Android SDK 版本号缓存（对应原项目 Build.VERSION.SDK_INT）
   ///
@@ -157,6 +159,10 @@ class SystemUtils {
   ///
   /// [width] 屏幕宽度（逻辑像素）
   /// [height] 屏幕高度（逻辑像素）
+  /// 大屏双栏策略（对应上游 AdaptivePanePolicy.kt：600×480dp，阅读正文保持全屏）
+  static bool isTwoPane(bool enabled, double width, double height) =>
+      enabled && width >= 600 && height >= 480;
+
   static bool isTablet(double width, double height) {
     // 通常平板的最小宽度为 600dp
     // 这里使用 600 逻辑像素作为阈值

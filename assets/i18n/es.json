@@ -949,6 +949,10 @@
   "dialog_title": "Aviso",
   "dict": "字典",
   "quality_visual": "Efectos visuales de calidad",
+  "tablet_fold_optimization": "Optimización para tableta/plegable",
+  "tablet_fold_optimization_summary": "Inicio y detalles en dos paneles en pantallas grandes; lectura a pantalla completa",
+  "settings_two_pane": "Ajustes en dos paneles",
+  "settings_two_pane_summary": "Categorías a la izquierda y opciones a la derecha en ventanas amplias",
   "immersive_listen": "Escucha inmersiva",
   "cover_rotation": "Rotación de portada",
   "immersive_chapter_progress": "Capítulo %1$d de %2$d",
@@ -3509,5 +3513,7 @@
   "restore_backup": "Restaurar copia",
   "import_font": "Importar fuente",
   "import_book": "Importar libro",
-  "import_highlight_rule": "Importar reglas de resaltado"
+  "import_highlight_rule": "Importar reglas de resaltado",
+  "share_selection": "Seleccionar para compartir",
+  "simulation_cancel_on_reverse": "Cancelar paso de página al deslizar hacia atrás"
 }

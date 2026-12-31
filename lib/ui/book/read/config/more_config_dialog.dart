@@ -732,6 +732,20 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
+                            _buildSwitchTile(
+                              title: 'simulation_cancel_on_reverse'.getString(
+                                context,
+                              ),
+                              value:
+                                  AppConfig.instance.simulationCancelOnReverse,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.simulationCancelOnReverse =
+                                    value;
+                                setState(() {});
+                              },
+                            ),
                             // 应用辞典：直连开关与默认应用（对应上游 OtherConfigFragment）
                             _buildSwitchTile(
                               title: 'external_dict_direct_launch'.getString(

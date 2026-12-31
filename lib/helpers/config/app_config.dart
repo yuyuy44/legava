@@ -1321,6 +1321,23 @@ class AppConfig {
   set coverRotation(bool value) =>
       prefs.setBool(PreferKey.coverRotation, value);
 
+  /// 平板/折叠屏优化（上游 12/29，默认 false）
+  bool get tabletFoldOptimization =>
+      prefs.getBool(PreferKey.tabletFoldOptimization) ?? false;
+  set tabletFoldOptimization(bool value) =>
+      prefs.setBool(PreferKey.tabletFoldOptimization, value);
+
+  /// 设置页双栏显示（上游 12/23，默认 false）
+  bool get settingsTwoPane => prefs.getBool(PreferKey.settingsTwoPane) ?? false;
+  set settingsTwoPane(bool value) =>
+      prefs.setBool(PreferKey.settingsTwoPane, value);
+
+  /// 仿真翻页回滑取消（默认 false，对应上游 PreferKey.simulationCancelOnReverse）
+  bool get simulationCancelOnReverse =>
+      prefs.getBool(PreferKey.simulationCancelOnReverse) ?? false;
+  set simulationCancelOnReverse(bool value) =>
+      prefs.setBool(PreferKey.simulationCancelOnReverse, value);
+
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
       prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;

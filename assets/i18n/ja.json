@@ -949,6 +949,10 @@
   "dialog_title": "Prompt",
   "dict": "字典",
   "quality_visual": "質感視覚",
+  "tablet_fold_optimization": "タブレット/折りたたみ最適化",
+  "tablet_fold_optimization_summary": "大画面ではホームと詳細を左右分割、本文は全画面のまま",
+  "settings_two_pane": "設定画面の2ペイン表示",
+  "settings_two_pane_summary": "画面が十分広い場合、左にカテゴリ、右に設定項目を表示",
   "immersive_listen": "没入リスニング",
   "cover_rotation": "カバー回転",
   "immersive_chapter_progress": "第 %1$d 章 / 全 %2$d 章",
@@ -3509,5 +3513,7 @@
   "restore_backup": "バックアップを復元",
   "import_font": "フォントを読み込む",
   "import_book": "書籍を読み込む",
-  "import_highlight_rule": "ハイライトルールを読み込む"
+  "import_highlight_rule": "ハイライトルールを読み込む",
+  "share_selection": "共有対象を選択",
+  "simulation_cancel_on_reverse": "シミュレーションめくりで逆スワイプ取消"
 }

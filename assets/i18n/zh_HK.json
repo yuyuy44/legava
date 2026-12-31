@@ -949,6 +949,10 @@
   "dialog_title": "提示",
   "dict": "字典",
   "quality_visual": "質感視效",
+  "tablet_fold_optimization": "平板/折疊螢幕最佳化",
+  "tablet_fold_optimization_summary": "大螢幕下主頁與詳情左右分欄，支援的裝置可拖曳分割線；閱讀正文保持全螢幕",
+  "settings_two_pane": "設定頁雙欄顯示",
+  "settings_two_pane_summary": "視窗足夠大時，左側顯示設定分類，右側顯示設定項",
   "immersive_listen": "沉浸聽書",
   "cover_rotation": "封面旋轉",
   "immersive_chapter_progress": "第 %1$d 章 · 共 %2$d 章",
@@ -3509,5 +3513,7 @@
   "restore_backup": "還原備份",
   "import_font": "匯入字體",
   "import_book": "匯入書籍",
-  "import_highlight_rule": "匯入批註規則"
+  "import_highlight_rule": "匯入批註規則",
+  "share_selection": "選擇分享",
+  "simulation_cancel_on_reverse": "仿真翻頁回滑取消"
 }

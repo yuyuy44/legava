@@ -30,6 +30,7 @@ import 'config_activity.dart';
 import 'config_tag.dart';
 import 'theme_color.dart';
 import 'theme_list_dialog.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'theme_config_fragment_parts.dart';
@@ -71,6 +72,26 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             // 应用主题变更（对应原项目 ThemeConfig.applyDayNight(requireContext())）
             theme_config_helper.ThemeConfig.applyDayNight(context);
             setState(() {});
+          },
+        ),
+
+        // 平板/折叠屏优化与设置页双栏（上游 12/23、12/29，默认关闭）
+        SwitchListTile(
+          title: Text('tablet_fold_optimization'.getString(context)),
+          subtitle: Text('tablet_fold_optimization_summary'.getString(context)),
+          value: AppConfig.instance.tabletFoldOptimization,
+          onChanged: (value) {
+            setState(() => AppConfig.instance.tabletFoldOptimization = value);
+            postEvent(EventBus.recreate, '');
+          },
+        ),
+        SwitchListTile(
+          title: Text('settings_two_pane'.getString(context)),
+          subtitle: Text('settings_two_pane_summary'.getString(context)),
+          value: AppConfig.instance.settingsTwoPane,
+          onChanged: (value) {
+            setState(() => AppConfig.instance.settingsTwoPane = value);
+            postEvent(EventBus.recreate, '');
           },
         ),
 

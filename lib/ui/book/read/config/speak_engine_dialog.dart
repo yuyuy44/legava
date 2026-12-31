@@ -1,3 +1,4 @@
+import 'package:share_plus/share_plus.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -53,6 +54,8 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
 
   /// HTTP TTS 列表（对应原项目 adapter 的数据）
   List<HttpTTS> _httpTtsList = [];
+  bool _shareSelectionMode = false;
+  final Set<int> _selectedTtsIds = {};
 
   /// 系统 TTS 引擎列表
   List<String> _sysEngines = [];
@@ -178,6 +181,10 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
             child: Text('import_on_line'.getString(context)),
           ),
           PopupMenuItem(
+            value: 'share_selection',
+            child: Text('share_selection'.getString(context)),
+          ),
+          PopupMenuItem(
             value: 'export',
             child: Text('export_all'.getString(context)),
           ),
@@ -204,8 +211,17 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
       case 'import_online':
         _importOnline();
         break;
+      case 'share_selection':
+        setState(() {
+          _shareSelectionMode = !_shareSelectionMode;
+          _selectedTtsIds.clear();
+        });
+        break;
       case 'export':
         unawaited(_exportAll());
+        break;
+      case 'export_selected':
+        unawaited(_exportSelected());
         break;
     }
   }
@@ -367,37 +383,38 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                 ],
               ],
             ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('cancel'.getString(context)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final url = controller.text.trim();
-                Navigator.of(dialogContext).pop();
-                if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
-                  // 对应原项目: 缓存URL到 ACache
-                  if (AppConfig.instance.recordSearchHistory &&
-                      !cachedUrls.contains(url)) {
-                    cachedUrls.insert(0, url);
-                    unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text('cancel'.getString(context)),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final url = controller.text.trim();
+                  Navigator.of(dialogContext).pop();
+                  if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
+                    // 对应原项目: 缓存URL到 ACache
+                    if (AppConfig.instance.recordSearchHistory &&
+                        !cachedUrls.contains(url)) {
+                      cachedUrls.insert(0, url);
+                      unawaited(prefs.setStringList(_ttsUrlKey, cachedUrls));
+                    }
+                    if (mounted) {
+                      unawaited(
+                        showDialog(
+                          context: context,
+                          builder: (context) =>
+                              ImportHttpTtsDialog(source: url),
+                        ),
+                      );
+                    }
                   }
-                  if (mounted) {
-                    unawaited(
-                      showDialog(
-                        context: context,
-                        builder: (context) => ImportHttpTtsDialog(source: url),
-                      ),
-                    );
-                  }
-                }
-              },
-              child: Text('sure'.getString(context)),
-            ),
-          ],
+                },
+                child: Text('sure'.getString(context)),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -580,6 +597,11 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
+                      if (_shareSelectionMode && _selectedTtsIds.isNotEmpty)
+                        TextButton(
+                          onPressed: () => _exportSelected(),
+                          child: Text('share_selected'.getString(context)),
+                        ),
                       TextButton(
                         onPressed: _onBookClick,
                         child: Text('this_book'.getString(context)),
@@ -644,19 +666,35 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     Color primaryColor,
     Color textColor,
   ) {
-    final isSelected = _isHttpTtsSelected(httpTTS);
+    final isSelected = _shareSelectionMode
+        ? _selectedTtsIds.contains(httpTTS.id)
+        : _isHttpTtsSelected(httpTTS);
     return Column(
       children: [
         ListTile(
           leading: InkWell(
-            onTap: () => _onSelectHttpTts(httpTTS),
+            onTap: () {
+              if (_shareSelectionMode) {
+                setState(() {
+                  if (!_selectedTtsIds.add(httpTTS.id)) {
+                    _selectedTtsIds.remove(httpTTS.id);
+                  }
+                });
+              } else {
+                unawaited(_onSelectHttpTts(httpTTS));
+              }
+            },
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  isSelected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
+                  _shareSelectionMode
+                      ? (isSelected
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank)
+                      : (isSelected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked),
                   color: isSelected ? primaryColor : null,
                   size: 20,
                 ),
@@ -711,5 +749,16 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
         const Divider(height: 1),
       ],
     );
+  }
+
+  /// 分享选中引擎（对应上游 SpeankEngineDialog 12/24）
+  Future<void> _exportSelected() async {
+    final selected = _httpTtsList
+        .where((e) => _selectedTtsIds.contains(e.id))
+        .toList();
+    if (selected.isEmpty) return;
+    final jsonStr = const JsonEncoder.withIndent('  ')
+        .convert(selected.map((e) => e.toJson()).toList());
+    await SharePlus.instance.share(ShareParams(text: jsonStr));
   }
 }
