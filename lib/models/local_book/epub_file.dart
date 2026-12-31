@@ -12,7 +12,7 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:async';
 
-import 'package:epub_plus/epub_plus.dart';
+import 'package:epub_core/epub_core.dart';
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/utils/app_i18n.dart'; // AppI18n
 import 'package:html/parser.dart' as html_parser;
@@ -35,11 +35,11 @@ class EpubFile implements BaseLocalBookParse {
   // 单例模式
   static EpubFile? _instance;
 
-  // EPUB书籍对象：openBook 惰性读取，不预解码全部图片/字体
-  EpubBookRef? _epubBook;
+  // EPUB书籍对象：fromBytes 只解析容器/OPF/导航，不预解码全部正文/图片/字体
+  EpubBook? _epubBook;
 
   // 读取 Completer，防止并发重复读取
-  Completer<EpubBookRef?>? _readCompleter;
+  Completer<EpubBook?>? _readCompleter;
 
   // 已解压的 XHTML 文本缓存：避免每次翻章都从 Zip 重新解出全部前置章节。
   // 原实现无上限，大部头连续翻章会持续增长；这里按条目数与字符数双重限制。
@@ -116,8 +116,9 @@ class EpubFile implements BaseLocalBookParse {
 
   /// 内部方法：读取EPUB文件
   ///
-  /// readBook 会把整本书的图片/字体全部解码进内存，大 epub 会卡住 UI 并 OOM 闪退。
-  Future<EpubBookRef?> _readEpub() async {
+  /// EpubBook.fromBytes 只建 ZIP 目录并解析容器/OPF/导航，正文与图片按需读取；
+  /// 不会像旧版 readBook 那样一次把整本书解码进内存导致 OOM。
+  Future<EpubBook?> _readEpub() async {
     try {
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
@@ -125,7 +126,7 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       final bytes = await file.readAsBytes();
-      return await EpubReader.openBook(bytes);
+      return EpubBook.fromBytes(bytes);
     } catch (e) {
       AppLog().put('读取Epub文件失败', error: e);
       return null;
@@ -133,11 +134,11 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 内部方法：获取EPUB书籍对象（懒加载，使用 Completer 防止并发重复读取）
-  Future<EpubBookRef?> _getEpubBook() async {
+  Future<EpubBook?> _getEpubBook() async {
     if (_epubBook != null) return _epubBook;
     if (_readCompleter != null) return _readCompleter!.future;
 
-    _readCompleter = Completer<EpubBookRef?>();
+    _readCompleter = Completer<EpubBook?>();
     try {
       _epubBook = await _readEpub();
       _readCompleter!.complete(_epubBook);
@@ -174,22 +175,36 @@ class EpubFile implements BaseLocalBookParse {
   }
 
   /// 只取当前章到下一章之间的资源；chapter href 顺序异常时退回全量遍历。
-  Iterable<MapEntry<String, T>> _sliceHtmlEntries<T>(
-    Map<String, T> htmlFiles,
+  Iterable<String> _sliceHtmlHrefs(
     List<String> orderedHrefs,
     String currentHref,
     String nextHref,
   ) {
     final currentIndex = orderedHrefs.indexOf(currentHref);
-    if (currentIndex < 0) return htmlFiles.entries;
+    if (currentIndex < 0) return orderedHrefs;
     final nextIndex = orderedHrefs.indexOf(nextHref);
     final endIndex = nextIndex > currentIndex
         ? nextIndex
         : orderedHrefs.length - 1;
-    return orderedHrefs
-        .sublist(currentIndex, endIndex + 1)
-        .where((href) => htmlFiles.containsKey(href))
-        .map((href) => MapEntry(href, htmlFiles[href] as T));
+    return orderedHrefs.sublist(currentIndex, endIndex + 1);
+  }
+
+  /// 读取单个 XHTML 文本（走 LRU 缓存）
+  Future<String> _readHtmlFrom(EpubBook book, String href) =>
+      _readHtmlText(href, () async => book.readString(href) ?? '');
+
+  static String _baseHref(String href) => href.split('#').first;
+
+  /// 从 URI 中取出锚点并解码一次（epub_core 保留百分号编码的 fragment）
+  static String? _fragmentOf(String href) {
+    if (!href.contains('#')) return null;
+    final raw = EpubPath.fragment(href);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return UrlEncoder.javaUrlDecode(raw);
+    } catch (_) {
+      return raw;
+    }
   }
 
   /// 内部方法：获取章节列表（对应原项目 EpubFile.getChapterList Line 310-356）
@@ -203,7 +218,7 @@ class EpubFile implements BaseLocalBookParse {
       final chapters = <BookChapter>[];
 
       // 从TOC（目录）中获取章节
-      final tocChapters = epubBook.getChapters();
+      final tocChapters = epubBook.readingNavigation.toc;
       if (tocChapters.isNotEmpty) {
         // 对应原项目 parseFirstPage + parseMenu
         await _parseFirstPage(epubBook, chapters, tocChapters);
@@ -212,7 +227,7 @@ class EpubFile implements BaseLocalBookParse {
         for (int i = 0; i < chapters.length; i++) {
           chapters[i].index = i;
         }
-      } else if (epubBook.content?.html != null) {
+      } else if (_orderedHtmlHrefs(epubBook).isNotEmpty) {
         // 如果没有TOC，从HTML文件中提取（对应原项目 spineReferences 逻辑）
         await _parseChaptersFromHtml(epubBook, chapters);
       }
@@ -228,88 +243,56 @@ class EpubFile implements BaseLocalBookParse {
     }
   }
 
-  /// 按 spine 顺序排好 HTML 文件；拿不到 spine 时退回 Map 原顺序
+  /// 按 spine 顺序排好 HTML 资源 URI，再补上未在 spine 中出现的 HTML 资源。
   ///
-  /// spine 项给的是 `idRef`，manifest 项给的是 `id` + `href`，
-  /// 两者对不上时（比如 href 带了 contentDirectoryPath 前缀）再试一次带前缀的键。
-  List<MapEntry<String, T>> _orderedHtmlBySpine<T>(
-    EpubBookRef epubBook,
-    Map<String, T> htmlFiles,
-  ) {
-    final spineItems = epubBook.schema?.package?.spine?.items;
-    final manifestItems = epubBook.schema?.package?.manifest?.items;
-    if (spineItems == null ||
-        spineItems.isEmpty ||
-        manifestItems == null ||
-        manifestItems.isEmpty) {
-      return htmlFiles.entries.toList();
+  /// epub_core 已把 manifest/spine 的 href 统一解析为相对压缩包根的 URI，
+  /// 因此这里直接取 `spine[].item.href` 即可，无需再做 idRef→href 映射。
+  /// 与 spine 顺序一致很关键：无 NCX 目录的 epub 由 spine 决定章节顺序。
+  List<String> _orderedHtmlHrefs(EpubBook epubBook) {
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final entry in epubBook.spine) {
+      final href = entry.item.href;
+      if (entry.item.isHtmlContentDocument && seen.add(href)) {
+        ordered.add(href);
+      }
     }
-
-    final hrefById = <String, String>{};
-    for (final m in manifestItems) {
-      final id = m.id;
-      final href = m.href;
-      if (id == null || href == null) continue;
-      hrefById.putIfAbsent(id, () => href);
+    for (final item in epubBook.manifest) {
+      if (item.isHtmlContentDocument && seen.add(item.href)) {
+        ordered.add(item.href);
+      }
     }
-
-    final contentDir = epubBook.schema?.contentDirectoryPath;
-    final result = <MapEntry<String, T>>[];
-    for (final s in spineItems) {
-      final idRef = s.idRef;
-      if (idRef == null) continue;
-      final href = hrefById[idRef];
-      if (href == null) continue;
-
-      final file =
-          htmlFiles[href] ??
-          (contentDir != null && contentDir.isNotEmpty
-              ? htmlFiles['$contentDir/$href']
-              : null);
-      if (file == null) continue;
-      result.add(
-        MapEntry(
-          htmlFiles.containsKey(href) ? href : '$contentDir/$href',
-          file,
-        ),
-      );
-    }
-
-    // 一个都没对上（比如 manifest 的 id 与 spine 的 idRef 命名不一致）时回退，
-    // 不要让整本书的目录变空
-    return result.isEmpty ? htmlFiles.entries.toList() : result;
+    return ordered;
   }
 
   /// 获取书籍起始页内容（对应原项目 parseFirstPage Line 361-407）
   ///
   /// 部分书籍第一章之前存在封面、引言、扉页等内容
   Future<void> _parseFirstPage(
-    EpubBookRef epubBook,
+    EpubBook epubBook,
     List<BookChapter> chapters,
-    List<EpubChapterRef> tocChapters,
+    List<EpubNavItem> tocChapters,
   ) async {
-    final htmlFiles = epubBook.content?.html;
-    if (htmlFiles == null || tocChapters.isEmpty) return;
+    final orderedHrefs = _orderedHtmlHrefs(epubBook);
+    if (orderedHrefs.isEmpty || tocChapters.isEmpty) return;
 
     // 找到第一个有资源的TOC章节
     final firstTocChapter = tocChapters.firstWhere(
-      (ch) => ch.contentFileName != null,
+      (ch) => ch.href != null,
       orElse: () => tocChapters.first,
     );
 
     // 获取第一个TOC章节的href（不含fragment）
-    final firstRefHref =
-        firstTocChapter.contentFileName?.split('#').first ?? '';
+    final firstRefHref = _baseHref(firstTocChapter.href ?? '');
 
     // 遍历HTML文件，找到第一个TOC章节之前的文件
-    for (final entry in htmlFiles.entries) {
-      final href = entry.key;
+    for (final href in orderedHrefs) {
       // 检查是否到达第一章
-      if (href.split('#').first == firstRefHref) break;
+      if (_baseHref(href) == firstRefHref) break;
 
       String content;
       try {
-        content = await _readHtmlText(href, entry.value.readContentAsText);
+        content = await _readHtmlFrom(epubBook, href);
       } catch (_) {
         continue;
       }
@@ -334,13 +317,8 @@ class EpubFile implements BaseLocalBookParse {
       chapter.title = title?.isNotEmpty == true
           ? title!
           : AppI18n.t('volume_start');
-      chapter.url = href;
-
-      // 提取fragmentId（对应原项目 startFragmentId）
-      final fragmentPart = href.contains('#') ? href.split('#').last : null;
-      if (fragmentPart != null && fragmentPart != href) {
-        chapter.startFragmentId = fragmentPart;
-      }
+      chapter.url = _baseHref(href);
+      chapter.startFragmentId = _fragmentOf(href);
 
       // 设置上一章的 endFragmentId 和 nextUrl（对应原项目 Line 401-402）
       chapters.lastOrNull?.endFragmentId = chapter.startFragmentId;
@@ -352,27 +330,22 @@ class EpubFile implements BaseLocalBookParse {
 
   /// 从TOC解析章节（对应原项目 parseMenu Line 409-431）
   void _parseMenu(
-    List<EpubChapterRef> tocChapters,
+    List<EpubNavItem> tocChapters,
     List<BookChapter> chapters,
   ) {
     for (final tocChapter in tocChapters) {
-      if (tocChapter.contentFileName != null) {
+      final href = tocChapter.href;
+      if (href != null) {
         final chapter = BookChapter();
         chapter.bookUrl = _book.bookUrl;
-        chapter.title = tocChapter.title ?? AppI18n.t('unknown_chapter');
-        chapter.url = tocChapter.contentFileName!;
+        chapter.title = tocChapter.title.isNotEmpty
+            ? tocChapter.title
+            : AppI18n.t('unknown_chapter');
+        chapter.url = _baseHref(href);
 
         // 设置 startFragmentId（对应原项目 ref.fragmentId）
-        // epub_plus 中 anchor 字段对应 fragmentId
-        if (tocChapter.anchor != null && tocChapter.anchor!.isNotEmpty) {
-          chapter.startFragmentId = tocChapter.anchor;
-        } else {
-          // 从URL中提取fragmentId
-          final urlParts = tocChapter.contentFileName!.split('#');
-          if (urlParts.length > 1 && urlParts.last.isNotEmpty) {
-            chapter.startFragmentId = urlParts.last;
-          }
-        }
+        // epub_core 的导航 href 把 fragment 拼在 URI 中（百分号编码），需解码一次
+        chapter.startFragmentId = _fragmentOf(href);
 
         // 设置上一章的 endFragmentId 和 nextUrl（对应原项目 Line 421-422）
         chapters.lastOrNull?.endFragmentId = chapter.startFragmentId;
@@ -382,10 +355,10 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 递归处理子章节
-      if (tocChapter.subChapters.isNotEmpty) {
+      if (tocChapter.children.isNotEmpty) {
         // 上一章标记为卷名（对应原项目 Line 427）
         chapters.lastOrNull?.isVolume = true;
-        _parseMenu(tocChapter.subChapters, chapters);
+        _parseMenu(tocChapter.children, chapters);
       }
     }
   }
@@ -395,22 +368,17 @@ class EpubFile implements BaseLocalBookParse {
   /// **遍历顺序必须是 spine**（原项目 `eBook.spine.spineReferences`）。
   /// 本端早期直接遍历 `content.html` 这个 Map，那是 manifest/插入顺序，
   /// 与 spine 顺序不一定相同——无 NCX 目录的 epub 会因此章节顺序错乱。
-  /// spine 里是 `idRef`，要经 manifest 的 `id` 换回 `href`。
   Future<void> _parseChaptersFromHtml(
-    EpubBookRef epubBook,
+    EpubBook epubBook,
     List<BookChapter> chapters,
   ) async {
-    final htmlFiles = epubBook.content?.html;
-    if (htmlFiles == null) return;
-
-    final ordered = _orderedHtmlBySpine(epubBook, htmlFiles);
+    final ordered = _orderedHtmlHrefs(epubBook);
 
     int index = 0;
-    for (final entry in ordered) {
-      final href = entry.key;
+    for (final href in ordered) {
       String? content;
       try {
-        content = await _readHtmlText(href, entry.value.readContentAsText);
+        content = await _readHtmlFrom(epubBook, href);
       } catch (_) {
         content = null;
       }
@@ -465,16 +433,14 @@ class EpubFile implements BaseLocalBookParse {
       if (cachedContent != null) return cachedContent;
 
       final epubBook = await _getEpubBook();
-      if (epubBook == null || epubBook.content?.html == null) {
+      if (epubBook == null) {
         return null;
       }
 
-      final htmlFiles = epubBook.content!.html;
-      final nextChapterFirstResourceHref = chapter
-          .getVariable('nextUrl')
-          .split('#')
-          .first;
-      final currentChapterFirstResourceHref = chapter.url.split('#').first;
+      final nextChapterFirstResourceHref = _baseHref(
+        chapter.getVariable('nextUrl'),
+      );
+      final currentChapterFirstResourceHref = _baseHref(chapter.url);
       final isLastChapter = nextChapterFirstResourceHref.isEmpty;
       final startFragmentId = chapter.startFragmentId;
       final endFragmentId = chapter.endFragmentId;
@@ -485,21 +451,16 @@ class EpubFile implements BaseLocalBookParse {
 
       // 只解压当前章到下一章之间的资源，避免每翻一章都重解前面全部章节
       // 对应原项目 Line 136-159
-      final orderedHrefs = _orderedHtmlBySpine(
-        epubBook,
-        htmlFiles,
-      ).map((entry) => entry.key).toList();
-      final entries = _sliceHtmlEntries(
-        htmlFiles,
+      final orderedHrefs = _orderedHtmlHrefs(epubBook);
+      final slicedHrefs = _sliceHtmlHrefs(
         orderedHrefs,
         currentChapterFirstResourceHref,
         nextChapterFirstResourceHref,
       );
-      for (final entry in entries) {
-        final href = entry.key;
+      for (final href in slicedHrefs) {
         String content;
         try {
-          content = await _readHtmlText(href, entry.value.readContentAsText);
+          content = await _readHtmlFrom(epubBook, href);
         } catch (_) {
           continue;
         }
@@ -687,7 +648,7 @@ class EpubFile implements BaseLocalBookParse {
   Future<List<int>?> _getImage(String href) async {
     try {
       final epubBook = await _getEpubBook();
-      if (epubBook == null || epubBook.content?.images == null) {
+      if (epubBook == null) {
         return null;
       }
 
@@ -696,17 +657,27 @@ class EpubFile implements BaseLocalBookParse {
       final cached = _imageCache[decodedHref];
       if (cached != null) return cached;
 
-      // 查找图片
-      final image =
-          epubBook.content!.images[decodedHref] ??
-          epubBook.content!.images[href];
+      // 正文里的 src 已解码成压缩包内路径；manifest 的 href 是 URI 编码形式，
+      // 这里按解码后的路径匹配清单项，再交给 epub_core 按需读字节。
+      String? imageHref;
+      for (final item in epubBook.manifest) {
+        if (!item.isImage) continue;
+        final archivePath = EpubPath.archivePath(item.href);
+        if (item.href == href ||
+            item.href == decodedHref ||
+            archivePath == decodedHref ||
+            archivePath?.toLowerCase() == decodedHref.toLowerCase()) {
+          imageHref = item.href;
+          break;
+        }
+      }
+      // href 本身已可直接定位（如未列入 manifest 的图片资源）
+      imageHref ??= href;
 
-      if (image == null) {
+      final bytes = epubBook.readBytes(imageHref);
+      if (bytes == null) {
         return null;
       }
-
-      // 惰性读取：只在真正用到这张图片时才解出字节
-      final bytes = await image.readContentAsBytes();
       if (_imageCache.length >= 32) {
         _imageCache.remove(_imageCache.keys.first);
       }
@@ -732,8 +703,8 @@ class EpubFile implements BaseLocalBookParse {
       unawaited(_upBookCover(false));
 
       // 更新书名（对应原项目 book.name = metadata.firstTitle）
-      final metadata = epubBook.schema?.package?.metadata;
-      _book.name = metadata?.titles.firstOrNull ?? '';
+      final metadata = epubBook.metadata;
+      _book.name = metadata.title;
 
       // 书名为空时使用 originName 作为备选（对应原项目 Line 291）
       if (_book.name.isEmpty) {
@@ -741,17 +712,16 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 更新作者（对应原项目 Line 294-297）
-      // epub_plus 的 EpubMetadataCreator 字段为 creator（未覆写 toString()）
-      final authors = metadata?.creators ?? [];
+      final authors = metadata.creators;
       if (authors.isNotEmpty) {
-        _book.author = (authors.first.creator ?? '').replaceAll(
+        _book.author = authors.first.name.replaceAll(
           RegExp(r'^, |, $'),
           '',
         );
       }
 
       // 更新简介（对应原项目 Line 299-306）
-      final description = metadata?.description;
+      final description = metadata.description;
       if (description != null && description.isNotEmpty) {
         // 检查是否为XML格式（对应原项目 desc.isXml()）
         if (description.contains('<') && description.contains('>')) {
@@ -779,7 +749,11 @@ class EpubFile implements BaseLocalBookParse {
 
       final epubBook = await _getEpubBook();
       if (epubBook == null) return;
-      var coverImage = await epubBook.readCover();
+      final cover = epubBook.cover;
+      if (cover == null) return;
+      final coverBytes = epubBook.readBytes(cover.href);
+      if (coverBytes == null) return;
+      var coverImage = img.decodeImage(coverBytes);
       if (coverImage == null) return;
 
       // 获取封面路径（与原项目一致）

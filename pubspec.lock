@@ -495,14 +495,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "5.1.0"
-  epub_plus:
+  epub_core:
     dependency: "direct main"
     description:
-      name: epub_plus
-      sha256: de0b50c8db19be3642df9bb8a25694297efa09fe208d0f8060570daae6a8d330
+      name: epub_core
+      sha256: "62b020600aa4ea187c1575bd7cdab6862f127e370d2b454b7b0619403e8e2f2b"
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "5.1.0"
+    version: "0.2.1"
   equatable:
     dependency: transitive
     description:
@@ -2620,10 +2620,10 @@ packages:
     dependency: "direct main"
     description:
       name: xml
-      sha256: cf6694fa75b6b9c360a29240471fd6395ce4516fec8fc9666fed7ab9918ee32b
+      sha256: "67f0aff7be013d107995e9b75bf4e7f2c3ef2dfdb2c8e68024bba0a7fd5756a4"
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "7.4.0"
+    version: "7.0.1"
   yaml:
     dependency: transitive
     description:

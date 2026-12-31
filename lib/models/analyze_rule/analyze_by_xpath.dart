@@ -1,6 +1,8 @@
 /// XPath解析器
 ///
 /// 使用xml包的XPath扩展来解析HTML/XML文档
+// xml 7.0.1（无 override 依赖解析的上限版本）仍将 xpath/xpathEvaluate 标为 @experimental。
+// ignore_for_file: experimental_member_use
 library;
 
 import 'package:html/dom.dart' as html;
@@ -108,13 +110,13 @@ class AnalyzeByXPath {
 
   /// HTML Document转XML Document
   xml.XmlDocument _htmlToXml(html.Document htmlDoc) {
-    final builder = xml.XmlNodeBuilder();
+    final builder = xml.XmlBuilder();
     _convertHtmlToXml(htmlDoc.documentElement!, builder);
     return builder.buildDocument();
   }
 
   /// 递归转换HTML节点到XML
-  void _convertHtmlToXml(html.Node node, xml.XmlNodeBuilder builder) {
+  void _convertHtmlToXml(html.Node node, xml.XmlBuilder builder) {
     if (node is html.Element) {
       builder.element(
         node.localName!,
@@ -195,29 +197,18 @@ class AnalyzeByXPath {
     }
   }
 
-  /// 剥掉 XPath 结果的包装，露出底层 DOM 节点
-  ///
-  /// xml 7.x 起 `xpathEvaluate()` 返回的是 XDM 条目（`XPathNode`），
-  /// **不再直接是 `xml.XmlNode`**。直接写 `o is xml.XmlNode` 恒为 false，
-  /// 于是节点序列会被误判成标量，进而用 `toString()` 拼出整段 XML ——
-  /// 表现为 `//h1` 返回 `<h1 ...>书名一</h1><h1 ...>书名二</h1>`，
-  /// `//h1/@class` 返回 `class="title"class="title"`。
-  ///
-  /// 非节点（字符串/数值/布尔等标量）原样返回。
-  static Object? _unwrapXPathItem(Object? item) {
-    if (item is XPathNode) return item.node;
-    return item;
-  }
-
   /// 若XPath结果为标量（非节点），返回其字符串；否则返回 null
   ///
   /// 返回 null 表示"结果含节点或为空"，调用方应继续走原节点逻辑，
   /// 以此保证既有规则的行为完全不变。
+  ///
+  /// 注：xml 7.0.1 的 `xpathEvaluate()` 直接返回 `xml.XmlNode`；
+  /// 升级到 xml >=7.1 后节点会被包进 `XPathNode`，届时需先解包再判断。
   String? _evaluateAsScalar(String xPath) {
     final seq = _evaluate(xPath);
     if (seq == null || seq.isEmpty) return null;
     // 只要含节点，就交回原逻辑处理，避免改变现有行为
-    if (seq.any((o) => _unwrapXPathItem(o) is xml.XmlNode)) return null;
+    if (seq.any((o) => o is xml.XmlNode)) return null;
     final text = seq.map((o) => o.toString()).join().trim();
     return text.isEmpty ? null : text;
   }

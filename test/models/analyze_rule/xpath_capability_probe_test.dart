@@ -1,3 +1,5 @@
+// xml 7.0.1 将 XPath API 标为 @experimental，本文件专门固化其行为边界。
+// ignore_for_file: experimental_member_use
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
 import 'package:xml/xpath.dart';
@@ -35,12 +37,11 @@ void main() {
       expect(r.first.value, 'b1');
     });
 
-    test('string() 命中多个节点 —— 抛 XPathEvaluationException（xml 7.4 收紧）', () {
+    test('string() 命中多个节点 —— 抛 XPathEvaluationException', () {
       // 本用例是"能力探针"，用途就是在升级 xml 包时捕获行为变化。
       //
-      // xml 7.1–7.3：多节点 string() 静默返回空序列（标量被 whereType<XmlNode>() 丢弃）
-      // xml 7.4 实测：恢复严格 XPath 3.1 语义，抛 XPathEvaluationException
-      //   （Argument to fn:string must contain at most one item）。
+      // xml 7.0.1 实测已按严格 XPath 3.1 语义抛 XPathEvaluationException
+      // （Argument to fn:string must contain at most one item）。
       //
       // 对上层无影响：AnalyzeByXPath._evaluate 捕获所有求值异常，
       // getString() 回退到节点逻辑或返回 null，不会把整段 XML 当文本返回。
