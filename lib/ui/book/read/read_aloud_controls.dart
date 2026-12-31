@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:legava/helpers/config/app_config.dart';
 
+import '../audio/cover_rotation_widget.dart';
+
 /// 朗读播放控件：跟随朗读时悬浮显示的播放/暂停圆钮
 ///
 /// 对应上游 ReadAloudControls 一套播放控件设置：圆钮消费尺寸、背景不透明度、
@@ -23,6 +25,14 @@ class ReadAloudControls extends StatelessWidget {
   /// 拖动结束（父级据此吸附并写回位置）
   final VoidCallback? onDragEnd;
 
+  /// 封面/标题（质感视效下显示圆形封面）
+  final String? coverUrl;
+  final String? title;
+  final String? author;
+
+  /// 点击圆形封面进入沉浸听书页（可选）
+  final VoidCallback? onOpenImmersive;
+
   const ReadAloudControls({
     super.key,
     required this.isPlaying,
@@ -30,6 +40,10 @@ class ReadAloudControls extends StatelessWidget {
     this.onLongPress,
     this.onDragDelta,
     this.onDragEnd,
+    this.coverUrl,
+    this.title,
+    this.author,
+    this.onOpenImmersive,
   });
 
   /// 是否已有保存的位置（-1 表示未设置）
@@ -57,6 +71,60 @@ class ReadAloudControls extends StatelessWidget {
     final showPause = AppConfig.instance.readAloudControlsPause;
     final theme = Theme.of(context);
     final radius = BorderRadius.circular(height / 2);
+
+    // 质感视效开启：朗读控件收拢为圆形封面胶囊，可展开为长条
+    // （对应上游 ReadAloudControls 12/31 焕新）
+    if (AppConfig.instance.qualityVisual) {
+      final size = height.clamp(48.0, 72.0);
+      return GestureDetector(
+        onPanUpdate: onDragDelta == null
+            ? null
+            : (details) => onDragDelta!(details.delta),
+        onPanEnd: onDragDelta == null ? null : (_) => onDragEnd?.call(),
+        child: Opacity(
+          opacity: opacity.clamp(0.0, 1.0),
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHighest,
+            elevation: 4,
+            shape: const CircleBorder(),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  RotatingCover(
+                    coverUrl: coverUrl,
+                    title: title,
+                    author: author,
+                    isPlaying: isPlaying,
+                    size: size - 8,
+                  ),
+                  Positioned.fill(
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onTogglePlay,
+                        onLongPress: onLongPress,
+                        child: Icon(
+                          showPause
+                              ? (isPlaying ? Icons.pause : Icons.play_arrow)
+                              : Icons.play_arrow,
+                          size: size * 0.42,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return GestureDetector(
       // 仅允许拖动时接管平移手势，否则点击直接交给控件

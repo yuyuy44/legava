@@ -711,6 +711,27 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 setState(() {});
                               },
                             ),
+                            // 质感视效与封面旋转（上游 12/25、12/31，默认开启，随备份恢复）
+                            _buildSwitchTile(
+                              title: 'quality_visual'.getString(context),
+                              value: AppConfig.instance.qualityVisual,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.qualityVisual = value;
+                                setState(() {});
+                              },
+                            ),
+                            _buildSwitchTile(
+                              title: 'cover_rotation'.getString(context),
+                              value: AppConfig.instance.coverRotation,
+                              textColor: textColor,
+                              accentColor: accentColor,
+                              onChanged: (value) {
+                                AppConfig.instance.coverRotation = value;
+                                setState(() {});
+                              },
+                            ),
                             // 应用辞典：直连开关与默认应用（对应上游 OtherConfigFragment）
                             _buildSwitchTile(
                               title: 'external_dict_direct_launch'.getString(

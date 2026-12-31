@@ -1311,6 +1311,16 @@ class AppConfig {
   set externalDictApp(String value) =>
       prefs.setString(PreferKey.externalDictApp, value);
 
+  /// 质感视效（上游 AppConfig.qualityVisual，默认开启；关闭回到原界面）
+  bool get qualityVisual => prefs.getBool(PreferKey.qualityVisual) ?? true;
+  set qualityVisual(bool value) =>
+      prefs.setBool(PreferKey.qualityVisual, value);
+
+  /// 封面旋转（上游 AppConfig.coverRotation，默认开启）
+  bool get coverRotation => prefs.getBool(PreferKey.coverRotation) ?? true;
+  set coverRotation(bool value) =>
+      prefs.setBool(PreferKey.coverRotation, value);
+
   /// 流式朗读音频（AppConfig.streamReadAloudAudio Line 76-78）
   bool get streamReadAloudAudio =>
       prefs.getBool(PreferKey.streamReadAloudAudio) ?? false;

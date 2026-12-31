@@ -255,6 +255,8 @@ class PreferKey {
   static const String systemSpeechPunctuation = 'systemSpeechPunctuation';
   static const String externalDictDirectLaunch = 'externalDictDirectLaunch';
   static const String externalDictApp = 'externalDictApp';
+  static const String qualityVisual = 'qualityVisual';
+  static const String coverRotation = 'coverRotation';
   static const String ttsEngine = 'appTtsEngine';
   static const String httpTTSId = 'httpTTSId';
   static const String ttsFollowSys = 'ttsFollowSys';

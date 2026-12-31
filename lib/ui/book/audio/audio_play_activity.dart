@@ -16,6 +16,10 @@ import 'package:legava/data/app_database.dart';
 import 'package:legava/constants/book_type.dart';
 import 'package:legava/constants/event_bus.dart';
 import 'package:legava/helpers/config/app_config.dart';
+
+import 'cover_rotation_widget.dart';
+import 'immersive_listen_page.dart';
+
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/helpers/source/source_call_back.dart';
 import 'package:legava/ui/about/app_log_dialog.dart';
@@ -335,6 +339,13 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                   );
                 },
               ),
+            // 沉浸听书入口（对应上游 ImmersiveListenActivity）
+            if (AppConfig.instance.qualityVisual)
+              IconButton(
+                icon: const Icon(Icons.fullscreen),
+                tooltip: 'immersive_listen'.getString(context),
+                onPressed: () => _openImmersiveListen(),
+              ),
             // 换源按钮（对应原项目 menu_change_source，showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.swap_horiz),
@@ -345,6 +356,26 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
               onSelected: (value) => _onMenuSelected(value),
               itemBuilder: (context) => [
                 // 音频缓存：缓存/清除本章（对应上游 audio_play 缓存菜单）
+                CheckedPopupMenuItem<String>(
+                  value: 'quality_visual',
+                  checked: AppConfig.instance.qualityVisual,
+                  child: Text('quality_visual'.getString(context)),
+                ),
+                CheckedPopupMenuItem<String>(
+                  value: 'cover_rotation',
+                  checked: AppConfig.instance.coverRotation,
+                  child: Text('cover_rotation'.getString(context)),
+                ),
+                PopupMenuItem<String>(
+                  value: 'immersive_listen',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.fullscreen),
+                      const SizedBox(width: 8),
+                      Text('immersive_listen'.getString(context)),
+                    ],
+                  ),
+                ),
                 PopupMenuItem<String>(
                   value: 'cache_chapter',
                   child: Row(
@@ -502,19 +533,33 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                               audioState.book != null &&
                                   (audioState.book!.coverUrl?.isNotEmpty ??
                                       false)
-                              ? Image(
-                                  image: ResizeImage(
-                                    NetworkImage(audioState.book!.coverUrl!),
-                                    width: 600,
-                                  ),
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Icon(
-                                      Icons.music_note,
-                                      size: 100,
-                                    );
-                                  },
-                                )
+                              ? AppConfig.instance.qualityVisual
+                                    ? GestureDetector(
+                                        onTap: _openImmersiveListen,
+                                        child: RotatingCover(
+                                          coverUrl: audioState.book!.coverUrl,
+                                          title: audioState.book!.name,
+                                          author: audioState.book!.author,
+                                          isPlaying: audioState.isPlaying,
+                                          size: 220,
+                                        ),
+                                      )
+                                    : Image(
+                                        image: ResizeImage(
+                                          NetworkImage(
+                                            audioState.book!.coverUrl!,
+                                          ),
+                                          width: 600,
+                                        ),
+                                        fit: BoxFit.contain,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                              return const Icon(
+                                                Icons.music_note,
+                                                size: 100,
+                                              );
+                                            },
+                                      )
                               : const Icon(Icons.music_note, size: 100),
                         ),
                       ),
@@ -622,9 +667,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                       value: bufferProgress / 100.0,
                                       backgroundColor: Colors.transparent,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
+                                        Theme.of(context).colorScheme.onSurface
                                             .withValues(alpha: 0.3),
                                       ),
                                     ),
@@ -944,6 +987,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   void _onMenuSelected(String value) {
     final audioState = ref.read(audioPlayProvider);
     switch (value) {
+      case 'quality_visual':
+        AppConfig.instance.qualityVisual = !AppConfig.instance.qualityVisual;
+        setState(() {});
+        break;
+      case 'cover_rotation':
+        AppConfig.instance.coverRotation = !AppConfig.instance.coverRotation;
+        setState(() {});
+        break;
+      case 'immersive_listen':
+        _openImmersiveListen();
+        break;
       // 缓存本章（对应上游 cacheCurrentChapter）
       case 'cache_chapter':
         unawaited(_handleCacheChapter(audioState));
@@ -1094,6 +1148,14 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       _showTimerDialogImpl(context: context, state: this);
 
   /// 供分片文件触发重建（避免在 part 中直接调用受保护的 setState）
+  void _openImmersiveListen() {
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const ImmersiveListenPage()),
+      ),
+    );
+  }
+
   void _requestRebuild() {
     if (mounted) setState(() {});
   }

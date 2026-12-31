@@ -1609,6 +1609,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       top: _aloudControlsY,
       child: ReadAloudControls(
         isPlaying: aloud.isSpeaking,
+        coverUrl: _readNotifier.book?.coverUrl,
+        title: _readNotifier.book?.name,
+        author: _readNotifier.book?.author,
         onTogglePlay: () {
           unawaited(aloud.isSpeaking ? notifier.pause() : notifier.resume());
         },
