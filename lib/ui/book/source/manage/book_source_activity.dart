@@ -35,7 +35,9 @@ import 'package:legava/models/check_source.dart'; // CheckSource
 import 'package:legava/services/check_source_service.dart';
 import 'package:legava/services/missing_package_collector.dart';
 import 'package:legava/services/check_session_coordinator.dart';
-import 'package:legava/helpers/notification/check_source_notification.dart'; // checkSourceService
+import 'package:legava/helpers/notification/check_source_notification.dart';
+
+import 'similarity_filter_dialog.dart'; // checkSourceService
 
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'book_source_adapter.dart'; // BookSourceItem
@@ -1332,6 +1334,14 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         // 校验选中（对应原项目 menu_check_source Line 463）
         await _showCheckSourceDialog(context, ref);
         break;
+      case 'similarity_filter':
+        final sources = await appDb.bookSourceDao.all;
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (_) => SimilarityFilterDialog(initialSources: sources),
+        );
+        break;
       case 'exportSelection':
         // 导出选中到文件（对应原项目 menu_export_selection Line 468-483）
         await _exportSelectionToFile(context, notifier, state);
@@ -1587,6 +1597,10 @@ extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
           PopupMenuItem(
             value: 'importQr',
             child: Text('import_by_qr_code'.getString(context)),
+          ),
+          PopupMenuItem(
+            value: 'similarity_filter',
+            child: Text('source_similarity_filter'.getString(context)),
           ),
           AccentCheckedPopupMenuItem(
             value: 'group_by_domain',
