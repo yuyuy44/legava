@@ -8,6 +8,7 @@
 /// - 拖拽重排（非搜索非多选时）
 library;
 
+import 'package:legava/ui/widget/safe_fab_location.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -116,6 +117,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
           state.isMultiSelectMode && state.selectedIds.isNotEmpty
           ? _buildSelectActionBar(state, notifier)
           : null,
+      floatingActionButtonLocation: const SafeFabLocation(),
       floatingActionButton: state.isMultiSelectMode
           ? null
           : FloatingActionButton(
@@ -650,7 +652,7 @@ class _AutoTaskManagePageState extends ConsumerState<AutoTaskManagePage> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        content: Text(message),
+        content: AppToast.constrainedMessage(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),

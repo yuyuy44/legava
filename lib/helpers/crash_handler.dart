@@ -16,6 +16,8 @@
 /// - Android 特定功能（堆转储、SAF备份）通过 MethodChannel 实现
 library;
 
+import 'package:legava/utils/app_toast.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -26,7 +28,6 @@ import 'package:material_ui/material_ui.dart'
         Navigator,
         MaterialPageRoute,
         SnackBar,
-        Text,
         ScaffoldMessenger;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -299,7 +300,7 @@ class CrashHandler {
           messenger.clearSnackBars();
           messenger.showSnackBar(
             SnackBar(
-              content: Text(message),
+              content: AppToast.constrainedMessage(message),
               duration: const Duration(seconds: 5),
             ),
           );

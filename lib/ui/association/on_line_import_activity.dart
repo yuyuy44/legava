@@ -6,6 +6,7 @@
 /// - 根据路径类型显示不同的导入对话框
 library;
 
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -266,7 +267,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(title),
-          content: Text(message),
+          content: AppToast.constrainedMessage(message),
           actions: [
             TextButton(
               onPressed: () {
@@ -288,7 +289,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(title),
-          content: Text(message),
+          content: AppToast.constrainedMessage(message),
           actions: [
             TextButton(
               onPressed: () {

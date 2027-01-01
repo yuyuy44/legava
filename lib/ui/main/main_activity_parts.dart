@@ -27,22 +27,24 @@ Future<bool?> _confirmClipboardImportImpl(BuildContext context, String url) {
 // ===================== 读取网址加载弹窗 =====================
 // 从 _MainActivityState._checkClipboardForImport 抽出的加载中对话框（非阻塞）。
 void _showReadingLoadingDialogImpl(BuildContext context) {
-  unawaited(showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        content: Row(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 16),
-            Text(AppI18n.t('reading')),
-          ],
+  unawaited(
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(width: 16),
+              Text(AppI18n.t('reading')),
+            ],
+          ),
         ),
       ),
     ),
-  ));
+  );
 }
 
 // ===================== 剪贴板导入消息框 =====================
@@ -53,19 +55,21 @@ void _showClipboardImportMessageImpl({
   required _MainActivityState state,
 }) {
   if (!state.mounted) return;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('dialog_title'.getString(context)),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('dialog_title'.getString(context)),
+        content: AppToast.constrainedMessage(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 // ===================== 通用导入对话框 =====================
@@ -76,19 +80,21 @@ Future<void> _showImportDialogImpl(BuildContext context, Widget dialog) =>
 // ===================== 阅读配置导入成功弹窗 =====================
 // 从 _MainActivityState._importReadConfigFromClipboard 抽出的成功提示对话框。
 void _showImportSuccessDialogImpl(BuildContext context) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('success'.getString(context)),
-      content: Text(AppI18n.t('import_layout_success')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('success'.getString(context)),
+        content: Text(AppI18n.t('import_layout_success')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 // ===================== 启动公告弹窗 =====================
@@ -174,7 +180,9 @@ Future<bool> _privacyPolicyImpl({
 
   String privacyPolicyText;
   try {
-    privacyPolicyText = await rootBundle.loadString('assets/docs/privacyPolicy.md');
+    privacyPolicyText = await rootBundle.loadString(
+      'assets/docs/privacyPolicy.md',
+    );
   } catch (e) {
     // 如果加载失败，使用默认文本
     privacyPolicyText = AppI18n.t('privacy_policy_default');
@@ -236,31 +244,36 @@ void _notifyAppCrashImpl({
   if (!LocalConfig.appCrash || kDebugMode) return;
   LocalConfig.appCrash = false;
   if (!state.mounted) return;
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('draw'.getString(context)),
-      content: Text('crash_open_log_prompt'.getString(context)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('no'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-            // 必须打开崩溃**文件**查看器（对应CrashLogsDialog）：
-            // 之前打开的是 AppLogDialog —— 那是内存里的运行日志，
-            // 重启后必然是空的，用户会看到「弹窗说有崩溃但日志为空」。
-            unawaited(
-              showDialog(context: context, builder: (_) => const CrashLogsDialog()),
-            );
-          },
-          child: Text('yes'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('draw'.getString(context)),
+        content: Text('crash_open_log_prompt'.getString(context)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('no'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              // 必须打开崩溃**文件**查看器（对应CrashLogsDialog）：
+              // 之前打开的是 AppLogDialog —— 那是内存里的运行日志，
+              // 重启后必然是空的，用户会看到「弹窗说有崩溃但日志为空」。
+              unawaited(
+                showDialog(
+                  context: context,
+                  builder: (_) => const CrashLogsDialog(),
+                ),
+              );
+            },
+            child: Text('yes'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 // ===================== WebDav 备份恢复确认弹窗 =====================
@@ -271,25 +284,31 @@ void _showBackupRestoreDialogImpl(
   Map<String, dynamic> lastBackupFile,
   _MainActivityState state,
 ) {
-  unawaited(showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('restore'.getString(context)),
-      content: Text('webdav_after_local_restore_confirm'.getString(context)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-            final name = lastBackupFile['name'] as String? ?? '';
-            unawaited(state.ref.read(mainViewModelProvider.notifier).restoreWebDav(name));
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
+  unawaited(
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('restore'.getString(context)),
+        content: Text('webdav_after_local_restore_confirm'.getString(context)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              final name = lastBackupFile['name'] as String? ?? '';
+              unawaited(
+                state.ref
+                    .read(mainViewModelProvider.notifier)
+                    .restoreWebDav(name),
+              );
+            },
+            child: Text('confirm'.getString(context)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }

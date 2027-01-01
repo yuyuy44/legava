@@ -1,6 +1,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ import 'package:legava/utils/custom_export_utils.dart'; // enableCustomExport, v
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';
 import 'cache_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'cache_activity_parts.dart';
@@ -221,15 +223,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               // menu_export_type - 导出类型选择
               PopupMenuItem<String>(
                 value: 'export_type',
-                child: Text(
-                  I18nFmt.exportTypeArg(_getTypeName()),
-                ),
+                child: Text(I18nFmt.exportTypeArg(_getTypeName())),
               ),
               // menu_export_charset - 字符集选择
               PopupMenuItem<String>(
                 value: 'export_charset',
                 child: Text(
-                  I18nFmt.charsetArg(AppConfig.instance.exportCharset,),
+                  I18nFmt.charsetArg(AppConfig.instance.exportCharset),
                 ),
               ),
               // menu_log - 日志
@@ -266,7 +266,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       AppToast.showMessage(deletedAllCacheMsg);
                     } catch (e) {
                       if (!mounted) return;
-                      AppToast.showMessage(I18nFmt.deleteFailedArg(e),);
+                      AppToast.showMessage(I18nFmt.deleteFailedArg(e));
                     }
                   },
           ),
@@ -296,7 +296,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     ],
                   ),
                 ),
-                const PopupMenuDivider(),
+                if (state.groupList.isNotEmpty) const PopupMenuDivider(),
               ];
               // 动态构建分组列表（对应原项目 groupList.forEach { subMenu.add(...) }）
               for (final group in state.groupList) {
@@ -363,8 +363,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       final cacheTask = cacheBookMap[book.bookUrl];
                       final isCaching = cacheTask != null && cacheTask.isRun;
                       final downloadProgress = cacheTask != null
-                          ? I18nFmt.downloadWaitArg(cacheTask.onDownloadCount,
-                              cacheTask.waitCount,)
+                          ? I18nFmt.downloadWaitArg(
+                              cacheTask.onDownloadCount,
+                              cacheTask.waitCount,
+                            )
                           : null;
 
                       // 获取导出进度（对应原项目 exportProgress / exportMsg）
@@ -374,8 +376,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                           exportTask.book.bookUrl == book.bookUrl &&
                           exportTask.status == ExportStatus.exporting;
                       final exportMsg = isExporting
-                          ? I18nFmt.exportingProgressArg(exportTask.currentChapterIndex,
-                              exportTask.totalChapters,)
+                          ? I18nFmt.exportingProgressArg(
+                              exportTask.currentChapterIndex,
+                              exportTask.totalChapters,
+                            )
                           : null;
 
                       return _buildCacheItem(
@@ -443,8 +447,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     ),
                     // 缓存进度（对应原项目 tv_download）
                     Text(
-                      I18nFmt.cacheProgressArg(cachedCount,
-                        totalCount,),
+                      I18nFmt.cacheProgressArg(cachedCount, totalCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall

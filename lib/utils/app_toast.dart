@@ -108,22 +108,30 @@ class AppToast {
     );
   }
 
+  /// 统一的长消息内容约束（不超过屏幕 1/3，超出可滚动）
+  ///
+  /// 供直接构造 SnackBar 或 AlertDialog 文案的页面复用，避免长文本撑出超大弹窗。
+  static Widget constrainedMessage(String message) {
+    final ctx = appNavigatorKey.currentContext;
+    final maxHeight = ctx == null
+        ? 220.0
+        : (MediaQuery.sizeOf(ctx).height / 3 - 48).clamp(60.0, 220.0);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(child: Text(message)),
+    );
+  }
+
   /// 浮层提示（无 context 依赖，不受底栏/SafeArea 影响）
   static void _showFloating(String message, Duration duration) {
     final ctx = appNavigatorKey.currentContext;
     // 长消息（脚本报错等）不撑出超大弹窗：整体高度限制在屏幕 1/3 内，
     // 超出部分可滚动查看。
-    final maxHeight = ctx == null
-        ? 220.0
-        : (MediaQuery.sizeOf(ctx).height / 3 - 48).clamp(60.0, 220.0);
     toastification.show(
       // 必须传 App 内的 context：ToastificationWrapper 挂在 MaterialApp 外，
       // 不传时 toast 读到默认亮色 Theme，夜间模式下提示条仍是亮色。
       context: ctx,
-      title: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(child: Text(message)),
-      ),
+      title: constrainedMessage(message),
       type: ToastificationType.info,
       style: ToastificationStyle.fillColored,
       alignment: Alignment.bottomCenter,
@@ -143,15 +151,8 @@ class AppToast {
     required Duration duration,
     required double bottomMargin,
   }) {
-    final ctx = appNavigatorKey.currentContext;
-    final maxHeight = ctx == null
-        ? 220.0
-        : (MediaQuery.sizeOf(ctx).height / 3 - 48).clamp(60.0, 220.0);
     return SnackBar(
-      content: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(child: Text(message)),
-      ),
+      content: constrainedMessage(message),
       duration: duration,
       behavior: SnackBarBehavior.floating,
       margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),

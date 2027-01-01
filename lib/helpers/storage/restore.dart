@@ -5,6 +5,8 @@
 /// 负责从 ZIP 备份文件恢复书籍、书源、配置等数据
 library;
 
+import 'package:legava/utils/app_toast.dart';
+
 import 'dart:io';
 import 'dart:isolate';
 
@@ -334,7 +336,10 @@ class Restore {
     if (context != null) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: AppToast.constrainedMessage(message),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }

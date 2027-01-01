@@ -1,6 +1,7 @@
 /// 主界面 - 的 MainActivity.kt
 library;
 
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';

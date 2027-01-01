@@ -15,6 +15,7 @@ import 'package:legava/utils/app_i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'book_source_debug_view_model.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'book_source_debug_activity_parts.dart';
@@ -150,8 +151,9 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             // toastOnUi(error.localizedMessage ?: "调试失败")）
             error: (message) {
               if (mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(message)));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: AppToast.constrainedMessage(message)),
+                );
               }
             },
           ),

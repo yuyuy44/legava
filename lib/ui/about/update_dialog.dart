@@ -9,6 +9,8 @@
 /// 对应原项目: io.legado.app.ui.about.UpdateDialog
 library;
 
+import 'package:legava/utils/app_toast.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -261,6 +263,6 @@ class _UpdateDialogState extends State<UpdateDialog> {
   void _showSnackBar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: AppToast.constrainedMessage(message)));
   }
 }

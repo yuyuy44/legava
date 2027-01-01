@@ -32,8 +32,11 @@ Future<void> _importFromLocalFile(BuildContext context) async {
     );
   } catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(I18nFmt.selectFileFailedArg(e))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: AppToast.constrainedMessage(I18nFmt.selectFileFailedArg(e)),
+      ),
+    );
   }
 }
 
@@ -43,8 +46,11 @@ Future<void> _importJsSourceFile(BuildContext context, String path) async {
     final text = await File(path).readAsString();
     final source = await JsSourceUpsert.save(text);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(AppI18n.t('import_success'))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: AppToast.constrainedMessage(AppI18n.t('import_success')),
+      ),
+    );
     // 导入后进入 JS 编辑页（对应上游导入后直接编辑）
     await Navigator.push(
       context,
@@ -54,8 +60,9 @@ Future<void> _importJsSourceFile(BuildContext context, String path) async {
     );
   } catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(e.toString())));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: AppToast.constrainedMessage(e.toString())),
+    );
   }
 }
 
@@ -258,5 +265,6 @@ Future<void> _exportPassphraseSelection(
   final message = hasUnsafe
       ? AppI18n.t('share_passphrase_partial_copied')
       : AppI18n.t('share_passphrase_copied');
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: AppToast.constrainedMessage(message)));
 }

@@ -451,7 +451,6 @@ class _ChangeChapterSourceDialogState
                 value: 'word_count_filter',
                 child: Text('word_count_filter'.getString(context)),
               ),
-              const PopupMenuDivider(),
               // 书源管理（对应原项目 menu_source_manage）
               PopupMenuItem(
                 value: 'source_manage',
@@ -478,7 +477,6 @@ class _ChangeChapterSourceDialogState
                   ],
                 ),
               ),
-              const PopupMenuDivider(),
               // 关闭（对应原项目 menu_close）
               PopupMenuItem(
                 value: 'close',
