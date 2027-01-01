@@ -3518,5 +3518,6 @@
   "simulation_cancel_on_reverse": "Hủy lật trang mô phỏng khi vuốt ngược",
   "audio_cache_folder_title": "Thư mục đệm âm thanh",
   "audio_cache_folder_summary": "Chọn vị trí đệm âm thanh ngoài (dùng cho mọi nền tảng)",
-  "audio_cache_folder_default": "Dùng thư mục mặc định trong ứng dụng"
+  "audio_cache_folder_default": "Dùng thư mục mặc định trong ứng dụng",
+  "ios_files_app_hint": "Trên iOS, đặt sách vào Files → My iPhone → 新阅 → legava"
 }

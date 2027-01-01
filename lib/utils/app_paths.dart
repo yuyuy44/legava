@@ -175,6 +175,12 @@ class AppPaths {
       final target = await root;
       final docs = await getApplicationDocumentsDirectory();
 
+      // iOS 开启 UIFileSharingEnabled 后，Documents 会在「文件」App 的
+      // 「我的 iPhone → 新阅」中可见；显式创建 <Documents>/legava 与默认
+      // import 子目录，保证即使用户尚未导入任何文件，目录也存在且可见。
+      await Directory(target).create(recursive: true);
+      await ensureSub('import');
+
       // 封面迁移后来才加入，必须独立于早期 .migrated 标记执行；
       // _copyContents 跳过已存在文件，重复执行是幂等的。
       await _migrateLegacyCovers();

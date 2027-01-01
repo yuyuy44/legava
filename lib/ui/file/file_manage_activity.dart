@@ -506,7 +506,31 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                     child: viewModel.isLoading
                         ? const Center(child: CircularProgressIndicator())
                         : displayFiles.isEmpty
-                        ? Center(child: Text(AppI18n.t('no_file_data')))
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    AppI18n.t('no_file_data'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  if (Platform.isIOS &&
+                                      _searchQuery.isEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      AppI18n.t('ios_files_app_hint'),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          )
                         : ListView.separated(
                             itemCount: displayFiles.length,
                             // 上游的 VerticalDivider 是「垂直列表的水平分隔线」

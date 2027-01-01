@@ -3518,5 +3518,6 @@
   "simulation_cancel_on_reverse": "仿真翻页回滑取消",
   "audio_cache_folder_title": "音频缓存目录",
   "audio_cache_folder_summary": "选择境外音频缓存位置，三端通用",
-  "audio_cache_folder_default": "使用应用内部默认目录"
+  "audio_cache_folder_default": "使用应用内部默认目录",
+  "ios_files_app_hint": "iOS 可在「文件」App →「我的 iPhone」→「新阅」→「legava」中放入书籍"
 }
