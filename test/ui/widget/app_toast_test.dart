@@ -12,7 +12,10 @@ void main() {
       isTrue,
     );
     expect(src.contains('toastification.show('), isTrue);
-    expect(src.contains('alignment: Alignment.bottomCenter'), isTrue);
+    expect(
+      src.contains('Alignment.topCenter : Alignment.bottomCenter'),
+      isTrue,
+    );
 
     // show / showMessenger / showMessage 都转发到浮层
     // 三个纯消息入口都转发到 _showFloating（用下一个 static 方法作边界）

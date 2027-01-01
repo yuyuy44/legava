@@ -9,7 +9,10 @@
 /// - 底部应用导航栏 padding（applyNavigationBarPadding）
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:legava/helpers/config/app_config.dart';
 import 'package:legava/helpers/config/theme_config.dart';
 import 'package:legava/utils/app_i18n.dart';
@@ -121,6 +124,7 @@ class SelectActionBar extends StatelessWidget {
           Checkbox(
             value: isAllSelected,
             onChanged: (value) {
+              unawaited(HapticFeedback.selectionClick());
               callback.onSelectAll(value ?? false);
             },
             activeColor: accentColor,
@@ -140,7 +144,12 @@ class SelectActionBar extends StatelessWidget {
               Icons.swap_horiz,
               color: isClickable ? primaryTextColor : disabledColor,
             ),
-            onPressed: isClickable ? callback.onRevertSelection : null,
+            onPressed: isClickable
+                ? () {
+                    unawaited(HapticFeedback.selectionClick());
+                    callback.onRevertSelection();
+                  }
+                : null,
           ),
 
           // 主操作按钮（Line 51, 106-110）

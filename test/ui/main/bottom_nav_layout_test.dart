@@ -19,11 +19,8 @@ void main() {
     final src = File('lib/ui/main/main_activity.dart').readAsStringSync();
     expect(src.contains('_navLabelHeight = 20.0'), isTrue);
     expect(src.contains('tab.labelKey.getString(context)'), isTrue);
-    expect(src.contains('height: iconAreaHeight + _navLabelHeight'), isTrue);
-    expect(
-      src.contains('barHeight = iconAreaHeight + _navLabelHeight'),
-      isTrue,
-    );
+    expect(src.contains('height: contentHeight,'), isTrue);
+    expect(src.contains('barHeight = contentHeight + bottomSafeArea'), isTrue);
   });
 
   test('黑底白字提示弹窗高度限制在屏幕 1/3 内', () {

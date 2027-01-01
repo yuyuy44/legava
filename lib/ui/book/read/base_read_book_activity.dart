@@ -1,3 +1,5 @@
+import 'package:legava/helpers/ui/system_ui_mode.dart';
+
 import 'dart:async';
 
 import '../../../helpers/ui/system_ui_style.dart';
@@ -92,9 +94,7 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     ];
     if (overlays.isEmpty) {
       // 两者都隐藏
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(setImmersiveSystemUi());
     } else {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(

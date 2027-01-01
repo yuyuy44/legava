@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/helpers/ui/system_ui_mode.dart';
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -426,9 +427,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 全屏沉浸式（对应原项目 upSystemUiVisibility）
     unawaited(
-      SystemChrome.setEnabledSystemUIMode(
-        _isMenuVisible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
-      ),
+      _isMenuVisible
+          ? SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)
+          : setImmersiveSystemUi(),
     );
 
     // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
@@ -1218,7 +1219,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    I18nFmt.mangaPreDownloadPages(AppConfig.instance.mangaPreDownloadNum),
+                                    I18nFmt.mangaPreDownloadPages(
+                                      AppConfig.instance.mangaPreDownloadNum,
+                                    ),
                                     style: const TextStyle(color: Colors.white),
                                   ),
                                 ],
@@ -1306,7 +1309,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      I18nFmt.mangaAutoPageSpeed(AppConfig.instance.mangaAutoPageSpeed,),
+                                      I18nFmt.mangaAutoPageSpeed(
+                                        AppConfig.instance.mangaAutoPageSpeed,
+                                      ),
                                       style: const TextStyle(
                                         color: Colors.white,
                                       ),
@@ -1652,9 +1657,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     if (_isMenuVisible) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     } else {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(setImmersiveSystemUi());
     }
   }
 

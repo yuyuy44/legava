@@ -5,6 +5,8 @@
 /// 自动一致，不再复制一套渲染逻辑。
 library;
 
+import 'package:legava/helpers/ui/system_ui_mode.dart';
+
 import '../../../../helpers/ui/system_ui_style.dart';
 
 import 'dart:async';
@@ -85,9 +87,7 @@ class _ReadStylePreviewDialogState extends State<ReadStylePreviewDialog> {
       if (!hideNav) SystemUiOverlay.bottom,
     ];
     if (overlays.isEmpty) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(setImmersiveSystemUi());
     } else {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(

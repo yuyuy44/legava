@@ -9,6 +9,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../utils/color_utils.dart'; // ColorUtils
@@ -39,7 +41,9 @@ class ThemeAdapter {
     return _buildTheme(
       primaryColor: Color(config.colorPrimaryNight),
       // 用固定的夜间强调色（理由同 lightTheme）
-      accentColor: Color(config.isEInkMode ? 0xFF000000 : config.colorAccentNight),
+      accentColor: Color(
+        config.isEInkMode ? 0xFF000000 : config.colorAccentNight,
+      ),
       backgroundColor: Color(config.colorBackgroundNight),
       bottomBackground: Color(config.colorBottomBackgroundNight),
       brightness: Brightness.dark,
@@ -61,6 +65,8 @@ class ThemeAdapter {
     required Brightness brightness,
   }) {
     final isLight = brightness == Brightness.light;
+    // iOS 习惯分支：仅调整系统控件观感，不改动业务配色与布局逻辑
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
 
     // 对应原项目 MaterialValueHelper.kt
     // isDarkTheme = isColorLight(primaryColor)
@@ -187,11 +193,13 @@ class ThemeAdapter {
         // 之前写死 0：AppBar 底边完全没有阴影，列表首项那 36dp 设计留白
         // 变成一整块纯背景色，看起来像一段突兀的间隔；原生有一道 4dp
         // 阴影压在留白上沿，视觉上要紧凑得多。
-        elevation: AppConfig.instance.elevation.toDouble(),
+        elevation: isIOS ? 0 : AppConfig.instance.elevation.toDouble(),
         // 原项目 TitleBar 设了 `stateListAnimator = null`，阴影是恒定的，
         // 不随列表滚动变化。M3 里让滚动前后取同一个值即可；
         // surfaceTintColor 已置 transparent，所以滚动时背景色仍不会变。
-        scrolledUnderElevation: AppConfig.instance.elevation.toDouble(),
+        scrolledUnderElevation: isIOS
+            ? 0
+            : AppConfig.instance.elevation.toDouble(),
         backgroundColor: primaryColor,
         // 对齐原项目：前景色按 primaryColor 亮度计算
         // 对应 MaterialValueHelper: isDarkTheme = isColorLight(primaryColor)
@@ -201,8 +209,8 @@ class ThemeAdapter {
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           color: primaryTextColor,
-          fontSize: 20,
-          fontWeight: FontWeight.w500,
+          fontSize: isIOS ? 17 : 20,
+          fontWeight: isIOS ? FontWeight.w600 : FontWeight.w500,
         ),
         iconTheme: IconThemeData(color: primaryTextColor),
         // actions 区图标主题（更多菜单等按钮）。
@@ -232,6 +240,9 @@ class ThemeAdapter {
         backgroundColor: backgroundColor,
         surfaceTintColor: onSurfaceColor,
         elevation: 0,
+        shape: isIOS
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
+            : null,
       ),
       // 弹出菜单主题（对应原项目 Style.PopupMenu + Style.MenuItemText）
       // 原项目 popupBackground = bg_popup_menu（浅色背景）
@@ -319,6 +330,9 @@ class ThemeAdapter {
       // checkColor 对齐原项目: isColorLight(accentColor) ? BLACK : WHITE
       // Material 3 默认 checkColor 为白色，浅色 accentColor 时勾选符号不可见
       checkboxTheme: CheckboxThemeData(
+        // iOS 勾选控件为圆形（对齐 Reminders / 设置习惯）
+        shape: isIOS ? const CircleBorder() : null,
+        side: isIOS ? BorderSide(color: outlineColor, width: 1.5) : null,
         fillColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return accentColor;
@@ -344,24 +358,34 @@ class ThemeAdapter {
       ),
       // 开关主题（对应原项目 switch 颜色 = colorAccent）
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return accentColor;
-          }
-          return null;
-        }),
+        // iOS UISwitch：无描边胶囊轨道，关闭态灰色、开启态强调色 50%
+        trackOutlineColor: isIOS
+            ? WidgetStateProperty.all(Colors.transparent)
+            : null,
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return accentColor.withValues(alpha: 0.5);
           }
+          return isIOS
+              ? (isLight ? const Color(0xFFE9E9EA) : const Color(0xFF39393D))
+              : null;
+        }),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (isIOS) {
+            return states.contains(WidgetState.selected)
+                ? accentColor
+                : Colors.white;
+          }
+          if (states.contains(WidgetState.selected)) return accentColor;
           return null;
         }),
+        splashRadius: isIOS ? 20 : null,
       ),
       // SnackBar 主题
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isLight
-            ? const Color(0xFF323232)
-            : const Color(0xFFF5F5F5),
+        backgroundColor: isIOS
+            ? (isLight ? const Color(0xD9333333) : const Color(0xE5F5F5F5))
+            : (isLight ? const Color(0xFF323232) : const Color(0xFFF5F5F5)),
         contentTextStyle: isLight
             ? const TextStyle(color: Colors.white)
             : const TextStyle(color: Colors.black),

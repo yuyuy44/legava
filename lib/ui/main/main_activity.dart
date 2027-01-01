@@ -1,6 +1,8 @@
 /// 主界面 - 的 MainActivity.kt
 library;
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
@@ -1083,11 +1085,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 图标下方标签高度（本端增强，对齐平台常见 TabBar 标签）
   static const double _navLabelHeight = 20.0;
 
-  /// 底部导航栏总高度（图标区 + 标签 + 底部安全区）
+  /// 内容区高度（不含底部安全区）
+  ///
+  /// iOS UITabBar 是 49pt 含图标与标签；其它平台沿用可配图标区 + 标签。
+  static double _navContentHeight(BuildContext context) =>
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? 49.0
+      : AppConfig.instance.bottomBarHeight + _navLabelHeight;
+
+  /// 底部导航栏总高度（内容区 + 底部安全区）
   static double _bottomNavHeight(BuildContext context) =>
-      AppConfig.instance.bottomBarHeight +
-      _navLabelHeight +
-      MediaQuery.viewPaddingOf(context).bottom;
+      _navContentHeight(context) + MediaQuery.viewPaddingOf(context).bottom;
 
   Widget _buildBottomNav(List<MainTab> tabs, int upBooksCount) {
     final theme = Theme.of(context);
@@ -1096,9 +1104,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 注意不能再套 SafeArea —— extendBody=true 后 Scaffold 已把栏放到
     // 屏幕底，内部 SafeArea 会二次吃掉 34pt 把图标挤扁。
     final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
-    final iconAreaHeight = AppConfig.instance.bottomBarHeight;
-    final iconSize = AppConfig.instance.bottomBarIconSize;
-    final barHeight = iconAreaHeight + _navLabelHeight + bottomSafeArea;
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+    final contentHeight = _navContentHeight(context);
+    final iconSize = isIOS
+        ? (AppConfig.instance.bottomBarIconSize * 0.65).clamp(20.0, 26.0)
+        : AppConfig.instance.bottomBarIconSize;
+    final barHeight = contentHeight + bottomSafeArea;
     final bottomBg =
         theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surface;
@@ -1163,7 +1174,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
             // （= 49 + 34 - 13.6 ≈ 69pt），自动模式下显得过高。
             // 剩余高度留给底部背景，不参与布局。
             child: SizedBox(
-              height: iconAreaHeight + _navLabelHeight,
+              height: contentHeight,
               child: Row(
                 children: List.generate(tabs.length, (index) {
                   final tab = tabs[index];
@@ -1202,33 +1213,50 @@ class _MainActivityState extends ConsumerState<MainActivity>
                   // 书架 Tab 显示更新数量角标（BadgeView）
                   if (tab == MainTab.bookshelf && upBooksCount > 0) {
                     iconWidget = Badge(
-                      label: Text('$upBooksCount'),
+                      backgroundColor: isIOS ? const Color(0xFFFF3B30) : null,
+                      label: Text(
+                        '$upBooksCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
                       child: iconWidget,
                     );
                   }
 
                   return Expanded(
                     child: InkWell(
-                      onTap: () => _onTabSelected(index),
+                      onTap: () {
+                        unawaited(HapticFeedback.selectionClick());
+                        _onTabSelected(index);
+                      },
                       // selector_image.xml:
                       //   pressed=#63ACACAC, focused=#63858585
                       // 覆盖整个 item 区域（矩形，非圆角矩形）
-                      hoverColor: const Color(0x63858585),
-                      splashColor: const Color(0x63ACACAC),
-                      highlightColor: const Color(0x63ACACAC),
+                      // iOS UITabBar 无 Material 矩形 ripple
+                      hoverColor: isIOS
+                          ? Colors.transparent
+                          : const Color(0x63858585),
+                      splashColor: isIOS
+                          ? Colors.transparent
+                          : const Color(0x63ACACAC),
+                      highlightColor: isIOS
+                          ? Colors.transparent
+                          : const Color(0x63ACACAC),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           iconWidget,
-                          const SizedBox(height: 2),
+                          SizedBox(height: isIOS ? 1 : 2),
                           Text(
                             tab.labelKey.getString(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: iconColor,
-                              fontSize: 11,
+                              fontSize: isIOS ? 10 : 11,
                               fontWeight: isSelected
                                   ? FontWeight.w600
                                   : FontWeight.normal,

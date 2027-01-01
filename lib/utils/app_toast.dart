@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:toastification/toastification.dart';
 
 import 'app_navigator_key.dart';
@@ -127,14 +129,26 @@ class AppToast {
     final ctx = appNavigatorKey.currentContext;
     // 长消息（脚本报错等）不撑出超大弹窗：整体高度限制在屏幕 1/3 内，
     // 超出部分可滚动查看。
+    // iOS 习惯：顶部深色半透明无图标 HUD（类似系统通知横幅），
+    // 不占据底部栏与 Home Indicator；其余平台保持原底部填充提示。
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
     toastification.show(
       // 必须传 App 内的 context：ToastificationWrapper 挂在 MaterialApp 外，
       // 不传时 toast 读到默认亮色 Theme，夜间模式下提示条仍是亮色。
       context: ctx,
       title: constrainedMessage(message),
       type: ToastificationType.info,
-      style: ToastificationStyle.fillColored,
-      alignment: Alignment.bottomCenter,
+      style: isIOS
+          ? ToastificationStyle.simple
+          : ToastificationStyle.fillColored,
+      alignment: isIOS ? Alignment.topCenter : Alignment.bottomCenter,
+      backgroundColor: isIOS ? const Color(0xD9333333) : null,
+      foregroundColor: isIOS ? Colors.white : null,
+      showIcon: isIOS ? false : null,
+      borderRadius: isIOS ? BorderRadius.circular(12) : null,
+      margin: isIOS
+          ? const EdgeInsets.only(top: 12, left: 24, right: 24)
+          : null,
       autoCloseDuration: duration,
       showProgressBar: false,
       closeOnClick: true,

@@ -192,6 +192,10 @@ class _VerificationCodeDialogState
                 border: const OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.characters,
+              // iOS 一次性验证码自动填充与「完成」键
+              autofillHints: const [AutofillHints.oneTimeCode],
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
             ),
           ],
         ),

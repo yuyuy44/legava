@@ -5,6 +5,7 @@
 /// 对应原项目: io.legado.app.ui.browser.WebViewActivity
 library;
 
+import 'package:legava/helpers/ui/system_ui_mode.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -986,7 +987,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         DeviceOrientation.landscapeLeft,
         DeviceOrientation.landscapeRight,
       ]);
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      await setImmersiveSystemUi();
       return;
     }
     // 上游会恢复到进入前的方向；本端此前没有主动锁向，恢复为全方向即可
@@ -1006,9 +1007,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     // 对应原项目 toggleSystemBar(!isFullScreen)
     if (_isFullScreen) {
       // 全屏模式：隐藏系统状态栏和导航栏
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(setImmersiveSystemUi());
     } else {
       // 非全屏模式：恢复系统 UI
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));

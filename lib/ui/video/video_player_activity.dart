@@ -17,6 +17,7 @@
 /// - 亮度手势（系统亮度需要平台通道）、锁屏、竖屏视频识别
 library;
 
+import 'package:legava/helpers/ui/system_ui_mode.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -1216,7 +1217,7 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
     final next = !_isFullscreen;
     setState(() => _isFullscreen = next);
     if (next) {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      await setImmersiveSystemUi();
       // 竖屏视频（对应上游 isPortraitVideo）保持竖屏，否则两侧全是黑边
       await SystemChrome.setPreferredOrientations(
         VideoDisplay.fullscreenOrientations(

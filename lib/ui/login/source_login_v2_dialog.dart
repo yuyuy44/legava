@@ -209,6 +209,13 @@ class _SourceLoginV2DialogState extends ConsumerState<SourceLoginV2Dialog> {
       child: TextField(
         controller: controller,
         obscureText: row.type == RowUiType.password,
+        autofillHints: row.type == RowUiType.password
+            ? const [AutofillHints.password]
+            : (key.toLowerCase().contains('user') ||
+                  key.toLowerCase().contains('account'))
+            ? const [AutofillHints.username]
+            : null,
+        textInputAction: TextInputAction.done,
         onChanged: (_) {
           if (_v2FieldErrors.isNotEmpty) {
             setState(() {
