@@ -1,3 +1,4 @@
+import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // Clipboard
@@ -8,6 +9,7 @@ import 'package:legava/data/entities/txt_toc_rule.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 
 import 'dart:async';
+
 import 'package:legava/utils/app_toast.dart';
 import 'package:legava/ui/widget/code/code_highlight_controller.dart';
 import 'package:legava/ui/widget/code/code_fullscreen_button.dart';
@@ -53,108 +55,112 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      child: SizedBox(
-        width: double.maxFinite,
-        height: MediaQuery.of(context).size.height * 0.8,
-        child: Column(
-          children: [
-            // 标题栏
-            AppBar(
-              title: Text(
-                widget.rule == null
-                    ? 'new_rule'.getString(context)
-                    : 'edit_rule'.getString(context),
-              ),
-              actions: [
-                // 保存按钮
-                IconButton(
-                  icon: const Icon(Icons.save),
-                  onPressed: _saveRule,
-                  tooltip: 'action_save'.getString(context),
+    return KeyboardSafeDialog(
+      child: Dialog(
+        child: SizedBox(
+          width: double.maxFinite,
+          height: MediaQuery.of(context).size.height * 0.8,
+          child: Column(
+            children: [
+              // 标题栏
+              AppBar(
+                title: Text(
+                  widget.rule == null
+                      ? 'new_rule'.getString(context)
+                      : 'edit_rule'.getString(context),
                 ),
-                // 更多操作菜单
-                PopupMenuButton<String>(
-                  onSelected: _handleMenuAction,
-                  itemBuilder: (context) => [
-                    PopupMenuItem<String>(
-                      value: 'copy',
-                      child: Text('copy_rule_label'.getString(context)),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'paste',
-                      child: Text('paste_rule'.getString(context)),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'test',
-                      child: Text('test_rule'.getString(context)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            // 表单内容
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 规则名称
-                    TextField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        labelText: 'rule_name_label'.getString(context),
-                        border: const OutlineInputBorder(),
-                        hintText: 'input_rule_name'.getString(context),
+                actions: [
+                  // 保存按钮
+                  IconButton(
+                    icon: const Icon(Icons.save),
+                    onPressed: _saveRule,
+                    tooltip: 'action_save'.getString(context),
+                  ),
+                  // 更多操作菜单
+                  PopupMenuButton<String>(
+                    onSelected: _handleMenuAction,
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'copy',
+                        child: Text('copy_rule_label'.getString(context)),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    // 正则表达式
-                    TextField(
-                      controller: _ruleController,
-                      decoration: InputDecoration(
-                        labelText: 'regex_expression'.getString(context),
-                        border: const OutlineInputBorder(),
-                        hintText: 'input_chapter_regex'.getString(context),
-                        suffixIcon: CodeFullscreenButton(
-                          controller: _ruleController,
-                          title: 'regex_expression'.getString(context),
+                      PopupMenuItem<String>(
+                        value: 'paste',
+                        child: Text('paste_rule'.getString(context)),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'test',
+                        child: Text('test_rule'.getString(context)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              // 表单内容
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 规则名称
+                      TextField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          labelText: 'rule_name_label'.getString(context),
+                          border: const OutlineInputBorder(),
+                          hintText: 'input_rule_name'.getString(context),
                         ),
                       ),
-                      maxLines: 5,
-                    ),
-                    const SizedBox(height: 16),
-                    // 示例文本
-                    TextField(
-                      controller: _exampleController,
-                      decoration: InputDecoration(
-                        labelText: 'example_text'.getString(context),
-                        border: const OutlineInputBorder(),
-                        hintText: 'input_test_example_text'.getString(context),
-                      ),
-                      maxLines: 5,
-                    ),
-                    const SizedBox(height: 16),
-                    // 启用状态
-                    Row(
-                      children: [
-                        Text('enable'.getString(context)),
-                        Switch(
-                          value: _enable,
-                          onChanged: (value) {
-                            setState(() {
-                              _enable = value;
-                            });
-                          },
+                      const SizedBox(height: 16),
+                      // 正则表达式
+                      TextField(
+                        controller: _ruleController,
+                        decoration: InputDecoration(
+                          labelText: 'regex_expression'.getString(context),
+                          border: const OutlineInputBorder(),
+                          hintText: 'input_chapter_regex'.getString(context),
+                          suffixIcon: CodeFullscreenButton(
+                            controller: _ruleController,
+                            title: 'regex_expression'.getString(context),
+                          ),
                         ),
-                      ],
-                    ),
-                  ],
+                        maxLines: 5,
+                      ),
+                      const SizedBox(height: 16),
+                      // 示例文本
+                      TextField(
+                        controller: _exampleController,
+                        decoration: InputDecoration(
+                          labelText: 'example_text'.getString(context),
+                          border: const OutlineInputBorder(),
+                          hintText: 'input_test_example_text'.getString(
+                            context,
+                          ),
+                        ),
+                        maxLines: 5,
+                      ),
+                      const SizedBox(height: 16),
+                      // 启用状态
+                      Row(
+                        children: [
+                          Text('enable'.getString(context)),
+                          Switch(
+                            value: _enable,
+                            onChanged: (value) {
+                              setState(() {
+                                _enable = value;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -325,8 +331,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
               final matchedText = exampleText.substring(m.start, m.end);
               // 如果有捕获组，显示第一个捕获组
               if (m.groupCount > 0 && m.group(1) != null) {
-                return I18nFmt.fullMatchWithGroupArg(m.group(1),
-                  matchedText,);
+                return I18nFmt.fullMatchWithGroupArg(m.group(1), matchedText);
               }
               return I18nFmt.matchTextArg(matchedText);
             })
@@ -337,9 +342,7 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: Text(
-                I18nFmt.foundMatchesCountArg(matches.length),
-              ),
+              title: Text(I18nFmt.foundMatchesCountArg(matches.length)),
               content: SingleChildScrollView(child: Text(matchResults)),
               actions: [
                 TextButton(

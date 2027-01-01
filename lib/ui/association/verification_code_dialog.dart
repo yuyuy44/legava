@@ -7,6 +7,7 @@
 /// - 点击图片放大查看（PhotoDialog）
 library;
 
+import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -84,127 +85,129 @@ class _VerificationCodeDialogState
       verificationCodeViewModelProvider(widget.imageUrl).notifier,
     );
 
-    return AlertDialog(
-      title: Row(
-        children: [
-          Expanded(child: Text('input_verification_code'.getString(context))),
-          PopupMenuButton<String>(
-            onSelected: (result) {
-              final notifier = ref.read(
-                verificationCodeViewModelProvider(widget.imageUrl).notifier,
-              );
-              switch (result) {
-                case 'ok':
-                  unawaited(_submitCode(notifier));
-                  break;
-                case 'disable':
-                  unawaited(_disableSource(notifier));
-                  break;
-                case 'delete':
-                  unawaited(_confirmDelete(notifier));
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                value: 'ok',
-                child: Text('confirm'.getString(context)),
-              ),
-              PopupMenuItem<String>(
-                value: 'disable',
-                child: Text('disable_book_source'.getString(context)),
-              ),
-              PopupMenuItem<String>(
-                value: 'delete',
-                child: Text('delete_book_source'.getString(context)),
-              ),
-            ],
-          ),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 验证码图片
-          GestureDetector(
-            onTap: () => _showImagePreview(state.imageUrl),
-            child: Container(
-              width: double.infinity,
-              height: 150,
-              decoration: BoxDecoration(
-                border: Border.all(color: Theme.of(context).dividerColor),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                // 上游用 OkHttpModelLoader.sourceOriginOption 带源 UA/Cookie；
-                // 本端用 RustNetworkImageProvider(sourceOrigin:) 生成等价 Referer，
-                // 裸 Image.network 会让需要登录的验证码图加载失败。
-                child: Image(
-                  image: RustNetworkImageProvider(
-                    state.imageUrl,
-                    sourceOrigin: widget.sourceOrigin,
+    return KeyboardSafeDialog(
+      child: AlertDialog(
+        title: Row(
+          children: [
+            Expanded(child: Text('input_verification_code'.getString(context))),
+            PopupMenuButton<String>(
+              onSelected: (result) {
+                final notifier = ref.read(
+                  verificationCodeViewModelProvider(widget.imageUrl).notifier,
+                );
+                switch (result) {
+                  case 'ok':
+                    unawaited(_submitCode(notifier));
+                    break;
+                  case 'disable':
+                    unawaited(_disableSource(notifier));
+                    break;
+                  case 'delete':
+                    unawaited(_confirmDelete(notifier));
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<String>(
+                  value: 'ok',
+                  child: Text('confirm'.getString(context)),
+                ),
+                PopupMenuItem<String>(
+                  value: 'disable',
+                  child: Text('disable_book_source'.getString(context)),
+                ),
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Text('delete_book_source'.getString(context)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 验证码图片
+            GestureDetector(
+              onTap: () => _showImagePreview(state.imageUrl),
+              child: Container(
+                width: double.infinity,
+                height: 150,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  // 上游用 OkHttpModelLoader.sourceOriginOption 带源 UA/Cookie；
+                  // 本端用 RustNetworkImageProvider(sourceOrigin:) 生成等价 Referer，
+                  // 裸 Image.network 会让需要登录的验证码图加载失败。
+                  child: Image(
+                    image: RustNetworkImageProvider(
+                      state.imageUrl,
+                      sourceOrigin: widget.sourceOrigin,
+                    ),
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: Colors.red,
+                              size: 48,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'load_failed'.getString(context),
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Center(
+                        child: CircularProgressIndicator(
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
+                              : null,
+                        ),
+                      );
+                    },
                   ),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: Colors.red,
-                            size: 48,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'load_failed'.getString(context),
-                            style: const TextStyle(color: Colors.red),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return Center(
-                      child: CircularProgressIndicator(
-                        value: loadingProgress.expectedTotalBytes != null
-                            ? loadingProgress.cumulativeBytesLoaded /
-                                  loadingProgress.expectedTotalBytes!
-                            : null,
-                      ),
-                    );
-                  },
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          // 验证码输入框
-          TextField(
-            controller: _codeController,
-            decoration: InputDecoration(
-              labelText: 'verification_code'.getString(context),
-              hintText: 'input_image_verification_code'.getString(context),
-              border: const OutlineInputBorder(),
+            const SizedBox(height: 16),
+            // 验证码输入框
+            TextField(
+              controller: _codeController,
+              decoration: InputDecoration(
+                labelText: 'verification_code'.getString(context),
+                hintText: 'input_image_verification_code'.getString(context),
+                border: const OutlineInputBorder(),
+              ),
+              textCapitalization: TextCapitalization.characters,
             ),
-            textCapitalization: TextCapitalization.characters,
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('cancel'.getString(context)),
+          ),
+          TextButton(
+            onPressed: () async {
+              await _submitCode(notifier);
+            },
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('cancel'.getString(context)),
-        ),
-        TextButton(
-          onPressed: () async {
-            await _submitCode(notifier);
-          },
-          child: Text('confirm'.getString(context)),
-        ),
-      ],
     );
   }
 

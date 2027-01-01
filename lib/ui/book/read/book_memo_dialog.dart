@@ -1,4 +1,5 @@
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +23,12 @@ Future<void> showBookMemoDialog(BuildContext context, String bookUrl) {
     builder: (sheetContext) => FractionallySizedBox(
       // 上游 setLayout(MATCH_PARENT, 0.5f)
       heightFactor: 0.5,
-      child: BookMemoSheet(bookUrl: bookUrl),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: BookMemoSheet(bookUrl: bookUrl),
+      ),
     ),
   );
 }
@@ -89,7 +95,9 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
       });
     } catch (error) {
       if (!mounted) return;
-      AppToast.showMessage(I18nFmt.bookMemoSaveFailed(error is StateError ? error.message : error,),);
+      AppToast.showMessage(
+        I18nFmt.bookMemoSaveFailed(error is StateError ? error.message : error),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -197,7 +205,7 @@ class _BookMemoSheetState extends State<BookMemoSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                I18nFmt.bookMemoUpdated(_formatUpdated(_memo!.updatedAt),),
+                I18nFmt.bookMemoUpdated(_formatUpdated(_memo!.updatedAt)),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.hintColor,
                 ),

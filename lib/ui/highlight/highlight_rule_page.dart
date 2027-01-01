@@ -3,6 +3,7 @@
 /// 对应原项目: ui/highlight/HighlightRuleActivity.kt
 library;
 
+import 'package:legava/ui/widget/safe_fab_location.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -200,6 +201,7 @@ class _HighlightRulePageState extends ConsumerState<HighlightRulePage> {
           );
         },
       ),
+      floatingActionButtonLocation: const SafeFabLocation(),
       floatingActionButton: FloatingActionButton(
         onPressed: () => unawaited(showHighlightRuleEditDialog(context)),
         child: const Icon(Icons.add),
@@ -556,6 +558,5 @@ class _HighlightDragSelectCallback extends DragSelectCallback {
   bool isIndexSelectable(int index) => index >= 0 && index < rules.length;
 
   @override
-  void onSelectChange(int index, bool selected) =>
-      _onSelect(index, selected);
+  void onSelectChange(int index, bool selected) => _onSelect(index, selected);
 }

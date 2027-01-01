@@ -196,25 +196,27 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
     unawaited(
       showModalBottomSheet(
         context: context,
-        builder: (context) => ListView(
-          children: [
-            ListTile(
-              title: Text('assists_key_config'.getString(context)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _showConfigDialog();
-              },
-            ),
-            ...actions.map(
-              (action) => ListTile(
-                title: Text(action.label),
+        builder: (context) => SafeArea(
+          child: ListView(
+            children: [
+              ListTile(
+                title: Text('assists_key_config'.getString(context)),
                 onTap: () {
                   Navigator.of(context).pop();
-                  widget.callback.onHelpActionSelect(action.value);
+                  _showConfigDialog();
                 },
               ),
-            ),
-          ],
+              ...actions.map(
+                (action) => ListTile(
+                  title: Text(action.label),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    widget.callback.onHelpActionSelect(action.value);
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -7,6 +7,8 @@
 /// - 未保存退出提示（对应上游退出确认）
 library;
 
+import 'package:legava/ui/widget/safe_fab_location.dart';
+
 import 'dart:async';
 
 import 'package:code_forge/code_forge.dart';
@@ -259,6 +261,7 @@ class _AutoTaskEditPageState extends ConsumerState<AutoTaskEditPage> {
             ],
           ),
         ),
+        floatingActionButtonLocation: const SafeFabLocation(),
         floatingActionButton: FloatingActionButton(
           onPressed: _saving ? null : () => unawaited(_save()),
           child: _saving

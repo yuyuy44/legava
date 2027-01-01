@@ -214,8 +214,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   /// 不遮挡内容；按钮靠左排列。
   Widget _buildNavToolbar(BuildContext context) {
     final theme = Theme.of(context);
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return Container(
-      height: 48,
+      height: 48 + bottomInset,
+      padding: EdgeInsets.only(bottom: bottomInset),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(top: BorderSide(color: theme.dividerColor)),

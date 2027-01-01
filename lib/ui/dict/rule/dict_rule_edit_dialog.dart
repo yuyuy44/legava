@@ -1,7 +1,9 @@
 /// 词典规则编辑对话框 - 对应原 Android 项目的 DictRuleEditDialog.kt
 library;
 
+import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -167,115 +169,117 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 标题栏
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Theme.of(context).primaryColor,
-            child: Row(
-              children: [
-                Text(
-                  'dict_rule'.getString(context),
-                  style: TextStyle(
-                    color: Theme.of(context).appBarTheme.foregroundColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                // 保存按钮
-                IconButton(
-                  icon: Icon(
-                    Icons.save,
-                    color: Theme.of(context).appBarTheme.foregroundColor,
-                  ),
-                  tooltip: 'action_save'.getString(context),
-                  onPressed: _saveRule,
-                ),
-                // 复制按钮
-                IconButton(
-                  icon: Icon(
-                    Icons.copy,
-                    color: Theme.of(context).appBarTheme.foregroundColor,
-                  ),
-                  tooltip: 'copy_label'.getString(context),
-                  onPressed: _copyRule,
-                ),
-                // 粘贴按钮
-                IconButton(
-                  icon: Icon(
-                    Icons.paste,
-                    color: Theme.of(context).appBarTheme.foregroundColor,
-                  ),
-                  tooltip: 'paste_label'.getString(context),
-                  onPressed: _pasteRule,
-                ),
-              ],
-            ),
-          ),
-
-          // 内容区域
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: CircularProgressIndicator(),
-            )
-          else
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    // 规则名称
-                    TextField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        labelText: 'name'.getString(context),
-                        border: const OutlineInputBorder(),
-                      ),
+    return KeyboardSafeDialog(
+      child: Dialog(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 标题栏
+            Container(
+              padding: const EdgeInsets.all(16),
+              color: Theme.of(context).primaryColor,
+              child: Row(
+                children: [
+                  Text(
+                    'dict_rule'.getString(context),
+                    style: TextStyle(
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 16),
-
-                    // URL 规则
-                    TextField(
-                      controller: _urlRuleController,
-                      decoration: InputDecoration(
-                        labelText: 'url_rule_label'.getString(context),
-                        hintText: 'please_input_search_url_rule'.getString(
-                          context,
-                        ),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: CodeFullscreenButton(
-                          controller: _urlRuleController,
-                          title: 'url_rule_label'.getString(context),
-                        ),
-                      ),
-                      maxLines: 3,
+                  ),
+                  const Spacer(),
+                  // 保存按钮
+                  IconButton(
+                    icon: Icon(
+                      Icons.save,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                     ),
-                    const SizedBox(height: 16),
-
-                    // 显示规则
-                    TextField(
-                      controller: _showRuleController,
-                      decoration: InputDecoration(
-                        labelText: 'show_rule_label'.getString(context),
-                        hintText: 'please_input_show_rule'.getString(context),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: CodeFullscreenButton(
-                          controller: _showRuleController,
-                          title: 'show_rule_label'.getString(context),
-                        ),
-                      ),
-                      maxLines: 5,
+                    tooltip: 'action_save'.getString(context),
+                    onPressed: _saveRule,
+                  ),
+                  // 复制按钮
+                  IconButton(
+                    icon: Icon(
+                      Icons.copy,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                     ),
-                  ],
-                ),
+                    tooltip: 'copy_label'.getString(context),
+                    onPressed: _copyRule,
+                  ),
+                  // 粘贴按钮
+                  IconButton(
+                    icon: Icon(
+                      Icons.paste,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
+                    tooltip: 'paste_label'.getString(context),
+                    onPressed: _pasteRule,
+                  ),
+                ],
               ),
             ),
-        ],
+
+            // 内容区域
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: CircularProgressIndicator(),
+              )
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      // 规则名称
+                      TextField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          labelText: 'name'.getString(context),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // URL 规则
+                      TextField(
+                        controller: _urlRuleController,
+                        decoration: InputDecoration(
+                          labelText: 'url_rule_label'.getString(context),
+                          hintText: 'please_input_search_url_rule'.getString(
+                            context,
+                          ),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: CodeFullscreenButton(
+                            controller: _urlRuleController,
+                            title: 'url_rule_label'.getString(context),
+                          ),
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 显示规则
+                      TextField(
+                        controller: _showRuleController,
+                        decoration: InputDecoration(
+                          labelText: 'show_rule_label'.getString(context),
+                          hintText: 'please_input_show_rule'.getString(context),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: CodeFullscreenButton(
+                            controller: _showRuleController,
+                            title: 'show_rule_label'.getString(context),
+                          ),
+                        ),
+                        maxLines: 5,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

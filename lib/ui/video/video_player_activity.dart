@@ -1294,6 +1294,9 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
                   Expanded(
                     child: ListView.builder(
                       controller: scrollController,
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.viewPaddingOf(sheetContext).bottom,
+                      ),
                       itemCount: _episodes.length,
                       itemBuilder: (context, index) {
                         final episode = _episodes[index];
@@ -1865,7 +1868,12 @@ class _VideoPlayerActivityState extends State<VideoPlayerActivity> {
           right: 0,
           bottom: 0,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: EdgeInsets.only(
+              left: 8,
+              right: 8,
+              top: 4,
+              bottom: 4 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,

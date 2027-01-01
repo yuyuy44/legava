@@ -5,7 +5,9 @@
 /// 并用文件名 `bookshelf_selected.png` 之类做智能预填。
 library;
 
+import 'package:legava/ui/widget/safe_fab_location.dart';
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -239,6 +241,7 @@ class _BottomBarSkinActivityState extends State<BottomBarSkinActivity> {
             ),
         ],
       ),
+      floatingActionButtonLocation: const SafeFabLocation(),
       floatingActionButton: FloatingActionButton(
         onPressed: _import,
         tooltip: AppI18n.t('bottom_bar_skin_import'),

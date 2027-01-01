@@ -89,13 +89,14 @@ class SelectActionBar extends StatelessWidget {
     // Line 103: setMenuClickable(selectCount > 0)
     final isClickable = selectCount > 0;
 
-    // 本栏位于 Scaffold.body 的 Column 末尾，Scaffold 默认已避让底部安全区；
-    // 再加 padding.bottom 会重复留白，在手势条上方形成一整条空背景带。
-    // 只有 extendBody=true 或 Overlay 里的栏才需自己处理安全区（见 DisplaySafety）。
+    // 本栏位于 Scaffold.body 的 Column 末尾，Scaffold 不会为 body 内组件
+    // 自动避让 iOS Home Indicator；这里把底部安全区并入 padding，
+    // 背景随 Container 一起铺到屏幕底，按钮则停在手势区上方。
     final elevation = AppConfig.instance.elevation.toDouble();
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + bottomInset),
       // Line 42: setBackgroundColor(context.bottomBackground)
       // Line 43: elevation = context.elevation (默认 4dp)
       decoration: BoxDecoration(
