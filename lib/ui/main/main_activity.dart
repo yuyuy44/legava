@@ -1,6 +1,7 @@
 /// 主界面 - 的 MainActivity.kt
 library;
 
+import 'package:legava/utils/system_utils.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:legava/utils/app_toast.dart';
@@ -92,6 +93,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
     with WidgetsBindingObserver {
   /// 当前选中的 Tab 索引（pagePosition）
   int _currentIndex = 0;
+
+  /// iPad 双栏左侧导航宽度比例（可拖动调整 0.18~0.35）
+  double _paneFraction = 0.22;
 
   /// 双击退出计时（exitTime）
   DateTime? _lastBackTime;
@@ -1047,15 +1051,28 @@ class _MainActivityState extends ConsumerState<MainActivity>
         // extendBody=true 让底栏背景延伸到底部安全区，但子页自身的 Scaffold
         // 会因此铺满全屏，导致底部列表项被导航栏遮挡。给 body 预留导航栏高度，
         // 内容区恰好停在底栏上沿，底栏背景仍由 bottomNavigationBar 画满。
-        body: Padding(
-          padding: EdgeInsets.only(bottom: _bottomNavHeight(context)),
-          child: PageView(
-            controller: _pageController,
-            physics: const NeverScrollableScrollPhysics(),
-            children: pages
-                .map((page) => _KeepAliveWrapper(child: page))
-                .toList(),
-          ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            // 平板/折叠屏优化开启且窗口足够大时，左侧为导航栏、右侧为内容区；
+            // 阅读正文等详情路由仍由 go_router 全屏呈现（上游「阅读正文保持全屏」）。
+            if (SystemUtils.isTwoPane(
+              AppConfig.instance.tabletFoldOptimization,
+              constraints.maxWidth,
+              constraints.maxHeight,
+            )) {
+              return _buildTwoPaneBody(context, tabs, pages, constraints);
+            }
+            return Padding(
+              padding: EdgeInsets.only(bottom: _bottomNavHeight(context)),
+              child: PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: pages
+                    .map((page) => _KeepAliveWrapper(child: page))
+                    .toList(),
+              ),
+            );
+          },
         ),
         // ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
         // 特性：
@@ -1067,8 +1084,86 @@ class _MainActivityState extends ConsumerState<MainActivity>
         //   - InkWell 确保覆盖整个 item 区域（矩形，非圆角矩形）
         //   - hoverColor/splashColor selector_image.xml
         //   - 选中图标=accentColor, 默认图标=secondaryTextColor
-        bottomNavigationBar: _buildBottomNav(tabs, upBooksCount),
+        bottomNavigationBar:
+            SystemUtils.isTwoPane(
+              AppConfig.instance.tabletFoldOptimization,
+              MediaQuery.sizeOf(context).width,
+              MediaQuery.sizeOf(context).height,
+            )
+            ? null
+            : _buildBottomNav(tabs, upBooksCount),
       ),
+    );
+  }
+
+  /// iPad / 折叠屏双栏主体：左侧导航 + 可拖动分割线 + 右侧内容
+  Widget _buildTwoPaneBody(
+    BuildContext context,
+    List<MainTab> tabs,
+    List<Widget> pages,
+    BoxConstraints constraints,
+  ) {
+    final theme = Theme.of(context);
+    final accent = Color(ThemeConfig.getAccentColor());
+    final bottomBg = Color(AppConfig.instance.curBottomBackgroundColor);
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Row(
+      children: [
+        SizedBox(
+          width: constraints.maxWidth * _paneFraction,
+          child: Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: NavigationRail(
+              extended: true,
+              backgroundColor: bottomBg,
+              selectedIndex: _currentIndex.clamp(0, tabs.length - 1),
+              onDestinationSelected: (index) {
+                unawaited(HapticFeedback.selectionClick());
+                _onTabSelected(index);
+              },
+              selectedLabelTextStyle: TextStyle(
+                color: accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelTextStyle: const TextStyle(fontSize: 13),
+              destinations: [
+                for (final tab in tabs)
+                  NavigationRailDestination(
+                    icon: Icon(tab.icon),
+                    label: Text(tab.labelKey.getString(context)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        GestureDetector(
+          // 分割线可拖动调整左右比例（0.18~0.35）
+          onHorizontalDragUpdate: (details) {
+            setState(() {
+              _paneFraction =
+                  (_paneFraction + details.delta.dx / constraints.maxWidth)
+                      .clamp(0.18, 0.35);
+            });
+          },
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: Container(
+              width: 6,
+              color: theme.dividerColor.withValues(alpha: 0.4),
+            ),
+          ),
+        ),
+        Expanded(
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: pages
+                .map((page) => _KeepAliveWrapper(child: page))
+                .toList(),
+          ),
+        ),
+      ],
     );
   }
 
