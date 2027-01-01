@@ -18,8 +18,9 @@ class TextSelectMenuConfig {
 
   /// 从 JSON 字符串解析
   factory TextSelectMenuConfig.fromJson(String? json) {
-    if (json == null || json.isEmpty)
+    if (json == null || json.isEmpty) {
       return TextSelectMenuConfig.defaultConfig();
+    }
     try {
       final map = jsonDecode(json) as Map<String, dynamic>;
       return TextSelectMenuConfig(
