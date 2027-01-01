@@ -584,9 +584,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     ];
     // 其它页面（发现/RSS/我的）拖入任何文件都走接收分享窗口
     if (AppConfig.instance.showDiscovery) {
-      pages.add(
-        const SharedFileDropTarget(child: ExplorePage()),
-      );
+      pages.add(const SharedFileDropTarget(child: ExplorePage()));
     }
     if (AppConfig.instance.showRSS) {
       pages.add(const SharedFileDropTarget(child: RssPage()));
@@ -1043,12 +1041,18 @@ class _MainActivityState extends ConsumerState<MainActivity>
         // + offscreenPageLimit = 3（4 个 Tab 全部保活）
         // 使用 PageView 实现懒加载（首次仅构建当前页），配合 _KeepAliveWrapper 保活已访问页面
         // NeverScrollableScrollPhysics 禁用滑动手势，仅通过 _pageController.jumpToPage 切换
-        body: PageView(
-          controller: _pageController,
-          physics: const NeverScrollableScrollPhysics(),
-          children: pages
-              .map((page) => _KeepAliveWrapper(child: page))
-              .toList(),
+        // extendBody=true 让底栏背景延伸到底部安全区，但子页自身的 Scaffold
+        // 会因此铺满全屏，导致底部列表项被导航栏遮挡。给 body 预留导航栏高度，
+        // 内容区恰好停在底栏上沿，底栏背景仍由 bottomNavigationBar 画满。
+        body: Padding(
+          padding: EdgeInsets.only(bottom: _bottomNavHeight(context)),
+          child: PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(),
+            children: pages
+                .map((page) => _KeepAliveWrapper(child: page))
+                .toList(),
+          ),
         ),
         // ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
         // 特性：
@@ -1075,6 +1079,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
   ///
   /// Flutter 适配：自定义实现，使用 InkWell 确保覆盖整个区域
   /// 不使用 NavigationBar (M3) 因为其 overlayColor 为圆角矩形
+  /// 图标下方标签高度（本端增强，对齐平台常见 TabBar 标签）
+  static const double _navLabelHeight = 20.0;
+
+  /// 底部导航栏总高度（图标区 + 标签 + 底部安全区）
+  static double _bottomNavHeight(BuildContext context) =>
+      AppConfig.instance.bottomBarHeight +
+      _navLabelHeight +
+      MediaQuery.viewPaddingOf(context).bottom;
+
   Widget _buildBottomNav(List<MainTab> tabs, int upBooksCount) {
     final theme = Theme.of(context);
     // iOS 原生 UITabBar：图标区高度 = 配置值，背景延伸到底部安全区，
@@ -1084,7 +1097,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
     final iconAreaHeight = AppConfig.instance.bottomBarHeight;
     final iconSize = AppConfig.instance.bottomBarIconSize;
-    final barHeight = iconAreaHeight + bottomSafeArea;
+    final barHeight = iconAreaHeight + _navLabelHeight + bottomSafeArea;
     final bottomBg =
         theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surface;
@@ -1149,7 +1162,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
             // （= 49 + 34 - 13.6 ≈ 69pt），自动模式下显得过高。
             // 剩余高度留给底部背景，不参与布局。
             child: SizedBox(
-              height: iconAreaHeight,
+              height: iconAreaHeight + _navLabelHeight,
               child: Row(
                 children: List.generate(tabs.length, (index) {
                   final tab = tabs[index];
@@ -1179,7 +1192,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
                     }
                     iconWidget = image;
                   } else {
-                    iconWidget = Icon(tab.icon, color: iconColor, size: iconSize);
+                    iconWidget = Icon(
+                      tab.icon,
+                      color: iconColor,
+                      size: iconSize,
+                    );
                   }
                   // 书架 Tab 显示更新数量角标（BadgeView）
                   if (tab == MainTab.bookshelf && upBooksCount > 0) {
@@ -1198,7 +1215,26 @@ class _MainActivityState extends ConsumerState<MainActivity>
                       hoverColor: const Color(0x63858585),
                       splashColor: const Color(0x63ACACAC),
                       highlightColor: const Color(0x63ACACAC),
-                      child: Center(child: iconWidget),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          iconWidget,
+                          const SizedBox(height: 2),
+                          Text(
+                            tab.labelKey.getString(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: iconColor,
+                              fontSize: 11,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }),

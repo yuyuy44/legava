@@ -110,11 +110,20 @@ class AppToast {
 
   /// 浮层提示（无 context 依赖，不受底栏/SafeArea 影响）
   static void _showFloating(String message, Duration duration) {
+    final ctx = appNavigatorKey.currentContext;
+    // 长消息（脚本报错等）不撑出超大弹窗：整体高度限制在屏幕 1/3 内，
+    // 超出部分可滚动查看。
+    final maxHeight = ctx == null
+        ? 220.0
+        : (MediaQuery.sizeOf(ctx).height / 3 - 48).clamp(60.0, 220.0);
     toastification.show(
       // 必须传 App 内的 context：ToastificationWrapper 挂在 MaterialApp 外，
       // 不传时 toast 读到默认亮色 Theme，夜间模式下提示条仍是亮色。
-      context: appNavigatorKey.currentContext,
-      title: Text(message),
+      context: ctx,
+      title: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SingleChildScrollView(child: Text(message)),
+      ),
       type: ToastificationType.info,
       style: ToastificationStyle.fillColored,
       alignment: Alignment.bottomCenter,
@@ -134,8 +143,15 @@ class AppToast {
     required Duration duration,
     required double bottomMargin,
   }) {
+    final ctx = appNavigatorKey.currentContext;
+    final maxHeight = ctx == null
+        ? 220.0
+        : (MediaQuery.sizeOf(ctx).height / 3 - 48).clamp(60.0, 220.0);
     return SnackBar(
-      content: Text(message),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SingleChildScrollView(child: Text(message)),
+      ),
       duration: duration,
       behavior: SnackBarBehavior.floating,
       margin: EdgeInsets.only(left: 12, right: 12, bottom: bottomMargin),
