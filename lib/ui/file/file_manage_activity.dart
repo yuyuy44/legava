@@ -13,6 +13,7 @@
 library;
 
 import 'package:legava/ui/widget/dialog/adaptive_dialog.dart';
+import 'package:legava/helpers/file/linked_folder.dart';
 import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
@@ -67,6 +68,9 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   List<String> _clipboardPaths = [];
   bool _clipboardCut = false;
 
+  /// iOS 已关联的系统「文件」App 文件夹名（null 表示未关联）
+  String? _linkedFolderName;
+
   /// 单选且为已知可导入格式时提供「导入」入口
   File? get _selectedImportableFile {
     if (_selectedPaths.length != 1) return null;
@@ -94,6 +98,19 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   @override
   void initState() {
     super.initState();
+    if (Platform.isIOS) {
+      unawaited(
+        LinkedFolder.resolve().then((dir) {
+          if (mounted && dir != null) {
+            setState(
+              () => _linkedFolderName = dir.path
+                  .split(Platform.pathSeparator)
+                  .last,
+            );
+          }
+        }),
+      );
+    }
 
     // 初始化加载文件
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -488,6 +505,25 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                                 ],
                               ),
                             ),
+                            if (Platform.isIOS)
+                              PopupMenuItem(
+                                value: _linkedFolderName == null
+                                    ? 'link_system_folder'
+                                    : 'unlink_system_folder',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.folder_shared_outlined),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      AppI18n.t(
+                                        _linkedFolderName == null
+                                            ? 'link_system_folder'
+                                            : 'unlink_system_folder',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             PopupMenuItem(
                               value: 'paste',
                               enabled: _clipboardPaths.isNotEmpty,
@@ -624,7 +660,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(FilePickerIcon.getHome(), size: 20),
-                      Text(' ${AppI18n.t('root_dir')}'),
+                      Text(' ${_linkedFolderName ?? AppI18n.t('root_dir')}'),
                       const Icon(Icons.chevron_right, size: 16),
                     ],
                   ),
@@ -893,6 +929,20 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   /// 普通态菜单动作
   Future<void> _onMenuAction(String action) async {
     switch (action) {
+      case 'link_system_folder':
+        final name = await LinkedFolder.pick();
+        if (!mounted) return;
+        if (name != null) {
+          setState(() => _linkedFolderName = name);
+          await ref.read(fileManageViewModelProvider.notifier).refreshRoot();
+        }
+        break;
+      case 'unlink_system_folder':
+        await LinkedFolder.clear();
+        if (!mounted) return;
+        setState(() => _linkedFolderName = null);
+        await ref.read(fileManageViewModelProvider.notifier).refreshRoot();
+        break;
       case 'create_file':
         await _showCreateFileDialog();
       case 'import_system':

@@ -3,6 +3,7 @@ import UIKit
 import AVFAudio
 import UserNotifications
 import BackgroundTasks
+import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -11,6 +12,10 @@ import BackgroundTasks
   private var seenIncomingFiles: Set<String> = []
   private var fileOpenChannel: FlutterMethodChannel?
   private var backgroundTaskChannel: FlutterMethodChannel?
+  private var folderLinkChannel: FlutterMethodChannel?
+  private var folderPickerDelegate: FolderPickerDelegate?
+  private let linkedFolderBookmarkKey = "legava_linked_folder_bookmark"
+  private let linkedFolderNameKey = "legava_linked_folder_name"
   private let bgProcessingId = "xy.legava.reader.autotask"
   private let bgRefreshId = "xy.legava.reader.autotask.refresh"
 
@@ -242,5 +247,132 @@ import BackgroundTasks
         }
       }
     }
+
+    // 内部文件管理与系统「文件」App 文件夹关联（安全作用域书签）
+    if let linkRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "LegavaFolderLink") {
+      let linkChannel = FlutterMethodChannel(
+        name: "legava/ios_folder_link",
+        binaryMessenger: linkRegistrar.messenger()
+      )
+      folderLinkChannel = linkChannel
+      linkChannel.setMethodCallHandler { [weak self] call, result in
+        switch call.method {
+        case "pickFolder":
+          self?.pickLinkedFolder(result: result)
+        case "resolveFolder":
+          result(self?.resolveLinkedFolder())
+        case "clearFolder":
+          self?.clearLinkedFolder()
+          result(true)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+  }
+
+  // MARK: - 系统文件夹关联（安全作用域书签，TrollStore 侧载同样可用）
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap { $0.windows }
+      .first { $0.isKeyWindow }
+    var vc = window?.rootViewController
+    while let presented = vc?.presentedViewController {
+      vc = presented
+    }
+    return vc
+  }
+
+  private func pickLinkedFolder(result: @escaping FlutterResult) {
+    guard let presenter = topViewController() else {
+      result(nil)
+      return
+    }
+    let picker = UIDocumentPickerViewController(
+      forOpeningContentTypes: [UTType.folder],
+      asCopy: false
+    )
+    picker.allowsMultipleSelection = false
+    let delegate = FolderPickerDelegate { [weak self] url in
+      self?.folderPickerDelegate = nil
+      guard let url = url else {
+        result(nil)
+        return
+      }
+      let scoped = url.startAccessingSecurityScopedResource()
+      do {
+        // iOS 不支持安全作用域书签选项（仅 macOS 有该选项）；
+        // UIDocumentPicker 选中的文件夹由系统自动维持安全作用域访问。
+        let data = try url.bookmarkData(
+          options: [],
+          includingResourceValuesForKeys: nil,
+          relativeTo: nil
+        )
+        UserDefaults.standard.set(data, forKey: self?.linkedFolderBookmarkKey ?? "")
+        UserDefaults.standard.set(url.lastPathComponent, forKey: self?.linkedFolderNameKey ?? "")
+        result([
+          "path": url.path,
+          "name": url.lastPathComponent,
+          "scoped": scoped
+        ])
+      } catch {
+        result(FlutterError(code: "BOOKMARK_FAILED", message: error.localizedDescription, details: nil))
+      }
+    }
+    folderPickerDelegate = delegate
+    picker.delegate = delegate
+    presenter.present(picker, animated: true)
+  }
+
+  private func resolveLinkedFolder() -> [String: Any]? {
+    guard let data = UserDefaults.standard.data(forKey: linkedFolderBookmarkKey) else {
+      return nil
+    }
+    var stale = false
+    guard let url = try? URL(
+      resolvingBookmarkData: data,
+      options: [],
+      relativeTo: nil,
+      bookmarkDataIsStale: &stale
+    ) else {
+      clearLinkedFolder()
+      return nil
+    }
+    if stale {
+      _ = url.startAccessingSecurityScopedResource()
+      if let fresh = try? url.bookmarkData(
+        options: [],
+        includingResourceValuesForKeys: nil,
+        relativeTo: nil
+      ) {
+        UserDefaults.standard.set(fresh, forKey: linkedFolderBookmarkKey)
+      }
+    }
+    _ = url.startAccessingSecurityScopedResource()
+    return [
+      "path": url.path,
+      "name": UserDefaults.standard.string(forKey: linkedFolderNameKey) ?? url.lastPathComponent
+    ]
+  }
+
+  private func clearLinkedFolder() {
+    UserDefaults.standard.removeObject(forKey: linkedFolderBookmarkKey)
+    UserDefaults.standard.removeObject(forKey: linkedFolderNameKey)
+  }
+}
+
+/// 系统「文件」App 文件夹选择代理（安全作用域书签）
+private final class FolderPickerDelegate: NSObject, UIDocumentPickerDelegate {
+  private let onPick: (URL?) -> Void
+  init(onPick: @escaping (URL?) -> Void) {
+    self.onPick = onPick
+  }
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    onPick(urls.first)
+  }
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    onPick(nil)
   }
 }

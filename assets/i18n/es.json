@@ -3520,5 +3520,7 @@
   "audio_cache_folder_summary": "Elija una ubicación externa para la caché de audio (todas las plataformas)",
   "audio_cache_folder_default": "Usar la carpeta interna predeterminada",
   "ios_files_app_hint": "Si la carpeta no aparece en Archivos de iOS (habitual con TrollStore), usa \"Importar del sistema\" o \"Exportar a Archivos\"",
-  "export_to_files": "Exportar a Archivos"
+  "export_to_files": "Exportar a Archivos",
+  "link_system_folder": "Vincular carpeta del sistema",
+  "unlink_system_folder": "Desvincular carpeta del sistema"
 }

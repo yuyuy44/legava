@@ -3520,5 +3520,7 @@
   "audio_cache_folder_summary": "選擇外部音訊快取位置，三端通用",
   "audio_cache_folder_default": "使用應用程式內部預設目錄",
   "ios_files_app_hint": "iOS 若「檔案」App 看不到應用目錄（TrollStore 側載常見），可用「從系統匯入」選取任意檔案，或選取後「匯出到檔案」儲存",
-  "export_to_files": "匯出到檔案"
+  "export_to_files": "匯出到檔案",
+  "link_system_folder": "關聯系統資料夾",
+  "unlink_system_folder": "取消關聯系統資料夾"
 }

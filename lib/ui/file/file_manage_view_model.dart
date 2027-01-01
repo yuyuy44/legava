@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:legava/helpers/file/storage_root.dart'; // resolveAppFilesRoot（仅应用内部目录）
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/archive_utils.dart';
@@ -58,10 +59,18 @@ class FileManageViewModel extends _$FileManageViewModel {
   FileManageState build() {
     // 初始化逻辑原本在构造函数里；Notifier 在 build() 期间不允许读写 state，
     // 因此延迟到下一个 microtask 执行（时序上仍在首帧之前）
-    unawaited(Future.microtask(() {
-      unawaited(_initRootDoc());
-    }));
+    unawaited(
+      Future.microtask(() {
+        unawaited(_initRootDoc());
+      }),
+    );
     return const FileManageState();
+  }
+
+  /// 关联/取消关联系统文件夹后重新加载根目录
+  Future<void> refreshRoot() {
+    state = state.copyWith(subDocs: const [], files: const []);
+    return _initRootDoc();
   }
 
   /// 初始化根目录
@@ -267,12 +276,16 @@ class FileManageViewModel extends _$FileManageViewModel {
     final target = p.join(p.dirname(entity.path), trimmed);
     try {
       if (target == entity.path) return null;
-      if (await FileSystemEntity.type(target) != FileSystemEntityType.notFound) {
+      if (await FileSystemEntity.type(target) !=
+          FileSystemEntityType.notFound) {
         return AppI18n.t('invalid_folder_name');
       }
-      if (!await FileUtils.rename(entity, FileSystemEntity.isDirectorySync(entity.path)
-          ? Directory(target)
-          : File(target))) {
+      if (!await FileUtils.rename(
+        entity,
+        FileSystemEntity.isDirectorySync(entity.path)
+            ? Directory(target)
+            : File(target),
+      )) {
         return AppI18n.t('error_read_file');
       }
       await upLastDir();
@@ -284,7 +297,10 @@ class FileManageViewModel extends _$FileManageViewModel {
 
   /// 复制/剪切若干项到当前目录；返回第一个错误文本。
   /// [cut] 为 true 时先复制再删源（跨目录安全）。
-  Future<String?> pasteItems(List<String> sourcePaths, {required bool cut}) async {
+  Future<String?> pasteItems(
+    List<String> sourcePaths, {
+    required bool cut,
+  }) async {
     final parent = lastDir;
     if (parent == null) return AppI18n.t('error_read_file');
     String? firstError;
@@ -293,7 +309,8 @@ class FileManageViewModel extends _$FileManageViewModel {
         final name = p.basename(src);
         var target = p.join(parent.path, name);
         // 同名时生成一个唯一名，避免覆盖
-        if (await FileSystemEntity.type(target) != FileSystemEntityType.notFound) {
+        if (await FileSystemEntity.type(target) !=
+            FileSystemEntityType.notFound) {
           final dot = name.lastIndexOf('.');
           final base = dot > 0 ? name.substring(0, dot) : name;
           final ext = dot > 0 ? name.substring(dot) : '';
@@ -328,7 +345,10 @@ class FileManageViewModel extends _$FileManageViewModel {
     final parent = lastDir;
     if (parent == null) return AppI18n.t('error_read_file');
     final name = zipName.trim().isEmpty ? 'archive' : zipName.trim();
-    final target = p.join(parent.path, name.endsWith('.zip') ? name : '$name.zip');
+    final target = p.join(
+      parent.path,
+      name.endsWith('.zip') ? name : '$name.zip',
+    );
     try {
       if (sourcePaths.length == 1) {
         await ArchiveUtils.zip(sourcePaths.first, target);
@@ -357,10 +377,6 @@ class FileManageViewModel extends _$FileManageViewModel {
   }
 
   /// 导入系统文件到当前目录（返回错误文本）
-  Future<String?> importFiles(List<String> sourcePaths) => pasteItems(
-    sourcePaths,
-    cut: false,
-  );
+  Future<String?> importFiles(List<String> sourcePaths) =>
+      pasteItems(sourcePaths, cut: false);
 }
-
-

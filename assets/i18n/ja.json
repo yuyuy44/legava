@@ -3520,5 +3520,7 @@
   "audio_cache_folder_summary": "外部の音声キャッシュ場所を選択（全プラットフォーム共通）",
   "audio_cache_folder_default": "アプリ内部の既定フォルダーを使用",
   "ios_files_app_hint": "iOS の「ファイル」にアプリフォルダが表示されない場合（TrollStore 等）、「システムから読み込み」または「ファイルへ書き出し」をご利用ください",
-  "export_to_files": "「ファイル」へ書き出し"
+  "export_to_files": "「ファイル」へ書き出し",
+  "link_system_folder": "システムフォルダーを連携",
+  "unlink_system_folder": "システムフォルダーの連携を解除"
 }

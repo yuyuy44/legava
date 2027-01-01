@@ -36,6 +36,8 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import 'linked_folder.dart';
+
 /// 文件管理：只浏览**应用内部**目录（三端语义一致）
 ///
 /// 与原项目 `getExternalFilesDir(null)?.parentFile` 的差别：
@@ -54,6 +56,10 @@ Future<Directory?> resolveAppFilesRoot() async {
   }
 
   if (Platform.isIOS) {
+    // 用户已关联「文件」App 中的文件夹时直接以其为根目录，
+    // 两边看到的目录内容完全一致；未关联时回退沙盒 Documents。
+    final linked = await LinkedFolder.resolve();
+    if (linked != null) return linked;
     return _firstAvailable(<Future<Directory?> Function()>[
       getApplicationDocumentsDirectory,
       getApplicationSupportDirectory,
