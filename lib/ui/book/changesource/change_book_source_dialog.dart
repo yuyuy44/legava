@@ -351,15 +351,19 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       },
     );
 
+    // 对齐上游 dialog_book_change_source.xml 的 match_parent：
+    // 90% 宽度下标题栏 3 个按钮 + 搜索按钮会挤掉输入框（只能显示 3 个半字），
+    // 这里铺满宽度并收紧内边距，把空间让给书名和搜索框。
     return Dialog(
+      insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.8,
+        width: MediaQuery.of(context).size.width,
+        height: MediaQuery.of(context).size.height * 0.85,
         child: Column(
           children: [
             // 标题栏（对应原项目 toolBar）
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: const BorderRadius.vertical(
@@ -385,11 +389,13 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   ),
                   // 开始/停止搜索按钮（对应原项目 menu_start_stop）
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(state.isLoading ? Icons.stop : Icons.refresh),
                     onPressed: () => notifier.startOrStopSearch(),
                   ),
                   // 菜单按钮（对应原项目 toolBar menu）
                   PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
                     onSelected: (value) => _handleMenuAction(value),
                     itemBuilder: (context) => [
                       // 检查作者（对应原项目 menu_check_author）
@@ -433,7 +439,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         value: 'word_count_filter',
                         child: Text('word_count_filter'.getString(context)),
                       ),
-                      const PopupMenuDivider(),
                       // 分组筛选（对应原项目 menu_group）
                       PopupMenuItem<String>(
                         value: 'group',
@@ -460,10 +465,10 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         value: 'refresh_list',
                         child: Text('refresh_list'.getString(context)),
                       ),
-                      const PopupMenuDivider(),
                     ],
                   ),
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -473,7 +478,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
             // 搜索栏（对应原项目 initSearchView）
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   Expanded(
@@ -481,7 +486,11 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       controller: _searchController,
                       decoration: InputDecoration(
                         hintText: 'search_book_or_filter'.getString(context),
-                        prefixIcon: const Icon(Icons.search),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear),
@@ -507,10 +516,10 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton.icon(
+                  IconButton(
+                    tooltip: 'search'.getString(context),
                     onPressed: state.isLoading ? null : _startSearch,
                     icon: const Icon(Icons.search),
-                    label: Text('search'.getString(context)),
                   ),
                 ],
               ),
