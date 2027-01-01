@@ -111,7 +111,7 @@ class _ReplacePreviewDialogState extends State<ReplacePreviewDialog> {
     return AlertDialog(
       title: Text(AppI18n.t('replace_preview')),
       content: SizedBox(
-        width: 420,
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

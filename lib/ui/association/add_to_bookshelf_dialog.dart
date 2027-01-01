@@ -158,8 +158,9 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: AppToast.constrainedMessage(e.toString())),
+      );
       Navigator.of(context).pop();
     } finally {
       if (mounted) {
@@ -217,7 +218,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     return Dialog(
       insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: MediaQuery.of(context).size.width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

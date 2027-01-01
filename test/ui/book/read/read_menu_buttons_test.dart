@@ -10,8 +10,8 @@ void main() {
     final section = src.substring(start, end);
     expect(section.contains('LayoutBuilder('), isTrue);
     expect(section.contains('buttonCount'), isTrue);
-    expect(section.contains('constraints.maxWidth / buttonCount'), isTrue);
-    expect(section.contains('clamp(44.0, 80.0)'), isTrue);
+    expect(section.contains('gap * (buttonCount - 1)'), isTrue);
+    expect(section.contains('clamp(40.0, 80.0)'), isTrue);
 
     final buttonStart = src.indexOf('Widget _buildMenuButton({');
     final button = src.substring(buttonStart, buttonStart + 600);

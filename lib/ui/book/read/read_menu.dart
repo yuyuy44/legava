@@ -842,6 +842,7 @@ class _ReadMenuState extends State<ReadMenu>
                 // 长按子菜单book_read_change_source.xml：换源、换章节源
                 if (!widget.isLocalBook)
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.swap_horiz,
                       color: isEInkMode ? Colors.black : _textColor,
@@ -854,6 +855,7 @@ class _ReadMenuState extends State<ReadMenu>
                 // 长按子菜单book_read_refresh.xml：刷新当前、刷新后面、刷新全部
                 if (!widget.isLocalBook)
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.refresh,
                       color: isEInkMode ? Colors.black : _textColor,
@@ -865,6 +867,7 @@ class _ReadMenuState extends State<ReadMenu>
                 // 下载按钮 - menu_download (showAsAction="always", menu_group_on_line)
                 if (!widget.isLocalBook)
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.download,
                       color: isEInkMode ? Colors.black : _textColor,
@@ -875,6 +878,7 @@ class _ReadMenuState extends State<ReadMenu>
                 // 目录正则按钮 - menu_toc_regex (showAsAction="always", menu_group_text)
                 if (widget.isLocalTxt)
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.swap_horiz,
                       color: isEInkMode ? Colors.black : _textColor,
@@ -885,6 +889,7 @@ class _ReadMenuState extends State<ReadMenu>
                 // 编码设置按钮 - menu_set_charset (showAsAction="always", menu_group_local)
                 if (widget.isLocalBook)
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.text_fields,
                       color: isEInkMode ? Colors.black : _textColor,
@@ -894,6 +899,7 @@ class _ReadMenuState extends State<ReadMenu>
                   ),
                 // 更多选项菜单 - onCompatOptionsMenu/book_read.xml
                 PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
                   icon: Icon(
                     Icons.more_vert,
                     color: isEInkMode ? Colors.black : _textColor,
@@ -1388,10 +1394,12 @@ class _ReadMenuState extends State<ReadMenu>
     // 动态分配，每个按钮至少留出 44dp 的可点击区域。
     return LayoutBuilder(
       builder: (context, constraints) {
-        final buttonWidth = (constraints.maxWidth / buttonCount)
-            .clamp(44.0, 80.0)
-            .toDouble();
         final gap = buttonCount > 4 ? 2.0 : 8.0;
+        // 必须先扣掉按钮间距，否则 6 按钮在 375dp 上 62.5*6+10=385 仍溢出
+        final buttonWidth =
+            ((constraints.maxWidth - gap * (buttonCount - 1)) / buttonCount)
+                .clamp(40.0, 80.0)
+                .toDouble();
 
         Widget button({
           required IconData icon,

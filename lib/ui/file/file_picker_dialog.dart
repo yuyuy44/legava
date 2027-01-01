@@ -15,6 +15,7 @@ import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
 
 import 'dart:async';
+
 import 'package:legava/utils/app_toast.dart';
 
 /// 文件选择对话框回调接口
@@ -163,8 +164,9 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     );
 
     return Dialog(
+      insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: MediaQuery.of(context).size.width,
         height: MediaQuery.of(context).size.height * 0.8,
         child: Column(
           children: [

@@ -125,133 +125,144 @@ class _BrowserChromeBarState extends State<BrowserChromeBar> {
             child: SizedBox(
               height: 52,
               child: Row(
-              children: [
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: AppI18n.t('prev_page'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.canGoBack ? widget.onBack : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_forward),
-                  tooltip: AppI18n.t('next_page'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.canGoForward ? widget.onForward : null,
-                ),
-                Expanded(
-                  child: KeyboardField(
-                    focusNode: _urlFocusNode,
-                    footer: KeyboardShortcutBar.browserFooter(
-                      _controller,
-                      _urlFocusNode,
-                    ),
-                    showBar: false,
-                    child: TextField(
-                    focusNode: _urlFocusNode,
-                    controller: _controller,
-                    keyboardType: TextInputType.url,
-                    textInputAction: TextInputAction.go,
-                    onSubmitted: (_) => _submit(),
-                    onTap: () {
-                      _focused = true;
-                      _controller.selection = TextSelection(
-                        baseOffset: 0,
-                        extentOffset: _controller.text.length,
-                      );
-                    },
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceContainerHighest,
-                      hintText: AppI18n.t('search_or_enter_url'),
-                      prefixIcon: Icon(
-                        Icons.public,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 34,
-                        minHeight: 34,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 8,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    widget.isLoading ? Icons.close : Icons.refresh,
-                  ),
-                  tooltip: widget.isLoading
-                      ? AppI18n.t('stop')
-                      : AppI18n.t('refresh'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: widget.isLoading ? widget.onStop : widget.onReload,
-                ),
-                if (widget.onHistory != null)
+                children: [
+                  const SizedBox(width: 4),
                   IconButton(
-                    icon: const Icon(Icons.history),
-                    tooltip: AppI18n.t('history'),
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: AppI18n.t('prev_page'),
                     visualDensity: VisualDensity.compact,
-                    onPressed: widget.onHistory,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 40,
+                    ),
+                    onPressed: widget.canGoBack ? widget.onBack : null,
                   ),
-                PopupMenuButton<String>(
-                  iconColor: theme.colorScheme.onSurfaceVariant,
-                  tooltip: AppI18n.t('menu'),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'copy':
-                        widget.onCopy?.call();
-                      case 'share':
-                        widget.onShare?.call();
-                      case 'external':
-                        widget.onOpenExternal?.call();
-                      case 'siteMode':
-                        final mobile = !AppConfig.instance.browserMobileSite;
-                        AppConfig.instance.browserMobileSite = mobile;
-                        widget.onUserAgentModeChanged?.call(mobile);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    if (widget.onCopy != null)
-                      PopupMenuItem(
-                        value: 'copy',
-                        child: Text(AppI18n.t('copy_url')),
+                  IconButton(
+                    icon: const Icon(Icons.arrow_forward),
+                    tooltip: AppI18n.t('next_page'),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 40,
+                    ),
+                    onPressed: widget.canGoForward ? widget.onForward : null,
+                  ),
+                  Expanded(
+                    child: KeyboardField(
+                      focusNode: _urlFocusNode,
+                      footer: KeyboardShortcutBar.browserFooter(
+                        _controller,
+                        _urlFocusNode,
                       ),
-                    if (widget.onShare != null)
-                      PopupMenuItem(
-                        value: 'share',
-                        child: Text(AppI18n.t('share')),
-                      ),
-                    if (widget.onOpenExternal != null)
-                      PopupMenuItem(
-                        value: 'external',
-                        child: Text(AppI18n.t('open_in_external_browser')),
-                      ),
-                    PopupMenuItem(
-                      value: 'siteMode',
-                      child: Text(
-                        AppI18n.t(
-                          AppConfig.instance.browserMobileSite
-                              ? 'desktop_site'
-                              : 'mobile_site',
+                      showBar: false,
+                      child: TextField(
+                        focusNode: _urlFocusNode,
+                        controller: _controller,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.go,
+                        onSubmitted: (_) => _submit(),
+                        onTap: () {
+                          _focused = true;
+                          _controller.selection = TextSelection(
+                            baseOffset: 0,
+                            extentOffset: _controller.text.length,
+                          );
+                        },
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: true,
+                          fillColor: theme.colorScheme.surfaceContainerHighest,
+                          hintText: AppI18n.t('search_or_enter_url'),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 40,
+                    ),
+                    icon: Icon(widget.isLoading ? Icons.close : Icons.refresh),
+                    tooltip: widget.isLoading
+                        ? AppI18n.t('stop')
+                        : AppI18n.t('refresh'),
+                    onPressed: widget.isLoading
+                        ? widget.onStop
+                        : widget.onReload,
+                  ),
+                  if (widget.onHistory != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 40,
+                      ),
+                      icon: const Icon(Icons.history),
+                      tooltip: AppI18n.t('history'),
+                      onPressed: widget.onHistory,
+                    ),
+                  PopupMenuButton<String>(
+                    iconColor: theme.colorScheme.onSurfaceVariant,
+                    tooltip: AppI18n.t('menu'),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'copy':
+                          widget.onCopy?.call();
+                        case 'share':
+                          widget.onShare?.call();
+                        case 'external':
+                          widget.onOpenExternal?.call();
+                        case 'siteMode':
+                          final mobile = !AppConfig.instance.browserMobileSite;
+                          AppConfig.instance.browserMobileSite = mobile;
+                          widget.onUserAgentModeChanged?.call(mobile);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (widget.onCopy != null)
+                        PopupMenuItem(
+                          value: 'copy',
+                          child: Text(AppI18n.t('copy_url')),
+                        ),
+                      if (widget.onShare != null)
+                        PopupMenuItem(
+                          value: 'share',
+                          child: Text(AppI18n.t('share')),
+                        ),
+                      if (widget.onOpenExternal != null)
+                        PopupMenuItem(
+                          value: 'external',
+                          child: Text(AppI18n.t('open_in_external_browser')),
+                        ),
+                      PopupMenuItem(
+                        value: 'siteMode',
+                        child: Text(
+                          AppI18n.t(
+                            AppConfig.instance.browserMobileSite
+                                ? 'desktop_site'
+                                : 'mobile_site',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         ),
       ],
     );

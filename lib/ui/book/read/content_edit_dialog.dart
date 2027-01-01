@@ -578,7 +578,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                       // 匹配计数（对应"n/N" 展示）
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
                           _searchTotal > 0
                               ? '$_searchCurrent/$_searchTotal'
@@ -588,6 +588,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                       // 区分大小写（对应搜索选项）
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 36,
+                        ),
                         icon: const Icon(Icons.text_fields, size: 20),
                         isSelected: _searchCaseSensitive,
                         tooltip: 'case_sensitive'.getString(context),
@@ -597,6 +603,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                       // 正则（对应搜索选项）
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 36,
+                        ),
                         icon: const Icon(Icons.code, size: 20),
                         isSelected: _searchRegex,
                         tooltip: 'regex'.getString(context),
@@ -605,18 +617,36 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
                       ),
                       // 上一个
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 36,
+                        ),
                         icon: const Icon(Icons.keyboard_arrow_up),
                         tooltip: 'previous'.getString(context),
                         onPressed: _searchTotal > 0 ? _prevMatch : null,
                       ),
                       // 下一个
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 36,
+                        ),
                         icon: const Icon(Icons.keyboard_arrow_down),
                         tooltip: 'next'.getString(context),
                         onPressed: _searchTotal > 0 ? _nextMatch : null,
                       ),
                       // 关闭搜索栏
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 36,
+                        ),
                         icon: const Icon(Icons.close),
                         tooltip: 'close'.getString(context),
                         onPressed: _toggleSearch,

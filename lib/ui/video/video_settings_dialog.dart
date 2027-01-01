@@ -48,7 +48,7 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
         style: TextStyle(fontSize: 18, color: titleColor),
       ),
       content: SizedBox(
-        width: 360,
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -101,14 +101,18 @@ class _VideoSettingsDialogState extends State<VideoSettingsDialog> {
               ListTile(
                 title: Text('video_seek_step'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.videoSeekStepSummary((_config.seekStepMs / 1000).toStringAsFixed(1),),
+                  I18nFmt.videoSeekStepSummary(
+                    (_config.seekStepMs / 1000).toStringAsFixed(1),
+                  ),
                 ),
                 onTap: _pickSeekStep,
               ),
               ListTile(
                 title: Text('press_speed'.getString(context)),
                 subtitle: Text(
-                  I18nFmt.pressSpeedSummary(_config.longPressSpeedValue.toStringAsFixed(1),),
+                  I18nFmt.pressSpeedSummary(
+                    _config.longPressSpeedValue.toStringAsFixed(1),
+                  ),
                 ),
                 onTap: _pickLongPressSpeed,
               ),

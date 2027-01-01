@@ -184,16 +184,17 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
         .setMaxValue(5)
         .setValue(AppConfig.instance.keyboardRows)
         .show((value) {
-      if (!mounted) return;
-      setState(() => AppConfig.instance.keyboardRows = value);
-    });
+          if (!mounted) return;
+          setState(() => AppConfig.instance.keyboardRows = value);
+        });
   }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: MediaQuery.of(context).size.width,
         height: MediaQuery.of(context).size.height * 0.9,
         child: Column(
           children: [

@@ -516,11 +516,10 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
             // 对应原项目 onQueryTextSubmit 返回 false（不做额外操作）
           },
         ),
-        // 清除按钮放在 TextField 内部；其余书源管理按钮与上游一致仍保留。
-        actions: [
-          ..._buildCheckControlActions(context),
-          ...buildManageActions(context, state, ref),
-        ],
+        // 搜索态只保留返回与输入框内清除按钮：375dp 下若同时挂
+        // 排序/分组/更多/校验按钮，输入框只剩约 87dp（3~4 字）。
+        // 退出搜索后这些按钮在常规 AppBar 中全部恢复。
+        actions: const [],
       );
     } else {
       // 正常模式 AppBar

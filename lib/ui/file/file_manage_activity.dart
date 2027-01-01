@@ -12,6 +12,7 @@
 /// / delete_selected / unselect_all_short_format），不新增语言资源。
 library;
 
+import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -219,7 +220,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: AppToast.constrainedMessage(message)));
   }
 
   @override
@@ -395,6 +396,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                               value: 'compress',
                               child: Text(AppI18n.t('compress')),
                             ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(AppI18n.t('delete_selected')),
+                            ),
                             if (_selectedPaths.length == 1) ...[
                               if (_selectedImportableFile != null)
                                 PopupMenuItem(
@@ -437,27 +442,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                               ? null
                               : () => _toggleSelectAll(selectable, allSelected),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.copy_outlined),
-                          tooltip: AppI18n.t('copy'),
-                          onPressed: _selectedPaths.isEmpty
-                              ? null
-                              : () => _copySelection(cut: false),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.content_cut_outlined),
-                          tooltip: AppI18n.t('cut'),
-                          onPressed: _selectedPaths.isEmpty
-                              ? null
-                              : () => _copySelection(cut: true),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.folder_zip_outlined),
-                          tooltip: AppI18n.t('compress'),
-                          onPressed: _selectedPaths.isEmpty
-                              ? null
-                              : _compressSelection,
-                        ),
+                        // 复制/剪切/压缩收进「更多」，窄屏下避免 6 个操作挤爆 AppBar
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: AppI18n.t('delete_selected'),
@@ -696,13 +681,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     switch (action) {
       case 'copy':
       case 'cut':
-        setState(() {
-          _clipboardPaths = paths;
-          _clipboardCut = action == 'cut';
-        });
-        _showSnack(AppI18n.t('copy_success'));
+        _copySelection(cut: action == 'cut');
       case 'compress':
         await _compressSelection();
+      case 'delete':
+        await _deleteSelection();
       case 'rename':
         if (paths.length == 1) {
           await _showRenameDialog(File(paths.single));
@@ -752,24 +735,26 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     final controller = TextEditingController(text: _getFileName(file));
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('rename')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+      builder: (ctx) => KeyboardSafeDialog(
+        child: AlertDialog(
+          title: Text(AppI18n.t('rename')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
+            onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+              child: Text(AppI18n.t('rename')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: Text(AppI18n.t('rename')),
-          ),
-        ],
       ),
     );
     controller.dispose();
@@ -847,24 +832,26 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('draw')),
-        content: Text(
-          '${AppI18n.t('del_msg')}\n'
-          '${I18nFmt.selectedCountItems('$count')}',
+      builder: (ctx) => KeyboardSafeDialog(
+        child: AlertDialog(
+          title: Text(AppI18n.t('draw')),
+          content: Text(
+            '${AppI18n.t('del_msg')}\n'
+            '${I18nFmt.selectedCountItems('$count')}',
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('delete_confirm_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(AppI18n.t('no')),
+            ),
+            TextButton(
+              key: const ValueKey('delete_confirm_yes'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(AppI18n.t('yes')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            key: const ValueKey('delete_confirm_cancel'),
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(AppI18n.t('no')),
-          ),
-          TextButton(
-            key: const ValueKey('delete_confirm_yes'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(AppI18n.t('yes')),
-          ),
-        ],
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -908,24 +895,26 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('create_file')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+      builder: (ctx) => KeyboardSafeDialog(
+        child: AlertDialog(
+          title: Text(AppI18n.t('create_file')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(hintText: AppI18n.t('file_name_hint')),
+            onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+              child: Text(AppI18n.t('create')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: Text(AppI18n.t('create')),
-          ),
-        ],
       ),
     );
     controller.dispose();
@@ -965,24 +954,28 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     final controller = TextEditingController(text: 'archive');
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('compress')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: AppI18n.t('archive_name_hint')),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+      builder: (ctx) => KeyboardSafeDialog(
+        child: AlertDialog(
+          title: Text(AppI18n.t('compress')),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: AppI18n.t('archive_name_hint'),
+            ),
+            onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+              child: Text(AppI18n.t('create')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: Text(AppI18n.t('create')),
-          ),
-        ],
       ),
     );
     controller.dispose();
@@ -1000,28 +993,32 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     _folderNameController.clear();
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(AppI18n.t('create_folder')),
-        content: TextField(
-          key: const ValueKey('create_folder_name_field'),
-          controller: _folderNameController,
-          autofocus: true,
-          decoration: InputDecoration(hintText: AppI18n.t('folder_name_hint')),
-          onSubmitted: (value) => Navigator.of(ctx).pop(value.trim()),
+      builder: (ctx) => KeyboardSafeDialog(
+        child: AlertDialog(
+          title: Text(AppI18n.t('create_folder')),
+          content: TextField(
+            key: const ValueKey('create_folder_name_field'),
+            controller: _folderNameController,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: AppI18n.t('folder_name_hint'),
+            ),
+            onSubmitted: (value) => Navigator.of(ctx).pop(value.trim()),
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('create_folder_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(AppI18n.t('cancel')),
+            ),
+            TextButton(
+              key: const ValueKey('create_folder_confirm'),
+              onPressed: () =>
+                  Navigator.of(ctx).pop(_folderNameController.text.trim()),
+              child: Text(AppI18n.t('create')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            key: const ValueKey('create_folder_cancel'),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(AppI18n.t('cancel')),
-          ),
-          TextButton(
-            key: const ValueKey('create_folder_confirm'),
-            onPressed: () =>
-                Navigator.of(ctx).pop(_folderNameController.text.trim()),
-            child: Text(AppI18n.t('create')),
-          ),
-        ],
       ),
     );
     if (name == null || !mounted) return;

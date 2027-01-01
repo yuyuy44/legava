@@ -26,7 +26,7 @@ Future<Set<String>?> showRestoreContentSelectionDialog(
             Text('backup_content_summary'.getString(ctx)),
             const SizedBox(height: 8),
             SizedBox(
-              width: 360,
+              width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

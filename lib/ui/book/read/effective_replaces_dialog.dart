@@ -197,8 +197,9 @@ class _EffectiveReplacesDialogState
   Widget build(BuildContext context) {
     // 对应原项目 setLayout(0.9f, WRAP_CONTENT) - 宽度 90%，高度自适应
     return Dialog(
+      insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
+        width: MediaQuery.of(context).size.width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

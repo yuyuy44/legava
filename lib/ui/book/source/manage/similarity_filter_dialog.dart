@@ -106,7 +106,7 @@ class _SimilarityFilterDialogState
     return AlertDialog(
       title: Text('source_similarity_filter'.getString(context)),
       content: SizedBox(
-        width: 560,
+        width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
