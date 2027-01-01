@@ -7,6 +7,9 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/services.dart' show MethodChannel;
 
 import 'package:legava/constants/app_log.dart';
 import 'package:legava/data/app_database.dart';
@@ -28,8 +31,24 @@ class AutoTaskScheduler {
   /// 执行回调（由 AutoTaskRunner 注册；返回执行结果摘要）
   Future<void> Function(List<AutoTaskRule> rules)? onRunBatch;
 
+  /// iOS BGTaskScheduler 桥接（后台精确触发不可用时的兜底调度）
+  static const MethodChannel _bgChannel = MethodChannel(
+    'legava/background_auto_task',
+  );
+  bool _bgHandlerRegistered = false;
+
   /// 启动调度（对应上游 AutoTaskService.onCreate → refresh）
   void start() {
+    if (!_bgHandlerRegistered) {
+      _bgHandlerRegistered = true;
+      _bgChannel.setMethodCallHandler((call) async {
+        if (call.method == 'runDueAutoTasks') {
+          await _runDueBatch();
+          return true;
+        }
+        return null;
+      });
+    }
     refresh();
   }
 
@@ -37,6 +56,35 @@ class AutoTaskScheduler {
   void stop() {
     _timer?.cancel();
     _timer = null;
+    if (Platform.isIOS) {
+      unawaited(_bgChannel.invokeMethod<bool>('cancel'));
+    }
+  }
+
+  /// 向 iOS 注册后台处理任务（系统自行选择执行时机，不保证准点）
+  Future<void> _scheduleIosBackground() async {
+    if (!Platform.isIOS || !AppConfig.instance.autoTaskServiceEnable) return;
+    try {
+      final rules = await appDb.autoTaskDao.all;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final nextAt = AutoTaskSchedulePolicy.nextDueAt(
+        rules,
+        now,
+        isEnabled: (r) => r.enable,
+        cronOf: (r) => r.cron,
+        lastRunAtOf: (r) => r.lastRunAt,
+      );
+      if (nextAt == null) {
+        await _bgChannel.invokeMethod<bool>('cancel');
+        return;
+      }
+      final delaySeconds = ((nextAt - now) / 1000)
+          .clamp(60.0, 86400.0)
+          .toDouble();
+      await _bgChannel.invokeMethod<bool>('schedule', delaySeconds);
+    } catch (e) {
+      AppLog().put('注册 iOS 后台任务失败', error: e);
+    }
   }
 
   /// 重新计算下次触发并排程（对应上游 AutoTaskScheduler.refresh）
@@ -50,6 +98,7 @@ class AutoTaskScheduler {
     _timer?.cancel();
     _timer = null;
     unawaited(_scheduleNext());
+    unawaited(_scheduleIosBackground());
   }
 
   Future<void> _scheduleNext() async {

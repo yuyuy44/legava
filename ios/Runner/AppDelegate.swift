@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import AVFAudio
 import UserNotifications
+import BackgroundTasks
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -9,6 +10,9 @@ import UserNotifications
   private var pendingFiles: [String] = []
   private var seenIncomingFiles: Set<String> = []
   private var fileOpenChannel: FlutterMethodChannel?
+  private var backgroundTaskChannel: FlutterMethodChannel?
+  private let bgProcessingId = "xy.legava.reader.autotask"
+  private let bgRefreshId = "xy.legava.reader.autotask.refresh"
 
   override func application(
     _ application: UIApplication,
@@ -23,6 +27,10 @@ import UserNotifications
     // 此时通道尚未建立，handleIncomingFile 会把它存进 pendingFiles。
     if let url = launchOptions?[.url] as? URL, url.isFileURL {
       _ = handleIncomingFile(url)
+    }
+    // BGTaskScheduler 必须在 didFinishLaunching 结束前注册
+    if #available(iOS 13.0, *) {
+      registerBackgroundTasks()
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -98,6 +106,55 @@ import UserNotifications
     fileOpenChannel?.invokeMethod("onFilesAvailable", arguments: nil)
   }
 
+  /// 注册 iOS 后台自动任务（对应上游 AutoTaskJobService）
+  @available(iOS 13.0, *)
+  private func registerBackgroundTasks() {
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: bgProcessingId, using: nil) { task in
+      self.handleBackgroundAutoTask(task)
+    }
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: bgRefreshId, using: nil) { task in
+      self.handleBackgroundAutoTask(task)
+    }
+  }
+
+  @available(iOS 13.0, *)
+  private func handleBackgroundAutoTask(_ task: BGTask) {
+    task.expirationHandler = {
+      task.setTaskCompleted(success: false)
+    }
+    // 系统不保证精确触发，执行后继续排下一次
+    scheduleBackgroundAutoTask(delaySeconds: 900)
+    backgroundTaskChannel?.invokeMethod("runDueAutoTasks", arguments: nil) { response in
+      task.setTaskCompleted(success: response != nil)
+    }
+  }
+
+  @available(iOS 13.0, *)
+  private func scheduleBackgroundAutoTask(delaySeconds: TimeInterval = 900) {
+    let request = BGProcessingTaskRequest(identifier: bgProcessingId)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: max(60, delaySeconds))
+    request.requiresNetworkConnectivity = true
+    request.requiresExternalPower = false
+    do {
+      try BGTaskScheduler.shared.submit(request)
+    } catch {
+      // 模拟器或未在后台时常提交失败，忽略即可（前台 Timer 仍有效）
+    }
+  }
+
+  @available(iOS 13.0, *)
+  private func cancelBackgroundAutoTask() {
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: bgProcessingId)
+    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: bgRefreshId)
+  }
+
+  override func applicationDidEnterBackground(_ application: UIApplication) {
+    super.applicationDidEnterBackground(application)
+    if #available(iOS 13.0, *) {
+      scheduleBackgroundAutoTask()
+    }
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
@@ -154,6 +211,32 @@ import UserNotifications
           let files = self?.pendingFiles ?? []
           self?.pendingFiles.removeAll()
           result(files)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+
+    // 自动任务后台调度桥接
+    if let bgRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "LegavaBackgroundAutoTask") {
+      let bgChannel = FlutterMethodChannel(
+        name: "legava/background_auto_task",
+        binaryMessenger: bgRegistrar.messenger()
+      )
+      backgroundTaskChannel = bgChannel
+      bgChannel.setMethodCallHandler { [weak self] call, result in
+        guard #available(iOS 13.0, *) else {
+          result(nil)
+          return
+        }
+        switch call.method {
+        case "schedule":
+          let delay = (call.arguments as? NSNumber)?.doubleValue ?? 900
+          self?.scheduleBackgroundAutoTask(delaySeconds: delay)
+          result(true)
+        case "cancel":
+          self?.cancelBackgroundAutoTask()
+          result(true)
         default:
           result(FlutterMethodNotImplemented)
         }

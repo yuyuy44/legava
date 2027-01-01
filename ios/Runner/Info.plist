@@ -117,6 +117,15 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<!-- 自动任务后台批处理（BGTaskScheduler） -->
+		<string>processing</string>
+		<string>fetch</string>
+	</array>
+	<!-- BGTaskScheduler 允许的后台任务标识（须与 AppDelegate.swift 一致） -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>xy.legava.reader.autotask</string>
+		<string>xy.legava.reader.autotask.refresh</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
