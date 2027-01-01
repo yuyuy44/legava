@@ -3519,5 +3519,6 @@
   "audio_cache_folder_title": "音频缓存目录",
   "audio_cache_folder_summary": "选择境外音频缓存位置，三端通用",
   "audio_cache_folder_default": "使用应用内部默认目录",
-  "ios_files_app_hint": "iOS 可在「文件」App →「我的 iPhone」→「新阅」→「legava」中放入书籍"
+  "ios_files_app_hint": "iOS 若「文件」App 看不到应用目录（TrollStore 侧载常见），可用「从系统导入」选取任意文件，或选中后「导出到文件」保存",
+  "export_to_files": "导出到文件"
 }

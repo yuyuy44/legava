@@ -3519,5 +3519,6 @@
   "audio_cache_folder_title": "Thư mục đệm âm thanh",
   "audio_cache_folder_summary": "Chọn vị trí đệm âm thanh ngoài (dùng cho mọi nền tảng)",
   "audio_cache_folder_default": "Dùng thư mục mặc định trong ứng dụng",
-  "ios_files_app_hint": "Trên iOS, đặt sách vào Files → My iPhone → 新阅 → legava"
+  "ios_files_app_hint": "Nếu không thấy thư mục ứng dụng trong Files iOS (thường gặp với TrollStore), hãy dùng \"Nhập từ hệ thống\" hoặc \"Xuất sang Files\"",
+  "export_to_files": "Xuất sang Files"
 }

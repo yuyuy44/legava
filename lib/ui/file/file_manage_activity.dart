@@ -23,12 +23,13 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:file_drop/file_selector.dart';
+import 'package:file_drop/file_selector.dart' hide XFile;
 import 'package:file_drop/desktop_drop.dart' show DropTarget, DropDetails;
 import 'package:legava/ui/widget/mouse_drag_scroll.dart';
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/convert_extensions.dart';
 import 'package:open_file/open_file.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../constants/app_log.dart';
 import '../association/shared_files_activity.dart'
@@ -402,6 +403,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
                               value: 'delete',
                               child: Text(AppI18n.t('delete_selected')),
                             ),
+                            PopupMenuItem(
+                              value: 'export_to_files',
+                              child: Text(AppI18n.t('export_to_files')),
+                            ),
                             if (_selectedPaths.length == 1) ...[
                               if (_selectedImportableFile != null)
                                 PopupMenuItem(
@@ -726,6 +731,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         if (paths.length == 1) {
           await _openFile(File(paths.single));
         }
+      case 'export_to_files':
+        await _exportSelectionToFiles(paths);
       case 'import':
         final file = _selectedImportableFile;
         if (file != null) {
@@ -1045,6 +1052,20 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   }
 
   /// 打开文件（对应原项目 Line 178-184）
+  /// 通过系统分享面板导出文件（iOS 上可「存储到文件」，不依赖
+  /// UIFileSharingEnabled / TrollStore 的「我的 iPhone」文件共享注册）
+  Future<void> _exportSelectionToFiles(List<String> paths) async {
+    if (paths.isEmpty) return;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(files: [for (final p in paths) XFile(p)]),
+      );
+    } catch (e) {
+      AppLog().put('导出文件失败', error: e);
+      if (mounted) _showSnack(e.toString());
+    }
+  }
+
   Future<void> _openFile(FileSystemEntity file) async {
     if (file is! File) return;
 

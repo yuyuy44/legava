@@ -27,5 +27,11 @@ void main() {
     expect(empty.contains("AppI18n.t('ios_files_app_hint')"), isTrue);
     final zh = File('assets/i18n/zh.json').readAsStringSync();
     expect(zh.contains('"ios_files_app_hint"'), isTrue);
+    expect(zh.contains('TrollStore'), isTrue);
+    final manage = File('lib/ui/file/file_manage_activity.dart')
+        .readAsStringSync();
+    expect(manage.contains("value: 'export_to_files'"), isTrue);
+    expect(manage.contains('ShareParams(files:'), isTrue);
+    expect(zh.contains('"export_to_files"'), isTrue);
   });
 }

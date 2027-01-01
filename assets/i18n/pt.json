@@ -3519,5 +3519,6 @@
   "audio_cache_folder_title": "Pasta de cache de áudio",
   "audio_cache_folder_summary": "Escolha um local externo para cache de áudio (todas as plataformas)",
   "audio_cache_folder_default": "Usar a pasta interna padrão",
-  "ios_files_app_hint": "No iOS, coloque livros em Arquivos → Meu iPhone → 新阅 → legava"
+  "ios_files_app_hint": "Se a pasta do app não aparecer no Arquivos do iOS (comum no TrollStore), use \"Importar do sistema\" ou \"Exportar para Arquivos\"",
+  "export_to_files": "Exportar para Arquivos"
 }
