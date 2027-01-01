@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legava/utils/app_paths.dart';
 
 void main() {
   test('启动迁移显式创建根目录与 import 子目录', () {

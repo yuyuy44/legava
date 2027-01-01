@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -298,7 +299,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     );
 
     return PopScope(
-      canPop: false,
+      canPop: allowIosSystemBack(false),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           // 结束听书（对应上游 AudioPlayActivity END_READ）

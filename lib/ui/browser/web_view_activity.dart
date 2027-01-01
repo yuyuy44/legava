@@ -5,6 +5,7 @@
 /// 对应原项目: io.legado.app.ui.browser.WebViewActivity
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/helpers/ui/system_ui_mode.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
@@ -454,7 +455,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   Widget build(BuildContext context) {
     // 使用 PopScope 处理返回键（对应原项目 onBackPressedDispatcher）
     return PopScope(
-      canPop: false,
+      canPop: allowIosSystemBack(false),
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         await _handleBackButton();

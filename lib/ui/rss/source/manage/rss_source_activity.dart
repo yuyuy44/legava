@@ -1,6 +1,7 @@
 /// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localization/flutter_localization.dart';
@@ -236,7 +237,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
         Theme.of(context).appBarTheme.foregroundColor ??
         Theme.of(context).colorScheme.onSurface;
     return PopScope(
-      canPop: !_isSearching && _filterKey.isEmpty,
+      canPop: allowIosSystemBack(!_isSearching && _filterKey.isEmpty),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         // 返回键逐层退出：先关搜索，再清分组过滤，最后才退出页面。

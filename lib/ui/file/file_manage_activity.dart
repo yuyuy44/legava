@@ -12,6 +12,7 @@
 /// / delete_selected / unselect_all_short_format），不新增语言资源。
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
@@ -256,7 +257,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     return DropTarget(
       onDrop: _handleDrop,
       child: PopScope(
-        canPop: !isInSubDir && !_isSelectionMode,
+        canPop: allowIosSystemBack(!isInSubDir && !_isSelectionMode),
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_isSelectionMode) {

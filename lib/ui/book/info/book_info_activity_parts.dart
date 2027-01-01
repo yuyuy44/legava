@@ -64,7 +64,7 @@ Future<void> _showUploadingDialogImpl(BuildContext context) async {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => PopScope(
-        canPop: false,
+        canPop: allowIosSystemBack(false),
         child: Center(
           child: Card(
             child: Padding(
@@ -327,9 +327,7 @@ Future<void> _showUnsupportedFileDialogImpl(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text('draw'.getString(context)),
-      content: Text(
-        I18nFmt.unsupportedFileTypeWithName(webFile.name),
-      ),
+      content: Text(I18nFmt.unsupportedFileTypeWithName(webFile.name)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
@@ -346,7 +344,9 @@ Future<void> _showUnsupportedFileDialogImpl(
                     final result = await OpenFile.open(filePath);
                     if (!state.mounted) return;
                     if (result.type != ResultType.done) {
-                      AppToast.showMessage(I18nFmt.openFailedWithArg(result.message,),);
+                      AppToast.showMessage(
+                        I18nFmt.openFailedWithArg(result.message),
+                      );
                     }
                   },
                 );
@@ -504,9 +504,8 @@ Future<void> _confirmDeleteImpl({
         // 对应原项目 BookInfoActivity.kt:611-612 setResult(RESULT_OK); finish()
         // 传递 true 让调用方（书架）刷新
         Navigator.pop(state.context, true);
-        ScaffoldMessenger.of(
-          state.context,
-        ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
+        ScaffoldMessenger.of(state.context)
+            .showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
       }
     }
   } else {
@@ -519,9 +518,8 @@ Future<void> _confirmDeleteImpl({
     if (state.mounted) {
       // 对应原项目 setResult(RESULT_OK); finish()
       Navigator.pop(state.context, true);
-      ScaffoldMessenger.of(
-        state.context,
-      ).showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
+      ScaffoldMessenger.of(state.context)
+          .showSnackBar(SnackBar(content: Text(AppI18n.t('deleted'))));
     }
   }
 }

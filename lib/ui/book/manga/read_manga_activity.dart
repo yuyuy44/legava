@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/helpers/ui/system_ui_mode.dart';
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
@@ -434,7 +435,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
     return PopScope(
-      canPop: false,
+      canPop: allowIosSystemBack(false),
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         await _handleBackPress();

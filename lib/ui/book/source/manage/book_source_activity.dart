@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -310,7 +311,7 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
 
     // 使用 PopScope 拦截返回键（对应原项目 finish Line 765-771）
     return PopScope(
-      canPop: !_showSearchBar,
+      canPop: allowIosSystemBack(!_showSearchBar),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         // 搜索状态下按返回清空搜索（对应原项目 searchView.setQuery("", true)）

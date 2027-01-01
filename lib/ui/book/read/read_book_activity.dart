@@ -1,5 +1,7 @@
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+
 import '../../../helpers/ui/system_ui_style.dart';
 
 import 'package:legava/generated/i18n_keys.dart';
@@ -520,6 +522,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (_isAutoPage) return false;
     // 模拟阅读中，不能直接退出
     if (_isSimulatedReading) return false;
+    // iOS 习惯：全文搜索 / 菜单态允许系统边缘右滑直接返回页面；
+    // Android 仍逐级收起搜索与菜单。朗读/自动翻页/加入书架确认等其他分支
+    // 保持拦截，避免中断播放或丢状态。
+    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
+    if (isIOS && (_isShowingSearchResult || _showMenu)) return true;
     // 全文搜索模式，不能直接退出
     if (_isShowingSearchResult) return false;
     // 菜单可见，不能直接退出（先关闭菜单）

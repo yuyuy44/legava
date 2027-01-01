@@ -1,6 +1,8 @@
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -60,6 +62,7 @@ import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
 import 'book_info_view_model.dart';
 import 'edit/book_info_edit_activity.dart'; // BookInfoEditActivity
+
 import 'package:legava/utils/app_toast.dart';
 
 part 'book_info_activity_parts.dart';
@@ -146,33 +149,27 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     // 书源脚本请求刷新书籍详情（对应BookInfoActivity 监听 REFRESH_BOOK_INFO）
     // 事件携带 sourceKey；为避免别的书源脚本误刷本页面，键不匹配时忽略。
     // 空键（取不到 source key 的旧脚本）按「刷新当前书」处理。
-    _refreshBookInfoSubscription = observeEvent(
-      EventBus.refreshBookInfo,
-      (data) {
-        final book = ref.read(bookInfoViewModelProvider).book;
-        if (book == null || !mounted) return;
-        final key = data is String ? data.trim() : '';
-        if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
-          return;
-        }
-        unawaited(
-          ref.read(bookInfoViewModelProvider.notifier).refreshBook(book),
-        );
-      },
-    );
+    _refreshBookInfoSubscription = observeEvent(EventBus.refreshBookInfo, (
+      data,
+    ) {
+      final book = ref.read(bookInfoViewModelProvider).book;
+      if (book == null || !mounted) return;
+      final key = data is String ? data.trim() : '';
+      if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
+        return;
+      }
+      unawaited(ref.read(bookInfoViewModelProvider.notifier).refreshBook(book));
+    });
 
-    _refreshTocSubscription = observeEvent(
-      EventBus.refreshBookToc,
-      (data) {
-        final book = ref.read(bookInfoViewModelProvider).book;
-        if (book == null || !mounted) return;
-        final key = data is String ? data.trim() : '';
-        if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
-          return;
-        }
-        unawaited(ref.read(bookInfoViewModelProvider.notifier).refreshToc());
-      },
-    );
+    _refreshTocSubscription = observeEvent(EventBus.refreshBookToc, (data) {
+      final book = ref.read(bookInfoViewModelProvider).book;
+      if (book == null || !mounted) return;
+      final key = data is String ? data.trim() : '';
+      if (key.isNotEmpty && book.origin.isNotEmpty && key != book.origin) {
+        return;
+      }
+      unawaited(ref.read(bookInfoViewModelProvider.notifier).refreshToc());
+    });
   }
 
   @override
@@ -526,7 +523,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                     ),
                                   ),
                                   child: _buildInfoRow(
-                                    I18nFmt.authorShow(book.author,),
+                                    I18nFmt.authorShow(book.author),
                                     Icons.person_outline,
                                     summaryColor,
                                   ),
@@ -538,7 +535,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                   onTap: () =>
                                       _editSource(book, state.bookSource),
                                   child: _buildInfoRowWithAction(
-                                    I18nFmt.originShow(book.originName,),
+                                    I18nFmt.originShow(book.originName),
                                     'change_origin'.getString(context),
                                     onTap: () => _changeSource(book),
                                     icon: Icons.language,
@@ -550,14 +547,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 const SizedBox(height: 3),
                                 // 最新章节（tvLasted，格式"最新：xxx"，图标 ic_book_last）
                                 _buildInfoRow(
-                                  I18nFmt.lastedShow(book.latestChapterTitle ?? '',),
+                                  I18nFmt.lastedShow(
+                                    book.latestChapterTitle ?? '',
+                                  ),
                                   Icons.bookmark,
                                   summaryColor,
                                 ),
                                 const SizedBox(height: 3),
                                 // 分组 + 换组按钮（tvGroup + tvChangeGroup，图标 ic_groups）
                                 _buildInfoRowWithAction(
-                                  I18nFmt.groupS(_getGroupLabel(state),),
+                                  I18nFmt.groupS(_getGroupLabel(state)),
                                   'change_group'.getString(context),
                                   onTap: () => _changeGroup(book),
                                   icon: Icons.group,
@@ -576,11 +575,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 if (!book.isWebFile)
                                   _buildInfoRowWithAction(
                                     // 2026/07/31：目录信息支持显示阅读进度 (x/y)
-                                    I18nFmt.tocS(state.isTocLoading
+                                    I18nFmt.tocS(
+                                      state.isTocLoading
                                           ? 'loading'.getString(context)
                                           : state.chapterList.isEmpty
                                           ? 'error_load_toc'.getString(context)
-                                          : _tocDisplayText(book, state),),
+                                          : _tocDisplayText(book, state),
+                                    ),
                                     'view_toc'.getString(context),
                                     onTap: () => _viewToc(),
                                     icon: Icons.folder_open,
@@ -761,11 +762,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       // 长按封面查看大图（ivCover.setOnLongClickListener → PhotoDialog）
                       final coverUrl = book.getDisplayCover();
                       if (coverUrl != null && coverUrl.isNotEmpty) {
-                        _showCoverPreviewImpl(
-                          context,
-                          coverUrl,
-                          book.origin,
-                        );
+                        _showCoverPreviewImpl(context, coverUrl, book.origin);
                       }
                     },
                     child: Container(
@@ -1182,9 +1179,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   ) async {
     if (await _handledBySource(event, book, result: keyword)) return;
     if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SearchScreen(query: keyword)),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => SearchScreen(query: keyword)));
   }
 
   /// 书源是否已经接管该点击动作（返回 true 时调用方跳过默认行为）
@@ -1210,7 +1206,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         final webDav = AppWebDav().defaultBookWebDav;
         var remoteExists = false;
         if (webDav != null) {
-          final remoteBooks = await webDav.getRemoteBookList(webDav.rootBookUrl);
+          final remoteBooks = await webDav.getRemoteBookList(
+            webDav.rootBookUrl,
+          );
           final fileName = book.isArchive ? book.archiveName : book.originName;
           remoteExists = findExactRemoteBook(remoteBooks, fileName) != null;
         }
@@ -1290,7 +1288,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         book.setSplitLongChapter(newSplit);
         unawaited(notifier.loadBookInfo(book, canReName: false));
         if (!newSplit) {
-          AppToast.showMessage('close_split_long_chapter_tip'.getString(context));
+          AppToast.showMessage(
+            'close_split_long_chapter_tip'.getString(context),
+          );
         }
         setState(() {});
         break;
@@ -1334,9 +1334,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         );
     if (!mounted) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AutoTaskEditPage(task: task),
-      ),
+      MaterialPageRoute<void>(builder: (_) => AutoTaskEditPage(task: task)),
     );
   }
 
@@ -1803,10 +1801,8 @@ class _IntroOverflowProbeState extends State<_IntroOverflowProbe> {
   bool _estimate(BuildContext context, double maxWidth) {
     if (!widget.isPlain) return widget.text.length > 100;
     if (!maxWidth.isFinite || maxWidth <= 0) return false;
-    final style = DefaultTextStyle.of(context).style.copyWith(
-      fontSize: 14,
-      height: 1.6,
-    );
+    final style = DefaultTextStyle.of(context).style
+        .copyWith(fontSize: 14, height: 1.6);
     final painter = TextPainter(
       text: TextSpan(text: widget.text, style: style),
       maxLines: 3,

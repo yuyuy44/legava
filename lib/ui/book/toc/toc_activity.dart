@@ -1,4 +1,6 @@
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -61,10 +63,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
     final query = _searchController.text.trim();
     if (query.isEmpty) return null;
     final total = tocState.book?.totalChapterNum ?? tocState.chapterList.length;
-    return I18nFmt.tocSearchMatchCount(
-      tocState.chapterList.length,
-      total,
-    );
+    return I18nFmt.tocSearchMatchCount(tocState.chapterList.length, total);
   }
 
   @override
@@ -471,7 +470,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
         context: context,
         barrierDismissible: false,
         builder: (context) => PopScope(
-          canPop: false,
+          canPop: allowIosSystemBack(false),
           child: Dialog(
             child: Padding(
               padding: const EdgeInsets.all(20),

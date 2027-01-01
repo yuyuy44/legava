@@ -1,6 +1,8 @@
 /// RSS 阅读主页面 - 对应原项目的 ReadRssActivity.kt
 library;
 
+import 'package:legava/helpers/ui/ios_back_gesture.dart';
+
 import 'dart:async';
 
 import '../../../helpers/http/unified_http.dart';
@@ -240,7 +242,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       enabled: true,
       child: PopScope(
         // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
-        canPop: false,
+        canPop: allowIosSystemBack(false),
         onPopInvokedWithResult: (didPop, result) async {
           if (didPop) return;
           // 提前捕获 Navigator，避免异步安全问题
