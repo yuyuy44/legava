@@ -95,50 +95,27 @@ Future<void> _showRemoveGroupDialogImpl({
 }
 
 /// 显示删除确认对话框（对应原项目 delSourceDialog，批量删除选中）
-Future<bool> _showDeleteConfirmDialogImpl({required BuildContext context}) async {
-  return (await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('draw'.getString(context)),
-          content: Text('sure_del'.getString(context)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('no'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('yes'.getString(context)),
-            ),
-          ],
-        ),
-      )) ??
-      false;
-}
+Future<bool> _showDeleteConfirmDialogImpl({required BuildContext context}) =>
+    showAdaptiveConfirm(
+      context: context,
+      title: 'draw'.getString(context),
+      message: 'sure_del'.getString(context),
+      cancelLabel: 'no'.getString(context),
+      confirmLabel: 'yes'.getString(context),
+      destructive: true,
+    );
 
 /// 确认删除单个源（对应原项目 del(source)，带 sourceName 提示）
 Future<bool> _confirmDeleteImpl({
   required BuildContext context,
   required RssSource source,
 }) async {
-  return (await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('draw'.getString(context)),
-          content: Text(
-            '${'sure_del'.getString(context)}\n${source.sourceName}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('no'.getString(context)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('yes'.getString(context)),
-            ),
-          ],
-        ),
-      )) ??
-      false;
+  return showAdaptiveConfirm(
+    context: context,
+    title: 'draw'.getString(context),
+    message: '${'sure_del'.getString(context)}\n${source.sourceName}',
+    cancelLabel: 'no'.getString(context),
+    confirmLabel: 'yes'.getString(context),
+    destructive: true,
+  );
 }

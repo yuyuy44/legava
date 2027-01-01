@@ -1,5 +1,6 @@
 library;
 
+import 'package:legava/ui/widget/dialog/adaptive_dialog.dart';
 import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
 

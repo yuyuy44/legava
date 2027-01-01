@@ -12,6 +12,7 @@
 /// / delete_selected / unselect_all_short_format），不新增语言资源。
 library;
 
+import 'package:legava/ui/widget/dialog/adaptive_dialog.dart';
 import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/ui/widget/dialog/keyboard_safe_dialog.dart';
 import 'package:legava/generated/i18n_keys.dart';
@@ -855,29 +856,17 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     if (_selectedPaths.isEmpty) return;
     final count = _selectedPaths.length;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAdaptiveConfirm(
       context: context,
-      builder: (ctx) => KeyboardSafeDialog(
-        child: AlertDialog(
-          title: Text(AppI18n.t('draw')),
-          content: Text(
-            '${AppI18n.t('del_msg')}\n'
-            '${I18nFmt.selectedCountItems('$count')}',
-          ),
-          actions: [
-            TextButton(
-              key: const ValueKey('delete_confirm_cancel'),
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(AppI18n.t('no')),
-            ),
-            TextButton(
-              key: const ValueKey('delete_confirm_yes'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(AppI18n.t('yes')),
-            ),
-          ],
-        ),
-      ),
+      title: AppI18n.t('draw'),
+      message:
+          '${AppI18n.t('del_msg')}\n'
+          '${I18nFmt.selectedCountItems('$count')}',
+      cancelLabel: AppI18n.t('no'),
+      confirmLabel: AppI18n.t('yes'),
+      destructive: true,
+      cancelKey: const ValueKey('delete_confirm_cancel'),
+      confirmKey: const ValueKey('delete_confirm_yes'),
     );
     if (confirmed != true || !mounted) return;
 

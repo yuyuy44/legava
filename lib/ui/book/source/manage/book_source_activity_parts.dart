@@ -119,24 +119,13 @@ void _showSourceActionsImpl({
                 Navigator.pop(sheetContext);
                 // 对应原项目 BookSourceActivity.del Line 709-716
                 // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + bookSource.bookSourceName) ... }
-                final confirmed = await showDialog<bool>(
+                final confirmed = await showAdaptiveConfirm(
                   context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text('draw'.getString(context)),
-                    content: Text(
-                      I18nFmt.confirmDeleteWithName(source.bookSourceName),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text('no'.getString(context)),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text('yes'.getString(context)),
-                      ),
-                    ],
-                  ),
+                  title: 'draw'.getString(context),
+                  message: I18nFmt.confirmDeleteWithName(source.bookSourceName),
+                  cancelLabel: 'no'.getString(context),
+                  confirmLabel: 'yes'.getString(context),
+                  destructive: true,
                 );
 
                 if (confirmed == true && context.mounted) {

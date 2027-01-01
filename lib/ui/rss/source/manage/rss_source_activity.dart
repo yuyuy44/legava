@@ -1,6 +1,7 @@
 /// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
+import 'package:legava/ui/widget/dialog/adaptive_dialog.dart';
 import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
 import 'package:material_ui/material_ui.dart';
