@@ -808,13 +808,10 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           value: 'bottom',
           child: Text('selection_to_bottom'.getString(context)),
         ),
+        // 合并「导出/分享」为单一入口，弹窗选择「文件导出」或「口令分享」
         PopupMenuItem(
-          value: 'exportSelection',
-          child: Text('export_selection'.getString(context)),
-        ),
-        PopupMenuItem(
-          value: 'shareSelection',
-          child: Text('share_selected_source'.getString(context)),
+          value: 'exportOrShare',
+          child: Text('export_or_share'.getString(context)),
         ),
         PopupMenuItem(
           value: 'checkSource',
@@ -823,11 +820,6 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
         PopupMenuItem(
           value: 'checkInterval',
           child: Text('check_selected_interval'.getString(context)),
-        ),
-        // 本端增强，放在上游项之后
-        PopupMenuItem(
-          value: 'exportPassphraseSelection',
-          child: Text('export_passphrase'.getString(context)),
         ),
       ],
       onActionSelected: (value) {
@@ -1343,6 +1335,20 @@ class _BookSourceManageScreenState extends ConsumerState<BookSourceManageScreen>
           builder: (_) => SimilarityFilterDialog(initialSources: sources),
         );
         break;
+      case 'exportOrShare':
+        if (!context.mounted) return;
+        final choice = await _showExportShareChoiceDialog(context);
+        if (!context.mounted || choice == null) return;
+        if (choice == 'file') {
+          if (Platform.isAndroid || Platform.isIOS) {
+            await _shareSelection(context, notifier, state);
+          } else {
+            await _exportSelectionToFile(context, notifier, state);
+          }
+        } else if (choice == 'passphrase') {
+          await _exportPassphraseSelection(context, notifier, state);
+        }
+        break;
       case 'exportSelection':
         // 导出选中到文件（对应原项目 menu_export_selection Line 468-483）
         await _exportSelectionToFile(context, notifier, state);
@@ -1633,4 +1639,35 @@ extension _CheckSourceAppBarActions on _BookSourceManageScreenState {
       ),
     ];
   }
+}
+
+/// 导出/分享方式选择：文件导出 / 口令分享
+Future<String?> _showExportShareChoiceDialog(BuildContext context) async {
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('export_or_share'.getString(ctx)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: Text('export_selection'.getString(ctx)),
+            onTap: () => Navigator.of(ctx).pop('file'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.password_outlined),
+            title: Text('export_passphrase'.getString(ctx)),
+            onTap: () => Navigator.of(ctx).pop('passphrase'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text('cancel'.getString(ctx)),
+        ),
+      ],
+    ),
+  );
 }

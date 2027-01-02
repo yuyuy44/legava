@@ -3522,5 +3522,6 @@
   "ios_files_app_hint": "If the app folder is missing in iOS Files (common with TrollStore), use \"Import from system\" to pick any file, or \"Export to Files\" to save",
   "export_to_files": "Export to Files",
   "link_system_folder": "Link system folder",
-  "unlink_system_folder": "Unlink system folder"
+  "unlink_system_folder": "Unlink system folder",
+  "export_or_share": "Export / Share"
 }

@@ -3522,5 +3522,6 @@
   "ios_files_app_hint": "iOS の「ファイル」にアプリフォルダが表示されない場合（TrollStore 等）、「システムから読み込み」または「ファイルへ書き出し」をご利用ください",
   "export_to_files": "「ファイル」へ書き出し",
   "link_system_folder": "システムフォルダーを連携",
-  "unlink_system_folder": "システムフォルダーの連携を解除"
+  "unlink_system_folder": "システムフォルダーの連携を解除",
+  "export_or_share": "書き出し / 共有"
 }

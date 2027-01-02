@@ -3522,5 +3522,6 @@
   "ios_files_app_hint": "iOS 若「文件」App 看不到应用目录（TrollStore 侧载常见），可用「从系统导入」选取任意文件，或选中后「导出到文件」保存",
   "export_to_files": "导出到文件",
   "link_system_folder": "关联系统文件夹",
-  "unlink_system_folder": "取消关联系统文件夹"
+  "unlink_system_folder": "取消关联系统文件夹",
+  "export_or_share": "导出/分享"
 }

@@ -3522,5 +3522,6 @@
   "ios_files_app_hint": "Nếu không thấy thư mục ứng dụng trong Files iOS (thường gặp với TrollStore), hãy dùng \"Nhập từ hệ thống\" hoặc \"Xuất sang Files\"",
   "export_to_files": "Xuất sang Files",
   "link_system_folder": "Liên kết thư mục hệ thống",
-  "unlink_system_folder": "Hủy liên kết thư mục hệ thống"
+  "unlink_system_folder": "Hủy liên kết thư mục hệ thống",
+  "export_or_share": "Xuất / Chia sẻ"
 }
