@@ -311,7 +311,7 @@ if(typeof login=='function'){
         } else if (jsonStr.toLowerCase().startsWith('<js>') &&
             jsonStr.contains('</js>')) {
           const start = 4;
-          final end = jsonStr.lastIndexOf('<');
+          final end = jsonStr.lastIndexOf('</js>');
           if (end > start) {
             jsonStr = evalJS(jsonStr.substring(start, end)).toString();
           }
@@ -360,12 +360,31 @@ if(typeof login=='function'){
   /// 写法（键值用单引号）在书源里很常见；Dart 的 jsonDecode 是严格 JSON，
   /// 直接 FormatException → 请求头整条丢失，站点风控/防盗链随之失效。
   /// 宽松重试与 SourceRule._parseJsonLenient 的处理一致。
+  /// 宽松解析请求头：JSON 对象 / 单引号 JSON / `Key: Value` 行格式；
+  /// 非对象（如 @js: 规则返回裸 UA 字符串）按上游 `GSON.fromJsonObject().getOrNull()`
+  /// 语义静默返回空 Map，不写「执行请求头规则出错」日志。
   static Map<String, dynamic> _decodeHeaderJson(String jsonStr) {
-    try {
-      return jsonDecode(jsonStr) as Map<String, dynamic>;
-    } on FormatException {
-      return jsonDecode(jsonStr.replaceAll("'", '"')) as Map<String, dynamic>;
+    final trimmed = jsonStr.trim();
+    if (trimmed.isEmpty) return const {};
+    for (final candidate in [trimmed, trimmed.replaceAll("'", '"')]) {
+      try {
+        final decoded = jsonDecode(candidate);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {
+        // 继续尝试下一种格式
+      }
     }
+    final lines = const LineSplitter().convert(trimmed);
+    if (lines.isNotEmpty && lines.every((l) => l.contains(':'))) {
+      final map = <String, dynamic>{};
+      for (final line in lines) {
+        final i = line.indexOf(':');
+        if (i <= 0) return const {};
+        map[line.substring(0, i).trim()] = line.substring(i + 1).trim();
+      }
+      return map;
+    }
+    return const {};
   }
 
   /// 获取用于登录的头部信息

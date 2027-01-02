@@ -124,6 +124,7 @@ class TocNotifier extends _$TocNotifier {
       // 1. 加载书籍信息
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           isLoading: false,
           error: AppI18n.t('book_not_found'),
@@ -144,6 +145,7 @@ class TocNotifier extends _$TocNotifier {
       // 5. 初始化标题替换映射（对应原项目 ChapterListAdapter.upDisplayTitles）
       final displayTitleMap = <String, String>{};
 
+      if (!ref.mounted) return;
       state = state.copyWith(
         book: book,
         chapterList: chapterList,
@@ -159,6 +161,7 @@ class TocNotifier extends _$TocNotifier {
       // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false, error: I18nFmt.loadFailedArg(e));
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
@@ -262,6 +265,7 @@ class TocNotifier extends _$TocNotifier {
 
       // 更新状态
       _searchGeneration++;
+      if (!ref.mounted) return;
       state = state.copyWith(
         chapterList: newChapterList,
         cacheFileNames: cacheFileNames,
@@ -274,6 +278,7 @@ class TocNotifier extends _$TocNotifier {
 
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.refreshFailedArg(e),
@@ -311,6 +316,7 @@ class TocNotifier extends _$TocNotifier {
       await _bookDao.updateBook(book: book);
 
       // 5. 更新状态（反转后章节索引已更新，保持当前阅读位置不变）
+      if (!ref.mounted) return;
       state = state.copyWith(
         chapterList: newToc,
         currentChapterIndex: book.durChapterIndex,
@@ -342,6 +348,7 @@ class TocNotifier extends _$TocNotifier {
       await refreshToc();
       return null;
     } catch (e) {
+      if (!ref.mounted) return null;
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.updateTocFailedArg(e),
@@ -484,6 +491,7 @@ class TocNotifier extends _$TocNotifier {
       }
 
       if (generation != _searchGeneration) return;
+      if (!ref.mounted) return;
       state = state.copyWith(
         chapterList: chapterList,
         searchKey: (key == null || key.isEmpty) ? '' : key,
@@ -493,6 +501,7 @@ class TocNotifier extends _$TocNotifier {
       // 更新显示标题
       await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false, error: I18nFmt.searchFailed(e));
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
@@ -515,6 +524,7 @@ class TocNotifier extends _$TocNotifier {
         bookmarkList = await _bookmarkDao.search(book.name, book.author, key);
       }
 
+      if (!ref.mounted) return;
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: I18nFmt.searchFailed(e));
@@ -631,6 +641,7 @@ class TocNotifier extends _$TocNotifier {
 
       // 重新加载书签列表
       final bookmarkList = await _bookmarkDao.getByBook(book.name, book.author);
+      if (!ref.mounted) return;
       state = state.copyWith(bookmarkList: bookmarkList);
     } catch (e) {
       AppLog().put('Toc: 添加书签失败', error: e, toast: true);
@@ -646,6 +657,7 @@ class TocNotifier extends _$TocNotifier {
       await _bookmarkDao.deleteBookmark(bookmark: bookmark);
 
       // 从列表中移除
+      if (!ref.mounted) return;
       state = state.copyWith(
         bookmarkList: state.bookmarkList.where((b) => b.time != time).toList(),
       );

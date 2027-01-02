@@ -4,6 +4,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import '../../data/entities/rss_article.dart';
 import '../../data/entities/rss_source.dart';
 // AppI18n
@@ -31,6 +32,8 @@ class RssParserByRule {
     required String sortUrl,
     required String redirectUrl,
     required String? body,
+    int? responseCode,
+    String? responseMessage,
     required RssSource rssSource,
     RuleData? ruleData,
   }) async {
@@ -40,9 +43,10 @@ class RssParserByRule {
     if (body == null || body.isEmpty) {
       // 对齐原项目 RssParserByRule.kt Line 32-36：
       // NoStackTraceException(error_get_web_content)，不写控制台日志。
-      throw Exception(
-        I18nFmt.errorGetWebContent(sourceUrl),
-      );
+      final detail = (responseCode != null && responseCode != 0)
+          ? ' ($responseCode${responseMessage == null ? '' : ' $responseMessage'})'
+          : '';
+      throw Exception('${I18nFmt.errorGetWebContent(sourceUrl)}$detail');
     }
 
     // 列表源码（state 10）；「≡获取成功:<实际请求地址>」由 Rss.getArticlesAwait 输出，
@@ -236,7 +240,11 @@ class RssParserByRule {
       if (image.isNotEmpty) {
         rssArticle.image = NetworkUtils.getAbsoluteURL(sourceUrl, image);
       }
-      Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.image ?? ''}', print: log);
+      Debug.log(
+        sourceUrl: sourceUrlForLog,
+        msg: '└${rssArticle.image ?? ''}',
+        print: log,
+      );
     } catch (e) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└$e', print: log);
     }
@@ -251,7 +259,11 @@ class RssParserByRule {
       ruleLink,
       isUrl: true,
     );
-    Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.link}', print: log);
+    Debug.log(
+      sourceUrl: sourceUrlForLog,
+      msg: '└${rssArticle.link}',
+      print: log,
+    );
 
     // 对应上游 RssParserByRule.kt:135 `rssArticle.type = type`
     // （图片源/视频源 1/2，正文多页逻辑只对网页源生效）

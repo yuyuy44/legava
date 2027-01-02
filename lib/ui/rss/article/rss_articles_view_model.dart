@@ -7,6 +7,7 @@ import 'package:legava/data/entities/rss_source.dart';
 import 'package:legava/view_models/rss.dart';
 import 'package:legava/models/debug.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
 import 'rss_pagination_state.dart'; // RssPaginationState
 part 'rss_articles_view_model.g.dart';
 
@@ -72,7 +73,6 @@ class RssArticlesState {
 /// 在某个分类翻页时实际加载的是另一个分类的下一页。
 @Riverpod()
 class RssArticlesViewModel extends _$RssArticlesViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -151,12 +151,14 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         key: keyword.isEmpty ? null : keyword,
       );
 
+      if (!ref.mounted) return false;
       if (!_pagination.isActive(request.requestId)) return false;
 
       // 设置排序顺序（后置自减，见 assignArticleOrder 注释）
       order = assignArticleOrder(articles, order);
 
       // 保存到数据库
+      if (!ref.mounted) return false;
       await _appDb.rssArticleDao.insertRssArticle(articleList: articles);
 
       // 如果有下一页规则，清除旧数据
@@ -172,11 +174,13 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
       // 对齐原项目：hasMore 看**实际返回的下一页 URL**，
       // 而不是「源里配没配下一页规则」。配了规则但本次没返回 URL，
       // 就说明真的没有下一页了 —— 此前按规则判断会一直显示可加载。
+      if (!ref.mounted) return false;
       final hasMore = articles.isNotEmpty && (nextUrl?.isNotEmpty ?? false);
 
       if (!_pagination.completeRefresh(request, nextUrl)) return false;
       state = state.copyWith(isLoading: false, hasMore: hasMore);
     } catch (e) {
+      if (!ref.mounted) return false;
       if (!_pagination.failRefresh(request)) return false;
       Debug.log(msg: 'RSS获取内容失败: $e', print: false);
       state = state.copyWith(
@@ -211,6 +215,7 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
         key: keyword.isEmpty ? null : keyword,
       );
 
+      if (!ref.mounted) return false;
       if (!_pagination.isActive(request.requestId)) return false;
 
       final added = await _appendIfNew(articles);
@@ -219,6 +224,7 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
       if (!_pagination.completeNextPage(request, nextUrl)) return false;
       state = state.copyWith(isLoading: false, hasMore: hasMore);
     } catch (e) {
+      if (!ref.mounted) return false;
       if (!_pagination.failNextPage(request)) return false;
       Debug.log(msg: 'RSS加载更多失败: $e', print: false);
       state = state.copyWith(
@@ -255,5 +261,3 @@ class RssArticlesViewModel extends _$RssArticlesViewModel {
     return true;
   }
 }
-
-

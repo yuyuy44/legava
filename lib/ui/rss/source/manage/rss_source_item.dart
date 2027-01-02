@@ -28,7 +28,7 @@ class RssSourceItem extends StatelessWidget {
   final ValueChanged<bool>? onSelectionChanged;
   final VoidCallback? onEdit;
 
-  /// 更多菜单选中项：top / bottom / del
+  /// 更多菜单选中项：debug / top / bottom / del
   final ValueChanged<String>? onMenuSelected;
 
   @override
@@ -111,6 +111,10 @@ class RssSourceItem extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     onSelected: (value) => onMenuSelected?.call(value),
                     itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'debug',
+                        child: Text('debug_source'.getString(context)),
+                      ),
                       PopupMenuItem(
                         value: 'top',
                         child: Text('to_top'.getString(context)),

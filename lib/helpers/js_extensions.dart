@@ -157,7 +157,13 @@ mixin JsExtensions {
     try {
       Map<String, String>? headerMap;
       if (header != null && header.isNotEmpty) {
-        headerMap = jsonDecode(header) as Map<String, String>?;
+        final decoded = jsonDecode(header);
+        if (decoded is Map) {
+          headerMap = {
+            for (final entry in decoded.entries)
+              entry.key.toString(): entry.value.toString(),
+          };
+        }
       }
 
       // 使用 AnalyzeUrl 进行网络请求

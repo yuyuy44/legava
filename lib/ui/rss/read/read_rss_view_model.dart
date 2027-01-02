@@ -2,6 +2,7 @@
 library;
 
 import 'package:legava/generated/i18n_keys.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -134,6 +135,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       // 启动页：直接渲染（对应上游 loadStartHtml），不请求正文
       if (startHtml != null && startHtml.trim().isNotEmpty) {
         isStartHtml = true;
+        if (!ref.mounted) return;
         state = state.copyWith(
           content: injectStartJs(startHtml, rssSource?.startJs),
         );
@@ -167,10 +169,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
           // 结果），此时原先直接 return，state 既不设 content 也不设 url，
           // 页面会永久停在「加载中」——表现为打开文章一片空白。
           // 改为直接用链接加载，与单 url 模式（下方 link == null 分支）行为一致。
+          if (!ref.mounted) return;
           state = state.copyWith(url: link);
         } else if (article.description != null &&
             article.description!.isNotEmpty) {
           // 如果有描述，直接显示
+          if (!ref.mounted) return;
           state = state.copyWith(content: article.description);
         } else {
           // 否则加载内容（对应原项目 ReadRssViewModel.initData Line 48-53）
@@ -184,15 +188,18 @@ class ReadRssViewModel extends _$ReadRssViewModel {
               await _loadContent(article, ruleContent).timeout(
                 _contentLoadTimeout,
                 onTimeout: () {
+                  if (!ref.mounted) return;
                   state = state.copyWith(url: article.link);
                 },
               );
             } else {
+              if (!ref.mounted) return;
               state = state.copyWith(url: article.link);
             }
           } else {
             // rssSource 为 null 时，直接使用 WebView 加载链接
             // 对应原项目: rssSource?.let { ... } ?: loadUrl(rssArticle.link, rssArticle.origin)
+            if (!ref.mounted) return;
             state = state.copyWith(url: article.link);
           }
         }
@@ -200,6 +207,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         // 没有链接，显示源主页
         final ruleContent = rssSource?.ruleContent;
         if (ruleContent == null || ruleContent.isEmpty) {
+          if (!ref.mounted) return;
           state = state.copyWith(url: origin);
         } else {
           final article = RssArticle(
@@ -210,6 +218,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
           await _loadContent(article, ruleContent).timeout(
             _contentLoadTimeout,
             onTimeout: () {
+              if (!ref.mounted) return;
               state = state.copyWith(url: origin);
             },
           );
@@ -217,10 +226,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       }
 
       // 更新收藏状态
+      if (!ref.mounted) return;
       state = state.copyWith(isStarred: rssStar != null);
     } catch (e) {
       Debug.log(msg: 'RSS阅读初始化失败: $e', print: false);
       // 出错时同样不能让页面停在「加载中」一片空白：至少按链接打开。
+      if (!ref.mounted) return;
       state = state.copyWith(url: link ?? origin);
     }
   }
@@ -249,6 +260,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
           await _appDb.rssStarDao.updateRssStar(star: rssStar);
         }
 
+        if (!ref.mounted) return;
         state = state.copyWith(content: result);
       } else {
         // 解析结果为空时回退到直接用 WebView 加载链接。
@@ -256,12 +268,12 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         // 原先此处什么都不做，state 既不设 content 也不设 url，页面会一直
         // 停在「加载中」转圈——这正是多数订阅源打不开的直接原因。
         // 至少让用户能看到原文页。
+        if (!ref.mounted) return;
         state = state.copyWith(url: article.link);
       }
     } catch (e) {
-      state = state.copyWith(
-        content: I18nFmt.loadContentFailedArg(e),
-      );
+      if (!ref.mounted) return;
+      state = state.copyWith(content: I18nFmt.loadContentFailedArg(e));
       Debug.log(msg: '加载内容失败: $e', print: false);
     }
   }
@@ -303,6 +315,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         await _appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
       }
+      if (!ref.mounted) return;
       state = state.copyWith(isStarred: rssStar != null);
     } catch (e) {
       Debug.log(msg: '收藏操作失败: $e', print: false);
@@ -316,6 +329,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         final star = rssArticle!.toStar();
         await _appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
+        if (!ref.mounted) return;
         state = state.copyWith(isStarred: true);
       }
     } catch (e) {
@@ -330,6 +344,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
         final star = rssArticle!.toStar();
         await _appDb.rssStarDao.updateRssStar(star: star);
         rssStar = star;
+        if (!ref.mounted) return;
         state = state.copyWith(isStarred: true);
       }
     } catch (e) {
@@ -346,6 +361,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
           link: rssStar!.link,
         );
         rssStar = null;
+        if (!ref.mounted) return;
         state = state.copyWith(isStarred: false);
       }
     } catch (e) {
@@ -488,7 +504,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
     final bodyEnd = content.toLowerCase().lastIndexOf('</body>');
     final withVideoClick = bodyEnd >= 0
         ? '${content.substring(0, bodyEnd)}$_videoClickScript'
-            '${content.substring(bodyEnd)}'
+              '${content.substring(bodyEnd)}'
         : '$content$_videoClickScript';
 
     final styleEndIndex = withVideoClick.indexOf('</style>');
@@ -520,6 +536,7 @@ class ReadRssViewModel extends _$ReadRssViewModel {
       // 如果正在朗读，则停止
       if (_ttsService.isSpeaking) {
         await _ttsService.stopTts();
+        if (!ref.mounted) return;
         state = state.copyWith(isTtsPlaying: false);
         return;
       }
@@ -529,9 +546,11 @@ class ReadRssViewModel extends _$ReadRssViewModel {
 
       // 开始朗读
       await _ttsService.playWithContent(contentList: paragraphs);
+      if (!ref.mounted) return;
       state = state.copyWith(isTtsPlaying: true);
     } catch (e) {
       Debug.log(msg: 'TTS 朗读失败: $e', print: false);
+      if (!ref.mounted) return;
       state = state.copyWith(isTtsPlaying: false);
     }
   }

@@ -1,6 +1,8 @@
 /// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
+import '../debug/rss_source_debug_activity.dart';
+
 import 'package:legava/ui/widget/dialog/adaptive_dialog.dart';
 import 'package:legava/helpers/ui/ios_back_gesture.dart';
 import 'package:legava/generated/i18n_keys.dart';
@@ -858,6 +860,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
   /// 菜单项对应原项目 rss_source_item.xml：置顶、置底、删除
   Future<void> _onItemMenuSelected(String value, RssSource source) async {
     switch (value) {
+      case 'debug':
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => RssSourceDebugActivity(sourceUrl: source.sourceUrl),
+          ),
+        );
+        break;
       case 'top':
         // 对应原项目 menu_top -> callBack.toTop(source)
         await ref.read(rssSourceViewModelProvider.notifier).topSource([source]);

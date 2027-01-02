@@ -186,6 +186,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     try {
       final book = await bookDao.getBook(bookUrl);
       if (book == null) {
+        if (!ref.mounted) return;
         state = state.copyWith(error: AppI18n.t('book_not_exist'));
         return;
       }
@@ -198,6 +199,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       // 加载分组列表（对应原项目 initLiveData 中 flowEnabledGroups）
       final groups = await bookSourceDao.allEnabledGroups();
 
+      if (!ref.mounted) return;
       state = state.copyWith(
         book: book,
         chapterIndex: chapterIndex,
@@ -210,6 +212,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       // 开始搜索
       await _searchOtherSources(book);
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: I18nFmt.initFailedArg(e));
       AppLog().put('ChangeChapterSource: 初始化失败', error: e);
     }
@@ -241,6 +244,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         if (allSources.isEmpty) {
           // 分组无书源时回退到全部
           AppConfig.instance.searchGroup = '';
+          if (!ref.mounted) return;
           state = state.copyWith(selectedGroup: '');
           allSources = await bookSourceDao.allEnabled;
         }
@@ -252,6 +256,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
           .toList();
 
       if (otherSources.isEmpty) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           isLoading: false,
           error: AppI18n.t('no_other_source_available'),
@@ -289,6 +294,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
               semaphore.release();
               completedCount++;
               if (!_isStopped) {
+                if (!ref.mounted) return;
                 state = state.copyWith(
                   progress: completedCount,
                   progressText: AppI18n.tFormat(
@@ -307,6 +313,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       if (!_isStopped) {
         // 应用排序并更新状态
         final sorted = _sortSearchResults(_searchBooks);
+        if (!ref.mounted) return;
         state = state.copyWith(
           isLoading: false,
           searchResults: sorted,
@@ -319,6 +326,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         searchFinishCallback?.call(_searchBooks.isEmpty);
       }
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.searchFailedArg(e),
@@ -384,6 +392,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       _searchBooks.add(searchBook);
       // 实时更新搜索结果
       final sorted = _sortSearchResults(_searchBooks);
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: sorted);
     }
   }
@@ -716,6 +725,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     stopSearch();
     final book = state.book;
     if (book != null) {
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: []);
       await _searchOtherSources(book);
     }
@@ -743,6 +753,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final results = _sortSearchResults(
         List<SearchBook>.from(state.searchResults),
       );
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeChapterSource: 置顶失败', error: e);
@@ -766,6 +777,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final results = _sortSearchResults(
         List<SearchBook>.from(state.searchResults),
       );
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeChapterSource: 置底失败', error: e);
@@ -784,6 +796,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       _searchBooks.remove(searchBook);
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put(
@@ -802,6 +815,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       _searchBooks.remove(searchBook);
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
+      if (!ref.mounted) return;
       state = state.copyWith(searchResults: results);
       // 对齐原项目架构：del 不在此处调用 autoChangeSource，
       // 由 UI 层（ChangeChapterSourceDialog）在删除当前源后判断并执行换源回调。
@@ -921,6 +935,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final result = await getToc(book);
       if (!result.isSuccess || result.data == null) {
         // 获取目录出错，隐藏 TOC 面板（对应原项目 binding.clToc.gone()）
+        if (!ref.mounted) return;
         state = state.copyWith(tocVisible: false, loadingToc: false);
         AppLog().put('单章换源获取目录出错', error: result.error, toast: true);
         return;
@@ -937,6 +952,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         state.book?.totalChapterNum ?? 0,
       );
 
+      if (!ref.mounted) return;
       state = state.copyWith(
         tocList: toc,
         durChapterIndex: durIndex,
@@ -944,6 +960,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       );
     } catch (e) {
       // 获取目录出错，隐藏 TOC 面板（对应原项目 binding.clToc.gone()）
+      if (!ref.mounted) return;
       state = state.copyWith(tocVisible: false, loadingToc: false);
       AppLog().put('单章换源获取目录出错\n$e', error: e, toast: true);
     }
@@ -969,9 +986,11 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     try {
       final book = searchBook.toBook();
       final content = await getContent(book, bookChapter, nextChapterUrl);
+      if (!ref.mounted) return null;
       state = state.copyWith(loadingToc: false);
       return content;
     } catch (e) {
+      if (!ref.mounted) return null;
       state = state.copyWith(loadingToc: false, tocVisible: false);
       rethrow;
     }
@@ -984,6 +1003,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
     final chapter = state.currentChapter;
 
     if (book == null || chapter == null) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: AppI18n.t('book_or_chapter_not_exist'));
       return;
     }
@@ -998,6 +1018,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       // 保存新的章节内容到缓存（对应原项目 BookHelp.saveContent）
       await BookHelp.saveContent(bookSource, book, chapter, newContent);
 
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(error: I18nFmt.replaceContentFailedArg(e));
@@ -1062,6 +1083,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
 
       for (var i = 0; i < contents.length; i++) {
         if (contents[i].isEmpty) {
+          if (!ref.mounted) return;
           state = state.copyWith(
             automation: ChapterAutomationPaused(
               sessionId: sessionId,
@@ -1077,11 +1099,13 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       }
 
       await replaceContent(mergeChapterSourceContents(contents));
+      if (!ref.mounted) return;
       state = state.copyWith(
         automation: ChapterAutomationFinished(total: targets.length),
         selectedTocIndexes: const {},
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         automation: ChapterAutomationPaused(
           sessionId: sessionId,
@@ -1114,6 +1138,7 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
         .where((pos) => pos != automation.position)
         .toList();
     if (remaining.isEmpty) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         automation: ChapterAutomationFinished(total: automation.total),
         selectedTocIndexes: const {},
@@ -1170,12 +1195,14 @@ class ChangeChapterSourceViewModel extends _$ChangeChapterSourceViewModel {
       final book = state.book;
       if (book == null) return;
 
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: true);
 
       final checkAuthor = AppConfig.instance.changeSourceCheckAuthor;
       await _searchSource(source, book.name, book.author, checkAuthor);
 
       final sorted = _sortSearchResults(_searchBooks);
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false, searchResults: sorted);
     } catch (e) {
       state = state.copyWith(

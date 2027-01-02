@@ -43,7 +43,6 @@ class RssSortState {
 /// 切换到另一个源时不会残留上一个源的分类与布局。autoDispose 使页面关闭即释放。
 @Riverpod()
 class RssSortViewModel extends _$RssSortViewModel {
-
   /// 数据库（经 provider 获取，测试可 override）
   /// 见 [appDatabaseProvider]——暴露的仍是同一个 appDb 单例，行为不变。
   AppDb get _appDb => ref.read(appDatabaseProvider);
@@ -62,10 +61,12 @@ class RssSortViewModel extends _$RssSortViewModel {
   Future<void> initData() async {
     final url = _url;
     try {
+      if (!ref.mounted) return;
       state = state.copyWith(url: url);
 
       final rssSource = await _appDb.rssSourceDao.getByKey(url);
       if (rssSource != null) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           rssSource: rssSource,
           title: rssSource.sourceName,
@@ -74,6 +75,7 @@ class RssSortViewModel extends _$RssSortViewModel {
       } else {
         // 创建临时源
         final tempSource = RssSource(sourceUrl: url);
+        if (!ref.mounted) return;
         state = state.copyWith(rssSource: tempSource);
       }
     } catch (e) {
@@ -96,6 +98,7 @@ class RssSortViewModel extends _$RssSortViewModel {
       }
 
       await _appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
+      if (!ref.mounted) return;
       state = state.copyWith(
         rssSource: rssSource,
         isGridLayout: rssSource.articleStyle == 2,
@@ -144,4 +147,3 @@ class RssSortViewModel extends _$RssSortViewModel {
   /// 统计阅读记录数、删除所有阅读记录
   /// 均已移至 [RssReadRecordNotifier]（全局功能，与订阅源无关）
 }
-

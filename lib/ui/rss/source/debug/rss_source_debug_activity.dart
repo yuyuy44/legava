@@ -100,6 +100,19 @@ class _RssSourceDebugActivityState
         // R.string.debug_source = "调试源"
         title: Text('debug_source'.getString(context)),
         actions: [
+          // 重新加载：清空日志并重新调试当前分类（对应 startDebug）
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'refresh'.getString(context),
+            onPressed: () => unawaited(
+              ref
+                  .read(
+                    rssSourceDebugViewModelProvider(widget.sourceUrl ?? '')
+                        .notifier,
+                  )
+                  .startDebug(),
+            ),
+          ),
           // 分类选择：原项目固定调试 sortUrls().first，多分类源无法调试其它分类，
           // 问题若出在非首个分类就完全无法定位（只能手动改源）。
           // 分类多于一个时提供切换入口，切换后自动重新调试该分类。

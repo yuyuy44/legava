@@ -139,6 +139,8 @@ class RssNotifier extends _$RssNotifier {
       sortUrl: sortUrl,
       redirectUrl: res.url,
       body: res.body,
+      responseCode: res.code,
+      responseMessage: res.message,
       rssSource: rssSource,
       ruleData: ruleData,
     );
@@ -302,8 +304,13 @@ class RssNotifier extends _$RssNotifier {
     bool printLog = true,
   }) async {
     final analyzeRule = AnalyzeRule(ruleData: rssArticle, source: rssSource);
+    if (response.body == null || response.body!.isEmpty) {
+      throw Exception(
+        '${I18nFmt.errorGetWebContent(rssSource.sourceUrl)} (${response.code})',
+      );
+    }
     analyzeRule
-        .setContent(response.body)
+        .setContent(response.body!)
         .setBaseUrl(NetworkUtils.getAbsoluteURL(rssArticle.origin, baseUrl))
         .setRedirectUrl(response.url);
 
@@ -365,7 +372,10 @@ class RssNotifier extends _$RssNotifier {
         code: 500,
         message: e.toString(),
       );
-      final checked = await analyzeUrl.evalJSAsync(checkJs, result: errResponse);
+      final checked = await analyzeUrl.evalJSAsync(
+        checkJs,
+        result: errResponse,
+      );
       if (checked is StrResponse && checked.code != 500) {
         return checked;
       }
@@ -441,6 +451,8 @@ class RssNotifier extends _$RssNotifier {
         sortUrl: sortUrl,
         redirectUrl: res.url,
         body: res.body,
+        responseCode: res.code,
+        responseMessage: res.message,
         rssSource: rssSource,
         ruleData: ruleData,
       );
@@ -522,8 +534,13 @@ class RssNotifier extends _$RssNotifier {
 
       // 创建AnalyzeRule实例（对应原项目 Line 83-88）
       final analyzeRule = AnalyzeRule(ruleData: article, source: rssSource);
+      if (res.body == null || res.body!.isEmpty) {
+        throw Exception(
+          '${I18nFmt.errorGetWebContent(rssSource.sourceUrl)} (${res.code})',
+        );
+      }
       analyzeRule
-          .setContent(res.body)
+          .setContent(res.body!)
           .setBaseUrl(NetworkUtils.getAbsoluteURL(article.origin, article.link))
           .setRedirectUrl(res.url);
 

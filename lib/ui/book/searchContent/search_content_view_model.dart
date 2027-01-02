@@ -8,9 +8,11 @@ import 'package:legava/helpers/config/app_config.dart'; // AppConfig
 import 'package:legava/constants/app_log.dart'; // AppLog
 import 'package:legava/utils/app_i18n.dart';
 import 'package:legava/utils/chinese_utils.dart'; // ChineseUtils
+
 import 'content_search_anchor.dart';
 import 'content_search_scope.dart';
 import 'search_result.dart';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // DAO 类型（阶段 5-A：字段初始化器改 getter 后需要显式类型）
 import 'package:legava/data/dao/book_chapter_dao.dart';
@@ -138,6 +140,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
     try {
       final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           isLoading: false,
           error: AppI18n.t('book_not_exist'),
@@ -148,6 +151,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       // 获取缓存章节文件名（对应原项目 initCacheFileNames: viewModel.cacheChapterNames.addAll(BookHelp.getChapterFiles(book))）
       final cacheNames = await BookHelp.getChapterFiles(book);
 
+      if (!ref.mounted) return;
       state = state.copyWith(
         book: book,
         isLoading: false,
@@ -163,6 +167,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         ),
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.initFailedArg(e.toString()),
@@ -394,6 +399,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
   Future<void> searchContent(String query) async {
     final book = state.book;
     if (book == null) {
+      if (!ref.mounted) return;
       state = state.copyWith(error: AppI18n.t('book_not_initialized'));
       return;
     }
@@ -404,6 +410,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       try {
         RegExp(query);
       } on FormatException catch (e) {
+        if (!ref.mounted) return;
         state = state.copyWith(
           isLoading: false,
           error: I18nFmt.searchFailedArg(e.message),
@@ -433,6 +440,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       final cachedChapters = <BookChapter>[];
       for (final chapter in chapters) {
         if (_cancelSearch) {
+          if (!ref.mounted) return;
           state = state.copyWith(isLoading: false, searchCancelled: true);
           return;
         }
@@ -445,6 +453,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       // 按范围裁剪并决定搜索顺序（全书 / 向下 / 向上）
       final scopedChapters = _applyScope(cachedChapters);
 
+      if (!ref.mounted) return;
       state = state.copyWith(totalChapters: scopedChapters.length);
 
       final allResults = <SearchResult>[];
@@ -454,6 +463,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
       for (var i = 0; i < scopedChapters.length; i++) {
         // 检查取消标志
         if (_cancelSearch) {
+          if (!ref.mounted) return;
           state = state.copyWith(isLoading: false, searchCancelled: true);
           return;
         }
@@ -464,6 +474,7 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         resultCount += chapterResults.length;
 
         // 增量更新：每搜索完一个章节就更新UI
+        if (!ref.mounted) return;
         state = state.copyWith(
           searchResults: List.from(allResults),
           searchResultCounts: resultCount,
@@ -471,15 +482,18 @@ class SearchContentNotifier extends _$SearchContentNotifier {
         );
       }
 
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false);
     } on ContentSearchAnchorException {
       // 对应上游 content_search_anchor_unavailable：提示用户回阅读页重试
       // 或切换为全局搜索，而不是给一个跳不准的结果列表。
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: AppI18n.t('content_search_anchor_unavailable'),
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isLoading: false,
         error: I18nFmt.searchFailedArg(e.toString()),
