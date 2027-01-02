@@ -16,6 +16,8 @@
 /// - Android 特定功能（堆转储、SAF备份）通过 MethodChannel 实现
 library;
 
+import '../utils/app_paths.dart';
+
 import 'package:legava/utils/app_toast.dart';
 
 import 'dart:async';
@@ -23,12 +25,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart'
-    show
-        BuildContext,
-        Navigator,
-        MaterialPageRoute,
-        SnackBar,
-        ScaffoldMessenger;
+    show BuildContext, Navigator, MaterialPageRoute;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -39,8 +36,6 @@ import 'webview/webview_utils.dart'; // webViewDefaultUserAgent
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
 import '../view_models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
-
-import 'package:legava/utils/app_navigator_key.dart'; // appNavigatorKey
 
 import 'config/app_config.dart';
 import 'config/local_config.dart';
@@ -255,8 +250,10 @@ class CrashHandler {
         // 停止朗读失败不影响崩溃处理
       }
 
-      // 标记应用已崩溃
-      LocalConfig.appCrash = true;
+      // 先同步写最小日志，落盘成功后才标记「下次启动提示查看崩溃日志」
+      if (await CrashHandler.writeMinimalCrashLogSync(exception, stackTrace)) {
+        LocalConfig.appCrash = true;
+      }
 
       // 记录到 Talker（跨平台）
       talker.error('崩溃异常', exception, stackTrace);
@@ -278,7 +275,7 @@ class CrashHandler {
       // 显示错误提示（对应原项目 Line 84: context.longToastOnUiLegacy(ex.stackTraceStr)）
       // 原项目使用 longToastOnUiLegacy 显示长时 Toast，Flutter 使用 SnackBar 等效实现
       // 对齐原项目：longToastOnUiLegacy 没有 AppLog，仅 Toast 显示
-      _longToastOnUiLegacy('$exception\n${stackTrace ?? ""}');
+      AppToast.showError('$exception\n${stackTrace ?? ''}');
 
       // 等待 3 秒（原项目 Thread.sleep(3000)）
       await Future.delayed(const Duration(seconds: 3));
@@ -287,41 +284,55 @@ class CrashHandler {
     }
   }
 
-  /// 显示长时 Toast（对应原项目 ContextExtensions.longToastOnUiLegacy）
-  ///
-  /// 原项目使用 Toast.makeText 展示长时 Toast，Flutter 使用 SnackBar 等效实现。
-  /// 崩溃处理场景下 BuildContext 不可用，通过全局 appNavigatorKey 获取 context。
-  void _longToastOnUiLegacy(String message) {
-    try {
-      final context = appNavigatorKey.currentContext;
-      if (context != null) {
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        if (messenger != null) {
-          messenger.clearSnackBars();
-          messenger.showSnackBar(
-            SnackBar(
-              content: AppToast.constrainedMessage(message),
-              duration: const Duration(seconds: 5),
-            ),
-          );
-          return;
-        }
-      }
-      // context 不可用时回退到 talker 日志输出
-      talker.error('$tag: 崩溃信息（Toast 不可用）:\n$message');
-    } catch (_) {
-      // 显示 Toast 失败不影响崩溃处理流程
-    }
-  }
-
   /// 保存崩溃信息到文件
   ///
   /// 对应原项目: saveCrashInfo2File() L126-168
+  /// 崩溃日志目录（AppPaths.root/crash，避免系统临时目录被清理）
+  static Future<Directory> crashLogDir() async =>
+      Directory(await AppPaths.ensureSub('crash'));
+
+  /// 是否存在非空崩溃日志文件（用于重启弹窗判断）
+  static Future<bool> hasCrashLogs() async {
+    try {
+      final dir = await crashLogDir();
+      if (!await dir.exists()) return false;
+      await for (final entity in dir.list()) {
+        if (entity is File &&
+            entity.path.endsWith('.log') &&
+            await entity.length() > 0) {
+          return true;
+        }
+      }
+    } catch (_) {
+      // 忽略读取失败
+    }
+    return false;
+  }
+
+  /// 立即同步落盘最小崩溃信息，避免异步收集设备信息或进程退出导致日志为空
+  static Future<bool> writeMinimalCrashLogSync(
+    Object exception,
+    StackTrace? stackTrace,
+  ) async {
+    try {
+      final dir = await crashLogDir();
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final file = File(path.join(dir.path, 'crash-minimal-$timestamp.log'));
+      file.writeAsStringSync('$exception\n${stackTrace ?? ''}');
+      return file.lengthSync() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> saveCrashInfoToFile(
     Object exception,
     StackTrace? stackTrace,
   ) async {
     try {
+      // 先同步落盘一份最小日志，保证「标记已崩溃」时文件一定存在
+      await writeMinimalCrashLogSync(exception, stackTrace);
       final sb = StringBuffer();
 
       // 添加设备信息

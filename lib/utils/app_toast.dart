@@ -1,8 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+
+import 'dart:async';
+
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:toastification/toastification.dart';
 
+import 'app_i18n.dart';
 import 'app_navigator_key.dart';
 
 /// 统一的轻量消息提示入口（对齐原项目 toastOnUi）
@@ -22,11 +28,80 @@ class AppToast {
   static const Duration defaultDuration = Duration(seconds: 2);
 
   /// 显示一条消息（无 context 重载，供脚本/异步回调使用）
+  ///
+  /// 短成功/提示信息走浮层 Toast；长文本或异常信息自动分流到独立错误弹窗，
+  /// 避免「2 秒消失 + 1/3 屏高截断」导致日志看不清。
   static void showMessage(
     String message, {
     Duration duration = defaultDuration,
   }) {
+    if (_shouldShowAsErrorDialog(message)) {
+      showError(message);
+      return;
+    }
     _showFloating(message, duration);
+  }
+
+  /// 是否为需要弹窗展示的长消息/异常
+  static bool _shouldShowAsErrorDialog(String message) =>
+      message.length > 80 ||
+      message.contains('\n') ||
+      message.startsWith('Exception') ||
+      message.startsWith('FormatException') ||
+      message.startsWith('TypeError') ||
+      message.contains('StackTrace');
+
+  /// 独立错误弹窗：可滚动、可复制，最高 70% 屏高（不受 1/3 限制）
+  static void showError(String message, {String? title}) {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    final maxHeight = MediaQuery.sizeOf(ctx).height * 0.7;
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+        child: SelectableText(
+          message,
+          style: TextStyle(
+            color: Theme.of(ctx).colorScheme.onSurface,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      unawaited(
+        showCupertinoDialog<void>(
+          context: ctx,
+          builder: (dialogCtx) => CupertinoAlertDialog(
+            title: Text(title ?? AppI18n.t('error')),
+            content: content,
+            actions: [
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                child: Text('confirm'.getString(dialogCtx)),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    unawaited(
+      showDialog<void>(
+        context: ctx,
+        builder: (dialogCtx) => AlertDialog(
+          title: Text(title ?? AppI18n.t('error')),
+          content: SizedBox(width: double.maxFinite, child: content),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: Text('confirm'.getString(dialogCtx)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 显示一条消息（浮层，不依赖 context 是否有效）

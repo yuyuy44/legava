@@ -383,12 +383,11 @@ class ThemeAdapter {
       ),
       // SnackBar 主题
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isIOS
-            ? (isLight ? const Color(0xD9333333) : const Color(0xE5F5F5F5))
-            : (isLight ? const Color(0xFF323232) : const Color(0xFFF5F5F5)),
-        contentTextStyle: isLight
-            ? const TextStyle(color: Colors.white)
-            : const TextStyle(color: Colors.black),
+        // 深色模式不再用近白灰底（太亮），统一深灰底白字
+        backgroundColor: isLight
+            ? const Color(0xFF323232)
+            : (isIOS ? const Color(0xD9333333) : const Color(0xFF2C2C2E)),
+        contentTextStyle: const TextStyle(color: Colors.white),
         // 上游用 Toast（浮层，不参与布局）。本端 SnackBar 默认 fixed 模式
         // 会被 Scaffold 的底栏/SafeArea 顶起，在没底栏的阅读页也留出空白。
         // floating 让它浮在内容之上，不推挤布局、不吃底栏高度。

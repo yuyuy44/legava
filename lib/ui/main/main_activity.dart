@@ -1,6 +1,7 @@
 /// 主界面 - 的 MainActivity.kt
 library;
 
+import 'package:legava/helpers/crash_handler.dart';
 import 'package:legava/utils/system_utils.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;

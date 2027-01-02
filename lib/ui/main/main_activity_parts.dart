@@ -234,19 +234,22 @@ Future<bool> _privacyPolicyImpl({
 
 // ===================== 崩溃日志提示弹窗 =====================
 // 从 _MainActivityState._notifyAppCrash 抽出的崩溃日志提示（yes 内嵌 AppLogDialog）。
-void _notifyAppCrashImpl({
+Future<void> _notifyAppCrashImpl({
   required BuildContext context,
   required _MainActivityState state,
-}) {
+}) async {
   // 对齐MainActivity.notifyAppCrash：debug 构建不弹
   // （`if (!LocalConfig.appCrash || BuildConfig.DEBUG) return`）。
   // 需要看崩溃文件时走「关于 → 崩溃日志」。
   if (!LocalConfig.appCrash || kDebugMode) return;
   LocalConfig.appCrash = false;
-  if (!state.mounted) return;
+  final hasLogs = await CrashHandler.hasCrashLogs();
+  if (!state.mounted || !hasLogs) return;
+  final dialogContext = state.context;
+  if (!dialogContext.mounted) return;
   unawaited(
     showDialog(
-      context: context,
+      context: dialogContext,
       builder: (context) => AlertDialog(
         title: Text('draw'.getString(context)),
         content: Text('crash_open_log_prompt'.getString(context)),
@@ -261,12 +264,14 @@ void _notifyAppCrashImpl({
               // 必须打开崩溃**文件**查看器（对应CrashLogsDialog）：
               // 之前打开的是 AppLogDialog —— 那是内存里的运行日志，
               // 重启后必然是空的，用户会看到「弹窗说有崩溃但日志为空」。
-              unawaited(
-                showDialog(
-                  context: context,
-                  builder: (_) => const CrashLogsDialog(),
-                ),
-              );
+              if (state.mounted) {
+                unawaited(
+                  showDialog(
+                    context: state.context,
+                    builder: (_) => const CrashLogsDialog(),
+                  ),
+                );
+              }
             },
             child: Text('yes'.getString(context)),
           ),

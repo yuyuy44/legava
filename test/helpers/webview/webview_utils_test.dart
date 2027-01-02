@@ -97,9 +97,9 @@ void main() {
     });
   });
 
-  test('夜间 CSS 保留图片反相', () {
-    expect(darkModeCss, contains('invert(1)'));
-    expect(darkModeCss, contains('img'));
+  test('夜间 CSS 不对整页或图片做反色', () {
+    expect(darkModeCss, isNot(contains('invert(')));
+    expect(darkModeCss, contains('color-scheme: dark'));
+    expect(darkModeCss, contains('#121212'));
   });
-
 }

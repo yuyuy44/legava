@@ -263,14 +263,24 @@ Future<bool> setAndroidNavigationOverride(
   return true;
 }
 
-/// 夜间模式暗化 CSS（对应原 `forceDark: ForceDark.ON`）
+/// 夜间模式暗化 CSS（对齐上游：不做整页 invert，图片/视频/SVG 保持原色）
 ///
-/// webview_all 没有 forceDark 设置，用 CSS 滤镜近似：
-/// 反色 + 反相图片/视频，观感与系统暗化接近，且可被源的样式覆盖。
-const String darkModeCss = '''
-html { filter: invert(1) hue-rotate(180deg); background: #121212; }
-img, video, iframe, canvas, svg { filter: invert(1) hue-rotate(180deg); }
-''';
+/// 旧实现用 `filter: invert(1) hue-rotate(180deg)` 再对媒体二次反相，
+/// 但 background-image、内嵌 SVG image、iframe 内媒体等无法被二次反相，
+/// 在深色模式下直接变成相反色。改为只声明 color-scheme 与背景/文字/链接色，
+/// 媒体完全不参与滤镜。
+const String darkModeCss = """
+:root { color-scheme: dark; }
+html, body {
+  background-color: #121212 !important;
+  color: #E8E8E8 !important;
+}
+a, a:link, a:visited { color: #8AB4F8 !important; }
+input, textarea, select, button {
+  background-color: #1E1E1E !important;
+  color: #E8E8E8 !important;
+}
+""";
 
 /// 把 CSS 注入 HTML 的 `<head>`（没有 head 则前置）
 String injectCss(String html, String css) {
