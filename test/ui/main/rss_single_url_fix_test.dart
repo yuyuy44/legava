@@ -17,15 +17,17 @@ void main() {
   });
 
   test('点击 singleUrl 源失败时给出错误提示而非静默无反应', () {
-    final page = File('lib/ui/main/rss/rss_page.dart').readAsStringSync();
+    final page = File('lib/ui/main/rss/rss_page.dart')
+        .readAsStringSync()
+        .replaceAll('\r\n', '\n');
     expect(page.contains('if (url == null || url.isEmpty)'), isTrue);
     expect(
-      page.contains("AppToast.showError(AppI18n.t('wrong_format'))"),
+      page.contains("AppToast.showMessage(AppI18n.t('wrong_format'))"),
       isTrue,
     );
     expect(
       page.contains(
-        "catch (e) {\n      if (mounted) AppToast.showError('\$e');",
+        "catch (e) {\n      if (mounted) AppToast.showMessage('\$e');",
       ),
       isTrue,
     );

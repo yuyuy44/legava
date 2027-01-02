@@ -29,29 +29,17 @@ class AppToast {
 
   /// 显示一条消息（无 context 重载，供脚本/异步回调使用）
   ///
-  /// 短成功/提示信息走浮层 Toast；长文本或异常信息自动分流到独立错误弹窗，
-  /// 避免「2 秒消失 + 1/3 屏高截断」导致日志看不清。
+  /// 书源/订阅源执行错误（源失效、规则报错、网络失败等）属于可预期的业务提示，
+  /// 一律走短浮层 Toast，不弹大窗；只有程序级崩溃才由 [showError] 显式弹窗。
   static void showMessage(
     String message, {
     Duration duration = defaultDuration,
   }) {
-    if (_shouldShowAsErrorDialog(message)) {
-      showError(message);
-      return;
-    }
     _showFloating(message, duration);
   }
 
-  /// 是否为需要弹窗展示的长消息/异常
-  static bool _shouldShowAsErrorDialog(String message) =>
-      message.length > 80 ||
-      message.contains('\n') ||
-      message.startsWith('Exception') ||
-      message.startsWith('FormatException') ||
-      message.startsWith('TypeError') ||
-      message.contains('StackTrace');
-
-  /// 独立错误弹窗：可滚动、可复制，最高 70% 屏高（不受 1/3 限制）
+  /// 程序级异常弹窗（仅供 CrashHandler 显式调用）：
+  /// 可滚动、可复制，最高 70% 屏高（不受 1/3 限制）
   static void showError(String message, {String? title}) {
     final ctx = appNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;

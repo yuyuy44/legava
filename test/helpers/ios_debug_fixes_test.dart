@@ -56,7 +56,7 @@ void main() {
   test('长错误消息独立弹窗且深色提示底色不再过亮', () {
     final toast = File('lib/utils/app_toast.dart').readAsStringSync();
     expect(toast.contains('static void showError('), isTrue);
-    expect(toast.contains('_shouldShowAsErrorDialog('), isTrue);
+    expect(toast.contains('_shouldShowAsErrorDialog('), isFalse);
     expect(toast.contains('SelectableText('), isTrue);
     expect(toast.contains('MediaQuery.sizeOf(ctx).height * 0.7'), isTrue);
     final theme = File('lib/ui/theme_adapter.dart').readAsStringSync();

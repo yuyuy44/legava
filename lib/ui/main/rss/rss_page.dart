@@ -586,7 +586,7 @@ class _RssPageState extends ConsumerState<RssPage> {
         if (!mounted) return;
 
         if (url == null || url.isEmpty) {
-          AppToast.showError(AppI18n.t('wrong_format'));
+          AppToast.showMessage(AppI18n.t('wrong_format'));
           return;
         }
         if (url.startsWith('http')) {
@@ -625,7 +625,7 @@ class _RssPageState extends ConsumerState<RssPage> {
         );
       }
     } catch (e) {
-      if (mounted) AppToast.showError('$e');
+      if (mounted) AppToast.showMessage('$e');
     }
   }
 
