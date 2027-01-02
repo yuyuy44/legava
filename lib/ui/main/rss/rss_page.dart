@@ -1,6 +1,8 @@
 /// RSS 订阅页面 - 对应原 Android 项目的 RssFragment
 library;
 
+import 'package:legava/utils/app_i18n.dart';
+import 'package:legava/utils/app_toast.dart';
 import 'package:legava/generated/i18n_keys.dart';
 
 import 'dart:async';
@@ -577,12 +579,16 @@ class _RssPageState extends ConsumerState<RssPage> {
   ///
   /// 对应原项目: RssFragment.openRss(rssSource: RssSource)
   Future<void> _openRss(RssSource source, RssViewModel notifier) async {
-    if (source.singleUrl) {
-      final url = await notifier.getSingleUrl(source);
+    try {
+      if (source.singleUrl) {
+        final url = await notifier.getSingleUrl(source);
 
-      if (!mounted) return;
+        if (!mounted) return;
 
-      if (url != null && url.isNotEmpty) {
+        if (url == null || url.isEmpty) {
+          AppToast.showError(AppI18n.t('wrong_format'));
+          return;
+        }
         if (url.startsWith('http')) {
           // 对应上游 ReadRssActivity 的 singleUrl 模式：
           // 无分类、无列表规则，直接把地址当网页显示。
@@ -594,30 +600,32 @@ class _RssPageState extends ConsumerState<RssPage> {
         } else {
           await _openExternalUrl(url);
         }
-      }
-    } else {
-      // 对应上游 RssFragment.launchRssWithHtml：
-      // startHtml 非空时先求值（支持 @js: / <js>），拿到 HTML 就打开「启动页」，
-      // 否则进分类页。
-      final startHtml = await _resolveStartHtml(source);
-      if (!mounted) return;
-      if (startHtml != null && startHtml.trim().isNotEmpty) {
+      } else {
+        // 对应上游 RssFragment.launchRssWithHtml：
+        // startHtml 非空时先求值（支持 @js: / <js>），拿到 HTML 就打开「启动页」，
+        // 否则进分类页。
+        final startHtml = await _resolveStartHtml(source);
+        if (!mounted) return;
+        if (startHtml != null && startHtml.trim().isNotEmpty) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ReadRssActivity(
+                origin: source.sourceUrl,
+                title: source.sourceName,
+                startHtml: startHtml,
+              ),
+            ),
+          );
+          return;
+        }
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => ReadRssActivity(
-              origin: source.sourceUrl,
-              title: source.sourceName,
-              startHtml: startHtml,
-            ),
+            builder: (_) => RssSortActivity(url: source.sourceUrl),
           ),
         );
-        return;
       }
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => RssSortActivity(url: source.sourceUrl),
-        ),
-      );
+    } catch (e) {
+      if (mounted) AppToast.showError('$e');
     }
   }
 
